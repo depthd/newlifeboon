@@ -1,0 +1,21 @@
+:root { color-scheme:dark; font:100%/1.52 system-ui,sans-serif; background:#10191b; color:#f3f1e9; }
+* { box-sizing:border-box; }
+body { margin:0; }
+main { width:min(100%,47rem); margin:auto; padding:clamp(2rem,6vw,4rem) clamp(1rem,4vw,2rem) 2rem; }
+h1,h2,p { margin:0; } h1 {font-size:clamp(3rem,9vw,5rem);line-height:1;letter-spacing:-.065em;font-weight:720;}
+header p {color:#99b4b4;margin:.6rem 0 1.7rem;font-variant-numeric:tabular-nums;}
+h2 {font-size:1.45rem;letter-spacing:-.025em;}
+.listen,.workshop {padding:clamp(1rem,4vw,1.7rem);border:1px solid #395051;border-radius:14px;background:#1a292b;margin:.8rem 0;}
+p { color:#c5d0ce;margin:.5rem 0 1rem; }
+button,select,input,textarea {font:inherit;} button,select,input[type=number],textarea {background:#132123;color:#f3f1e9;border:1px solid #526969;border-radius:7px;padding:.55rem .8rem;}
+button,summary {cursor:pointer;} button:disabled {opacity:.5;} button:focus-visible,summary:focus-visible,:focus-visible {outline:3px solid #ffd092;outline-offset:3px;}
+.modes,.voices {display:flex;gap:.55rem;}.modes {margin:1.3rem 0 .9rem;flex-wrap:wrap;}.modes button {font-size:.9rem;}
+.modes [aria-pressed=true] {border-color:#acd7d0;background:#2c4343;}
+.voices button {flex:1;font-weight:650;font-size:1.85rem;padding:.55rem;}.voices [aria-pressed=true],.primary {background:#eac48d;color:#222a24;border-color:#eac48d;}
+audio {width:100%;margin:1.25rem 0 .2rem;display:block;}
+.note,footer,.reply {font-size:.87rem;}.note {color:#abc1be;}.reply {margin:.8rem 0 0;color:#e6e5d9;}
+summary {font-weight:600;}.grid {display:grid;grid-template-columns:1fr 1fr;gap:.8rem 1rem;}
+label {font-size:.87rem;color:#c3d4d1;} label input,label select,textarea {display:block;width:100%;margin-top:.3rem;}
+input[type=range]{accent-color:#eac48d;}output {float:right;color:#eccb9e;}.workshop details {margin:1rem 0;}textarea {font: .82rem/1.45 ui-monospace,monospace;resize:vertical;}
+.operating{margin:1rem 0;} footer {margin:1.2rem 0;color:#adbfbb;}a {color:#c5e1d9;}#status {margin:.65rem 0 0;}
+@media(max-width:370px) {.grid{grid-template-columns:1fr;}}
