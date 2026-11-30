@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ru">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Двигатель · звуковой стенд</title>  <script type="module" crossorigin src="./assets/audio-lab-bn3J8Rk7.js"></script>
+<head>
+  <link rel="icon" href="data:,"><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Двигатель · звуковой стенд</title>  <script type="module" crossorigin src="./assets/audio-lab-bn3J8Rk7.js"></script>
   <link rel="stylesheet" crossorigin href="./assets/audio-lab-B6aT4V5b.css">
 </head>
 <body>
@@ -18,7 +19,7 @@
       <p class="hint">load01 задаётся стендом. Это не измеренная нагрузка автомобиля и не положение газа.</p>
       <label class="check"><input id="combustion" type="checkbox" checked> Сгорание включено</label>
       <label>Громкость <output id="volume-label">65%</output><input id="volume" type="range" min="0" max="1" step="0.01" value="0.65"></label>
-      <div class="row"><button id="enable" class="primary">Включить звук</button><button id="stop" disabled>Остановить</button><button id="mute" aria-pressed="false" disabled>Mute</button></div>
+      <div class="row"><button id="enable" class="primary" disabled>Включить звук</button><button id="stop" disabled>Остановить</button><button id="mute" aria-pressed="false" disabled>Mute</button></div>
       <label class="rate-select">Запрос частоты <select id="sample-rate"><option value="48000">48 000 Гц</option><option value="44100">44 100 Гц</option></select></label>
       <p class="hint">Фактическая частота показана сверху. Для смены частоты после включения перезагрузите стенд.</p>
     </section><section>
@@ -33,4 +34,9 @@
     </section></div>
     <footer><span id="message">Включите звук действием пользователя. Начните с умеренной громкости.</span><a href="https://github.com/depthd/newlifeboon/blob/5771892ea5f8906929ea52bb622bcfa845435106/docs/audio-lab.md">Описание эксперимента</a></footer>
   </main>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('enable').disabled = !window.audioLab;
+    });
+  </script>
 </body></html>
