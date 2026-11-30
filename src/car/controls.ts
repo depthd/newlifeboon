@@ -33,7 +33,12 @@ const KEY_STEER_RESPONSE = 20; // 1/с, около 0,12 с от нуля до 90
 
 export type KeyboardSteering = 'responsive' | 'legacy';
 
+export type DriveLayout = 'classic' | 'cockpit';
+
 export interface Driver {
+  gasSetting: number;
+  gripRim(held: boolean): void;
+  turnRim(delta: number): void;
   read(dt: number, speed: number): Controls;
   keyboard: KeyboardSteering;
   /** Помощь рулю: предел по сцеплению и контрруль. */
@@ -60,7 +65,7 @@ function pedal(now: number, want: number, dt: number): number {
   return clamp(now + clamp(want - now, -rate, rate), 0, 1);
 }
 
-export function createDriver(surface: HTMLElement, shared?: Aim): Driver {
+export function createDriver(surface: HTMLElement, shared?: Aim, layout: DriveLayout = 'classic'): Driver {
   const keys = new Set<string>();
   let wheel = 0;   // −1..1, накопленное положение руля
   /**
@@ -71,7 +76,8 @@ export function createDriver(surface: HTMLElement, shared?: Aim): Driver {
    */
   const aim = shared ?? createAim(surface);
   let throttle = 0, brake = 0, keySteer = 0;
-  let steeringOwner: 'keyboard' | 'mouse' | 'gamepad' = 'keyboard';
+  let steeringOwner: 'keyboard' | 'mouse' | 'gamepad' | 'rim' = 'keyboard';
+  let gripping = false;
 
   const down = (e: KeyboardEvent): void => {
     if ((e.target as HTMLElement | null)?.closest?.('select, input, textarea, [contenteditable]')) return;
@@ -108,6 +114,17 @@ export function createDriver(surface: HTMLElement, shared?: Aim): Driver {
   // теперь невыразимо.
 
   const driver: Driver = {
+    gasSetting: 0.35,
+    gripRim(held) {
+      gripping = held;
+      if (held) {
+        wheel = driver.command;
+        steeringOwner = 'rim';
+      }
+    },
+    turnRim(delta) {
+      if (gripping) wheel = clamp(wheel + delta, -1, 1);
+    },
     assist: true,
     keyboard: 'responsive',
     travel: TRAVEL_DEFAULT,
@@ -117,7 +134,7 @@ export function createDriver(surface: HTMLElement, shared?: Aim): Driver {
       wheel = 0;
       keySteer = 0;
       steeringOwner = 'keyboard';
-      surface.addEventListener('mousedown', grab);
+      if (layout === 'classic') surface.addEventListener('mousedown', grab);
     },
     release(): void {
       surface.removeEventListener('mousedown', grab);
@@ -143,8 +160,10 @@ export function createDriver(surface: HTMLElement, shared?: Aim): Driver {
       const right = keys.has('KeyD') || keys.has('ArrowRight');
       const direction = Number(right) - Number(left);
       const axis = gamepad?.axes[0] ?? 0;
-      if (Math.abs(axis) >= 0.12 && steeringOwner !== 'mouse') steeringOwner = 'gamepad';
-      if (left || right) steeringOwner = 'keyboard';
+      if (!gripping) {
+        if (Math.abs(axis) >= 0.12 && steeringOwner !== 'mouse') steeringOwner = 'gamepad';
+        if (left || right) steeringOwner = 'keyboard';
+      }
       if (steeringOwner === 'mouse' && !aim.held()) steeringOwner = 'keyboard';
 
       if (driver.keyboard === 'legacy') {
@@ -156,12 +175,19 @@ export function createDriver(surface: HTMLElement, shared?: Aim): Driver {
         if (!direction && Math.abs(keySteer) < 0.001) keySteer = 0;
       }
 
-      if (steeringOwner === 'mouse') driver.command = wheel;
+      if (steeringOwner === 'rim' && !gripping) wheel *= Math.exp(-5 * dt);
+      if (steeringOwner === 'mouse' || steeringOwner === 'rim') driver.command = wheel;
       else if (steeringOwner === 'gamepad') driver.command = Math.abs(axis) < 0.12 ? 0 : clamp(axis, -1, 1);
       else driver.command = keySteer;
 
-      const gas = keys.has('KeyW') || keys.has('ArrowUp') ? (keys.has('ShiftLeft') ? 1 : 0.85) : 0;
-      const stop = keys.has('KeyS') || keys.has('ArrowDown') || keys.has('Space') ? 1 : 0;
+      const trimmed = layout === 'cockpit';
+      const more = keys.has('ShiftLeft') || keys.has('ShiftRight');
+      const less = keys.has('KeyS');
+      if (trimmed) driver.gasSetting = clamp(driver.gasSetting + (Number(more) - Number(less)) * 0.5 * dt, 0, 1);
+      const stop = keys.has('Space') || keys.has('ArrowDown') || (!trimmed && less) ? 1 : 0;
+      const accelerating = keys.has('KeyW') || keys.has('ArrowUp');
+      const gasDepth = trimmed ? driver.gasSetting : (more ? 1 : 0.85);
+      const gas = accelerating && !(trimmed && stop) ? gasDepth : 0;
       throttle = pedal(throttle, gas, dt);
       brake = pedal(brake, stop, dt);
       return {
@@ -170,6 +196,7 @@ export function createDriver(surface: HTMLElement, shared?: Aim): Driver {
         brake: Math.max(brake, gamepad?.buttons[6]?.value ?? 0),
         handbrake: keys.has('KeyX') || (gamepad?.buttons[0]?.pressed ?? false),
         assist: driver.assist,
+        ...(trimmed && { autoReverse: false }),
       };
     },
   };

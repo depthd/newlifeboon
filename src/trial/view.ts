@@ -1,9 +1,9 @@
-import { type Car, повернуть, центрКолеса } from '../car/car.ts';
+import { type Car, повернуть, точкаКузова, центрКолеса } from '../car/car.ts';
 import { type Passport, доНоса } from '../car/passport.ts';
-import { pointAt, trackLength, halfWidth, laneOffset } from './course.ts';
+import { pointAt, trackLength, halfWidth, practiceLaneWidth, laneOffset } from './course.ts';
 
 type Point = { x: number; y: number; z: number };
-type Face = { points: Point[]; color: string };
+type Face = { points: Point[]; color: string; practiceOnly?: boolean };
 type Projected = { x: number; y: number; d: number };
 const angleDelta = (to: number, from: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const world = (x: number, y: number, z: number): Point => ({ x, y, z });
@@ -25,7 +25,7 @@ for (let i = 0; i < 650; i++) {
 }
 
 const terrain: Face[] = [];
-function strip(start: number, end: number, inner: number, outer: number, h: number, color: string) {
+function strip(start: number, end: number, inner: number, outer: number, h: number, color: string, practiceOnly = false) {
   terrain.push({
     points: [
       roadPoint(start, inner, h),
@@ -34,6 +34,7 @@ function strip(start: number, end: number, inner: number, outer: number, h: numb
       roadPoint(start, outer, h),
     ],
     color,
+    practiceOnly,
   });
 }
 const pieces = 160;
@@ -41,6 +42,7 @@ for (let i = 0; i < pieces; i++) {
   const s = (trackLength * i) / pieces,
     e = (trackLength * (i + 1)) / pieces;
   strip(s, e, -halfWidth, halfWidth, 0, '#505654');
+  strip(s, e, -practiceLaneWidth - 0.05, -practiceLaneWidth + 0.05, 0.01, '#e2e1c9', true);
   for (const rut of [-0.82, 0.82]) strip(s, e, rut - 0.16, rut + 0.16, 0.002, '#4b514f');
   for (const side of [-1, 1]) {
     strip(s, e, side * (halfWidth - 0.18), side * (halfWidth - 0.07), 0.01, '#e8e7d9');
@@ -241,13 +243,13 @@ function carFaces(c: Car, p: Passport): Face[] {
   return faces;
 }
 
-export class ChaseView {
+export class TrackView {
   private heading = 0;
-  constructor(private readonly canvas: HTMLCanvasElement) {}
+  constructor(private readonly canvas: HTMLCanvasElement, private readonly cockpit = false) {}
   reset(yaw: number) {
     this.heading = yaw;
   }
-  draw(car: Car, p: Passport, dt: number, trail: readonly { x: number; z: number }[] = []) {
+  draw(car: Car, p: Passport, dt: number, trail: readonly { x: number; z: number }[] = [], practice = false) {
     const { ctx, w, h } = resizeCanvas(this.canvas);
     if (w <= 0 || h <= 0) return;
     const speed = Math.hypot(car.vx, car.vz);
@@ -257,16 +259,20 @@ export class ChaseView {
     const followsCourse = Math.min(0.75, Math.max(0, (speed - 2) / 8)) * Math.max(0, Math.cos(slip));
     const heading = nose + slip * followsCourse;
     this.heading += angleDelta(heading, this.heading) * (1 - Math.exp(-12 * dt));
-    const yaw = this.heading + 0.075,
+    const yaw = this.cockpit ? nose : this.heading + 0.075,
       co = Math.cos(yaw),
       si = Math.sin(yaw);
-    const cam = world(
-      car.x - 8.5 * Math.cos(this.heading) + 0.95 * Math.sin(this.heading),
-      car.y + 3.25,
-      car.z - 8.5 * Math.sin(this.heading) - 0.95 * Math.cos(this.heading),
-    );
+    const cam = this.cockpit
+      ? точкаКузова(car, доНоса(p) - p.глаз[0], p.глаз[1] - p.cgHeight, -0.196 * p.width)
+      : world(
+          car.x - 8.5 * Math.cos(this.heading) + 0.95 * Math.sin(this.heading),
+          car.y + 3.25,
+          car.z - 8.5 * Math.sin(this.heading) - 0.95 * Math.cos(this.heading),
+        );
     const f = Math.min(w * 0.9, h * 0.9),
-      horizon = h * 0.38;
+      horizon = this.cockpit
+        ? Math.max(h * 0.1, Math.min(h * 0.78, h * 0.38 + Math.tan(car.pitch) * f))
+        : h * 0.38;
     const sky = ctx.createLinearGradient(0, 0, 0, horizon);
     sky.addColorStop(0, '#709fb5');
     sky.addColorStop(0.7, '#bed3d2');
@@ -393,7 +399,10 @@ export class ChaseView {
       ctx.lineWidth = 0.65;
       ctx.stroke();
     };
-    for (const face of terrain) drawFace(face.points.map(cameraPoint), face.color);
+    for (const face of terrain) {
+      if (!face.practiceOnly || practice) drawFace(face.points.map(cameraPoint), face.color);
+    }
+    if (this.cockpit) return;
     const tail = trail.slice(-16).map(({ x, z }) => cameraPoint(world(x, 0.025, z)));
     ctx.strokeStyle = '#dafe639e';
     ctx.lineWidth = Math.max(2, h * 0.004);

@@ -1,0 +1,128 @@
+// Browser check against either the standalone build or the served trial.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { chromium } from 'playwright';
+
+const url = new URL(process.argv[2] ?? 'http://localhost:5199/trial.html');
+url.searchParams.set('drive', 'cockpit');
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true });
+try {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.clock.install({ time: new Date('2026-01-01T12:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T12:01:00Z'));
+  await page.goto(url.href);
+  const el = id => page.locator('#' + id);
+  const number = async id => parseFloat(await el(id).innerText());
+  // Each canvas contains both road and sky. Both must move when the single car moves.
+  const cameras = () => page.evaluate(() => ['scene', 'windshield'].map(id => {
+    const c = document.getElementById(id);
+    return c.toDataURL();
+  }));
+  assert.ok(await el('cab').isVisible());
+  assert.equal(await el('start-speed').inputValue(), '0');
+  await el('start').click();
+  await page.clock.runFor(160);
+  const before = await cameras();
+  await page.keyboard.down('w');
+  await page.clock.runFor(2400);
+  assert.ok(await number('speed') >= 5);
+  assert.equal(await number('pedal'), 35);
+  assert.ok(await number('offset') <= 5, 'straight launch stays in the marked lane');
+  const after = await cameras();
+  assert.ok(after.every((pixels, i) => pixels !== before[i]));
+  await page.keyboard.down('ShiftRight');
+  await page.clock.runFor(540);
+  await page.keyboard.up('ShiftRight');
+  const high = await number('setting');
+  assert.ok(high >= 55 && high <= 70);
+  await page.keyboard.down('s');
+  await page.clock.runFor(300);
+  await page.keyboard.up('s');
+  const low = await number('setting');
+  assert.ok(low < high && low > 35);
+  await page.keyboard.up('w');
+  await page.clock.runFor(320);
+  assert.equal(await number('pedal'), 0);
+  assert.ok(Math.abs(await number('setting') - low) <= 4);
+  await page.keyboard.down('w');
+  await page.clock.runFor(300);
+  assert.ok(Math.abs(await number('pedal') - low) <= 4);
+  const box = await el('rim').boundingBox();
+  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  const hand = async degrees => {
+    const a = degrees * Math.PI / 180, r = box.width * 0.44;
+    await page.mouse.move(cx + r * Math.sin(a), cy - r * Math.cos(a), { steps: 4 });
+  };
+  await hand(0);
+  await page.mouse.down();
+  await hand(45);
+  await page.clock.runFor(180);
+  assert.match(await el('steering-angle').innerText(), /→/);
+  await hand(-45);
+  await page.clock.runFor(200);
+  assert.match(await el('steering-angle').innerText(), /←/);
+  await page.mouse.up();
+  const readRim = () => el('rim').locator('.rim-face').evaluate(n => parseFloat(n.style.transform.slice(7)));
+  await page.clock.runFor(1000);
+  assert.ok(Math.abs(await readRim()) < 0.018);
+  await page.keyboard.up('w');
+  await page.keyboard.down('Space');
+  await page.clock.runFor(3600);
+  assert.equal(await el('speed').innerText(), '0');
+  assert.equal(await el('gear').innerText(), '1', 'holding the brake at rest must not select reverse');
+  await page.keyboard.up('Space');
+  await page.keyboard.press('p');
+  assert.equal(await el('state').innerText(), 'ПАУЗА');
+  await page.keyboard.press('p');
+  await page.clock.runFor(150);
+  assert.ok(Math.abs(await number('setting') - low) <= 4);
+  await page.keyboard.press('p');
+  const download = page.waitForEvent('download');
+  await el('export').click();
+  const log = JSON.parse(await readFile(await (await download).path(), 'utf8'));
+  const run = log.runs.at(-1);
+  assert.equal(run.layout, 'cockpit');
+  assert.ok(run.samples.some(s => s.gas > 0.35 && s.brake === 0));
+  assert.ok(run.samples.some(s => s.brake > 0.8));
+  assert.ok(run.samples.some(s => Math.abs(s.z - 1.8) > 0.01), 'turning the rim must change the path');
+  console.log('Cockpit trial:', run.samples.length, 'samples, gas settings', high, low);
+  if (process.env.COCKPIT_SHOT) await page.screenshot({ path: process.env.COCKPIT_SHOT });
+  await page.locator('[data-layout="classic"]').click();
+  assert.equal(await el('cab').isVisible(), false);
+  assert.equal(await el('start-speed').inputValue(), '45');
+  await el('start').click();
+  await page.keyboard.down('s');
+  await page.clock.runFor(900);
+  assert.ok(await number('speed') < 38);
+  await page.keyboard.up('s');
+  // A repeatable right bend. Drive the real rim with one gradual rotation and
+  // hold it through the first 90 degrees. No steering corrections from telemetry.
+  await page.locator('[data-layout="cockpit"]').click();
+  await el('start-speed').selectOption('60');
+  await el('start').click();
+  await page.clock.runFor(6920);
+  await hand(0);
+  await page.mouse.down();
+  for (let i = 1; i <= 22; i++) {
+    await page.clock.runFor(20);
+    await hand(89 * i / 22);
+  }
+  await page.clock.runFor(4650);
+  await page.keyboard.press('p');
+  await page.mouse.up();
+  await page.keyboard.up('w');
+  const downloadBend = page.waitForEvent('download');
+  await el('export').click();
+  const bend = JSON.parse(await readFile(await (await downloadBend).path(), 'utf8')).runs.at(-1);
+  const deviation = Math.max(...bend.samples.map(({ x, z }) =>
+    Math.abs(Math.hypot(Math.max(0, x - 120), z - 38) - 36.2)));
+  assert.ok(bend.samples.at(-1).z > 38, 'the car must complete the first quarter-turn');
+  assert.ok(deviation < 0.65, 'a smooth wheel input should keep the car in the lane throughout');
+  console.log('Logan, first 90 degrees:', (100 * deviation).toFixed(0), 'cm max centre error,',
+    bend.samples.at(-1).kmh.toFixed(1), 'km/h at exit');
+  assert.deepEqual(errors, []);
+} finally {
+  await browser.close();
+}

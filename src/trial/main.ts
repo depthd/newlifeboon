@@ -1,9 +1,10 @@
 import { type Car, type Controls, createCar, PHYSICS_STEP, step } from '../car/car.ts';
-import { createDriver, type KeyboardSteering } from '../car/controls.ts';
+import { createDriver, type DriveLayout, type KeyboardSteering } from '../car/controls.ts';
 import { LOGAN, VIPER } from '../car/passport.ts';
-import { halfWidth, laneOffset, pointAt, progressAt, trackLength, trackSurface } from './course.ts';
+import { halfWidth, laneOffset, practiceLaneCenter, pointAt, progressAt, trackLength, trackSurface } from './course.ts';
 import { type Balance, trialPassport } from './profiles.ts';
-import { ChaseView, resizeCanvas } from './view.ts';
+import { TrackView, resizeCanvas } from './view.ts';
+import { bindRim } from './rim.ts';
 
 type Mode = 'stock' | 'balance' | 'assist';
 type Letter = 'A' | 'B';
@@ -14,6 +15,8 @@ type Run = {
   letter: string;
   balance: Balance;
   assist: boolean;
+  layout: DriveLayout;
+  start_m: number;
   keyboard: KeyboardSteering;
   start_kmh: number;
   samples: Sample[];
@@ -25,7 +28,12 @@ function element<T extends HTMLElement>(id: string): T {
 }
 const scene = element<HTMLCanvasElement>('scene'),
   map = element<HTMLCanvasElement>('map');
-const view = new ChaseView(scene);
+const view = new TrackView(scene);
+const cab = element('cab');
+const insideView = new TrackView(element<HTMLCanvasElement>('windshield'), true);
+const rim = element('rim');
+const rimFace = rim.firstElementChild as HTMLElement;
+const pedalEl = element('pedal'), settingEl = element('setting'), offsetEl = element('offset');
 const go = element<HTMLButtonElement>('start'),
   exportButton = element<HTMLButtonElement>('export');
 const speedEl = element('speed'),
@@ -58,7 +66,8 @@ function blindOrder(): { balance: boolean; assist: boolean } {
 const order = blindOrder();
 const choices: Record<string, Letter> = {};
 const neutral: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: false, assist: false };
-const startX = 84;
+let layout: DriveLayout = new URLSearchParams(location.search).get('drive') === 'cockpit' ? 'cockpit' : 'classic';
+if (layout === 'cockpit') speedSelect.value = '0';
 const samplesHz = 10;
 const traceColors: Record<string, string> = { Серия: '#dafe63', A: '#75d9e3', B: '#ffad72' };
 
@@ -67,7 +76,7 @@ let mode: Mode = 'stock',
   model = LOGAN;
 let passport = model,
   car: Car,
-  driver = createDriver(scene);
+  driver = createDriver(scene, undefined, layout);
 let run: Run,
   history: Run[] = [];
 let running = false,
@@ -79,6 +88,11 @@ let lapMeters = 0,
   previousProgress = 0,
   lastLine = 0,
   validLap = true;
+
+const releaseRim = bindRim(rim, (held) => {
+  if (held && !running) play();
+  driver.gripRim(held);
+}, (radians) => driver.turnRim(radians / (passport.steerLock * passport.рулевое)));
 
 function underlying(): 'a' | 'b' {
   if (mode === 'stock') return 'a';
@@ -115,6 +129,16 @@ function selections() {
       : mode === 'balance'
         ? 'Для сравнения шин выбери старт на 60 км/ч и повтори один поворот в A и B. Помощь рулю выключена в обоих заездах.'
         : 'Одна серийная машина и две настройки руля. В A и B попробуй быстро вернуть машину на дугу после коррекции.';
+  const split = layout === 'cockpit';
+  if (split && mode === 'stock') brief.textContent = 'Тронься с места и держись между пунктиром слева и сплошной справа. Следи за отклонением от середины полосы в салоне.';
+  for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-layout]')))
+    button.setAttribute('aria-pressed', String(button.dataset.layout === layout));
+  scene.parentElement!.classList.toggle('split', split);
+  scene.setAttribute('aria-label', split ? 'Вид сзади' : 'Вид сзади. Щелчок захватывает мышь для руля.');
+  cab.hidden = element('drive-help').hidden = !split;
+  element('classic-help').hidden = element('pedal-keys').hidden = split;
+  for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>('.trim-touch'))) button.hidden = !split;
+  element('view-title').textContent = split ? 'Вид сзади' : 'Малое кольцо';
   const letters = mode === 'stock' ? ['Серия'] : ['A', 'B'];
   legend.replaceChildren();
   for (const name of letters) {
@@ -131,7 +155,8 @@ function newCar(): Car {
   passport = trialPassport(model, balance);
   driver.assist = mode === 'stock' || (mode === 'assist' && underlying() === 'b');
   driver.keyboard = keyboardSelect.value === 'legacy' ? 'legacy' : 'responsive';
-  const c = createCar(passport, startX, 0, 0);
+  const startX = layout === 'cockpit' ? 12 : 84;
+  const c = createCar(passport, startX, layout === 'cockpit' ? -practiceLaneCenter : 0, 0);
   for (let i = 0; i < Math.round(1 / PHYSICS_STEP); i++)
     step(c, passport, passport.шина, trackSurface, neutral, PHYSICS_STEP);
   const startKmh = Number(speedSelect.value);
@@ -149,6 +174,8 @@ function newCar(): Car {
     balance,
     assist: driver.assist,
     keyboard: driver.keyboard,
+    layout,
+    start_m: startX,
     start_kmh: startKmh,
     samples: [],
     laps: [],
@@ -183,7 +210,7 @@ function drawMap() {
   ctx.stroke();
   const recent = new Map<string, Run>();
   for (const record of [...history, run]) {
-    if (record.model === model.ярлык && record.mode === mode && record.samples.length)
+    if (record.model === model.ярлык && record.mode === mode && record.layout === layout && record.samples.length)
       recent.set(record.letter, record);
   }
   for (const trace of recent.values()) {
@@ -211,9 +238,17 @@ function hud() {
     : validLap
       ? 'Первый круг'
       : 'Вне трассы';
+  if (layout === 'cockpit') {
+    pedalEl.textContent = Math.round(100 * car.engineThrottle) + '%';
+    settingEl.textContent = Math.round(100 * driver.gasSetting) + '%';
+    const offset = Math.round(100 * (practiceLaneCenter - laneOffset(car.x, car.z)));
+    offsetEl.textContent = Math.abs(offset) + ' см' + (offset === 0 ? '' : offset > 0 ? ' →' : ' ←');
+  }
   drawMap();
 }
 function showSteering() {
+  if (layout === 'cockpit')
+    rimFace.style.transform = 'rotate(' + driver.command * passport.steerLock * passport.рулевое + 'rad)';
   const degrees = car.steer * 180 / Math.PI;
   steeringEl.parentElement!.style.setProperty('--steer', String(car.steer / passport.steerLock));
   steeringEl.textContent = Math.abs(degrees) < 0.2 ? '0°' : `${Math.abs(degrees).toFixed(1)}° ${degrees < 0 ? '←' : '→'}`;
@@ -223,9 +258,10 @@ function refreshRun() {
     history.push(run);
     if (history.length > 60) history.shift();
   }
+  releaseRim();
   driver.release();
   driver.detach();
-  driver = createDriver(scene);
+  driver = createDriver(scene, undefined, layout);
   driver.anchor();
   running = false;
   elapsed = 0;
@@ -240,9 +276,10 @@ function refreshRun() {
   view.reset(0);
   go.hidden = false;
   go.textContent = 'Начать заезд';
+  insideView.reset(0);
   state.textContent = 'ГОТОВ К СТАРТУ';
   exportButton.disabled = history.length === 0 && !Object.keys(choices).length;
-  view.draw(car, passport, 1);
+  drawViews(1);
   showSteering();
   hud();
 }
@@ -257,9 +294,12 @@ function pause() {
   if (!running) return;
   running = false;
   residual = 0;
+  const savedSetting = driver.gasSetting;
+  releaseRim();
   driver.release();
   driver.detach();
-  driver = createDriver(scene);
+  driver = createDriver(scene, undefined, layout);
+  driver.gasSetting = savedSetting;
   driver.assist = run.assist;
   driver.keyboard = run.keyboard;
   driver.anchor();
@@ -302,6 +342,13 @@ function simulate() {
   }
 }
 
+element('layouts').onclick = (event) => {
+  const selected = (event.target as HTMLElement).closest('button')?.dataset.layout;
+  if ((selected !== 'classic' && selected !== 'cockpit') || selected === layout) return;
+  layout = selected;
+  speedSelect.value = layout === 'cockpit' ? '0' : '45';
+  refreshRun();
+};
 go.onclick = play;
 element('restart').onclick = refreshRun;
 speedSelect.onchange = refreshRun;
@@ -342,7 +389,7 @@ exportButton.onclick = () => {
     [
       JSON.stringify(
         {
-          course: { length_m: trackLength, radius_m: 38, halfWidth_m: halfWidth, start_m: startX },
+          course: { length_m: trackLength, radius_m: 38, halfWidth_m: halfWidth, start_m: 84, practiceLaneCenter_m: practiceLaneCenter },
           step_s: PHYSICS_STEP,
           samples_hz: samplesHz,
           choices,
@@ -398,6 +445,11 @@ for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-k
 refreshRun();
 let previous = performance.now(),
   nextHud = 0;
+function drawViews(dt: number) {
+  const split = layout === 'cockpit';
+  view.draw(car, passport, dt, run.samples, split);
+  if (split) insideView.draw(car, passport, dt, [], true);
+}
 function frame(now: number) {
   const dt = Math.max(0, Math.min(0.15, (now - previous) / 1000));
   previous = now;
@@ -407,7 +459,7 @@ function frame(now: number) {
     for (let i = 0; i < count; i++) simulate();
     residual = Math.max(0, residual - count * PHYSICS_STEP);
   }
-  view.draw(car, passport, dt, run.samples);
+  drawViews(dt);
   if (now >= nextHud) {
     hud();
     nextHud = now + 75;

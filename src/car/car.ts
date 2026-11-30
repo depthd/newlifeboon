@@ -28,6 +28,7 @@ const CRAWL = 1.4;
 export interface Controls {
   /** Положение руля: −1 влево, +1 вправо. */
   readonly steer: number;
+  readonly autoReverse?: boolean;
   readonly throttle: number;
   readonly brake: number;
   readonly handbrake: boolean;
@@ -356,7 +357,7 @@ export function step(
    * раньше выходом была скорость, и назад нельзя было разогнаться быстрее
    * пяти километров в час — реверс мигал туда-сюда.
    */
-  if (!car.reverse && Math.abs(u) < 0.5 && controls.brake > 0.15) car.stopHold += dt;
+  if (controls.autoReverse !== false && !car.reverse && Math.abs(u) < 0.5 && controls.brake > 0.15) car.stopHold += dt;
   else car.stopHold = 0;
   if (car.stopHold > 0.35) { car.reverse = true; car.stopHold = 0; }
   if (car.reverse && (controls.throttle > 0.1 || u > 0.5)) car.reverse = false;

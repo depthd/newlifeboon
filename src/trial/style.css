@@ -489,3 +489,62 @@ kbd {
 .feedback button[aria-pressed='true'] {
   color: #fff;
 }
+
+.view.split #scene { height: 48%; }
+.view.split #telemetry { bottom: calc(52% + 14px); }
+.view.split #simclock { bottom: calc(52% + 14px); }
+.view.split #start { top: 25%; }
+.view.split::after { bottom: 52%; }
+#cab {
+  position: relative;
+  height: 52%;
+  overflow: hidden;
+  border-top: 3px solid #273630;
+  container-type: size;
+}
+#windshield { display: block; width: 100%; height: 100%; }
+.view-label {
+  position: absolute; top: 10px; left: 14px; padding: 4px 8px;
+  background: #18231fbd; border-radius: 3px; color: white; font-size: 12px;
+}
+.dash {
+  position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(13deg, #202a2b 0%, #374445 70%, #596362 74%, #242e30 80%);
+  clip-path: polygon(0 0, 2% 0, 9% 67%, 24% 65%, 47% 69%, 73% 66%, 93% 66%, 98.5% 0, 100% 0, 100% 100%, 0 100%);
+}
+#rim {
+  position: absolute; width: min(49cqh, 33cqw); aspect-ratio: 1;
+  bottom: 2%; left: 33%; transform: translateX(-50%);
+  border-radius: 50%; touch-action: none; user-select: none; cursor: grab;
+}
+#rim:active { cursor: grabbing; }
+.rim-face {
+  position: absolute; inset: 0; border-radius: 50%;
+  border: max(6px, 1.7cqh) solid #20272a;
+  box-shadow: inset 0 0 0 2px #515957, 0 0 0 2px #535c5b, 0 4px 6px #0a131b77;
+  pointer-events: none;
+}
+.rim-face::before {
+  content: ''; position: absolute; background: var(--acid); top: calc(-1 * max(6px, 1.7cqh)); left: 48%;
+  width: 5%; height: max(6px, 1.7cqh); z-index: 1;
+}
+.rim-face i { position: absolute; top: 45%; left: 49%; width: 53%; height: 9%; background: #3b4445; transform-origin: 2% 50%; }
+.rim-face i:nth-child(1) { transform: rotate(-10deg); }
+.rim-face i:nth-child(2) { transform: rotate(90deg); }
+.rim-face i:nth-child(3) { transform: rotate(190deg); }
+.rim-face b { position: absolute; inset: 35% 32%; background: #283033; border-radius: 40%; border: 1px solid #56615e; }
+.cab-readout {
+  position: absolute; bottom: 5%; right: 4%; color: #c6d1c9; display: grid; gap: 4px;
+  font: clamp(10px, 2.1cqw, 14px) ui-monospace, monospace; font-variant-numeric: tabular-nums;
+}
+.cab-readout b { color: var(--acid); }.cab-readout em { font-style: normal; }
+#drive-help { color: var(--ink); font-size: 14px; line-height: 1.45; margin: -3px 0 16px; }
+@media (max-width: 780px) {
+  .view.split { height: clamp(405px, 69dvh, 700px); }
+  .view.split #speed { font-size: 33px; }
+}
+@media (pointer: coarse) {
+  .view.split .touch { bottom: calc(52% + 6px); }
+  .view.split #telemetry, .view.split #simclock { bottom: calc(52% + 43px); }
+  .view.split .touch button { padding: 7px; white-space: nowrap; }
+}

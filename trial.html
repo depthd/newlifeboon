@@ -15,24 +15,33 @@
   <main>
     <section class="view" aria-label="Трасса">
       <canvas id="scene" tabindex="0" aria-label="Вид сзади. Щелчок захватывает мышь для руля."></canvas>
-      <div class="view-top"><div class="flag"></div><div><strong>Малое кольцо</strong><div class="caption">479 м <b>·</b> сухой асфальт</div></div></div>
+      <div id="cab" hidden>
+        <canvas id="windshield" aria-label="Дорога с места водителя"></canvas>
+        <div class="dash"></div>
+        <div class="view-label">Из салона</div>
+        <div id="rim" role="img" aria-label="Руль. Зажми обод мышью и веди по кругу. Также работают A и D."><div class="rim-face"><i></i><i></i><i></i><b></b></div></div>
+        <div class="cab-readout"><span>Газ <b id="pedal">0%</b> <em>из <b id="setting">35%</b></em></span><span>От центра полосы <b id="offset">0 см</b></span></div>
+      </div>
+      <div class="view-top"><div class="flag"></div><div><strong id="view-title">Малое кольцо</strong><div class="caption">479 м <b>·</b> сухой асфальт</div></div></div>
       <div id="telemetry"><div><span id="speed">45</span><small>км/ч</small></div><div class="readout"><strong id="gear">3</strong><small>передача</small></div></div>
       <div class="steering"><span>Передние колёса</span><b id="steering-angle">0°</b><div class="steering-scale" aria-hidden="true"></div></div>
       <div id="simclock">0:00.0</div>
       <button id="start" class="cta">Начать заезд</button>
       <div class="touch" aria-label="Управление на экране">
         <button data-key="KeyA" aria-label="Руль влево">◀</button><button data-key="KeyD" aria-label="Руль вправо">▶</button>
-        <button data-key="KeyS">Тормоз</button><button data-key="KeyW">Газ</button>
+        <button data-key="ShiftLeft" class="trim-touch" hidden>Газ +</button><button data-key="KeyS" class="trim-touch" hidden>Газ −</button><button data-key="Space">Тормоз</button><button data-key="KeyW">Газ</button>
       </div>
     </section>
     <aside>
       <h1>Управляемость</h1>
+      <fieldset><legend>Управление и вид</legend><div class="switch" id="layouts"><button data-layout="classic" aria-pressed="true">Обычный</button><button data-layout="cockpit" aria-pressed="false">Салон + вид сзади</button></div></fieldset>
+      <p id="drive-help" hidden>Держи W, чтобы ехать. Shift прибавляет газ, S убавляет. Пробел тормозит. Зажми обод мышью и веди по кругу. Отпусти, чтобы руль плавно вернулся.</p>
       <fieldset><legend>Машина</legend><div class="switch" id="cars"><button data-car="logan" aria-pressed="true">Renault Logan</button><button data-car="viper" aria-pressed="false">Dodge Viper</button></div></fieldset>
       <div class="drive-settings">
         <label for="keyboard-steering">Руль на клавишах</label>
         <select id="keyboard-steering"><option value="responsive">Быстрый</option><option value="legacy">Прежний</option></select>
         <label for="start-speed">Скорость старта</label>
-        <select id="start-speed"><option value="45">45 км/ч</option><option value="60">60 км/ч</option></select>
+        <select id="start-speed"><option value="0">С места</option><option value="30">30 км/ч</option><option value="45" selected>45 км/ч</option><option value="60">60 км/ч</option></select>
       </div>
       <fieldset><legend>Что сравниваем</legend><div class="switch triple" id="modes"><button data-mode="stock" aria-pressed="true">Серия</button><button data-mode="balance" aria-pressed="false">Баланс</button><button data-mode="assist" aria-pressed="false">Помощь рулю</button></div></fieldset>
       <div id="experiments" hidden><div class="switch"><button data-letter="A" aria-pressed="true">Вариант A</button><button data-letter="B" aria-pressed="false">Вариант B</button></div>
@@ -44,8 +53,8 @@
       <div class="actions"><button id="restart">↺ &nbsp; На старт</button><button id="export" disabled>Скачать заезды</button></div>
       <details class="help"><summary>Как проехать сравнение</summary>
       <p>Попробуй нажать D и сразу A на прямой. Посмотри, как быстро меняется угол передних колёс и куда пошла линия за машиной. Повтори с прежним рулём на той же скорости. У конусов поверни вправо. На выходе из дуги дай газ.</p>
-      <p><kbd>W</kbd> газ, <kbd>S</kbd> тормоз, <kbd>A</kbd> <kbd>D</kbd> руль. Также работают стрелки. Щёлкни по трассе для руления мышью, <kbd>Esc</kbd> освобождает курсор. <kbd>P</kbd> пауза, <kbd>R</kbd> повтор.</p></details>
-      <div class="shortcuts"><span><kbd>W</kbd><kbd>S</kbd> педали</span><span><kbd>A</kbd><kbd>D</kbd> руль</span><span><kbd>R</kbd> повтор</span></div>
+      <p id="classic-help"><kbd>W</kbd> газ, <kbd>S</kbd> тормоз, <kbd>A</kbd> <kbd>D</kbd> руль. Также работают стрелки. Щёлкни по трассе для руления мышью, <kbd>Esc</kbd> освобождает курсор. <kbd>P</kbd> пауза, <kbd>R</kbd> повтор.</p></details>
+      <div class="shortcuts"><span id="pedal-keys"><kbd>W</kbd><kbd>S</kbd> педали</span><span><kbd>A</kbd><kbd>D</kbd> руль</span><span><kbd>R</kbd> повтор</span></div>
     </aside>
   </main>
   <script type="module" src="./src/trial/main.ts"></script>

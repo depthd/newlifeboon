@@ -3,6 +3,9 @@ import type { Spot } from '../car/ground.ts';
 export const straight = 120;
 export const radius = 38;
 export const halfWidth = 6;
+export const practiceLaneWidth = 3.6;
+// The right-hand lane is on the inside of the oval (negative course offset).
+export const practiceLaneCenter = -practiceLaneWidth / 2;
 const turn = Math.PI * radius;
 export const trackLength = 2 * (straight + turn);
 
