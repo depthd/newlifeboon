@@ -9,53 +9,71 @@
 </head>
 <body>
   <header>
-    <div class="brand"><span class="symbol" aria-hidden="true">≋</span><b>LIFEBOON</b><i></i><span>Испытательный полигон</span></div>
+    <div class="brand"><span class="symbol" aria-hidden="true">≋</span><b>LIFEBOON</b><i></i><h1>Испытательный полигон</h1></div>
     <div class="clock" id="state">ГОТОВ К СТАРТУ</div>
   </header>
   <main>
-    <section class="view" aria-label="Трасса">
-      <canvas id="scene" tabindex="0" aria-label="Вид сзади. Щелчок захватывает мышь для руля."></canvas>
+    <div class="toolbar">
+      <label class="exercise-label" for="exercise">Упражнение
+        <select id="exercise">
+          <option value="road">Полоса и круг</option><option value="weight">Газ, тормоз и перекладка</option>
+          <option value="slide">Управляемый занос</option><option value="offroad">Ход подвески и блокировка</option>
+          <option value="tow">Буксировка на тросе</option>
+        </select>
+      </label>
+      <fieldset class="car-choice"><legend>Машина</legend><div class="switch" id="cars">
+        <button data-car="logan">Logan</button><button data-car="coupe">Учебное купе</button><button data-car="viper">Viper</button><button data-car="niva" hidden>Внедорожник 4×4</button>
+      </div></fieldset>
+      <button id="demo" type="button">▶ Показать манёвр</button>
+    </div>
+    <section class="view" id="viewport" aria-label="Окна вождения">
       <div id="cab" hidden>
         <canvas id="windshield" aria-label="Дорога с места водителя"></canvas>
-        <div class="dash"></div>
-        <div class="view-label">Из салона</div>
+        <div class="dash"></div><div class="view-label">Из салона</div>
         <div id="rim" role="img" aria-label="Руль. Зажми обод мышью и веди по кругу. Также работают A и D."><div class="rim-face"><i></i><i></i><i></i><b></b></div></div>
-        <div class="cab-readout"><span>Газ <b id="pedal">0%</b> <em>из <b id="setting">35%</b></em></span><span>От центра полосы <b id="offset">0 см</b></span></div>
+        <div class="cab-readout"><span>Газ <b id="pedal">0%</b> <em>из <b id="setting">35%</b></em></span><span><span id="offset-label">От центра полосы</span> <b id="offset">0 см</b></span></div>
       </div>
-      <div class="view-top"><div class="flag"></div><div><strong id="view-title">Малое кольцо</strong><div class="caption">479 м <b>·</b> сухой асфальт</div></div></div>
-      <div id="telemetry"><div><span id="speed">45</span><small>км/ч</small></div><div class="readout"><strong id="gear">3</strong><small>передача</small></div></div>
-      <div class="steering"><span>Передние колёса</span><b id="steering-angle">0°</b><div class="steering-scale" aria-hidden="true"></div></div>
-      <div id="simclock">0:00.0</div>
-      <button id="start" class="cta">Начать заезд</button>
-      <div class="touch" aria-label="Управление на экране">
-        <button data-key="KeyA" aria-label="Руль влево">◀</button><button data-key="KeyD" aria-label="Руль вправо">▶</button>
-        <button data-key="ShiftLeft" class="trim-touch" hidden>Газ +</button><button data-key="KeyS" class="trim-touch" hidden>Газ −</button><button data-key="Space">Тормоз</button><button data-key="KeyW">Газ</button>
+      <div id="outside">
+        <canvas id="scene" tabindex="0" aria-label="Вид сзади"></canvas>
+        <div class="view-label" id="view-title">Вид сзади</div>
+        <div class="steering"><span>Передние колёса</span><b id="steering-angle">0°</b><div class="steering-scale" aria-hidden="true"></div></div>
+        <div id="telemetry"><div><span id="speed">0</span><small>км/ч</small></div><div class="readout"><strong id="gear">1</strong><small>передача</small></div></div>
+        <div id="simclock">0:00.0</div><button id="start" class="cta">Начать заезд</button>
       </div>
     </section>
-    <aside>
-      <h1>Управляемость</h1>
-      <fieldset><legend>Управление и вид</legend><div class="switch" id="layouts"><button data-layout="classic" aria-pressed="true">Обычный</button><button data-layout="cockpit" aria-pressed="false">Салон + вид сзади</button></div></fieldset>
-      <p id="drive-help" hidden>Держи W, чтобы ехать. Shift прибавляет газ, S убавляет. Пробел тормозит. Зажми обод мышью и веди по кругу. Отпусти, чтобы руль плавно вернулся.</p>
-      <fieldset><legend>Машина</legend><div class="switch" id="cars"><button data-car="logan" aria-pressed="true">Renault Logan</button><button data-car="viper" aria-pressed="false">Dodge Viper</button></div></fieldset>
-      <div class="drive-settings">
-        <label for="keyboard-steering">Руль на клавишах</label>
-        <select id="keyboard-steering"><option value="responsive">Быстрый</option><option value="legacy">Прежний</option></select>
-        <label for="start-speed">Скорость старта</label>
-        <select id="start-speed"><option value="0">С места</option><option value="30">30 км/ч</option><option value="45" selected>45 км/ч</option><option value="60">60 км/ч</option></select>
-      </div>
-      <fieldset><legend>Что сравниваем</legend><div class="switch triple" id="modes"><button data-mode="stock" aria-pressed="true">Серия</button><button data-mode="balance" aria-pressed="false">Баланс</button><button data-mode="assist" aria-pressed="false">Помощь рулю</button></div></fieldset>
-      <div id="experiments" hidden><div class="switch"><button data-letter="A" aria-pressed="true">Вариант A</button><button data-letter="B" aria-pressed="false">Вариант B</button></div>
-        <div class="feedback"><button class="text-btn" id="choose">Мне ближе A</button><button class="text-btn" id="reveal" aria-expanded="false">Раскрыть настройки</button></div></div>
-      <p id="brief"></p><div id="details" hidden></div>
-      <div class="maphead"><h2>Траектория</h2><div id="lap">Круг 1</div></div>
-      <canvas id="map" aria-label="Схема кольца с записанными траекториями"></canvas>
-      <div class="key" id="legend"></div>
-      <div class="actions"><button id="restart">↺ &nbsp; На старт</button><button id="export" disabled>Скачать заезды</button></div>
-      <details class="help"><summary>Как проехать сравнение</summary>
-      <p>Попробуй нажать D и сразу A на прямой. Посмотри, как быстро меняется угол передних колёс и куда пошла линия за машиной. Повтори с прежним рулём на той же скорости. У конусов поверни вправо. На выходе из дуги дай газ.</p>
-      <p id="classic-help"><kbd>W</kbd> газ, <kbd>S</kbd> тормоз, <kbd>A</kbd> <kbd>D</kbd> руль. Также работают стрелки. Щёлкни по трассе для руления мышью, <kbd>Esc</kbd> освобождает курсор. <kbd>P</kbd> пауза, <kbd>R</kbd> повтор.</p></details>
-      <div class="shortcuts"><span id="pedal-keys"><kbd>W</kbd><kbd>S</kbd> педали</span><span><kbd>A</kbd><kbd>D</kbd> руль</span><span><kbd>R</kbd> повтор</span></div>
-    </aside>
+    <div class="touch" aria-label="Управление на экране">
+      <button data-key="KeyA" aria-label="Руль влево">◀</button><button data-key="KeyD" aria-label="Руль вправо">▶</button>
+      <button data-key="ShiftLeft" class="trim-touch" hidden>Газ +</button><button data-key="KeyS" class="trim-touch" hidden>Газ −</button><button data-key="Space">Тормоз</button><button data-key="KeyW">Газ</button>
+    </div>
+    <div class="under-view"><p id="run-hint"></p><div class="actions"><button id="restart">↺ На старт</button><button id="export" disabled>Скачать заезды</button></div></div>
+    <div class="panels">
+      <section><h2>За рулём</h2>
+        <fieldset><legend>Управление и вид</legend><div class="switch" id="layouts"><button data-layout="classic">Обычный</button><button data-layout="cockpit">Салон + вид сзади</button></div></fieldset>
+        <p id="drive-help">Держи W, чтобы ехать. Shift прибавляет газ, S убавляет. Пробел тормозит. Зажми обод мышью и веди по кругу. Отпусти, чтобы руль плавно вернулся.</p>
+        <p id="classic-help" hidden>W — газ, S или пробел — тормоз, A и D — руль. Щёлкни на трассу, чтобы рулить движением мыши. Esc освобождает курсор.</p>
+        <div class="drive-settings">
+          <label for="keyboard-steering">Руль на клавишах</label><select id="keyboard-steering"><option value="responsive">Быстрый</option><option value="legacy">Прежний</option></select>
+          <label for="start-speed">Скорость старта</label><select id="start-speed"><option value="0">С места</option><option value="30">30 км/ч</option><option value="45" selected>45 км/ч</option><option value="60">60 км/ч</option></select>
+        </div>
+        <div class="shortcuts"><span><kbd>P</kbd> пауза</span><span><kbd>R</kbd> повтор</span><span><kbd>A</kbd><kbd>D</kbd> руль</span><span><kbd>X</kbd> ручник</span></div>
+      </section>
+      <section><h2>Условия заезда</h2>
+        <div class="drive-settings">
+          <label for="body-view">Видимый крен и кивок</label><select id="body-view"><option value="natural">Натуральный</option><option value="amplified">Усиленный ×2,5</option></select>
+          <label for="offroad-start" hidden>Старт внедорожника</label><select id="offroad-start" hidden><option value="articulation">У диагональных гребней</option><option value="lock">На скользком подъёме</option><option value="full">Вся грунтовая трасса</option></select>
+          <label for="slide-aid" hidden>Помощь в заносе</label><select id="slide-aid" hidden><option value="catch">Поймать машину</option><option value="hold">Удержать боком</option></select>
+        </div>
+        <label id="diff-control" hidden><input type="checkbox" id="diff-lock"> Межосевая блокировка</label>
+        <fieldset id="road-modes"><legend>Что сравниваем</legend><div class="switch triple" id="modes"><button data-mode="stock">Серия</button><button data-mode="balance">Баланс шин</button><button data-mode="assist">Помощь рулю</button></div></fieldset>
+        <div id="experiments" hidden><div class="switch"><button data-letter="A">Вариант A</button><button data-letter="B">Вариант B</button></div><div class="feedback"><button class="text-btn" id="choose">Мне ближе A</button><button class="text-btn" id="reveal">Раскрыть настройки</button></div></div>
+        <p id="brief"></p><div id="details" hidden></div>
+      </section>
+      <section><div class="maphead"><h2 id="chart-title">Траектория</h2><div id="lap"></div></div>
+        <canvas id="map" aria-label="Показания заезда"></canvas><div class="key" id="legend"></div>
+        <p class="live-readings"><span id="body-reading"></span><span id="grip-reading"></span></p>
+        <a href="https://depthd.github.io/newlifeboon/driving-report.html">Что проверено и почему так сделано ↗</a>
+      </section>
+    </div>
   </main>
   <script type="module" src="./src/trial/main.ts"></script>
 </body>

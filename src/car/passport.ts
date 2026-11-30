@@ -66,6 +66,8 @@ export interface Passport {
   readonly trackRear: number;
   /** Высота центра масс, м. ОЦЕНКА */
   readonly cgHeight: number;
+  /** Минимальная высота опорной коробки над землёй в статике, м. */
+  readonly clearance?: number;
   /** Момент инерции по рысканью, кг·м². ОЦЕНКА m·a·b */
   readonly yawInertia: number;
   /** Габариты кузова, м — для показа и для лобовой площади. */
@@ -112,7 +114,8 @@ export interface Passport {
   /** Шина, на которой машина стоит с завода. */
   readonly шина: Tyre;
   /** Какая ось ведущая. */
-  readonly привод: 'перед' | 'зад';
+  readonly привод: 'перед' | 'зад' | 'полный';
+  readonly transferCase?: { readonly high: number; readonly low: number };
   /** Обороты, на которых коробка переключает вверх и вниз. */
   readonly переключение: { readonly вверх: number; readonly вниз: number };
   /**
@@ -303,13 +306,47 @@ export const LOGAN: Passport = {
   цвет: 0x8f989e,
 };
 
+// LADA Niva Legend, базовая трёхдверная, данные АВТОВАЗа (2021), с. 7:
+// https://static.lada.ru/files/brochures/models_pdf/2021/Niva_Legend-brochures.pdf
+// Точки кривой между паспортными пиками, инерции, развесовка, подвеска,
+// шины, аэродинамика и геометрия кузова между габаритами — ОЦЕНКА.
+const nivaWheel = { radius: 0.97 * radiusFromMarking({ width: 0.185, aspect: 0.75, rim: 16 }), inertia: 1.4, width: 0.185 };
+export const NIVA: Passport = {
+  name: 'LADA Niva Legend 1.7', ярлык: 'niva',
+  mass: 1285, frontShare: 0.54, wheelbase: 2.20, trackFront: 1.44, trackRear: 1.42,
+  cgHeight: 0.64, clearance: 0.20, yawInertia: 1285 * 1.012 * 1.188,
+  length: 3.74, width: 1.68, height: 1.64,
+  torqueCurve: [[800, 70], [1500, 97], [2200, 112], [3000, 123], [4000, 129],
+    [4500, 125], [5000, 116.5], [5400, 103], [5800, 83]],
+  idleRpm: 800, cutoffRpm: 5800, gears: [3.667, 2.10, 1.361, 1, 0.82],
+  finalDrive: 3.90, transferCase: { high: 1.20, low: 2.135 },
+  driveline: 0.86, engineInertia: 0.16, diffLock: 0, wheelFront: nivaWheel, wheelRear: nivaWheel,
+  brakeFront: 1460, brakeRear: 760, dragArea: 1.12, liftArea: 0, rollingResistance: 0.017,
+  steerLock: 0.55, steerRate: 3, unsprung: 34,
+  suspension: { label: 'Нива · грунт', rideFront: 1.28, rideRear: 1.38, dampFront: 0.33,
+    dampRear: 0.35, barFront: 6000, barRear: 0, travel: 0.26, ride: 0.76 },
+  шина: { gripX: 0.91, gripY: 0.77, loadRef: 3200, loadPower: 0.88,
+    peakSlip: 0.14, peakAngle: 0.17, relaxation: 0.48 },
+  привод: 'полный', переключение: { вверх: 5400, вниз: 1700 }, abs: true, рулевое: 17,
+  свесПеред: 0.70,
+  силуэт: [[0.1, 0.32], [0, 0.57], [0.08, 0.88], [0.91, 0.97], [1.33, 1.57],
+    [1.56, 1.64], [3.20, 1.62], [3.55, 1.43], [3.59, 1.03], [3.74, 0.93],
+    [3.74, 0.52], [3.47, 0.34], [2.97, 0.24], [0.87, 0.24]],
+  стёкла: { от: 1.47, до: 3.18, низ: 0.97, верх: 1.51 }, глаз: [1.67, 1.38], цвет: 0x899568,
+};
+
+/** Диагональный момент инерции кузова в его собственных осях, кг·м². */
+export const bodyInertia = (p: Passport) => ({
+  x: p.mass * (0.28 * p.width) ** 2, y: p.yawInertia, z: p.mass * (0.3 * p.length) ** 2,
+});
+
 /**
  * ВСЕ МАШИНЫ ИГРЫ. Каждая — независимый паспорт, общая у них только
  * физика. Новая машина — ещё одна строка здесь, со своими замерами
  * в `npm run drive`. Первая — та, в которой игрок садится за руль.
  * 28.09 Алекс: «Viper не убирай; в игре должно быть много независимых авто».
  */
-export const МАШИНЫ: readonly Passport[] = [LOGAN, VIPER];
+export const МАШИНЫ: readonly Passport[] = [LOGAN, VIPER, NIVA];
 
 /** Подрессоренная масса — та, что качается на пружинах. */
 export const sprungMass = (p: Passport): number => p.mass - 4 * p.unsprung;

@@ -110,20 +110,25 @@ try {
   process.exit(1);
 }
 
+// Отчёт о вождении и другие самостоятельные страницы публикуются отдельно.
+// В общей сборке заменяем только файлы, которыми она управляет.
+let parent = null;
+if (git('ls-remote', '--heads', 'origin', 'refs/heads/' + BRANCH)) {
+  git('fetch', 'origin', 'refs/heads/' + BRANCH);
+  parent = git('rev-parse', 'FETCH_HEAD');
+}
+const replaced = new Set(['.nojekyll', ...FILES.map(([, to]) => to)]);
+const entries = parent
+  ? execFileSync('git', ['ls-tree', '-z', parent], { encoding: 'utf8' }).split('\0')
+      .filter((entry) => entry && !replaced.has(entry.slice(entry.indexOf('\t') + 1)))
+  : [];
+
 // .nojekyll выключает сборщик блогов, который GitHub иначе прогоняет по файлам
 const empty = execFileSync('git', ['hash-object', '-w', '--stdin'], { input: '', encoding: 'utf8' }).trim();
-const entries = [`100644 blob ${empty}\t.nojekyll`];
+entries.push(`100644 blob ${empty}\t.nojekyll`);
 for (const [from, to] of FILES) entries.push(`100644 blob ${git('hash-object', '-w', from)}\t${to}`);
 
-const tree = execFileSync('git', ['mktree'], { input: entries.join('\n') + '\n', encoding: 'utf8' }).trim();
-
-let parent = null;
-try {
-  git('fetch', 'origin', BRANCH);
-  parent = git('rev-parse', 'FETCH_HEAD');
-} catch {
-  parent = null;
-}
+const tree = execFileSync('git', ['mktree', '-z'], { input: entries.join('\0') + '\0', encoding: 'utf8' }).trim();
 
 const stamp = new Date().toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 const message = `Сайт: сборка ${stamp} из ${git('rev-parse', '--short', 'HEAD')}`;

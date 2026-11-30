@@ -22,7 +22,7 @@ export interface Spot {
   readonly ny: number;
   readonly nz: number;
   /** Из чего сделано место: асфальт, трава, бордюр... */
-  readonly material: Material;
+  readonly material: Material | 'dirt' | 'gravel' | 'mud' | 'rock';
 }
 
 const CELL = 6; // м, сторона клетки поискового ящика

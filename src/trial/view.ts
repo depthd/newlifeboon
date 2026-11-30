@@ -1,9 +1,18 @@
-import { type Car, повернуть, точкаКузова, центрКолеса } from '../car/car.ts';
+import { type Car, углы, точкаКузова } from '../car/car.ts';
+import { carFaces, visualPose, type Point, type Face } from './view-car.ts';
+import { groundFaces, obstacleSigns, padFaces } from './view-ground.ts';
+import { offroadGround } from './offroad.ts';
 import { type Passport, доНоса } from '../car/passport.ts';
 import { pointAt, trackLength, halfWidth, practiceLaneWidth, laneOffset } from './course.ts';
 
-type Point = { x: number; y: number; z: number };
-type Face = { points: Point[]; color: string; practiceOnly?: boolean };
+export interface ViewOptions {
+  poseScale?: number;
+  offroad?: boolean;
+  skidpad?: boolean;
+  tow?: { car: Car; passport: Passport; a: Point; b: Point; tensionN: number; ropeLength: number };
+}
+type RoadFace = Face & { practiceOnly?: boolean };
+const pad = padFaces();
 type Projected = { x: number; y: number; d: number };
 const angleDelta = (to: number, from: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const world = (x: number, y: number, z: number): Point => ({ x, y, z });
@@ -24,8 +33,16 @@ for (let i = 0; i < 650; i++) {
   trees.push(world(x, 6 + 12 * random(), z));
 }
 
-const terrain: Face[] = [];
-function strip(start: number, end: number, inner: number, outer: number, h: number, color: string, practiceOnly = false) {
+const terrain: RoadFace[] = [];
+function strip(
+  start: number,
+  end: number,
+  inner: number,
+  outer: number,
+  h: number,
+  color: string,
+  practiceOnly = false,
+) {
   terrain.push({
     points: [
       roadPoint(start, inner, h),
@@ -121,135 +138,43 @@ export function resizeCanvas(canvas: HTMLCanvasElement) {
   return { w, h, ctx };
 }
 
-function carFaces(c: Car, p: Passport): Face[] {
-  const faces: Face[] = [];
-  const bodyPoint = (x: number, y: number, z: number): Point => {
-    const r = повернуть(c.q, world(x, y - p.cgHeight, z));
-    return world(c.x + r.x, c.y + r.y, c.z + r.z);
-  };
-  const nose = доНоса(p),
-    half = p.width / 2;
-  const red = p.ярлык === 'viper';
-  const paint = red ? ['#a63631', '#d45747', '#a44538'] : ['#819cac', '#acc0cd', '#718d9c'];
-  const glass = p.стёкла;
-  // Крыша и капот сужаются кверху. Геометрия продольного профиля — из паспорта.
-  const sections = p.силуэт.map(([back, y]) => {
-    const window = y > glass.низ && back >= glass.от - 0.08 && back <= glass.до + 0.08;
-    const width = half * (window ? 0.82 : 0.96);
-    return {
-      back,
-      y,
-      left: bodyPoint(nose - back, y, -width),
-      right: bodyPoint(nose - back, y, width),
-      window,
-    };
-  });
-  for (let i = 0; i < sections.length; i++) {
-    const a = sections[i],
-      b = sections[(i + 1) % sections.length];
-    const window = (a.window || b.window) && Math.abs(a.y - b.y) > 0.18;
-    const horizontal = Math.abs(b.back - a.back) > 1.2 * Math.abs(b.y - a.y);
-    faces.push({
-      points: [a.left, a.right, b.right, b.left],
-      color: window ? '#344b55' : horizontal ? paint[1] : paint[2],
-    });
-  }
-  for (const [side, color] of [
-    [-1, paint[0]],
-    [1, paint[2]],
-  ] as const) {
-    faces.push({ points: sections.map((s) => (side < 0 ? s.left : s.right)), color });
-    const front = nose - glass.от,
-      rear = nose - glass.до;
-    const gl = (x: number, y: number) => bodyPoint(x, y, side * half * 0.969);
-    const pillar = (front + rear) / 2;
-    faces.push({
-      points: [
-        gl(front, glass.низ),
-        gl(front - 0.26, glass.верх),
-        gl(pillar + 0.035, glass.верх),
-        gl(pillar + 0.035, glass.низ),
-      ],
-      color: '#435d67',
-    });
-    faces.push({
-      points: [
-        gl(pillar - 0.035, glass.низ),
-        gl(pillar - 0.035, glass.верх),
-        gl(rear + 0.22, glass.верх),
-        gl(rear, glass.низ),
-      ],
-      color: '#354a53',
-    });
-  }
-  const rear = nose - p.length - 0.025;
-  for (const side of [-1, 1]) {
-    const cz = side * half * 0.73,
-      y = p.height * 0.4;
-    faces.push({
-      points: [
-        bodyPoint(rear, y - 0.035, cz - 0.15),
-        bodyPoint(rear, y + 0.055, cz - 0.15),
-        bodyPoint(rear, y + 0.055, cz + 0.15),
-        bodyPoint(rear, y - 0.035, cz + 0.15),
-      ],
-      color: '#ec5b42',
-    });
-  }
-  faces.push({
-    points: [
-      bodyPoint(rear, 0.31, -half * 0.83),
-      bodyPoint(rear, 0.36, -half * 0.83),
-      bodyPoint(rear, 0.36, half * 0.83),
-      bodyPoint(rear, 0.31, half * 0.83),
-    ],
-    color: '#454f52',
-  });
-  faces.push({
-    points: [
-      bodyPoint(rear, 0.39, -0.2),
-      bodyPoint(rear, 0.47, -0.2),
-      bodyPoint(rear, 0.47, 0.2),
-      bodyPoint(rear, 0.39, 0.2),
-    ],
-    color: '#ece9d2',
-  });
-  for (const wheel of c.wheels) {
-    const hub = центрКолеса(c, wheel, wheel.travel);
-    const side = Math.sign(wheel.right),
-      tireWidth = wheel.ahead > 0 ? p.wheelFront.width : p.wheelRear.width;
-    for (const [r, col, depth] of [
-      [wheel.radius, '#202628', tireWidth * 0.5],
-      [wheel.radius * 0.58, '#809092', tireWidth * 0.51],
-    ] as const) {
-      const points: Point[] = [];
-      for (let i = 0; i < 12; i++) {
-        const a = (i * Math.PI) / 6,
-          x = r * Math.cos(a),
-          z = side * depth;
-        const v = повернуть(
-          c.q,
-          world(
-            x * Math.cos(wheel.steer) - z * Math.sin(wheel.steer),
-            r * Math.sin(a),
-            x * Math.sin(wheel.steer) + z * Math.cos(wheel.steer),
-          ),
-        );
-        points.push(world(hub.x + v.x, hub.y + v.y, hub.z + v.z));
-      }
-      faces.push({ points, color: col });
-    }
-  }
-  return faces;
+const signTextures = new Map<string, HTMLCanvasElement>();
+function signTexture(label: string) {
+  let image = signTextures.get(label);
+  if (image) return image;
+  image = document.createElement('canvas');
+  const ctx = image.getContext('2d')!;
+  ctx.font = '600 26px Arial';
+  image.width = Math.ceil(ctx.measureText(label).width) + 24;
+  image.height = 43;
+  ctx.fillStyle = '#3f4940';
+  ctx.fillRect(0, 0, image.width, image.height);
+  ctx.font = '600 26px Arial';
+  ctx.fillStyle = '#f9e9b8';
+  ctx.fillText(label, 12, 30);
+  signTextures.set(label, image);
+  return image;
 }
 
 export class TrackView {
   private heading = 0;
-  constructor(private readonly canvas: HTMLCanvasElement, private readonly cockpit = false) {}
+  private cameraHeight: number | undefined;
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly cockpit = false,
+  ) {}
   reset(yaw: number) {
     this.heading = yaw;
+    this.cameraHeight = undefined;
   }
-  draw(car: Car, p: Passport, dt: number, trail: readonly { x: number; z: number }[] = [], practice = false) {
+  draw(
+    car: Car,
+    p: Passport,
+    dt: number,
+    trail: readonly { x: number; z: number }[] = [],
+    practice = false,
+    options: ViewOptions = {},
+  ) {
     const { ctx, w, h } = resizeCanvas(this.canvas);
     if (w <= 0 || h <= 0) return;
     const speed = Math.hypot(car.vx, car.vz);
@@ -259,26 +184,67 @@ export class TrackView {
     const followsCourse = Math.min(0.75, Math.max(0, (speed - 2) / 8)) * Math.max(0, Math.cos(slip));
     const heading = nose + slip * followsCourse;
     this.heading += angleDelta(heading, this.heading) * (1 - Math.exp(-12 * dt));
-    const yaw = this.cockpit ? nose : this.heading + 0.075,
-      co = Math.cos(yaw),
+    const scale = options.poseScale ?? 1;
+    const pose = visualPose(car, scale),
+      poseAngles = углы(pose.q);
+    const rig = options.tow,
+      trailCamera = !!rig && !this.cockpit;
+    let yaw = this.cockpit ? nose : this.heading + 0.24;
+    const courseHeight = (x: number, z: number) => (options.offroad ? offroadGround(x, z).height : 0);
+    let cam: Point;
+    if (this.cockpit) {
+      cam = точкаКузова(pose, доНоса(p) - p.глаз[0], p.глаз[1] - p.cgHeight, -0.196 * p.width);
+    } else {
+      const hc = Math.cos(this.heading),
+        hs = Math.sin(this.heading);
+      let cx = car.x,
+        cz = car.z,
+        behind = options.offroad ? 6.5 : 7.1,
+        side = options.offroad ? 2.6 : 2.0;
+      let y = car.y + 2.35;
+      if (trailCamera && rig) {
+        cx = (car.x + rig.car.x) * 0.5;
+        cz = (car.z + rig.car.z) * 0.5;
+        behind = 4.5;
+        side = 11;
+        y = Math.max(car.y, rig.car.y) + 4;
+      }
+      const x = cx - behind * hc + side * hs,
+        z = cz - behind * hs - side * hc;
+      if (trailCamera) yaw = Math.atan2(cz - z, cx - x);
+      // Follow height more slowly than a sprung chassis so heave stays observable.
+      this.cameraHeight =
+        this.cameraHeight === undefined
+          ? y
+          : this.cameraHeight + (y - this.cameraHeight) * (1 - Math.exp(-3.5 * dt));
+      cam = world(x, Math.max(this.cameraHeight, courseHeight(x, z) + 1.4), z);
+    }
+    const co = Math.cos(yaw),
       si = Math.sin(yaw);
-    const cam = this.cockpit
-      ? точкаКузова(car, доНоса(p) - p.глаз[0], p.глаз[1] - p.cgHeight, -0.196 * p.width)
-      : world(
-          car.x - 8.5 * Math.cos(this.heading) + 0.95 * Math.sin(this.heading),
-          car.y + 3.25,
-          car.z - 8.5 * Math.sin(this.heading) - 0.95 * Math.cos(this.heading),
-        );
-    const f = Math.min(w * 0.9, h * 0.9),
-      horizon = this.cockpit
-        ? Math.max(h * 0.1, Math.min(h * 0.78, h * 0.38 + Math.tan(car.pitch) * f))
-        : h * 0.38;
+    const f = Math.min(w * 0.88, h * 0.95);
+    const horizon = this.cockpit
+      ? Math.max(-h * 0.25, Math.min(h * 1.25, h * 0.38 + Math.tan(poseAngles.pitch) * f))
+      : h * 0.36;
+    // Rotate the whole exterior, including distant cues. The dashboard is attached
+    // to the body, so a rightward body roll tilts the external horizon left.
+    ctx.save();
+    if (this.cockpit) {
+      ctx.translate(w / 2, horizon);
+      ctx.rotate(-poseAngles.roll);
+      ctx.translate(-w / 2, -horizon);
+    }
+    const margin = this.cockpit
+      ? Math.min(
+          Math.hypot(w, h),
+          5 + Math.max(w, h) * (Math.abs(Math.sin(poseAngles.roll)) + 1 - Math.cos(poseAngles.roll)),
+        )
+      : 0;
     const sky = ctx.createLinearGradient(0, 0, 0, horizon);
     sky.addColorStop(0, '#709fb5');
     sky.addColorStop(0.7, '#bed3d2');
     sky.addColorStop(1, '#f4ddaa');
     ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, w, horizon + 1);
+    ctx.fillRect(-margin, -margin - 1, w + 2 * margin, Math.max(0, margin + horizon + 2));
     for (let i = 0; i < 22; i++) {
       const a = ((i + 0.36 * Math.cos(i * 5)) * 2 * Math.PI) / 22,
         relative = Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw));
@@ -303,8 +269,8 @@ export class TrackView {
     }
     for (let layer = 0; layer < 3; layer++) {
       ctx.beginPath();
-      ctx.moveTo(0, horizon);
-      for (let x = -4; x <= w + 6; x += 4) {
+      ctx.moveTo(-margin, horizon);
+      for (let x = -margin - 4; x <= w + margin + 6; x += 6) {
         const a = yaw + Math.atan((x - w / 2) / f);
         const wave =
           Math.sin(3 * a + layer * 1.5) * 0.3 +
@@ -312,16 +278,16 @@ export class TrackView {
           Math.sin(19 * a + 0.7 * layer) * 0.07;
         ctx.lineTo(x, horizon - h * (0.065 - layer * 0.016 + wave * 0.095));
       }
-      ctx.lineTo(w, horizon);
+      ctx.lineTo(w + margin, horizon);
       ctx.closePath();
       ctx.fillStyle = ['#9baea8', '#899d91', '#758c79'][layer];
       ctx.fill();
     }
     const field = ctx.createLinearGradient(0, horizon, 0, h);
-    field.addColorStop(0, '#98a780');
-    field.addColorStop(1, '#778753');
+    field.addColorStop(0, options.skidpad ? '#b4b9ac' : '#98a780');
+    field.addColorStop(1, options.skidpad ? '#545a59' : '#778753');
     ctx.fillStyle = field;
-    ctx.fillRect(0, horizon, w, h - horizon);
+    ctx.fillRect(-margin, horizon - 1, w + 2 * margin, h + margin - horizon + 2);
     const cameraPoint = (v: Point): Projected => {
       const x = v.x - cam.x,
         z = v.z - cam.z;
@@ -329,6 +295,8 @@ export class TrackView {
     };
     for (let ti = 0; ti < trees.length; ti++) {
       const tree = trees[ti];
+      if (options.skidpad && tree.x > -120 && tree.x < 170 && tree.z > -100 && tree.z < 215) continue;
+      if (options.offroad && tree.x > -25 && tree.x < 110 && Math.abs(tree.z) < 12) continue;
       const t = cameraPoint(world(tree.x, 0, tree.z));
       if (t.d < 0.7) continue;
       const sx = w / 2 + (f * t.x) / t.d,
@@ -384,6 +352,17 @@ export class TrackView {
           }
         }
       }
+      const left = -(w / 2 + margin) / f,
+        right = -left,
+        top = (-margin - horizon) / f,
+        bottom = (h + margin - horizon) / f;
+      if (
+        clipped.every((v) => v.x < left * v.d) ||
+        clipped.every((v) => v.x > right * v.d) ||
+        clipped.every((v) => v.y < top * v.d) ||
+        clipped.every((v) => v.y > bottom * v.d)
+      )
+        return;
       ctx.beginPath();
       for (let i = 0; i < clipped.length; i++) {
         const a = clipped[i],
@@ -399,37 +378,135 @@ export class TrackView {
       ctx.lineWidth = 0.65;
       ctx.stroke();
     };
-    for (const face of terrain) {
-      if (!face.practiceOnly || practice) drawFace(face.points.map(cameraPoint), face.color);
+    const paintFace = (face: Face) => drawFace(face.points.map(cameraPoint), face.color);
+    if (options.offroad) {
+      for (const [start, end] of [
+        [-1500, -24],
+        [104, 1500],
+      ])
+        paintFace({
+          points: [world(start, 0, -3.5), world(end, 0, -3.5), world(end, 0, 3.5), world(start, 0, 3.5)],
+          color: '#918062',
+        });
+      for (const tile of groundFaces(cam, co, si, (w * 0.5 + margin) / f))
+        for (const face of tile) paintFace(face);
+      const nearest = obstacleSigns
+        .filter((s) => cameraPoint(world(s.x, s.height, s.z)).d > 1.5)
+        .sort((a, b) => Math.hypot(a.x - cam.x, a.z - cam.z) - Math.hypot(b.x - cam.x, b.z - cam.z))[0];
+      for (const label of nearest ? [nearest] : []) {
+        const top = cameraPoint(world(label.x, label.height + 0.9, label.z)),
+          foot = cameraPoint(world(label.x, label.height, label.z));
+        if (top.d < 1.5 || top.d > 60) continue;
+        const sx = w / 2 + (f * top.x) / top.d,
+          sy = horizon + (f * top.y) / top.d;
+        const size = Math.max(8, Math.min(17, (f * 0.44) / top.d)),
+          labelWidth = size * (label.label.length * 0.57 + 1.1);
+        ctx.strokeStyle = '#4d463a';
+        ctx.lineWidth = Math.min(3, Math.max(1, (f * 0.06) / top.d));
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.lineTo(w / 2 + (f * foot.x) / foot.d, horizon + (f * foot.y) / foot.d);
+        ctx.stroke();
+        ctx.drawImage(signTexture(label.label), sx - labelWidth / 2, sy - size * 1.5, labelWidth, size * 1.5);
+      }
+    } else if (options.skidpad) {
+      for (const face of pad) paintFace(face);
+    } else {
+      for (const face of terrain) if (!face.practiceOnly || practice) paintFace(face);
     }
-    if (this.cockpit) return;
-    const tail = trail.slice(-16).map(({ x, z }) => cameraPoint(world(x, 0.025, z)));
+    if (this.cockpit) {
+      // Two real corners of the bonnet provide a cue for pitch against the road.
+      const nose = доНоса(p);
+      const top = p.силуэт
+        .filter(([back]) => back > 0 && back < 1.1)
+        .reduce((v, [, height]) => Math.max(v, height), 0.45);
+      const near = Math.min(p.стёкла.от - 0.05, 1.8);
+      paintFace({
+        color: '#788b90',
+        points: [
+          точкаКузова(pose, nose - near, top + 0.08 - p.cgHeight, -p.width * 0.42),
+          точкаКузова(pose, nose - 0.12, top - 0.035 - p.cgHeight, -p.width * 0.4),
+          точкаКузова(pose, nose - 0.12, top - 0.035 - p.cgHeight, p.width * 0.4),
+          точкаКузова(pose, nose - near, top + 0.08 - p.cgHeight, p.width * 0.42),
+        ],
+      });
+      ctx.restore();
+      return;
+    }
+    const tail = trail.slice(-16).map(({ x, z }) => cameraPoint(world(x, courseHeight(x, z) + 0.025, z)));
     ctx.strokeStyle = '#dafe639e';
     ctx.lineWidth = Math.max(2, h * 0.004);
     ctx.beginPath();
     let visible = false;
     for (const point of tail) {
-      if (point.d <= 0.35) { visible = false; continue; }
-      const sx = w / 2 + (f * point.x) / point.d, sy = horizon + (f * point.y) / point.d;
+      if (point.d <= 0.35) {
+        visible = false;
+        continue;
+      }
+      const sx = w / 2 + (f * point.x) / point.d,
+        sy = horizon + (f * point.y) / point.d;
       if (visible) ctx.lineTo(sx, sy);
       else ctx.moveTo(sx, sy);
       visible = true;
     }
     ctx.stroke();
-    const shadow: Projected[] = [];
-    for (let i = 0; i < 18; i++) {
-      const a = (i * 2 * Math.PI) / 18;
-      const dx = p.length * 0.53 * Math.cos(a),
-        dz = p.width * 0.6 * Math.sin(a);
-      shadow.push(cameraPoint(world(car.x + dx * co - dz * si, 0.015, car.z + dx * si + dz * co)));
-    }
-    drawFace(shadow, '#363c39');
-    const faces = carFaces(car, p)
-      .map((face) => {
+    const bodies = [{ car, p, pose }];
+    if (rig) bodies.push({ car: rig.car, p: rig.passport, pose: visualPose(rig.car, scale) });
+    const sorted: { depth: number; draw: () => void }[] = [];
+    for (const body of bodies) {
+      const shadow: Projected[] = [],
+        yaw = body.car.yaw;
+      for (let i = 0; i < 18; i++) {
+        const a = (i * 2 * Math.PI) / 18,
+          dx = body.p.length * 0.49 * Math.cos(a),
+          dz = body.p.width * 0.55 * Math.sin(a);
+        const x = body.car.x + dx * Math.cos(yaw) - dz * Math.sin(yaw);
+        const z = body.car.z + dx * Math.sin(yaw) + dz * Math.cos(yaw);
+        shadow.push(cameraPoint(world(x, courseHeight(x, z) + 0.016, z)));
+      }
+      drawFace(shadow, options.offroad ? '#564d38' : '#363c39');
+      for (const face of carFaces(body.car, body.p, body.pose)) {
         const points = face.points.map(cameraPoint);
-        return { points, color: face.color, depth: points.reduce((v, t) => v + t.d, 0) / points.length };
-      })
-      .sort((a, b) => b.depth - a.depth);
-    for (const face of faces) drawFace(face.points, face.color);
+        sorted.push({
+          depth:
+            (face.anchor
+              ? cameraPoint(face.anchor).d
+              : points.reduce((sum, v) => sum + v.d, 0) / points.length) -
+            (face.layer ?? 0) * 0.0001,
+          draw: () => drawFace(points, face.color),
+        });
+      }
+    }
+    if (rig) {
+      const { a, b } = rig,
+        chord = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+      const sag = Math.sqrt(Math.max(0, (3 * chord * (rig.ropeLength - chord)) / 8));
+      const interpolate = (t: number) => {
+        const x = a.x + t * (b.x - a.x),
+          z = a.z + t * (b.z - a.z);
+        const y = Math.max(courseHeight(x, z) + 0.025, a.y + t * (b.y - a.y) - 4 * t * (1 - t) * sag);
+        return cameraPoint(world(x, y, z));
+      };
+      for (let i = 0; i < 14; i++) {
+        const a = interpolate(i / 14),
+          b = interpolate((i + 1) / 14);
+        if (Math.min(a.d, b.d) < 0.35) continue;
+        const draw = () => {
+          ctx.beginPath();
+          ctx.moveTo(w / 2 + (f * a.x) / a.d, horizon + (f * a.y) / a.d);
+          ctx.lineTo(w / 2 + (f * b.x) / b.d, horizon + (f * b.y) / b.d);
+          ctx.lineWidth = Math.max(1.8, (f * 0.05) / a.d);
+          ctx.strokeStyle = '#39372f';
+          ctx.stroke();
+          ctx.lineWidth = Math.max(1.1, (f * 0.026) / a.d);
+          ctx.strokeStyle = rig.tensionN > 20 ? '#ffe267' : '#c6b886';
+          ctx.stroke();
+        };
+        sorted.push({ depth: (a.d + b.d) / 2, draw });
+      }
+    }
+    sorted.sort((a, b) => b.depth - a.depth);
+    for (const item of sorted) item.draw();
+    ctx.restore();
   }
 }

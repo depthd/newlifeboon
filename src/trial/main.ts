@@ -1,16 +1,29 @@
 import { type Car, type Controls, createCar, PHYSICS_STEP, step } from '../car/car.ts';
 import { createDriver, type DriveLayout, type KeyboardSteering } from '../car/controls.ts';
-import { LOGAN, VIPER } from '../car/passport.ts';
+import { LOGAN, NIVA, VIPER, type Passport } from '../car/passport.ts';
 import { halfWidth, laneOffset, practiceLaneCenter, pointAt, progressAt, trackLength, trackSurface } from './course.ts';
 import { type Balance, trialPassport } from './profiles.ts';
 import { TrackView, resizeCanvas } from './view.ts';
 import { bindRim } from './rim.ts';
 
+import { createOffroadCar, createTowRig, LOCK_START, OFFROAD_START, offroadGround, stepTowRig, towEndpoints } from './offroad.ts';
+import { TRAINER, SLIDE_START_KMH, slideExerciseStart, type SlideAssist } from './road-feel.ts';
+import { demoHint, demoInput, demoTime, degrees, type Exercise, guide, laneDeviation, padGround, rough, sideslip } from './exercises.ts';
+import { drawSuspension } from './suspension-chart.ts';
+
 type Mode = 'stock' | 'balance' | 'assist';
 type Letter = 'A' | 'B';
-type Sample = { t: number; x: number; z: number; kmh: number; steer: number; wheelAngle: number; gas: number; brake: number };
+type Sample = { t: number; x: number; z: number; kmh: number; steer: number; wheelAngle: number; gas: number; brake: number;
+  rollDeg: number; pitchDeg: number; slipDeg: number; travelMm: number[]; wheelLoadsN: number[]; wheelSlip: number[];
+  diffLock: boolean; tensionN?: number; towedX?: number; towedZ?: number; poseScale: number;
+};
 type Run = {
   model: string;
+  exercise: Exercise;
+  obstacleStart?: string;
+  demonstration: boolean;
+  takeover_s?: number;
+  slideAid?: SlideAssist;
   mode: Mode;
   letter: string;
   balance: Balance;
@@ -66,14 +79,30 @@ function blindOrder(): { balance: boolean; assist: boolean } {
 const order = blindOrder();
 const choices: Record<string, Letter> = {};
 const neutral: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: false, assist: false };
-let layout: DriveLayout = new URLSearchParams(location.search).get('drive') === 'cockpit' ? 'cockpit' : 'classic';
-if (layout === 'cockpit') speedSelect.value = '0';
+const params = new URLSearchParams(location.search);
+let layout: DriveLayout = params.get('drive') === 'classic' ? 'classic' : 'cockpit';
+const courseSelect = element<HTMLSelectElement>('exercise');
+const bodySelect = element<HTMLSelectElement>('body-view');
+const aidSelect = element<HTMLSelectElement>('slide-aid');
+const lock = element<HTMLInputElement>('diff-lock');
+const offroadStart = element<HTMLSelectElement>('offroad-start');
+const demo = element<HTMLButtonElement>('demo');
+const runHint = element('run-hint'), bodyReading = element('body-reading'), gripReading = element('grip-reading');
+const models: Record<string, Passport> = { logan: LOGAN, viper: VIPER, coupe: TRAINER, niva: NIVA };
+const requested = params.get('exercise');
+let exercise: Exercise = requested && Object.hasOwn(guide, requested) ? requested as Exercise : 'road';
+courseSelect.value = exercise;
+const slideAid = (): SlideAssist => aidSelect.value === 'hold' ? 'hold' : 'catch';
+const roadAidAvailable = () => exercise === 'road' && mode === 'stock' && layout === 'cockpit' && model.привод === 'зад';
+const poseScale = () => bodySelect.value === 'amplified' ? 2.5 : 1;
+let showingDemo = false, demonstrationDone = false, displayedSteer = 0;
+let rig: ReturnType<typeof createTowRig> | undefined;
 const samplesHz = 10;
-const traceColors: Record<string, string> = { Серия: '#dafe63', A: '#75d9e3', B: '#ffad72' };
+const traceColors: Record<string, string> = { Серия: '#dafe63', A: '#75d9e3', B: '#ffad72', 'Поймать': '#75d9e3', 'Боком': '#ffad72' };
 
 let mode: Mode = 'stock',
   letter: Letter = 'A',
-  model = LOGAN;
+  model: Passport = LOGAN;
 let passport = model,
   car: Car,
   driver = createDriver(scene, undefined, layout);
@@ -90,6 +119,7 @@ let lapMeters = 0,
   validLap = true;
 
 const releaseRim = bindRim(rim, (held) => {
+  if (held) takeOver();
   if (held && !running) play();
   driver.gripRim(held);
 }, (radians) => driver.turnRim(radians / (passport.steerLock * passport.рулевое)));
@@ -100,8 +130,11 @@ function underlying(): 'a' | 'b' {
 }
 
 function selections() {
-  for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-car]')))
-    b.setAttribute('aria-pressed', String(model === (b.dataset.car === 'viper' ? VIPER : LOGAN)));
+  for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-car]'))) {
+    const candidate = models[b.dataset.car!];
+    b.hidden = rough(exercise) ? candidate !== NIVA : candidate === NIVA || (exercise === 'slide' && candidate === LOGAN);
+    b.setAttribute('aria-pressed', String(model === candidate));
+  }
   for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-mode]')))
     b.setAttribute('aria-pressed', String(mode === b.dataset.mode));
   for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>('button[data-letter]')))
@@ -133,14 +166,32 @@ function selections() {
   if (split && mode === 'stock') brief.textContent = 'Тронься с места и держись между пунктиром слева и сплошной справа. Следи за отклонением от середины полосы в салоне.';
   for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-layout]')))
     button.setAttribute('aria-pressed', String(button.dataset.layout === layout));
-  scene.parentElement!.classList.toggle('split', split);
+  element('viewport').classList.toggle('split', split);
   scene.setAttribute('aria-label', split ? 'Вид сзади' : 'Вид сзади. Щелчок захватывает мышь для руля.');
   cab.hidden = element('drive-help').hidden = !split;
-  element('classic-help').hidden = element('pedal-keys').hidden = split;
+  element('classic-help').hidden = split;
   for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>('.trim-touch'))) button.hidden = !split;
   element('view-title').textContent = split ? 'Вид сзади' : 'Малое кольцо';
-  const letters = mode === 'stock' ? ['Серия'] : ['A', 'B'];
+  element('road-modes').hidden = exercise !== 'road';
+  element('diff-control').hidden = !rough(exercise);
+  aidSelect.hidden = aidSelect.labels![0].hidden = exercise !== 'slide' && !roadAidAvailable();
+  offroadStart.hidden = offroadStart.labels![0].hidden = exercise !== 'offroad';
+  speedSelect.disabled = exercise !== 'road' && exercise !== 'weight';
+  speedSelect.hidden = speedSelect.labels![0].hidden = speedSelect.disabled;
+  if (exercise !== 'road') {
+    brief.textContent = {
+      weight: 'Один манёвр в двух видах. Усиление ×2,5 меняет только показ движения кузова.',
+      slide: 'Поймать машину — больше помощи при срыве задней оси. Удержать боком — больше свободы для скольжения. «Показать манёвр» повторяет одинаковый вход.',
+      offroad: 'У 4×4 пониженная передача. Блокировка связывает переднюю и заднюю оси. Попробуй тот же подъём с ней и без неё.',
+      tow: '4×4 тянет Logan гибким тросом. За задней машиной можно следить справа, натяжение показано в салоне.',
+    }[exercise];
+  }
+  element('offset-label').textContent = rig ? 'Трос' : exercise === 'offroad' ? 'От старта'
+    : exercise === 'slide' ? 'Скольжение' : 'От центра полосы';
+  element('chart-title').textContent = rough(exercise) || exercise === 'weight' ? 'Ход подвески' : 'Траектория';
+  const letters = exercise === 'slide' ? ['Поймать', 'Боком'] : mode === 'stock' ? ['Серия'] : ['A', 'B'];
   legend.replaceChildren();
+  legend.hidden = rough(exercise) || exercise === 'weight';
   for (const name of letters) {
     const tag = document.createElement('span'),
       line = document.createElement('i');
@@ -150,16 +201,10 @@ function selections() {
   }
 }
 
-function newCar(): Car {
-  const balance: Balance = mode === 'balance' ? underlying() : 'standard';
-  passport = trialPassport(model, balance);
-  driver.assist = mode === 'stock' || (mode === 'assist' && underlying() === 'b');
-  driver.keyboard = keyboardSelect.value === 'legacy' ? 'legacy' : 'responsive';
-  const startX = layout === 'cockpit' ? 12 : 84;
+function startRoadCar(startX: number, startKmh: number): Car {
   const c = createCar(passport, startX, layout === 'cockpit' ? -practiceLaneCenter : 0, 0);
   for (let i = 0; i < Math.round(1 / PHYSICS_STEP); i++)
     step(c, passport, passport.шина, trackSurface, neutral, PHYSICS_STEP);
-  const startKmh = Number(speedSelect.value);
   c.vx = startKmh / 3.6;
   for (const wheel of c.wheels) wheel.spin = c.vx / wheel.radius;
   const wheel = c.wheels.find((w) => w.driven)!;
@@ -167,6 +212,27 @@ function newCar(): Car {
   c.gear = passport.gears.findIndex((r) => rpm(r) < passport.переключение.вверх * 0.74);
   c.gear = Math.max(0, c.gear);
   c.rpm = Math.max(passport.idleRpm, rpm(passport.gears[c.gear]));
+  return c;
+}
+
+function newCar(): Car {
+  const balance: Balance = mode === 'balance' ? underlying() : 'standard';
+  passport = trialPassport(model, balance);
+  driver.assist = mode === 'stock' || (mode === 'assist' && underlying() === 'b');
+  driver.keyboard = keyboardSelect.value === 'legacy' ? 'legacy' : 'responsive';
+  const startX = layout === 'cockpit' || exercise === 'weight' ? 12 : 84;
+  rig = exercise === 'tow' ? createTowRig(passport, LOGAN) : undefined;
+  let c: Car;
+  if (rig) c = rig.car;
+  else if (exercise === 'offroad') {
+    const start = offroadStart.value === 'lock' ? LOCK_START : offroadStart.value === 'articulation'
+      ? { ...OFFROAD_START, x: 55 } : OFFROAD_START;
+    c = createOffroadCar(passport, start);
+  }
+  else if (exercise === 'slide') c = slideExerciseStart(passport);
+  else c = startRoadCar(startX, showingDemo && exercise === 'weight' ? 0 : Number(speedSelect.value));
+  if (exercise === 'slide') driver.gasSetting = 0.8;
+  if (rough(exercise)) driver.gasSetting = 0.28;
   run = {
     model: model.ярлык,
     mode,
@@ -175,8 +241,11 @@ function newCar(): Car {
     assist: driver.assist,
     keyboard: driver.keyboard,
     layout,
-    start_m: startX,
-    start_kmh: startKmh,
+    start_m: c.x,
+    start_kmh: exercise === 'slide' ? SLIDE_START_KMH : 3.6 * Math.hypot(c.vx, c.vz),
+    exercise, demonstration: showingDemo,
+    obstacleStart: exercise === 'offroad' ? offroadStart.value : undefined,
+    slideAid: exercise === 'slide' || roadAidAvailable() ? slideAid() : undefined,
     samples: [],
     laps: [],
     clipped: false,
@@ -188,34 +257,36 @@ function timeText(t: number) {
   return Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
 }
 function drawMap() {
+  if (rough(exercise) || exercise === 'weight') { drawSuspension(map, car, passport); return; }
   const { w, h, ctx } = resizeCanvas(map);
   if (w === 0 || h === 0) return;
-  const scale = Math.min((w - 24) / 208, (h - 14) / 90);
-  const mx = (x: number) => w / 2 + (x - 60) * scale,
-    mz = (z: number) => h / 2 + (z - 38) * scale;
+  const pad = exercise === 'slide';
+  const scale = Math.min((w - 24) / (pad ? 160 : 208), (h - 14) / (pad ? 165 : 90));
+  const mx = (x: number) => w / 2 + (x - (pad ? 30 : 60)) * scale,
+    mz = (z: number) => h / 2 + (z - (pad ? 68 : 38)) * scale;
   ctx.clearRect(0, 0, w, h);
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  ctx.beginPath();
-  for (let i = 0; i <= 140; i++) {
-    const pos = pointAt((trackLength * i) / 140);
-    const x = mx(pos.x),
-      z = mz(pos.z);
-    if (i === 0) ctx.moveTo(x, z);
-    else ctx.lineTo(x, z);
+  if (!pad) {
+    ctx.beginPath();
+    for (let i = 0; i <= 140; i++) {
+      const pos = pointAt((trackLength * i) / 140);
+      if (i === 0) ctx.moveTo(mx(pos.x), mz(pos.z));
+      else ctx.lineTo(mx(pos.x), mz(pos.z));
+    }
+    ctx.closePath();
+    ctx.lineWidth = 2 * halfWidth * scale;
+    ctx.strokeStyle = '#4c5953';
+    ctx.stroke();
   }
-  ctx.closePath();
-  ctx.lineWidth = 2 * halfWidth * scale;
-  ctx.strokeStyle = '#4c5953';
-  ctx.stroke();
   const recent = new Map<string, Run>();
   for (const record of [...history, run]) {
-    if (record.model === model.ярлык && record.mode === mode && record.layout === layout && record.samples.length)
-      recent.set(record.letter, record);
+    if (record.model === model.ярлык && record.mode === mode && record.exercise === exercise && record.layout === layout && record.samples.length)
+      recent.set(pad ? (record.slideAid === 'hold' ? 'Боком' : 'Поймать') : record.letter, record);
   }
-  for (const trace of recent.values()) {
+  for (const [label, trace] of recent) {
     ctx.lineWidth = 2;
-    ctx.strokeStyle = traceColors[trace.letter];
+    ctx.strokeStyle = traceColors[label];
     ctx.beginPath();
     trace.samples.forEach((s, i) => {
       if (i === 0) ctx.moveTo(mx(s.x), mz(s.z));
@@ -238,22 +309,53 @@ function hud() {
     : validLap
       ? 'Первый круг'
       : 'Вне трассы';
+  if (exercise !== 'road') lapEl.textContent = exercise === 'slide' ? model.name : '4 колеса';
+  const slip = sideslip(car);
+  const loaded = car.wheels.filter(w => w.load > 1).length;
   if (layout === 'cockpit') {
     pedalEl.textContent = Math.round(100 * car.engineThrottle) + '%';
     settingEl.textContent = Math.round(100 * driver.gasSetting) + '%';
-    const offset = Math.round(100 * (practiceLaneCenter - laneOffset(car.x, car.z)));
-    offsetEl.textContent = Math.abs(offset) + ' см' + (offset === 0 ? '' : offset > 0 ? ' →' : ' ←');
+    settingEl.parentElement!.hidden = showingDemo;
+    const offset = Math.round(100 * laneDeviation(car));
+    offsetEl.textContent = rig ? (rig.tensionN / 1000).toFixed(1) + ' кН'
+      : rough(exercise) ? (car.x - run.start_m).toFixed(1) + ' м'
+      : exercise === 'slide' ? Math.abs(slip).toFixed(1) + '°'
+      : Math.abs(offset) + ' см' + (offset === 0 ? '' : offset > 0 ? ' →' : ' ←');
   }
+  bodyReading.textContent = 'Крен ' + degrees(car.roll).toFixed(1) + '° · кивок ' + degrees(car.pitch).toFixed(1) + '°';
+  if (rough(exercise)) {
+    const [fl, fr, rl, rr] = car.wheels;
+    const axleRpm = Math.abs(fl.spin + fr.spin - rl.spin - rr.spin) * 15 / Math.PI;
+    gripReading.textContent = 'Опора ' + loaded + '/4 · разница оборотов осей ' + Math.round(axleRpm) + ' об/мин';
+  } else if (exercise === 'weight') {
+    const loads = car.wheels.map(w => w.load);
+    const frontShare = (loads[0] + loads[1]) / Math.max(1, loads.reduce((a,b) => a+b, 0));
+    gripReading.textContent = 'Нагрузка спереди ' + Math.round(100 * frontShare) + '%';
+  } else {
+    const spin = Math.max(0, car.wheels[2].slip, car.wheels[3].slip);
+    gripReading.textContent = 'Скольжение кузова ' + Math.abs(slip).toFixed(1) + '°' +
+      (exercise === 'slide' ? ' · пробуксовка сзади ' + Math.round(100 * spin) + '%' : '');
+  }
+  runHint.textContent = demonstrationDone ? 'Показ завершён. Повтори заезд или попробуй сам.'
+    : showingDemo && exercise === 'offroad' && offroadStart.value === 'lock'
+      ? 'Старт на скользком подъёме · 75% газа в течение 4 секунд'
+      : showingDemo ? demoHint(exercise, elapsed) : guide[exercise];
+  if (demonstrationDone && exercise === 'offroad' && offroadStart.value === 'lock')
+    runHint.textContent = 'За 4 секунды от старта: ' + (car.x - run.start_m).toFixed(1) + ' м. Переключи блокировку и повтори показ.';
   drawMap();
 }
 function showSteering() {
   if (layout === 'cockpit')
-    rimFace.style.transform = 'rotate(' + driver.command * passport.steerLock * passport.рулевое + 'rad)';
+    rimFace.style.transform = 'rotate(' + displayedSteer * passport.steerLock * passport.рулевое + 'rad)';
   const degrees = car.steer * 180 / Math.PI;
   steeringEl.parentElement!.style.setProperty('--steer', String(car.steer / passport.steerLock));
   steeringEl.textContent = Math.abs(degrees) < 0.2 ? '0°' : `${Math.abs(degrees).toFixed(1)}° ${degrees < 0 ? '←' : '→'}`;
 }
-function refreshRun() {
+function refreshRun(asDemo = false) {
+  showingDemo = asDemo;
+  displayedSteer = 0;
+  demonstrationDone = false;
+  demo.textContent = asDemo ? 'Взять управление' : '▶ Показать манёвр';
   if (run && run.samples.length) {
     history.push(run);
     if (history.length > 60) history.shift();
@@ -273,10 +375,10 @@ function refreshRun() {
   car = newCar();
   previousProgress = progressAt(car.x, car.z);
   selections();
-  view.reset(0);
+  view.reset(car.yaw);
   go.hidden = false;
   go.textContent = 'Начать заезд';
-  insideView.reset(0);
+  insideView.reset(car.yaw);
   state.textContent = 'ГОТОВ К СТАРТУ';
   exportButton.disabled = history.length === 0 && !Object.keys(choices).length;
   drawViews(1);
@@ -285,9 +387,10 @@ function refreshRun() {
 }
 
 function play() {
+  if (demonstrationDone) refreshRun();
   running = true;
   go.hidden = true;
-  state.textContent = 'НА ТРАССЕ';
+  state.textContent = showingDemo ? 'ПОКАЗ МАНЁВРА' : 'НА ТРАССЕ';
   scene.focus({ preventScroll: true });
 }
 function pause() {
@@ -307,11 +410,51 @@ function pause() {
   go.hidden = false;
   go.textContent = 'Продолжить';
 }
+function takeOver() {
+  if (!showingDemo) return;
+  showingDemo = false;
+  run.takeover_s = elapsed;
+  demo.textContent = '▶ Показать манёвр';
+  state.textContent = 'НА ТРАССЕ';
+}
 function simulate() {
-  const input = driver.read(PHYSICS_STEP, Math.hypot(car.vx, car.vz));
-  step(car, passport, passport.шина, trackSurface, input, PHYSICS_STEP);
+  const control = showingDemo ? demoInput(exercise, car, passport, elapsed, slideAid(), offroadStart.value)
+    : driver.read(PHYSICS_STEP, Math.hypot(car.vx, car.vz));
+  const input: Controls = rough(exercise) ? { ...control, diffLock: lock.checked, lowRange: true }
+    : run.slideAid ? { ...control, slideAssist: run.slideAid } : control;
+  displayedSteer = control.steer;
+  if (rig) stepTowRig(rig, input, PHYSICS_STEP);
+  else {
+    const ground = exercise === 'offroad' ? offroadGround : exercise === 'slide' ? padGround : trackSurface;
+    step(car, passport, passport.шина, ground, input, PHYSICS_STEP);
+  }
   ticks++;
   elapsed = ticks * PHYSICS_STEP;
+  if (exercise === 'road') updateLap();
+  const atFinish = showingDemo && demoFinished();
+  if (ticks % Math.round(1 / PHYSICS_STEP / samplesHz) === 1 || atFinish) {
+    if (run.samples.length < 6000) {
+      run.samples.push({
+        t: elapsed,
+        x: car.x,
+        z: car.z,
+        kmh: 3.6 * Math.hypot(car.vx, car.vz),
+        steer: input.steer,
+        wheelAngle: car.steer,
+        gas: input.throttle,
+        brake: input.brake,
+        rollDeg: degrees(car.roll), pitchDeg: degrees(car.pitch), slipDeg: sideslip(car),
+        travelMm: car.wheels.map(w => w.travel * 1000), wheelLoadsN: car.wheels.map(w => w.load),
+        wheelSlip: car.wheels.map(w => w.slip), poseScale: poseScale(), diffLock: rough(exercise) && lock.checked,
+        ...(rig && { tensionN: rig.tensionN, towedX: rig.trailer.x, towedZ: rig.trailer.z }),
+      });
+    } else run.clipped = true;
+    exportButton.disabled = false;
+  }
+  return atFinish;
+}
+
+function updateLap() {
   if (Math.abs(laneOffset(car.x, car.z)) > halfWidth) validLap = false;
   const progress = progressAt(car.x, car.z);
   let d = progress - previousProgress;
@@ -325,22 +468,26 @@ function simulate() {
     lastLine = elapsed;
     validLap = true;
   }
-  if (ticks % Math.round(1 / PHYSICS_STEP / samplesHz) === 1) {
-    if (run.samples.length < 6000) {
-      run.samples.push({
-        t: elapsed,
-        x: car.x,
-        z: car.z,
-        kmh: 3.6 * Math.hypot(car.vx, car.vz),
-        steer: input.steer,
-        wheelAngle: car.steer,
-        gas: input.throttle,
-        brake: input.brake,
-      });
-    } else run.clipped = true;
-    exportButton.disabled = false;
-  }
 }
+
+function chooseExercise(next: Exercise, asDemo = false) {
+  exercise = next;
+  mode = 'stock'; letter = 'A'; opened = false;
+  model = rough(next) ? NIVA : next === 'slide' ? TRAINER : LOGAN;
+  speedSelect.value = layout === 'cockpit' || next === 'weight' ? '0' : '45';
+  bodySelect.value = next === 'weight' ? 'amplified' : 'natural';
+  lock.checked = false;
+  refreshRun(asDemo);
+}
+
+courseSelect.onchange = () => chooseExercise(courseSelect.value as Exercise);
+aidSelect.onchange = offroadStart.onchange = () => refreshRun();
+bodySelect.onchange = lock.onchange = () => { if (running) scene.focus({ preventScroll: true }); };
+demo.onclick = () => {
+  if (showingDemo) takeOver();
+  else refreshRun(true);
+  play();
+};
 
 element('layouts').onclick = (event) => {
   const selected = (event.target as HTMLElement).closest('button')?.dataset.layout;
@@ -350,9 +497,8 @@ element('layouts').onclick = (event) => {
   refreshRun();
 };
 go.onclick = play;
-element('restart').onclick = refreshRun;
-speedSelect.onchange = refreshRun;
-keyboardSelect.onchange = refreshRun;
+element('restart').onclick = () => refreshRun();
+speedSelect.onchange = keyboardSelect.onchange = () => refreshRun();
 reveal.onclick = () => {
   opened = !opened;
   selections();
@@ -367,7 +513,7 @@ choose.onclick = () => {
 element('cars').onclick = (event) => {
   const name = (event.target as HTMLElement).closest('button')?.dataset.car;
   if (!name) return;
-  model = name === 'viper' ? VIPER : LOGAN;
+  model = models[name];
   refreshRun();
 };
 element('modes').onclick = (event) => {
@@ -414,6 +560,7 @@ exportButton.onclick = () => {
 };
 window.addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (running && showingDemo && ['KeyW','KeyA','KeyS','KeyD','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) takeOver();
   if (e.code === 'KeyP') {
     if (running) pause();
     else play();
@@ -442,13 +589,26 @@ for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-k
     send('keyup');
   };
 }
-refreshRun();
+chooseExercise(exercise, params.get('demo') === '1');
+if (showingDemo) play();
 let previous = performance.now(),
   nextHud = 0;
 function drawViews(dt: number) {
   const split = layout === 'cockpit';
-  view.draw(car, passport, dt, run.samples, split);
-  if (split) insideView.draw(car, passport, dt, [], true);
+  const options = {
+    poseScale: poseScale(), offroad: rough(exercise), skidpad: exercise === 'slide',
+    tow: rig ? { car: rig.trailer, passport: rig.towedPassport, ...towEndpoints(rig), tensionN: rig.tensionN, ropeLength: rig.ropeLength } : undefined,
+  };
+  view.draw(car, passport, dt, run.samples, split, options);
+  if (split) insideView.draw(car, passport, dt, [], true, options);
+}
+function demoFinished(): boolean {
+  if (exercise === 'offroad') {
+    if (offroadStart.value === 'lock') return elapsed >= 4;
+    if (offroadStart.value === 'full') return car.x >= 92 || elapsed >= 75;
+    return car.x >= 70 || elapsed >= demoTime.offroad;
+  }
+  return elapsed >= demoTime[exercise] || run.laps.length > 0;
 }
 function frame(now: number) {
   const dt = Math.max(0, Math.min(0.15, (now - previous) / 1000));
@@ -456,7 +616,17 @@ function frame(now: number) {
   if (running) {
     residual += dt;
     const count = Math.floor((residual + 1e-12) / PHYSICS_STEP);
-    for (let i = 0; i < count; i++) simulate();
+    for (let i = 0; i < count; i++) {
+      if (simulate()) {
+        pause();
+        showingDemo = false;
+        demonstrationDone = true;
+        state.textContent = 'ПОКАЗ ЗАВЕРШЁН';
+        go.textContent = 'Попробовать самому';
+        demo.textContent = '↻ Повторить показ';
+        break;
+      }
+    }
     residual = Math.max(0, residual - count * PHYSICS_STEP);
   }
   drawViews(dt);
