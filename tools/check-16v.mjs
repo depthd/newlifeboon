@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { renderStreet, streetBuild, wav } from '../audio-16v/street.js';
 import { Motor } from '../audio-16v/motor.js';
 import { engine, buildExhaust, voices } from '../audio-16v/profile.js';
 
@@ -60,3 +62,21 @@ assert.throws(() => render(broken), /соединения/);
 console.log(
   'Checked firing rate, wave shape, reversible pipes, side branch, configurable banks and invalid topology.',
 );
+
+const passes = [];
+for (const name of ['stock', 'pipe']) {
+  const pass = renderStreet(streetBuild(name === 'pipe'));
+  assert(
+    pass.every((x) => Number.isFinite(x) && Math.abs(x) < 0.94),
+    'Street preset needs common headroom',
+  );
+  const file = new URL('../audio-16v/clips/street-' + name + '.wav', import.meta.url);
+  assert.deepEqual(
+    Buffer.from(wav(pass)),
+    readFileSync(file),
+    'Published preview differs from the renderer',
+  );
+  passes.push(pass);
+}
+assert(mismatch(...passes) > 0.08, 'The rear silencer should change the timbre of a pass');
+console.log('Verified both roadside passes, their headroom and rendered WAVs.');
