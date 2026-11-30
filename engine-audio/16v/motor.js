@@ -109,7 +109,7 @@ export class Motor {
     this.targetThrottle = inRange(throttle, 0, 1, 'Дроссель');
     this.fuel = !!combustion;
   }
-  next() {
+  next(recordedDrive = 0) {
     const v = this.voice,
       rate = this.rate;
     this.seed ^= this.seed << 13;
@@ -155,7 +155,7 @@ export class Motor {
         c.tick += 0.4;
       }
       const pulse = c.pressure - c.attack;
-      this.exhaust.inputs[i].drive = pulse * (1 + v.air * this.colour * 2.8);
+      this.exhaust.inputs[i].drive = pulse * (1 + v.air * this.colour * 2.8 + recordedDrive);
       induction += c.intake;
       impact += pulse;
       mechanics += c.tick;
