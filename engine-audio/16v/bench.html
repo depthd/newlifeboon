@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142225"><link rel="icon" href="data:,">
+  <title>Шеснарь · сравнение тембров</title><link rel="stylesheet" href="style.css">
+</head>
+<body><main>
+  <header><h1>Шеснарь</h1><p>ВАЗ‑21126 · 1,6 л · 16 клапанов</p></header>
+  <section class="listen" aria-labelledby="listen-title">
+    <h2 id="listen-title">Выбери тембр</h2>
+    <p>Три версии одного мотора с одним выпуском. Громкость выровнена. Переключай буквы на одном и том же моменте записи.</p>
+    <div id="modes" class="modes" role="group" aria-label="Режим прослушивания">
+      <button data-mode="idle" aria-pressed="true">Холостой ход</button>
+      <button data-mode="run" aria-pressed="false">Две перегазовки</button>
+    </div>
+    <div id="voices" class="voices" role="group" aria-label="Вариант звука">
+      <button data-voice="a" aria-label="Слушать вариант А" aria-pressed="true">А</button>
+      <button data-voice="b" aria-label="Слушать вариант Б" aria-pressed="false">Б</button>
+      <button data-voice="c" aria-label="Слушать вариант В" aria-pressed="false">В</button>
+    </div>
+    <audio id="player" aria-label="Сравнение вариантов" src="clips/idle-a.mp3" controls preload="metadata"></audio>
+    <p id="timing" class="note">6 секунд · около 840 об/мин</p>
+    <p class="reply">Можно выбрать отдельно: «на холостых Б, при наборе В».</p>
+  </section>
+  <details class="workshop" id="workshop">
+    <summary>Настроить двигатель и выпуск</summary>
+    <p>На стенде можно менять размеры труб и их соединения. Для сравнения конструкции оставь тот же тембр и обороты.</p>
+    <div class="grid">
+      <label>Выпуск<select id="layout"><option>4-1</option><option>4-2-1</option><option value="H">Двойной с H-pipe</option><option value="X">Двойной с X-pipe</option></select></label>
+      <label>Тембр<select id="liveVoice"><option value="a">А</option><option value="b">Б</option><option value="c">В</option></select></label>
+      <label>Длина основной трубы, м<input id="length" type="number" min=".15" max="4" step=".01" value="1.05"></label>
+      <label>Диаметр, мм<input id="diameter" type="number" min="25" max="100" step="1" value="46"></label>
+      <label>Поглощение глушителя<input id="damping" type="number" min="0" max="1" step=".01" value=".58"></label>
+    </div>
+    <details><summary>Цилиндры, узлы и отдельные трубы</summary>
+      <p>У каждого цилиндра свой вход в выпуск. В списке труб можно менять соединения, длину, диаметр, температуру газа и поглощение. Выбор готовой схемы заменяет выпуск. Размеры сверху действуют на помеченные участки основной трубы, глушителя и хвостовика.</p>
+      <textarea id="config" rows="12" spellcheck="false" aria-label="Конфигурация двигателя и выпуска в JSON"></textarea>
+    </details>
+    <div class="grid operating">
+      <label>Обороты <output id="rpmVal">840</output><input id="rpm" type="range" min="650" max="6500" step="10" value="840"></label>
+      <label>Нагрузка <output id="loadVal">10%</output><input id="load" type="range" min="0" max="100" value="10"></label>
+    </div>
+    <button id="apply" class="primary">Прослушать сборку</button> <button id="stop" disabled>Остановить</button>
+    <p id="status" role="status"></p>
+  </details>
+  <footer>Экспериментальные тембры. <a href="./notes.html">Чем отличаются варианты и откуда взят звук</a></footer>
+</main><script type="module" src="ui.js"></script></body></html>
