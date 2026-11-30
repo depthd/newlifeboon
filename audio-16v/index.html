@@ -8,19 +8,24 @@
 <body><main>
   <header><h1>Шеснарь с тротуара</h1><p>Проезд мимо слушателя · модель ВАЗ‑21126, 1,6 л</p></header>
   <section class="listen" aria-labelledby="test">
-    <h2 id="test">Один проезд, два выпуска</h2>
-    <p>Машина приближается, проходит рядом на пятой секунде и удаляется. Переключай выпуск на ходу, чтобы сравнить тот же момент.</p>
+    <h2 id="test">Модель и запись двигателя</h2>
+    <p>Машина проходит рядом на пятой секунде. Переключай звук двигателя прямо на ходу. Плеер сохранит позицию.</p>
+    <div class="modes" role="group" aria-label="Звук двигателя">
+      <button data-source="hybrid" aria-pressed="true">Гибрид с записью</button>
+      <button data-source="model" aria-pressed="false">Только модель</button>
+    </div>
     <div id="streetOptions" class="modes" role="group" aria-label="Выпуск">
       <button data-build="stock" aria-pressed="true">С глушителем</button>
       <button data-build="pipe" aria-pressed="false">Без заднего глушителя</button>
       <button data-build="custom" aria-pressed="false" hidden>Своя сборка</button>
     </div>
-    <audio id="streetPlayer" controls preload="metadata" src="clips/street-stock.wav" aria-label="Машина с глушителем"></audio>
+    <audio id="streetPlayer" controls preload="metadata" src="clips/hybrid-stock.wav" aria-label="Гибрид с записью, с глушителем"></audio>
     <p class="note">Около 47 км/ч · до траектории машины 3,6 м · один и тот же шум качения в обоих проездах.</p>
   </section>
   <section class="listen" aria-labelledby="reference">
-    <h2 id="reference">Сравнить с записью</h2>
-    <p>Вторая запись в каталоге — «Легковой автомобиль (Лада Приора) проехала мимо». По этой записи настроены высота основного тона и баланс двигателя с шумом дороги. Модификация двигателя в каталоге не указана.</p>
+    <h2 id="reference">Какие записи использованы</h2>
+    <p>В гибриде слышен двигатель Hyundai Elantra 2004 года. Использован участок с устойчивыми повышенными оборотами. Автор — microman502, лицензия CC0. <a href="https://freesound.org/people/microman502/sounds/865228/" target="_blank" rel="noopener">Послушать исходную запись ↗</a></p>
+    <p>Для сравнения с улицей послушай вторую запись в каталоге — «Легковой автомобиль (Лада Приора) проехала мимо». По этой записи настроены высота основного тона и баланс двигателя с шумом дороги. Модификация двигателя в каталоге не указана.</p>
     <a href="https://zvukipro.com/transport/850-zvuki-zhigulej-lada.html#:~:text=Легковой%20автомобиль%20(Лада%20Приора)%20проехала%20мимо" target="_blank" rel="noopener">Послушать проезд «Приоры» у источника ↗</a>
   </section>
   <details class="workshop">
@@ -39,4 +44,4 @@
     <p id="msg" role="status" aria-live="polite"></p>
   </details>
   <footer><a href="./bench.html">Предыдущий тест на месте</a></footer>
-</main><script type="module" src="street-ui.js"></script></body></html>
+</main><script type="module" src="street-ui.js?hybrid=1"></script></body></html>

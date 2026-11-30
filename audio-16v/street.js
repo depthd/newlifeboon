@@ -1,5 +1,6 @@
 // Roadside scene. Geometry is in metres. The microphone is stationary.
-import { Motor } from './motor.js';
+import { Motor } from './motor.js?hybrid=1';
+import { RecordedEngine } from './recorded-engine.js';
 import { engine, buildExhaust } from './profile.js';
 
 export const rate = 24000;
@@ -131,13 +132,15 @@ function atReceiver(signal, time, offset) {
   return (signal[i] + (index - i) * (signal[i + 1] - signal[i])) * (curb / distance) ** falloff;
 }
 
-export function renderStreet(build) {
+export function renderStreet(build, recording = null) {
   if (!build?.engine || !build?.exhaust) throw new Error('Укажите двигатель (engine) и выпуск (exhaust).');
   const n = Math.round(duration * rate);
   const power = new Float32Array(n),
     road = new Float32Array(n),
     scene = new Float32Array(n);
   const motor = new Motor(rate, build.engine, build.exhaust, voice);
+  const recordedEngine = recording && new RecordedEngine(recording, motor.cylinders);
+  const block = recording && new Float32Array(n);
   // Fitted to the relative strength of the firing tone and the next five harmonics
   // in the field pass. Identical radiation filters for every exhaust configuration.
   const rumble = filter('high', 28, 0.7),
@@ -157,19 +160,24 @@ export function renderStreet(build) {
         combustion: true,
       });
     }
-    const engineSample = air(upper(body(rumble(motor.next())))) * 18;
+    // Each firing colours its own exhaust port. A second component radiates
+    // from the engine bay, ahead of the tailpipe, and follows crank speed and load.
+    const recorded = recordedEngine ? recordedEngine.read(motor.phase) : 0;
+    const engineSample = air(upper(body(rumble(motor.next(recorded * 1.1))))) * 18;
     const x = speed * (t - closest) + 1.15;
     const front = (1 - x / Math.hypot(x, curb)) * 0.5;
     const rolling = tires(front) * 0.38;
     if (i >= 0) {
-      power[i] = engineSample;
+      power[i] = block ? 0.9 * engineSample : engineSample;
+      if (block) block[i] = recorded * (0.4 + 0.7 * motor.load) * (0.82 + 0.18 * front);
       road[i] = rolling;
     }
   }
   for (let i = 0; i < n; i++) {
     const t = i / rate;
     const edge = smoothStep(0.44, 1.55, t) * (1 - smoothStep(7.2, 8.48, t));
-    scene[i] = edge * (atReceiver(power, t, -0.65) + atReceiver(road, t, 1.15));
+    const engineBay = block ? atReceiver(block, t, 1.3) : 0;
+    scene[i] = edge * (atReceiver(power, t, -0.65) + atReceiver(road, t, 1.15) + engineBay);
   }
   return scene;
 }
