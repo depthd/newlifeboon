@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111a19"><link rel="icon" href="data:,">
+  <title>Синтез «Гранты» · Lifeboon</title><link rel="stylesheet" href="style.css">
+</head>
+<body><main>
+  <header><a href="../">Звуковые тесты Lifeboon</a><h1>Синтез «Гранты»</h1>
+    <p>Оставь 3000 об/мин и переключай нагрузку. Послушай, как меняется хрипотца при той же высоте тона.</p>
+  </header>
+  <section class="console" aria-labelledby="live">
+    <div class="topline"><h2 id="live">Двигатель</h2><span id="state" role="status">Остановлен</span></div>
+    <label class="meter" for="rpm"><output id="readout" for="rpm" aria-live="off">3000</output> <span>об/мин</span></label>
+    <input id="rpm" type="range" min="800" max="6500" step="50" value="3000" aria-label="Обороты двигателя">
+    <div class="scale"><span>800</span><button type="button" id="reset" aria-label="Вернуть 3000 об/мин">Вернуть 3000</button><span>6500</span></div>
+    <fieldset><legend>Нагрузка</legend><div class="choices">
+      <button data-load="1" aria-pressed="true">Лёгкий газ</button><button data-load="2" aria-pressed="false">Тяга в горку</button><button data-load="0" aria-pressed="false">Сброс газа</button>
+    </div></fieldset>
+    <div class="actions"><button id="power" class="primary">Запустить</button><button id="run">Разгон и переключение</button></div>
+    <p class="note" id="details">Обороты можно менять во время прослушивания.</p>
+  </section>
+  <section class="examples" aria-labelledby="clips"><h2 id="clips">Послушать фрагменты</h2>
+    <div class="clip"><div><h3>Знакомый разгон</h3><p>Те же 1,9 секунды чистого синтеза, что и в первом сравнении.</p></div>
+      <audio controls preload="metadata" src="verified-sweep.mp3" aria-label="Знакомый синтезированный разгон"></audio></div>
+    <div class="clip"><div><h3>Три нагрузки при 3000 об/мин</h3><p>Лёгкий газ, тяга в горку, сброс. Громкость трёх отрывков выровнена, чтобы сравнить тембр.</p></div>
+      <audio controls preload="metadata" src="three-loads.mp3" aria-label="Три нагрузки с выровненной громкостью"></audio></div>
+  </section>
+  <footer>Тембр настроен по короткому разгону «Гранты». Нагрузка, холостой ход и отсечка в этом тесте смоделированы. <a href="../">Предыдущий тест с проездом</a></footer>
+</main><script type="module" src="controls.js"></script></body>
+</html>
