@@ -32,7 +32,8 @@ try {
   const accelerated = await readSpeed();
   assert.ok(accelerated > 3, 'Niva accelerates under throttle');
 
-  const box = await page.locator('#rim').boundingBox();
+  const rim = page.locator('#rim');
+  const box = await rim.boundingBox();
   assert.ok(box);
   const focalLength = Math.min(box.width * 0.82, box.height * 0.69);
   const centerX = box.x + box.width / 2;
@@ -47,14 +48,17 @@ try {
       await page.waitForTimeout(15);
     }
     const steering = await page.locator('#steering-angle').innerText();
+    // Ground forces can temporarily steer the front wheels against the rim.
+    const rimRadians = await rim.locator('.rim-face').evaluate(element =>
+      Number.parseFloat(element.style.transform.slice('rotate('.length)));
     await screenshot(step > 0 ? 'first-grip' : 'opposite-grip');
     await page.mouse.up();
-    return steering;
+    return { steering, rimRadians };
   }
   const first = await turn(-2.77, 0.12, 26);
-  assert.match(first, /→/);
+  assert.ok(first.rimRadians > 1, 'Clockwise grip turns the cabin rim clockwise');
   const opposite = await turn(-0.37, -0.14, 30);
-  assert.match(opposite, /←/);
+  assert.ok(opposite.rimRadians < -0.5, 'Opposite grip reverses the cabin rim');
 
   await page.keyboard.up('KeyW');
   await page.keyboard.down('Space');
@@ -74,7 +78,10 @@ try {
     await page.waitForTimeout(420);
   }
   await page.keyboard.up('Space');
-  assert.match(await page.locator('#steering-angle').innerText(), /^0°$/);
+  await page.waitForFunction(() => {
+    const transform = document.querySelector('#rim .rim-face').style.transform;
+    return Math.abs(Number.parseFloat(transform.slice('rotate('.length))) < 0.02;
+  });
   assert.deepEqual(errors, []);
   console.log({ accelerated, first, opposite, braked });
 } finally {
