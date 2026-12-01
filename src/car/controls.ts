@@ -27,9 +27,20 @@ const TRAVEL_DEFAULT = 700;
 /** Время хода педали до пола и обратно, с. */
 const PRESS = 0.22;
 const RELEASE = 0.14;
+/** На скорости клавиша задаёт меньший угол, потому что частичного нажатия у неё нет. */
+const KEY_STEER_SPEED = 11; // м/с, половина парковочного угла
+const KEY_STEER_RESPONSE = 20; // 1/с, около 0,12 с от нуля до 90% команды
+
+export type KeyboardSteering = 'responsive' | 'legacy';
+
+export type DriveLayout = 'classic' | 'cockpit';
 
 export interface Driver {
-  read(dt: number): Controls;
+  gasSetting: number;
+  gripRim(held: boolean): void;
+  turnRim(delta: number): void;
+  read(dt: number, speed: number): Controls;
+  keyboard: KeyboardSteering;
   /** Помощь рулю: предел по сцеплению и контрруль. */
   assist: boolean;
   /** Пикселей мыши на полный выворот. Больше — спокойнее. */
@@ -54,7 +65,7 @@ function pedal(now: number, want: number, dt: number): number {
   return clamp(now + clamp(want - now, -rate, rate), 0, 1);
 }
 
-export function createDriver(surface: HTMLElement, shared?: Aim): Driver {
+export function createDriver(surface: HTMLElement, shared?: Aim, layout: DriveLayout = 'classic'): Driver {
   const keys = new Set<string>();
   let wheel = 0;   // −1..1, накопленное положение руля
   /**
@@ -65,8 +76,11 @@ export function createDriver(surface: HTMLElement, shared?: Aim): Driver {
    */
   const aim = shared ?? createAim(surface);
   let throttle = 0, brake = 0, keySteer = 0;
+  let steeringOwner: 'keyboard' | 'mouse' | 'gamepad' | 'rim' = 'keyboard';
+  let gripping = false;
 
   const down = (e: KeyboardEvent): void => {
+    if ((e.target as HTMLElement | null)?.closest?.('select, input, textarea, [contenteditable]')) return;
     keys.add(e.code);
     if (e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
     // острота руля: сколько миллиметров коврика уходит на полный выворот
@@ -75,17 +89,23 @@ export function createDriver(surface: HTMLElement, shared?: Aim): Driver {
     if (e.code === 'KeyR') wheel = 0;
   };
   const up = (e: KeyboardEvent): void => { keys.delete(e.code); };
+  const clear = (): void => { keys.clear(); };
   const grab = (): void => { aim.take(); };
 
   // вправо мышью — вправо колёсами: положительный руль это поворот направо.
   // Считается на КАЖДОМ событии, а не раз в кадр: сумма за кадр под захватом
   // указателя уничтожается встречными скачками браузера.
-  aim.onMove((dx) => { wheel = clamp(wheel + dx / driver.travel, -1, 1); });
+  aim.onMove((dx) => {
+    if (steeringOwner !== 'mouse') wheel = driver.command;
+    wheel = clamp(wheel + dx / driver.travel, -1, 1);
+    if (dx !== 0) steeringOwner = 'mouse';
+  });
   // взял руль — руль прямой: иначе «прямо» зависело бы от того, где был курсор
-  aim.onTake(() => { wheel = 0; });
+  aim.onTake(() => { wheel = 0; steeringOwner = 'mouse'; });
 
   addEventListener('keydown', down);
   addEventListener('keyup', up);
+  addEventListener('blur', clear);
   // Слушателя «щелчок берёт руль» тут нет нарочно: он живёт только пока сидим
   // в машине (anchor ставит, release снимает). Иначе любой щелчок по миру —
   // повернуть камеру, вести дорогу — забирал бы мышь у игрока, а заодно ломал
@@ -94,11 +114,28 @@ export function createDriver(surface: HTMLElement, shared?: Aim): Driver {
   // теперь невыразимо.
 
   const driver: Driver = {
+    gasSetting: 0.35,
+    gripRim(held) {
+      gripping = held;
+      if (held) {
+        wheel = driver.command;
+        steeringOwner = 'rim';
+      }
+    },
+    turnRim(delta) {
+      if (gripping) wheel = clamp(wheel + delta, -1, 1);
+    },
     assist: true,
+    keyboard: 'responsive',
     travel: TRAVEL_DEFAULT,
     command: 0,
     held(): boolean { return aim.held(); },
-    anchor(): void { wheel = 0; surface.addEventListener('mousedown', grab); },
+    anchor(): void {
+      wheel = 0;
+      keySteer = 0;
+      steeringOwner = 'keyboard';
+      if (layout === 'classic') surface.addEventListener('mousedown', grab);
+    },
     release(): void {
       surface.removeEventListener('mousedown', grab);
       aim.give();
@@ -109,42 +146,57 @@ export function createDriver(surface: HTMLElement, shared?: Aim): Driver {
     detach(): void {
       removeEventListener('keydown', down);
       removeEventListener('keyup', up);
+      removeEventListener('blur', clear);
       surface.removeEventListener('mousedown', grab);
       // общий захват не наш, чтобы его закрывать: его закроет тот, кто завёл
       if (shared === undefined) aim.detach();
       else aim.give();
     },
-    read(dt: number): Controls {
+    read(dt: number, speed: number): Controls {
       const gamepad = typeof navigator.getGamepads === 'function'
         ? [...navigator.getGamepads()].find((g) => g !== null) ?? null : null;
 
-      let steer: number;
-      if (gamepad) {
-        const raw = gamepad.axes[0] ?? 0;
-        steer = Math.abs(raw) < 0.12 ? 0 : raw;
-        throttle = gamepad.buttons[7]?.value ?? 0;
-        brake = gamepad.buttons[6]?.value ?? 0;
-      } else {
-        // клавиши — запасной руль: крутят его, а не дёргают
-        const left = keys.has('KeyA') || keys.has('ArrowLeft');
-        const right = keys.has('KeyD') || keys.has('ArrowRight');
-        if (left !== right) keySteer = clamp(keySteer + (left ? -1 : 1) * dt * 1.6, -1, 1);
-        else keySteer -= clamp(keySteer, -dt * 2.2, dt * 2.2);
-        steer = clamp(wheel + keySteer, -1, 1);
+      const left = keys.has('KeyA') || keys.has('ArrowLeft');
+      const right = keys.has('KeyD') || keys.has('ArrowRight');
+      const direction = Number(right) - Number(left);
+      const axis = gamepad?.axes[0] ?? 0;
+      if (!gripping) {
+        if (Math.abs(axis) >= 0.12 && steeringOwner !== 'mouse') steeringOwner = 'gamepad';
+        if (left || right) steeringOwner = 'keyboard';
+      }
+      if (steeringOwner === 'mouse' && !aim.held()) steeringOwner = 'keyboard';
 
-        const gas = keys.has('KeyW') || keys.has('ArrowUp') ? (keys.has('ShiftLeft') ? 1 : 0.85) : 0;
-        const stop = keys.has('KeyS') || keys.has('ArrowDown') || keys.has('Space') ? 1 : 0;
-        throttle = pedal(throttle, gas, dt);
-        brake = pedal(brake, stop, dt);
+      if (driver.keyboard === 'legacy') {
+        if (direction) keySteer = clamp(keySteer + direction * dt * 1.6, -1, 1);
+        else keySteer -= clamp(keySteer, -dt * 2.2, dt * 2.2);
+      } else {
+        const target = direction / (1 + (speed / KEY_STEER_SPEED) ** 2);
+        keySteer += (target - keySteer) * -Math.expm1(-KEY_STEER_RESPONSE * dt);
+        if (!direction && Math.abs(keySteer) < 0.001) keySteer = 0;
       }
 
-      driver.command = steer;
+      if (steeringOwner === 'rim' && !gripping) wheel *= Math.exp(-5 * dt);
+      if (steeringOwner === 'mouse' || steeringOwner === 'rim') driver.command = wheel;
+      else if (steeringOwner === 'gamepad') driver.command = Math.abs(axis) < 0.12 ? 0 : clamp(axis, -1, 1);
+      else driver.command = keySteer;
+
+      const trimmed = layout === 'cockpit';
+      const more = keys.has('ShiftLeft') || keys.has('ShiftRight');
+      const less = keys.has('KeyS');
+      if (trimmed) driver.gasSetting = clamp(driver.gasSetting + (Number(more) - Number(less)) * 0.5 * dt, 0, 1);
+      const stop = keys.has('Space') || keys.has('ArrowDown') || (!trimmed && less) ? 1 : 0;
+      const accelerating = keys.has('KeyW') || keys.has('ArrowUp');
+      const gasDepth = trimmed ? driver.gasSetting : (more ? 1 : 0.85);
+      const gas = accelerating && !(trimmed && stop) ? gasDepth : 0;
+      throttle = pedal(throttle, gas, dt);
+      brake = pedal(brake, stop, dt);
       return {
-        steer,
-        throttle: clamp(throttle, 0, 1),
-        brake: clamp(brake, 0, 1),
+        steer: driver.command,
+        throttle: Math.max(throttle, gamepad?.buttons[7]?.value ?? 0),
+        brake: Math.max(brake, gamepad?.buttons[6]?.value ?? 0),
         handbrake: keys.has('KeyX') || (gamepad?.buttons[0]?.pressed ?? false),
         assist: driver.assist,
+        ...(trimmed && { autoReverse: false }),
       };
     },
   };

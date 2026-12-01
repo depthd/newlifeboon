@@ -16,7 +16,7 @@ export interface WheelSpec {
   readonly radius: number;
   /** Момент инерции колеса в сборе, кг·м². ОЦЕНКА */
   readonly inertia: number;
-  /** Ширина пятна, м — нужна только показу, не счёту. */
+  /** Ширина шины, м; определяет профиль округлого протектора у Нивы. */
   readonly width: number;
 }
 
@@ -54,6 +54,15 @@ export const SETUPS: Record<string, Suspension> = {
   трек: { label: 'трек', rideFront: 2.7, rideRear: 3.0, dampFront: 0.66, dampRear: 0.66, barFront: 80000, barRear: 64000, travel: 0.08, ride: 0.56 },
 };
 
+export interface SuspensionGeometry {
+  /** Расстояние между нижними чашками пружин жёсткого заднего моста, м. */
+  readonly rearSpringTrack: number;
+  /** Вертикальная жёсткость протектора при касании у ограничителя отбоя, Н/м. */
+  readonly rearContactStiffness: number;
+  /** Изменение развала независимого переднего колеса при сжатии, рад/м. */
+  readonly frontCamberGain: number;
+}
+
 export interface Passport {
   readonly name: string;
   /** Коротко — для кнопки и адреса (`?машина=логан`). */
@@ -66,6 +75,8 @@ export interface Passport {
   readonly trackRear: number;
   /** Высота центра масс, м. ОЦЕНКА */
   readonly cgHeight: number;
+  /** Минимальная высота опорной коробки над землёй в статике, м. */
+  readonly clearance?: number;
   /** Момент инерции по рысканью, кг·м². ОЦЕНКА m·a·b */
   readonly yawInertia: number;
   /** Габариты кузова, м — для показа и для лобовой площади. */
@@ -108,11 +119,13 @@ export interface Passport {
   readonly unsprung: number;
   /** Настройка подвески. Меняется на ходу. */
   suspension: Suspension;
+  readonly suspensionGeometry?: SuspensionGeometry;
 
   /** Шина, на которой машина стоит с завода. */
   readonly шина: Tyre;
   /** Какая ось ведущая. */
-  readonly привод: 'перед' | 'зад';
+  readonly привод: 'перед' | 'зад' | 'полный';
+  readonly transferCase?: { readonly high: number; readonly low: number };
   /** Обороты, на которых коробка переключает вверх и вниз. */
   readonly переключение: { readonly вверх: number; readonly вниз: number };
   /**
@@ -169,15 +182,16 @@ export const radiusFromRevs = (t: { revsPerMile: number }): number =>
 
 /** 2013 SRT Viper GTS. Источник — официальный спец-лист Chrysler/SRT. */
 export const VIPER: Passport = {
-  name: 'Dodge Viper SRT 2013',
+  name: 'SRT Viper GTS Track Package 2013',
   ярлык: 'viper',
-  mass: 1556.3,
+  // Масса GTS Track Package по SRT + принятая масса водителя.
+  mass: 1530.4 + 75,
   frontShare: 0.496,
   wheelbase: 2.51,
   trackFront: 1.598,
   trackRear: 1.55,
   cgHeight: 0.46,
-  yawInertia: 1556.3 * 1.265 * 1.245,
+  yawInertia: (1530.4 + 75) * 1.265 * 1.245,
   length: 4.463,
   width: 1.941,
   height: 1.246,
@@ -214,9 +228,7 @@ export const VIPER: Passport = {
   шина: P_ZERO,
   привод: 'зад',
   переключение: { вверх: 6250, вниз: 2400 },
-  // ABS у Viper есть, но его сцепление выведено из замеров без ABS
-  // в модели — включить его значит выводить сцепление заново
-  abs: false,
+  abs: true,
   рулевое: SPEC.steeringRatio,
   // кузов по центру машины, как рисовался до 28.09: нос в длине/2 от центра масс
   свесПеред: 4.463 / 2 - 2.51 * (1 - 0.496),
@@ -236,7 +248,7 @@ export const VIPER: Passport = {
  * drom.ru — 60 кВт при 5000, 134 Н·м при 2800, передачи 3.727 / 2.048 /
  * 1.393 / 1.029 / 0.756, главная пара 4.5, база 2634, колея 1497 / 1486,
  * шины 185/65 R15, снаряжённая масса 1106–1127 кг, 0–100 за 11.9 с,
- * максимальная 172 км/ч; «За рулём» — тормозной путь со 100 км/ч 42.9 м.
+ * максимальная 172 км/ч; 42.9 м — исторический ориентир по Logan первого поколения.
  */
 export const LOGAN: Passport = {
   name: 'Renault Logan 1.6 8V',
@@ -304,13 +316,49 @@ export const LOGAN: Passport = {
   цвет: 0x8f989e,
 };
 
+// LADA Niva Legend, базовая трёхдверная, данные АВТОВАЗа (2021), с. 7:
+// https://static.lada.ru/files/brochures/models_pdf/2021/Niva_Legend-brochures.pdf
+// Точки кривой между паспортными пиками, инерции, развесовка, подвеска,
+// шины, аэродинамика и геометрия кузова между габаритами — ОЦЕНКА.
+const nivaWheel = { radius: 0.97 * radiusFromMarking({ width: 0.185, aspect: 0.75, rim: 16 }), inertia: 1.4, width: 0.185 };
+export const NIVA: Passport = {
+  name: 'LADA Niva Legend 1.7', ярлык: 'niva',
+  mass: 1285, frontShare: 0.54, wheelbase: 2.20, trackFront: 1.44, trackRear: 1.42,
+  cgHeight: 0.64, clearance: 0.20, yawInertia: 1285 * 1.012 * 1.188,
+  length: 3.74, width: 1.68, height: 1.64,
+  torqueCurve: [[800, 70], [1500, 97], [2200, 112], [3000, 123], [4000, 129],
+    [4500, 125], [5000, 116.5], [5400, 103], [5800, 83]],
+  idleRpm: 800, cutoffRpm: 5800, gears: [3.667, 2.10, 1.361, 1, 0.82],
+  finalDrive: 3.90, transferCase: { high: 1.20, low: 2.135 },
+  driveline: 0.86, engineInertia: 0.16, diffLock: 0, wheelFront: nivaWheel, wheelRear: nivaWheel,
+  brakeFront: 1460, brakeRear: 760, dragArea: 1.12, liftArea: 0, rollingResistance: 0.017,
+  steerLock: 0.55, steerRate: 3, unsprung: 34,
+  // ОЦЕНКА: чашки внутри колеи, отрицательный развал спереди +3,4° на 100 мм сжатия.
+  suspensionGeometry: { rearSpringTrack: 1.02, rearContactStiffness: 195_000, frontCamberGain: 0.60 },
+  suspension: { label: 'Нива · грунт', rideFront: 1.28, rideRear: 1.38, dampFront: 0.33,
+    dampRear: 0.35, barFront: 6000, barRear: 0, travel: 0.26, ride: 0.76 },
+  шина: { gripX: 0.91, gripY: 0.77, loadRef: 3200, loadPower: 0.88,
+    peakSlip: 0.14, peakAngle: 0.17, relaxation: 0.48 },
+  привод: 'полный', переключение: { вверх: 5400, вниз: 1700 }, abs: true, рулевое: 17,
+  свесПеред: 0.70,
+  силуэт: [[0.1, 0.32], [0, 0.57], [0.08, 0.88], [0.91, 0.97], [1.33, 1.57],
+    [1.56, 1.64], [3.20, 1.62], [3.55, 1.43], [3.59, 1.03], [3.74, 0.93],
+    [3.74, 0.52], [3.47, 0.34], [2.97, 0.24], [0.87, 0.24]],
+  стёкла: { от: 1.47, до: 3.18, низ: 0.97, верх: 1.51 }, глаз: [1.67, 1.38], цвет: 0x899568,
+};
+
+/** Диагональный момент инерции кузова в его собственных осях, кг·м². */
+export const bodyInertia = (p: Passport) => ({
+  x: p.mass * (0.28 * p.width) ** 2, y: p.yawInertia, z: p.mass * (0.3 * p.length) ** 2,
+});
+
 /**
  * ВСЕ МАШИНЫ ИГРЫ. Каждая — независимый паспорт, общая у них только
  * физика. Новая машина — ещё одна строка здесь, со своими замерами
  * в `npm run drive`. Первая — та, в которой игрок садится за руль.
  * 28.09 Алекс: «Viper не убирай; в игре должно быть много независимых авто».
  */
-export const МАШИНЫ: readonly Passport[] = [LOGAN, VIPER];
+export const МАШИНЫ: readonly Passport[] = [LOGAN, VIPER, NIVA];
 
 /** Подрессоренная масса — та, что качается на пружинах. */
 export const sprungMass = (p: Passport): number => p.mass - 4 * p.unsprung;
