@@ -134,3 +134,5 @@ input[type='checkbox'] { accent-color:var(--acid); }
   .touch { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }
   .touch button { padding:6px 8px; touch-action:none; }
 }
+
+.mud-tools [hidden] { display: none; }

@@ -18,10 +18,13 @@ export function drawRutSection(canvas: HTMLCanvasElement, car: Car, p: Passport,
   const screenY = (height: number) => h * 0.7 - (height - original) * scale;
   ctx.clearRect(0, 0, w, h);
   const surface = new Path2D(), fresh = new Path2D();
+  const water: { x: number; top: number; bottom: number }[] = [];
   for (let i = 0; i <= 96; i++) {
     const px = w * i / 96, side = (px - w / 2) / scale;
     const x = cx + dx * side, z = cz + dz * side;
     const height = field.sample(x, z).height;
+    const depth = field.waterAt(x, z);
+    water.push({ x: px, top: screenY(height + depth), bottom: screenY(height) });
     surface[i ? 'lineTo' : 'moveTo'](px, screenY(height));
     fresh[i ? 'lineTo' : 'moveTo'](px, screenY(height + field.depthAt(x, z)));
   }
@@ -30,6 +33,13 @@ export function drawRutSection(canvas: HTMLCanvasElement, car: Car, p: Passport,
   ctx.fillStyle = '#77533a'; ctx.fill(ground);
   ctx.lineWidth = 2; ctx.strokeStyle = '#d49b62'; ctx.stroke(surface);
   ctx.strokeStyle = '#abb5a4'; ctx.lineWidth = 1; ctx.setLineDash([4, 3]); ctx.stroke(fresh); ctx.setLineDash([]);
+  ctx.fillStyle = '#438ea5a0';
+  for (let i = 1; i < water.length; i++) {
+    const a = water[i - 1], b = water[i];
+    if (a.top === a.bottom && b.top === b.bottom) continue;
+    ctx.beginPath(); ctx.moveTo(a.x, a.top); ctx.lineTo(b.x, b.top);
+    ctx.lineTo(b.x, b.bottom); ctx.lineTo(a.x, a.bottom); ctx.closePath(); ctx.fill();
+  }
   const points = wheels.map(({hub}) => ({ x: w / 2 + ((hub.x - cx) * dx + (hub.z - cz) * dz) * scale, y: screenY(hub.y) }));
   ctx.beginPath(); ctx.moveTo(points[0].x, points[0].y); ctx.lineTo(points[1].x, points[1].y);
   ctx.strokeStyle = '#a7b0a5'; ctx.lineWidth = 3; ctx.stroke();

@@ -1,6 +1,6 @@
 import { OFFROAD_OBSTACLES, offroadGround } from './offroad.ts';
 import type { Face, Point } from './view-car.ts';
-import { MUD_PATCHES, type MudField } from './mud.ts';
+import { TERRAIN_SPACING, type MudField } from './mud.ts';
 
 type GroundTile = { x: number; z: number; levels: Map<number, Face[]> };
 const tiles: GroundTile[] = [];
@@ -124,16 +124,16 @@ function rebuildMudTile(tile: MudTile, field: MudField) {
     endX = tile.endX,
     startZ = tile.z,
     endZ = tile.endZ;
-  const cols = Math.round((endX - startX) * 10),
-    rows = Math.round((endZ - startZ) * 10);
+  const cols = Math.round((endX - startX) / TERRAIN_SPACING),
+    rows = Math.round((endZ - startZ) / TERRAIN_SPACING);
   const points: Point[][] = [];
   const depths: number[][] = [];
   for (let j = 0; j <= rows; j++) {
     points[j] = [];
     depths[j] = [];
     for (let i = 0; i <= cols; i++) {
-      const x = startX + i / 10,
-        z = startZ + j / 10;
+      const x = startX + i * TERRAIN_SPACING,
+        z = startZ + j * TERRAIN_SPACING;
       points[j].push({ x, y: field.sample(x, z).height, z });
       depths[j].push(field.depthAt(x, z));
     }
@@ -146,16 +146,14 @@ function rebuildMudTile(tile: MudTile, field: MudField) {
       d = points[z1][x0];
     const width = x1 - x0,
       length = z1 - z0;
-    let min = Infinity,
-      max = 0;
-    for (let j = z0; j <= z1; j++)
-      for (let i = x0; i <= x1; i++) {
-        min = Math.min(min, depths[j][i]);
-        max = Math.max(max, depths[j][i]);
-      }
-    // Undisturbed mud can use larger facets. Moving wheel edges and the
-    // floor of the rut retain individual physics samples whenever they vary.
-    if ((width > 1 || length > 1) && (max - min > 0.0025 || width > 5 || length > 5)) {
+    // Объединяем только копланарные клетки. Иначе диагональ каждого
+    // прямоугольника должна совпасть с диагональю контактного треугольника.
+    const slopeX = (b.y - a.y) / width, slopeZ = (d.y - a.y) / length;
+    let planar = true;
+    for (let j = z0; j <= z1 && planar; j++)
+      for (let i = x0; i <= x1 && planar; i++)
+        planar = Math.abs(points[j][i].y - (a.y + (i - x0) * slopeX + (j - z0) * slopeZ)) < 1e-13;
+    if ((width > 1 || length > 1) && (!planar || width > 5 || length > 5)) {
       if (width >= length && width > 1) {
         const m = x0 + Math.floor(width / 2);
         section(x0, z0, m, z1);
@@ -173,9 +171,11 @@ function rebuildMudTile(tile: MudTile, field: MudField) {
     const churn = Math.min(1, Math.sqrt(Math.max(0, depth) / 0.18));
     const wet = field.softnessAt(x, z);
     const variation = 4 * Math.sin(x * 1.36 + z * 0.63) + 3 * Math.sin(x * 4.1 - z * 2.2);
-    const source = [174 - 38 * wet, 120 - 44 * wet, 76 - 31 * wet];
+    const spot = field.sample(x, z);
+    const source = field.preset === 'clay' ? [174 - 38 * wet, 120 - 44 * wet, 76 - 31 * wet]
+      : spot.material === 'snow' ? [227, 236, 240] : soil[spot.material] ?? soil.dirt;
     const base = soil[offroadGround(x, z).material] ?? soil.dirt;
-    const feather = Math.min(1, wet * 4);
+    const feather = field.preset === 'clay' ? Math.min(1, wet * 4) : 1;
     const mx = source.map((v, k) => base[k] + (v - base[k]) * feather);
     const color = (slopeX: number, slopeZ: number) => {
       // Side lighting makes the sunward wall and the far lip distinct; the
@@ -184,7 +184,7 @@ function rebuildMudTile(tile: MudTile, field: MudField) {
         0.48,
         Math.min(1.35, 0.98 + (0.6 * slopeZ + 0.32 * slopeX) / Math.hypot(1, slopeX, slopeZ)),
       );
-      const wetFloor = [77, 44, 30];
+      const wetFloor = spot.material === 'snow' ? [151, 175, 188] : [77, 44, 30];
       const rgb = mx.map((channel, k) =>
         Math.round((channel + (wetFloor[k] - channel) * churn + variation) * light),
       );
@@ -193,7 +193,7 @@ function rebuildMudTile(tile: MudTile, field: MudField) {
     const dx = b.x - a.x,
       dz = d.z - a.z;
     const h1 = color((b.y - a.y) / dx, (c.y - b.y) / dz);
-    if (max - min < 0.004) faces.push({ points: [a, b, c, d], color: h1 });
+    if (planar) faces.push({ points: [a, b, c, d], color: h1 });
     else {
       faces.push({ points: [a, b, c], color: h1 });
       faces.push({ points: [a, c, d], color: color((c.y - d.y) / dx, (d.y - a.y) / dz) });
@@ -205,7 +205,7 @@ function rebuildMudTile(tile: MudTile, field: MudField) {
   // the current terrain; a deep cut darkens the smear and removes its sheen.
   const seed = Math.sin(tile.x * 71.4 + tile.z * 216.8) * 43758.5453;
   const frac = (v: number) => v - Math.floor(v);
-  for (let k = 0; k < 4; k++) {
+  for (let k = 0; field.preset === 'clay' && k < 4; k++) {
     const x = startX + (endX - startX) * (0.17 + 0.65 * frac(seed * (0.71 + k * 0.21)));
     const z = startZ + (endZ - startZ) * (0.14 + 0.68 * frac(seed * (0.47 + k * 0.43)));
     const wet = field.softnessAt(x, z),
@@ -228,16 +228,13 @@ function rebuildMudTile(tile: MudTile, field: MudField) {
   tile.faces = faces;
 }
 
-export function isMudPatch(x: number, z: number) {
-  return MUD_PATCHES.some((p) => x >= p.xMin && x <= p.xMax && z >= p.zMin && z <= p.zMax);
-}
 export function mudFaces(field: MudField, cam: Point, co: number, si: number, halfFovTan: number): Face[][] {
   let tiles = mudMeshes.get(field);
   if (!tiles) {
     tiles = [];
     const edges = (x: boolean) => {
       const result = new Set<number>();
-      for (const patch of MUD_PATCHES) {
+      for (const patch of field.patches) {
         const start = x ? patch.xMin : patch.zMin,
           end = x ? patch.xMax : patch.zMax;
         result.add(start);
@@ -254,7 +251,7 @@ export function mudFaces(field: MudField, cam: Point, co: number, si: number, ha
           z = zz[j - 1],
           endX = xx[i],
           endZ = zz[j];
-        if (isMudPatch((x + endX) * 0.5, (z + endZ) * 0.5))
+        if (field.contains((x + endX) * 0.5, (z + endZ) * 0.5))
           tiles.push({ x, z, endX, endZ, revision: -1, faces: [] });
       }
     mudMeshes.set(field, tiles);
