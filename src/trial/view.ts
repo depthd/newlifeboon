@@ -171,9 +171,12 @@ export class TrackView {
     private readonly canvas: HTMLCanvasElement,
     private readonly cockpit = false,
   ) {}
-  readonly nivaCabin = new NivaCabin();
+  private cabin?: NivaCabin;
+  get nivaCabin() {
+    return this.cabin ??= new NivaCabin();
+  }
   reset(yaw: number) {
-    this.nivaCabin.reset();
+    this.cabin?.reset();
     this.heading = yaw;
     this.cameraHeight = undefined;
   }
@@ -387,8 +390,8 @@ export class TrackView {
       ctx.fill();
     }
     // Трава вдали, полигон, тень и машина рисуются в физическом масштабе.
-    const drawFace = (points: Projected[], color: string, seam = true, near = 0.35,
-                      centerY = horizon, overscan = margin) => {
+    const drawFace = (points: Projected[], color: string, seam = true) => {
+      const near = 0.35;
       if (points.every((t) => t.d < near)) return;
       let clipped = points;
       if (points.some((t) => t.d < near)) {
@@ -403,10 +406,10 @@ export class TrackView {
           }
         }
       }
-      const left = -(w / 2 + overscan) / f,
+      const left = -(w / 2 + margin) / f,
         right = -left,
-        top = (-overscan - centerY) / f,
-        bottom = (h + overscan - centerY) / f;
+        top = (-margin - horizon) / f,
+        bottom = (h + margin - horizon) / f;
       if (
         clipped.every((v) => v.x < left * v.d) ||
         clipped.every((v) => v.x > right * v.d) ||
@@ -418,7 +421,7 @@ export class TrackView {
       for (let i = 0; i < clipped.length; i++) {
         const a = clipped[i],
           px = w / 2 + (f * a.x) / a.d,
-          py = centerY + (f * a.y) / a.d;
+          py = horizon + (f * a.y) / a.d;
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
@@ -609,8 +612,7 @@ export class TrackView {
         ],
       });
       ctx.restore();
-      if (niva) this.nivaCabin.draw(ctx, car, options.wheelAngle ?? 0, look, dt, w, h, f,
-        (points, color) => drawFace(points, color, true, 0.06, h * 0.38, 0));
+      if (niva) this.nivaCabin.draw(ctx, car, options.wheelAngle ?? 0, look, dt, w, h, f, trees);
       return;
     }
     const tail = trail.slice(-16).map(({ x, z }) => cameraPoint(world(x, courseHeight(x, z) + 0.025, z)));

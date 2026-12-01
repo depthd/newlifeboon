@@ -1,0 +1,291 @@
+import type { Point } from './view-car.ts';
+
+type Face = { points: Point[]; lit: string; shade: string };
+export type CameraPoint = { x: number; y: number; d: number };
+export const instrumentX = 0.755;
+const surfaces: Face[] = [];
+const p = (x: number, y: number, z: number) => ({ x, y, z });
+const face = (points: Point[], lit: string, shade = lit) => surfaces.push({ points, lit, shade });
+function strip(a: Point[], b: Point[], lit: string, shade = lit) {
+  face([...a, ...b.slice().reverse()], lit, shade);
+}
+const across = (x: number, y: number, half: number) => [p(x, y, -half), p(x, y, half)];
+const front = (x: number, y: number, low: number, l: number, r: number, lit: string, shade = lit) =>
+  face([p(x, y, l), p(x, y, r), p(x, low, r), p(x, low, l)], lit, shade);
+
+// Hood and scuttle meet at the verified lower windshield seam. Two subtle
+// pressed ribs, parked blades and the seal distinguish paint from dash vinyl.
+strip(across(1.632, 0.24, 0.8064), across(0.802, 0.33, 0.8064), '#9aa480', '#707c60');
+for (const side of [-1, 1]) {
+  const s = (x: number, y: number, z: number) => p(x, y, z * side);
+  face(
+    [s(0.85, 0.327, 0.61), s(1.57, 0.253, 0.57), s(1.54, 0.257, 0.548), s(0.85, 0.328, 0.595)],
+    '#9da78b',
+    '#819071',
+  );
+  face(
+    [s(0.88, 0.345, 0.57), s(0.88, 0.348, 0.09), s(0.865, 0.352, 0.085), s(0.862, 0.347, 0.57)],
+    '#393f3e',
+    '#1c2221',
+  );
+  face([s(0.81, 0.344, 0.41), s(0.87, 0.349, 0.22), s(0.876, 0.351, 0.23), s(0.82, 0.346, 0.43)], '#353a38');
+}
+strip(across(0.382, 0.93, 0.8064), across(-1.35, 0.92, 0.79), '#898984', '#656763');
+for (const side of [-1, 1]) {
+  const s = (x: number, y: number, z: number) => p(x, y, z * side);
+  face(
+    [s(0.802, 0.33, 0.8064), s(-1.25, 0.31, 0.81), s(-1.25, -0.65, 0.76), s(0.81, -0.64, 0.76)],
+    '#444b4c',
+    '#23292b',
+  );
+  face(
+    [s(0.8, 0.335, 0.805), s(-1.25, 0.32, 0.8), s(-1.25, 0.278, 0.755), s(0.76, 0.282, 0.747)],
+    '#626665',
+    '#393e3d',
+  );
+  face(
+    [s(0.77, 0.282, 0.747), s(-1.25, 0.278, 0.755), s(-1.25, 0.241, 0.75), s(0.74, 0.246, 0.74)],
+    '#353b3b',
+    '#1c2123',
+  );
+  face(
+    [s(0.26, 0.21, 0.747), s(0.12, 0.21, 0.747), s(0.08, 0.174, 0.746), s(0.26, 0.174, 0.746)],
+    '#232829',
+    '#555a56',
+  );
+  face(
+    [s(0.15, 0.16, 0.748), s(0.07, 0.16, 0.748), s(-0.09, -0.015, 0.71), s(-0.04, -0.015, 0.71)],
+    '#656967',
+    '#343938',
+  );
+  face(
+    [s(0.802, 0.33, 0.8064), s(0.382, 0.93, 0.8064), s(0.3, 0.918, 0.735), s(0.7, 0.342, 0.72)],
+    '#555c59',
+    '#383e3c',
+  );
+  face([s(0.382, 0.93, 0.8064), s(0.371, 0.927, 0.797), s(0.792, 0.333, 0.795), s(0.802, 0.33, 0.8064)], '#191e1e');
+  face(
+    [s(0.704, 0.344, 0.721), s(0.302, 0.919, 0.736), s(0.32, 0.918, 0.738), s(0.717, 0.345, 0.729)],
+    '#7a7f74',
+    '#60665e',
+  );
+}
+strip(across(0.802, 0.33, 0.8064), across(0.78, 0.342, 0.795), '#262c2b', '#151a1a');
+// A continuous wraparound pad, rolled leading edge and vertical apron.
+const dash = [
+  across(0.78, 0.342, 0.795),
+  across(0.744, 0.404, 0.78),
+  across(0.677, 0.424, 0.765),
+  across(0.605, 0.422, 0.75),
+  across(0.58, 0.407, 0.74),
+  across(0.573, 0.375, 0.737),
+  across(0.573, -0.24, 0.737),
+];
+const colors = [
+  ['#515857', '#606766'],
+  ['#68706e', '#606765'],
+  ['#646a68', '#555c5b'],
+  ['#626866', '#484f4e'],
+  ['#4d5352', '#393f3e'],
+  ['#353c3d', '#23292b'],
+];
+for (let i = 0; i < colors.length; i++) strip(dash[i], dash[i + 1], colors[i][0], colors[i][1]);
+front(0.569, 0.319, 0.075, 0.226, 0.648, '#32393b', '#2d3334');
+front(0.565, 0.256, 0.215, 0.382, 0.495, '#131819', '#414746');
+
+// The centre stack stands proud of the passenger shelf and meets the pad
+// along a sloping cap. The stepped reveal around the vents catches daylight.
+const fascia = 0.634;
+strip(
+  [p(0.754, 0.398, -0.101), p(0.754, 0.398, 0.224)],
+  [p(fascia, 0.486, -0.092), p(fascia, 0.486, 0.217)],
+  '#757a75',
+  '#515858',
+);
+for (const [outer, inner] of [
+  [-0.101, -0.092],
+  [0.224, 0.217],
+])
+  face([p(0.754, 0.398, outer), p(fascia, 0.486, inner), p(fascia, 0.1, inner), p(0.59, 0.13, outer)], '#32393a');
+front(fascia, 0.486, 0.1, -0.092, 0.217, '#505758', '#272d2e');
+front(fascia - 0.002, 0.47, 0.357, -0.081, 0.206, '#202628', '#434a49');
+for (const [l, r] of [
+  [-0.071, 0.055],
+  [0.069, 0.197],
+]) {
+  front(fascia - 0.003, 0.458, 0.368, l, r, '#131819');
+  for (let i = 0; i < 5; i++)
+    front(fascia - 0.004, 0.447 - i * 0.016, 0.442 - i * 0.016, l + 0.004, r - 0.004, '#7f8581', '#4d5453');
+  front(fascia - 0.005, 0.42, 0.411, l + 0.047, r - 0.037, '#999e95');
+}
+front(fascia - 0.005, 0.339, 0.302, -0.071, 0.196, '#1c2021');
+for (let i = 0; i < 6; i++)
+  front(fascia - 0.006, 0.332, 0.308, -0.065 + 0.044 * i, -0.028 + 0.044 * i, i === 3 ? '#855345' : '#424948');
+for (const z of [-0.03, 0.062, 0.154]) {
+  for (const [r, lit, shade] of [
+    [0.035, '#888c85', '#333a39'],
+    [0.028, '#424749', '#25292a'],
+  ] as const) {
+    face(
+      Array.from({ length: 20 }, (_, i) =>
+        p(fascia - 0.01, 0.25 + Math.sin((i * Math.PI) / 10) * r, z + Math.cos((i * Math.PI) / 10) * r),
+      ),
+      lit,
+      shade,
+    );
+  }
+  front(fascia - 0.011, 0.274, 0.264, z - 0.002, z + 0.002, '#d7d4be');
+}
+for (const [l, r] of [
+  [-0.65, -0.5],
+  [0.29, 0.57],
+]) {
+  face([p(0.732, 0.407, l), p(0.732, 0.407, r), p(0.713, 0.416, r), p(0.713, 0.416, l)], '#313b3d');
+}
+
+// The instrument hood is one closed arch rooted in the pad, with a brow
+// projecting towards the driver and a recessed, darker lens.
+const arch = (x: number, low: number, heights: number[], half: number) => {
+  const points = heights.map((y, i) => p(x, y, -0.32928 + half * ((2 * i) / (heights.length - 1) - 1)));
+  return [p(x, low, -0.32928 - half), ...points, p(x, low, -0.32928 + half)];
+};
+const crown = [0.431, 0.523, 0.561, 0.585, 0.597, 0.585, 0.561, 0.523, 0.431];
+const rear = arch(
+  0.797,
+  0.345,
+  crown.map((y) => 0.345 + (y - 0.345) * 0.45),
+  0.228,
+);
+const brow = arch(0.72, 0.36, crown, 0.232);
+const lens = arch(
+  instrumentX,
+  0.365,
+  crown.map((y) => y - 0.014),
+  0.219,
+);
+for (let i = 0; i < brow.length - 1; i++) {
+  strip([rear[i], rear[i + 1]], [brow[i], brow[i + 1]], '#626968', '#373d3f');
+}
+face(brow, '#333a3c', '#222729');
+face(lens, '#2d3436', '#171d20');
+for (let i = 0; i < brow.length - 1; i++)
+  strip([brow[i], brow[i + 1]], [lens[i], lens[i + 1]], '#474e4e', '#121719');
+for (const z of [-0.432, -0.226]) {
+  const at = (a: number, r: number) => p(instrumentX - 0.002, 0.508 + r * Math.sin(a), z + r * Math.cos(a));
+  for (const [r, lit, shade] of [
+    [0.067, '#858983', '#282e30'],
+    [0.063, '#383f42', '#1c2225'],
+  ] as const)
+    face(
+      Array.from({ length: 40 }, (_, i) => at((i * Math.PI) / 20, r)),
+      lit,
+      shade,
+    );
+  for (let i = 0; i <= 24; i++) {
+    const a = -(0.75 + (1.5 * i) / 24) * Math.PI;
+    const r = i % 3 === 0 ? 0.049 : 0.054;
+    face(
+      [at(a - 0.014, r), at(a - 0.014, 0.059), at(a + 0.014, 0.059), at(a + 0.014, r)],
+      i >= 21 ? '#ce8653' : '#cbd1c7',
+    );
+  }
+}
+front(instrumentX - 0.002, 0.563, 0.505, -0.374, -0.285, '#21282a', '#293133');
+
+// Only the large moulded pieces receive grain. The tile and its composited
+// surfaces are reused while the eye is still.
+function vinylGrain() {
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = 32;
+  const c = tile.getContext('2d')!;
+  let seed = 93;
+  for (let i = 0; i < 280; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    c.fillStyle = i % 2 ? 'rgba(255,255,255,.042)' : 'rgba(0,0,0,.056)';
+    c.fillRect(seed % 32, (seed >>> 16) % 32, 1, 1);
+  }
+  return c.createPattern(tile, 'repeat')!;
+}
+
+export class CabinShell {
+  private readonly grain = vinylGrain();
+  private layer = document.createElement('canvas');
+  private lastLook = NaN;
+  private lastScale = 0;
+
+  draw(
+    ctx: CanvasRenderingContext2D,
+    project: (p: Point) => CameraPoint,
+    w: number,
+    h: number,
+    f: number,
+    look: number,
+  ) {
+    const scale = ctx.getTransform().a;
+    const px = Math.round(w * scale),
+      py = Math.round(h * scale);
+    if (
+      this.lastScale !== scale ||
+      this.layer.width !== px ||
+      this.layer.height !== py ||
+      Math.abs(this.lastLook - look) > 0.00025 ||
+      !Number.isFinite(this.lastLook)
+    ) {
+      if (this.layer.width !== px || this.layer.height !== py) {
+        this.layer.width = px;
+        this.layer.height = py;
+      }
+      this.lastLook = look;
+      this.lastScale = scale;
+      const c = this.layer.getContext('2d')!;
+      c.setTransform(scale, 0, 0, scale, 0, 0);
+      c.clearRect(0, 0, w, h);
+      for (const surface of surfaces) {
+        const points = surface.points.map(project);
+        c.beginPath();
+        let top = Infinity,
+          bottom = -Infinity,
+          count = 0;
+        const vertex = (v: CameraPoint) => {
+          const x = w / 2 + (f * v.x) / v.d,
+            y = h * 0.38 + (f * v.y) / v.d;
+          if (count++ === 0) c.moveTo(x, y);
+          else c.lineTo(x, y);
+          top = Math.min(y, top);
+          bottom = Math.max(y, bottom);
+        };
+        for (let i = 0; i < points.length; i++) {
+          const a = points[i],
+            b = points[(i + 1) % points.length];
+          if (a.d >= 0.06) vertex(a);
+          if (a.d >= 0.06 !== b.d >= 0.06) {
+            const t = (0.06 - a.d) / (b.d - a.d);
+            vertex({ d: 0.06, x: a.x + t * (b.x - a.x), y: a.y + t * (b.y - a.y) });
+          }
+        }
+        if (count < 3 || top > h || bottom < 0) continue;
+        c.closePath();
+        if (surface.lit !== surface.shade && bottom - top > 0.5) {
+          const gradient = c.createLinearGradient(0, top, 0, bottom);
+          gradient.addColorStop(0, surface.lit);
+          gradient.addColorStop(1, surface.shade);
+          c.fillStyle = gradient;
+        } else c.fillStyle = surface.lit;
+        c.fill();
+        c.lineWidth = 0.55;
+        c.strokeStyle = c.fillStyle;
+        c.stroke();
+        if (
+          surface.lit !== surface.shade &&
+          bottom - top > 12 &&
+          surface.points.length === 4 &&
+          surface.points[0].x <= 0.78
+        ) {
+          c.fillStyle = this.grain;
+          c.fill();
+        }
+      }
+    }
+    ctx.drawImage(this.layer, 0, 0, w, h);
+  }
+}
