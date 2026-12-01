@@ -1,0 +1,21 @@
+{
+  "rate": 24000,
+  "duration": 14,
+  "points": [
+    {"t":0,"rpm":850,"throttle":0,"load":0,"gear":0},
+    {"t":2,"rpm":850,"throttle":0,"load":0,"gear":1},
+    {"t":2.4,"rpm":1150,"throttle":0.55,"load":0.85,"gear":1},
+    {"t":4.3,"rpm":3200,"throttle":0.8,"load":0.9,"gear":1},
+    {"t":4.4,"rpm":3190,"throttle":0,"load":0,"gear":0,"fuelCut":true},
+    {"t":4.7,"rpm":2050,"throttle":0.1,"load":0,"gear":2},
+    {"t":5.4,"rpm":2400,"throttle":0.24,"load":0.22,"gear":2},
+    {"t":7.4,"rpm":2400,"throttle":0.24,"load":0.22,"gear":2},
+    {"t":7.6,"rpm":2400,"throttle":0.82,"load":0.90,"gear":2},
+    {"t":9.7,"rpm":2400,"throttle":0.82,"load":0.90,"gear":2},
+    {"t":9.9,"rpm":2400,"throttle":0,"load":-0.60,"gear":2,"fuelCut":true},
+    {"t":11.1,"rpm":2110,"throttle":0,"load":-0.50,"gear":2,"fuelCut":true},
+    {"t":12.4,"rpm":1250,"throttle":0,"load":-0.05,"gear":2},
+    {"t":13,"rpm":850,"throttle":0,"load":0,"gear":0},
+    {"t":14,"rpm":850,"throttle":0,"load":0,"gear":0}
+  ]
+}

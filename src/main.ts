@@ -1,3 +1,4 @@
+import { createNiva17Player } from './audio/niva17/player.ts';
 /** Склейка: собрать мир, посчитать поверхность, показать, повесить кнопки. */
 
 import type { Road } from './world/road.ts';
@@ -784,6 +785,20 @@ viewer.свет(часЖизни());
 let car: Car | null = null;
 /** Машина остаётся в мире, когда из неё вышли: просто перестаёт считаться. */
 let driving = false;
+// The integration branch can audition the Niva voice without changing the sound of other cars.
+const niva17Audio = new URLSearchParams(location.search).get('engineAudio') === 'niva17'
+  ? createNiva17Player() : null;
+if (niva17Audio) {
+  function unlockNiva17() {
+    niva17Audio?.activate().then(() => {
+      window.removeEventListener('pointerdown', unlockNiva17);
+      window.removeEventListener('keydown', unlockNiva17);
+    }).catch(() => { /* An unsupported audio device must not interrupt driving. */ });
+  }
+  window.addEventListener('pointerdown', unlockNiva17);
+  window.addEventListener('keydown', unlockNiva17);
+}
+
 const spinAngle = [0, 0, 0, 0];
 /**
  * Мышь одна на всех: и руль, и взгляд спрашивают один и тот же захват.
@@ -1313,7 +1328,11 @@ viewer.onFrame((dt) => {
     viewer.setWalk(eyesOf(walker));
     if (lidsTop) lidsTop.style.setProperty('--shut', walker.lids.toFixed(3));
   } else следНог = null;
-  if (car === null) { следКолёс = []; return; }
+  if (car === null) {
+    niva17Audio?.setState({ rpm: 0, gear: 0, throttle: 0, running: false });
+    следКолёс = [];
+    return;
+  }
   const speed = forwardSpeed(car);
   const controls = driving
     ? driver.read(dt)
@@ -1332,6 +1351,15 @@ viewer.onFrame((dt) => {
     simTime += PHYSICS_STEP;
   }
   car.wheels.forEach((w, i) => { spinAngle[i] += w.spin * dt; });
+  if (niva17Audio) {
+    const pedal = car.reverse ? controls.brake : controls.throttle;
+    const coupled = car.shiftLeft <= 0;
+    niva17Audio.setState({
+      rpm: car.rpm, throttle: pedal, gear: car.reverse ? -1 : car.gear + 1, running: driving,
+      load: coupled && pedal < .04 && car.rpm > 1300 ? -.38 : pedal,
+      fuelCut: !coupled || car.rpm >= МАШИНА.cutoffRpm,
+    });
+  }
   if (gasFrom === null && controls.throttle > 0.05) gasFrom = simTime;
   if (gasFrom !== null && hundredAt === null && Math.abs(speed) >= 27.78) hundredAt = simTime;
 

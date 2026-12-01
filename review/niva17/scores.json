@@ -1,0 +1,42 @@
+{
+  "steady": {
+    "range_rpm_p05_p95": [
+      1395,
+      1425
+    ],
+    "baseline_shape_error_db": 11.36,
+    "profile_shape_error_db": 2.17
+  },
+  "pullaway": {
+    "range_rpm_p05_p95": [
+      1563,
+      2746
+    ],
+    "baseline_shape_error_db": 7.34,
+    "profile_shape_error_db": 1.9
+  },
+  "same-session": {
+    "range_rpm_p05_p95": [
+      1920,
+      2940
+    ],
+    "baseline_shape_error_db": 7.29,
+    "profile_shape_error_db": 2.37
+  },
+  "reserve-steady": {
+    "range_rpm_p05_p95": [
+      840,
+      900
+    ],
+    "baseline_shape_error_db": 17.35,
+    "profile_shape_error_db": 5.96
+  },
+  "reserve-depart": {
+    "range_rpm_p05_p95": [
+      900,
+      1894
+    ],
+    "baseline_shape_error_db": 16.3,
+    "profile_shape_error_db": 7.68
+  }
+}
