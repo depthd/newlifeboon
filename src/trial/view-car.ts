@@ -1,8 +1,47 @@
-import { type Car, type ПозаКузова, углы, повернуть, точкаКузова, центрКолеса } from '../car/car.ts';
+import { type Car, type ПозаКузова, углы, точкаКузова, wheelFrame } from '../car/car.ts';
 import { type Passport, доНоса } from '../car/passport.ts';
 
 export type Point = { x: number; y: number; z: number };
-export type Face = { points: Point[]; color: string; anchor?: Point; layer?: number };
+export type Inspection = 'front' | 'rear';
+export type Face = {
+  points: Point[];
+  color: string;
+  anchor?: Point;
+  layer?: number;
+  part?: 'shell' | 'wheel' | 'suspension';
+  wire?: number;
+  detail?: boolean;
+};
+
+function plus(p: Point, v: Point, scale: number): Point {
+  return { x: p.x + v.x * scale, y: p.y + v.y * scale, z: p.z + v.z * scale };
+}
+function between(a: Point, b: Point, t: number): Point {
+  return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: a.z + (b.z - a.z) * t };
+}
+
+// A low-poly solid tube between measured or body-mounted endpoints.
+function tube(mesh: Face[], a: Point, b: Point, r: number, palette: readonly string[], segments = 6) {
+  const dx = b.x - a.x,
+    dy = b.y - a.y,
+    dz = b.z - a.z;
+  const length = Math.hypot(dx, dy, dz);
+  if (length < 1e-5) return;
+  const ax = { x: dx / length, y: dy / length, z: dz / length };
+  const radial = Math.hypot(ax.x, ax.z);
+  const u = radial > 0.001 ? { x: ax.z / radial, y: 0, z: -ax.x / radial } : { x: 1, y: 0, z: 0 };
+  const v = { x: ax.y * u.z - ax.z * u.y, y: ax.z * u.x - ax.x * u.z, z: ax.x * u.y - ax.y * u.x };
+  const ring = (center: Point, i: number) => {
+    const angle = (i * 2 * Math.PI) / segments;
+    return plus(plus(center, u, Math.cos(angle) * r), v, Math.sin(angle) * r);
+  };
+  for (let i = 0; i < segments; i++) {
+    mesh.push({
+      points: [ring(a, i), ring(b, i), ring(b, i + 1), ring(a, i + 1)],
+      color: palette[i % palette.length],
+    });
+  }
+}
 
 // Decompose against heading around world vertical. Build yaw × pitch × roll so the
 // visual forward vector keeps the measured heading while its elevation changes.
@@ -34,7 +73,7 @@ export function visualPose(car: Car, scale: number): ПозаКузова {
   };
 }
 
-export function carFaces(car: Car, p: Passport, pose: ПозаКузова): Face[] {
+export function carFaces(car: Car, p: Passport, pose: ПозаКузова, inspection?: Inspection): Face[] {
   const mesh: Face[] = [];
   const add = (color: string, ...points: Point[]) => mesh.push({ color, points });
   const body = (x: number, y: number, z: number) => точкаКузова(pose, x, y - p.cgHeight, z);
@@ -140,18 +179,86 @@ export function carFaces(car: Car, p: Passport, pose: ПозаКузова): Fac
   const anchor = body(rear - 0.1, lampY, 0);
   for (let i = rearFacesStart; i < mesh.length; i++) mesh[i].anchor = anchor;
 
-  for (const wheel of car.wheels) {
-    const hub = центрКолеса(car, wheel, wheel.travel),
-      side = Math.sign(wheel.right);
+  for (const face of mesh) face.part = 'shell';
+
+  const shellEnd = mesh.length;
+  const frames = car.wheels.map((w) => wheelFrame(car, w));
+  if (p.suspensionGeometry) {
+    const coil = (a: Point, b: Point, forward: Point, axle: Point) => {
+      let last = plus(a, forward, 0.06);
+      for (let k = 1; k <= 24; k++) {
+        const t = k / 24,
+          angle = t * 6 * Math.PI;
+        const next = plus(
+          plus(between(a, b, t), forward, 0.06 * Math.cos(angle)),
+          axle,
+          0.06 * Math.sin(angle),
+        );
+        mesh.push({ points: [last, next], color: '#c5aa68', wire: 0.016 });
+        last = next;
+      }
+    };
+    if (inspection !== 'front') {
+      const l = frames[2].hub,
+        r = frames[3].hub;
+      const beam = ['#5c635e', '#89948a', '#59625c', '#424a45', '#393e3b', '#69776e'];
+      tube(mesh, l, r, 0.052, beam);
+      // The central differential housing widens the axle, leaving visible
+      // clearance under it. Its dimensions and the arm shapes are illustrative.
+      const along = (t: number) => between(l, r, t);
+      tube(mesh, along(0.44), along(0.56), 0.116, beam, 8);
+      tube(mesh, along(0.38), along(0.44), 0.085, beam);
+      tube(mesh, along(0.56), along(0.62), 0.085, beam);
+      if (inspection === 'rear')
+        for (const side of [-1, 1]) {
+          const seat = between(l, r, 0.5 + (side * 0.5 * p.suspensionGeometry.rearSpringTrack) / p.trackRear);
+          const top = body(
+            car.wheels[2].ahead,
+            p.suspension.ride,
+            side * p.suspensionGeometry.rearSpringTrack * 0.5,
+          );
+          coil(seat, top, frames[2].forward, frames[2].axle);
+        }
+    }
+    if (inspection !== 'rear')
+      for (let i = 0; i < 2; i++) {
+        const frame = frames[i],
+          w = car.wheels[i],
+          side = Math.sign(w.right);
+        const tone = ['#b9ac7c', '#a99868', '#7f7557', '#6d6850'];
+        if (inspection === 'front') {
+          const seat = plus(plus(frame.hub, frame.up, -0.05), frame.axle, -0.15 * side);
+          coil(seat, body(w.ahead, p.suspension.ride, w.right * 0.64), frame.forward, frame.axle);
+        }
+        // Independent links go to this hub only. The inboard mounts follow the
+        // sprung shell; the outboard ends follow the actual upright.
+        for (const level of [-1, 1]) {
+          const outer = plus(plus(frame.hub, frame.up, 0.11 * level), frame.axle, -0.07 * side);
+          for (const dx of [-0.16, 0.16]) {
+            const mount = body(w.ahead + dx, 0.42 + 0.115 * level, w.right * 0.46);
+            tube(mesh, outer, mount, 0.022, tone, 4);
+          }
+        }
+      }
+  }
+  for (let i = shellEnd; i < mesh.length; i++) mesh[i].part = 'suspension';
+  for (let wi = 0; wi < car.wheels.length; wi++) {
+    if ((inspection === 'front' && wi >= 2) || (inspection === 'rear' && wi < 2)) continue;
+    const wheel = car.wheels[wi],
+      frame = frames[wi];
+    const side = Math.sign(wheel.right);
     const width = wheel.ahead > 0 ? p.wheelFront.width : p.wheelRear.width;
-    const cs = Math.cos(wheel.steer),
-      sn = Math.sin(wheel.steer);
+    const wheelStart = mesh.length;
     function vertex(angle: number, rad: number, axial: number) {
       const x = rad * Math.cos(angle),
-        y = rad * Math.sin(angle),
+        y = rad * Math.sin(angle);
+      const { hub, forward, up, axle } = frame,
         z = side * axial;
-      const v = повернуть(car.q, { x: x * cs - z * sn, y, z: x * sn + z * cs });
-      return { x: hub.x + v.x, y: hub.y + v.y, z: hub.z + v.z };
+      return {
+        x: hub.x + forward.x * x + up.x * y + axle.x * z,
+        y: hub.y + forward.y * x + up.y * y + axle.y * z,
+        z: hub.z + forward.z * x + up.z * y + axle.z * z,
+      };
     }
     const ring: Point[] = [],
       rim: Point[] = [];
@@ -162,12 +269,38 @@ export function carFaces(car: Car, p: Passport, pose: ПозаКузова): Fac
       ring.push(outside);
       rim.push(vertex(a, wheel.radius * 0.58, width * 0.51));
       add(
-        Math.sin(a) > 0.25 ? '#424647' : '#252a2a',
+        wheel.material === 'mud'
+          ? Math.sin(a) * 0.4 + Math.sin(4 * (a + wheel.spinAngle)) * 0.4 > 0
+            ? '#68432b'
+            : '#3e332b'
+          : Math.sin(a) > 0.25
+            ? '#424647'
+            : '#252a2a',
         outside,
         vertex(b, wheel.radius, width / 2),
         vertex(b, wheel.radius, -width / 2),
         vertex(a, wheel.radius, -width / 2),
       );
+    }
+    if (inspection || wheel.material === 'mud') {
+      // V-shaped tread blocks rotate about the resolved wheel axis. From
+      // behind the car they reveal wheelspin even if its body is stationary.
+      const dirty = wheel.material === 'mud',
+        radius = wheel.radius * 1.003;
+      for (let k = 0; k < 14; k++) {
+        const a = (k * 2 * Math.PI) / 14 - wheel.spinAngle;
+        for (const sign of [-1, 1]) {
+          const outside = width * 0.47 * sign,
+            inside = width * 0.03 * sign;
+          add(
+            dirty ? (k % 3 ? '#95633e' : '#73492d') : '#545a57',
+            vertex(a, radius, outside),
+            vertex(a + 0.075, radius, outside),
+            vertex(a + 0.19, radius, inside),
+            vertex(a + 0.105, radius, inside),
+          );
+        }
+      }
     }
     const rimFacesStart = mesh.length;
     add('#252b2d', ...ring);
@@ -183,6 +316,16 @@ export function carFaces(car: Car, p: Passport, pose: ПозаКузова): Fac
         vertex(a + 0.25, wheel.radius * 0.13, axial),
       );
     }
+    const marker = -wheel.spinAngle + 0.2;
+    if (inspection)
+      add(
+        '#e0b469',
+        vertex(marker - 0.09, wheel.radius * 0.75, width * 0.525),
+        vertex(marker - 0.07, wheel.radius * 0.97, width * 0.525),
+        vertex(marker + 0.07, wheel.radius * 0.97, width * 0.525),
+        vertex(marker + 0.09, wheel.radius * 0.75, width * 0.525),
+      );
+    for (let i = wheelStart; i < mesh.length; i++) mesh[i].part = 'wheel';
     const sidewall = vertex(0, 0, width * 0.52);
     for (let i = rimFacesStart; i < mesh.length; i++) {
       mesh[i].anchor = sidewall;

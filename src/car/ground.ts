@@ -23,6 +23,8 @@ export interface Spot {
   readonly nz: number;
   /** Из чего сделано место: асфальт, трава, бордюр... */
   readonly material: Material | 'dirt' | 'gravel' | 'mud' | 'rock';
+  /** Локальное сцепление и удельное сопротивление смятию грунта под пятном. */
+  readonly soil?: { x: number; z: number; grip: number; resistance: number; depth: number };
 }
 
 const CELL = 6; // м, сторона клетки поискового ящика

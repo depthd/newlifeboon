@@ -1,4 +1,4 @@
-import { type Car, type Controls, createCar, PHYSICS_STEP, step } from '../car/car.ts';
+import { type Car, type Controls, createCar, PHYSICS_STEP, step, центрКолеса } from '../car/car.ts';
 import { createDriver, type DriveLayout, type KeyboardSteering } from '../car/controls.ts';
 import { LOGAN, NIVA, VIPER, type Passport } from '../car/passport.ts';
 import { halfWidth, laneOffset, practiceLaneCenter, pointAt, progressAt, trackLength, trackSurface } from './course.ts';
@@ -6,21 +6,30 @@ import { type Balance, trialPassport } from './profiles.ts';
 import { TrackView, resizeCanvas } from './view.ts';
 import { bindRim } from './rim.ts';
 
-import { createOffroadCar, createTowRig, LOCK_START, OFFROAD_START, offroadGround, stepTowRig, towEndpoints } from './offroad.ts';
+import { createOffroadCar, createTowRig, LOCK_START, OFFROAD_START, stepTowRig, towEndpoints } from './offroad.ts';
 import { TRAINER, SLIDE_START_KMH, slideExerciseStart, type SlideAssist } from './road-feel.ts';
 import { demoHint, demoInput, demoTime, degrees, type Exercise, guide, laneDeviation, padGround, rough, sideslip } from './exercises.ts';
 import { drawSuspension } from './suspension-chart.ts';
+import { drawRutSection } from './rut-section.ts';
+import { createMudCar, createMudField, MUD_START, MUD_EDGE_Z, MUD_EXIT_X, MUD_GENTLE_GAS, stepMud } from './mud.ts';
+import { attachWinch, createWinch, detachWinch, frontHitch, MUD_ANCHOR, stepWinch, type Winch } from './winch.ts';
 
 type Mode = 'stock' | 'balance' | 'assist';
 type Letter = 'A' | 'B';
 type Sample = { t: number; x: number; z: number; kmh: number; steer: number; wheelAngle: number; gas: number; brake: number;
   rollDeg: number; pitchDeg: number; slipDeg: number; travelMm: number[]; wheelLoadsN: number[]; wheelSlip: number[];
   diffLock: boolean; tensionN?: number; towedX?: number; towedZ?: number; poseScale: number;
+  rutMaxCm?: number; wheelRutCm?: number[]; wheelCamberDeg?: number[]; rearAxleDeg?: number;
+  winchN?: number; winchLengthM?: number; winchAttached?: boolean; lowRange?: boolean; direction?: 'forward' | 'reverse'; steeringAssist?: boolean;
 };
 type Run = {
   model: string;
   exercise: Exercise;
   obstacleStart?: string;
+  start_z: number;
+  initialRutMaxCm?: number;
+  mudPedal?: string;
+  mudLine?: string;
   demonstration: boolean;
   takeover_s?: number;
   slideAid?: SlideAssist;
@@ -86,6 +95,16 @@ const bodySelect = element<HTMLSelectElement>('body-view');
 const aidSelect = element<HTMLSelectElement>('slide-aid');
 const lock = element<HTMLInputElement>('diff-lock');
 const offroadStart = element<HTMLSelectElement>('offroad-start');
+const mudThrottle = element<HTMLSelectElement>('mud-throttle'), mudLine = element<HTMLSelectElement>('mud-line');
+const inspection = element<HTMLSelectElement>('inspection'), resetSoil = element<HTMLButtonElement>('reset-soil');
+const winchIn = element<HTMLButtonElement>('winch-in'), winchOff = element<HTMLButtonElement>('winch-off');
+const soilReading = element('soil-reading'), axleReading = element('axle-reading');
+const range = element<HTMLSelectElement>('range'), direction = element<HTMLSelectElement>('direction');
+if (params.get('pedal') === 'gentle') mudThrottle.value = 'gentle';
+if (params.get('line') === 'edge') mudLine.value = 'edge';
+const requestedCamera = params.get('camera');
+if (requestedCamera === 'rear' || requestedCamera === 'front' || requestedCamera === 'soil') inspection.value = requestedCamera;
+else if (params.get('exercise') === 'mud' && !requestedCamera) inspection.value = 'soil';
 const demo = element<HTMLButtonElement>('demo');
 const runHint = element('run-hint'), bodyReading = element('body-reading'), gripReading = element('grip-reading');
 const models: Record<string, Passport> = { logan: LOGAN, viper: VIPER, coupe: TRAINER, niva: NIVA };
@@ -97,6 +116,9 @@ const roadAidAvailable = () => exercise === 'road' && mode === 'stock' && layout
 const poseScale = () => bodySelect.value === 'amplified' ? 2.5 : 1;
 let showingDemo = false, demonstrationDone = false, displayedSteer = 0;
 let rig: ReturnType<typeof createTowRig> | undefined;
+let mudField: ReturnType<typeof createMudField> | undefined;
+let winch: Winch | undefined;
+const winchInputs = new Set<string>();
 const samplesHz = 10;
 const traceColors: Record<string, string> = { Серия: '#dafe63', A: '#75d9e3', B: '#ffad72', 'Поймать': '#75d9e3', 'Боком': '#ffad72' };
 
@@ -171,7 +193,13 @@ function selections() {
   cab.hidden = element('drive-help').hidden = !split;
   element('classic-help').hidden = split;
   for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>('.trim-touch'))) button.hidden = !split;
-  element('view-title').textContent = split ? 'Вид сзади' : 'Малое кольцо';
+  const inspecting = rough(exercise) && inspection.value !== 'chase';
+  element('view-title').textContent = inspecting ? inspection.selectedOptions[0].text
+    : rough(exercise) || split ? 'Вид сзади' : 'Малое кольцо';
+  for (const selector of [inspection, range, direction]) selector.hidden = selector.labels![0].hidden = !rough(exercise);
+  axleReading.hidden = !rough(exercise);
+  element('mud-tools').hidden = exercise !== 'mud';
+  resetSoil.hidden = exercise !== 'mud' && !(exercise === 'offroad' && offroadStart.value === 'full');
   element('road-modes').hidden = exercise !== 'road';
   element('diff-control').hidden = !rough(exercise);
   aidSelect.hidden = aidSelect.labels![0].hidden = exercise !== 'slide' && !roadAidAvailable();
@@ -183,12 +211,14 @@ function selections() {
       weight: 'Один манёвр в двух видах. Усиление ×2,5 меняет только показ движения кузова.',
       slide: 'Поймать машину — больше помощи при срыве задней оси. Удержать боком — больше свободы для скольжения. «Показать манёвр» повторяет одинаковый вход.',
       offroad: 'У 4×4 пониженная передача. Блокировка связывает переднюю и заднюю оси. Попробуй тот же подъём с ней и без неё.',
+      mud: 'Каждый показ начинается на свежей земле. «На старт» возвращает машину в оставленную колею. «Разровнять грунт» убирает следы. Для лебёдки удерживай V, отпусти для остановки барабана. B отцепляет трос.',
       tow: '4×4 тянет Logan гибким тросом. За задней машиной можно следить справа, натяжение показано в салоне.',
     }[exercise];
   }
-  element('offset-label').textContent = rig ? 'Трос' : exercise === 'offroad' ? 'От старта'
+  element('offset-label').textContent = rig ? 'Трос' : rough(exercise) ? 'От старта'
     : exercise === 'slide' ? 'Скольжение' : 'От центра полосы';
-  element('chart-title').textContent = rough(exercise) || exercise === 'weight' ? 'Ход подвески' : 'Траектория';
+  element('chart-title').textContent = exercise === 'mud' ? 'Срез под задними колёсами'
+    : rough(exercise) || exercise === 'weight' ? 'Ход подвески' : 'Траектория';
   const letters = exercise === 'slide' ? ['Поймать', 'Боком'] : mode === 'stock' ? ['Серия'] : ['A', 'B'];
   legend.replaceChildren();
   legend.hidden = rough(exercise) || exercise === 'weight';
@@ -222,17 +252,25 @@ function newCar(): Car {
   driver.keyboard = keyboardSelect.value === 'legacy' ? 'legacy' : 'responsive';
   const startX = layout === 'cockpit' || exercise === 'weight' ? 12 : 84;
   rig = exercise === 'tow' ? createTowRig(passport, LOGAN) : undefined;
+  if ((exercise === 'mud' || exercise === 'offroad') && (showingDemo || !mudField)) mudField = createMudField();
+  winch = undefined;
+  winchInputs.clear();
   let c: Car;
   if (rig) c = rig.car;
+  else if (exercise === 'mud') {
+    c = createMudCar(passport, mudField, mudLine.value === 'edge' ? MUD_EDGE_Z : MUD_START.z);
+    winch = createWinch(mudField!.sample(MUD_ANCHOR.x, MUD_ANCHOR.z).height);
+  }
   else if (exercise === 'offroad') {
     const start = offroadStart.value === 'lock' ? LOCK_START : offroadStart.value === 'articulation'
       ? { ...OFFROAD_START, x: 55 } : OFFROAD_START;
-    c = createOffroadCar(passport, start);
+    c = createOffroadCar(passport, start, mudField?.sample);
   }
   else if (exercise === 'slide') c = slideExerciseStart(passport);
   else c = startRoadCar(startX, showingDemo && exercise === 'weight' ? 0 : Number(speedSelect.value));
   if (exercise === 'slide') driver.gasSetting = 0.8;
   if (rough(exercise)) driver.gasSetting = 0.28;
+  if (exercise === 'mud') driver.gasSetting = MUD_GENTLE_GAS;
   run = {
     model: model.ярлык,
     mode,
@@ -242,6 +280,9 @@ function newCar(): Car {
     keyboard: driver.keyboard,
     layout,
     start_m: c.x,
+    start_z: c.z,
+    ...((exercise === 'mud' || exercise === 'offroad') && mudField && { initialRutMaxCm: mudField.maxDepth * 100 }),
+    ...(exercise === 'mud' && { mudPedal: mudThrottle.value, mudLine: mudLine.value }),
     start_kmh: exercise === 'slide' ? SLIDE_START_KMH : 3.6 * Math.hypot(c.vx, c.vz),
     exercise, demonstration: showingDemo,
     obstacleStart: exercise === 'offroad' ? offroadStart.value : undefined,
@@ -257,6 +298,7 @@ function timeText(t: number) {
   return Math.floor(t / 60) + ':' + (t % 60).toFixed(1).padStart(4, '0');
 }
 function drawMap() {
+  if (exercise === 'mud' && mudField) { drawRutSection(map, car, passport, mudField); return; }
   if (rough(exercise) || exercise === 'weight') { drawSuspension(map, car, passport); return; }
   const { w, h, ctx } = resizeCanvas(map);
   if (w === 0 || h === 0) return;
@@ -310,6 +352,7 @@ function hud() {
       ? 'Первый круг'
       : 'Вне трассы';
   if (exercise !== 'road') lapEl.textContent = exercise === 'slide' ? model.name : '4 колеса';
+  if (exercise === 'mud') lapEl.textContent = 'Пунктир — до проезда';
   const slip = sideslip(car);
   const loaded = car.wheels.filter(w => w.load > 1).length;
   if (layout === 'cockpit') {
@@ -327,6 +370,8 @@ function hud() {
     const [fl, fr, rl, rr] = car.wheels;
     const axleRpm = Math.abs(fl.spin + fr.spin - rl.spin - rr.spin) * 15 / Math.PI;
     gripReading.textContent = 'Опора ' + loaded + '/4 · разница оборотов осей ' + Math.round(axleRpm) + ' об/мин';
+    axleReading.textContent = 'Мост относительно кузова ' + degrees(rl.axleTilt).toFixed(1) + '°';
+    if (inspection.value === 'rear' || inspection.value === 'front') axleReading.textContent += ' · пунктир показывает кузов, светлая линия — ось';
   } else if (exercise === 'weight') {
     const loads = car.wheels.map(w => w.load);
     const frontShare = (loads[0] + loads[1]) / Math.max(1, loads.reduce((a,b) => a+b, 0));
@@ -342,6 +387,16 @@ function hud() {
       : showingDemo ? demoHint(exercise, elapsed) : guide[exercise];
   if (demonstrationDone && exercise === 'offroad' && offroadStart.value === 'lock')
     runHint.textContent = 'За 4 секунды от старта: ' + (car.x - run.start_m).toFixed(1) + ' м. Переключи блокировку и повтори показ.';
+  if (exercise === 'mud' && mudField && winch) {
+    const treadSpeed = car.wheels.reduce((sum, w) => sum + Math.abs(w.spin) * w.radius, 0) * 3.6 / car.wheels.length;
+    soilReading.textContent = 'Колея до ' + (100 * mudField.maxDepth).toFixed(1) + ' см · скорость протектора ' + treadSpeed.toFixed(1) + ' км/ч';
+    winchOff.disabled = !winch.attached;
+    winchIn.setAttribute('aria-pressed', String(winchInputs.size > 0));
+    if (winch.attached) soilReading.textContent += ' · трос ' + (winch.tensionN / 1000).toFixed(1) + ' кН';
+    if (showingDemo) runHint.textContent = 'Смотри, как быстро крутятся колёса и сколько метров прошла машина. Для сравнения смени газ или линию старта.';
+    if (demonstrationDone) runHint.textContent = 'За ' + elapsed.toFixed(0) + ' с машина прошла ' + (car.x - run.start_m).toFixed(1)
+      + ' м. ' + (car.x >= MUD_EXIT_X ? 'Добралась до плотного грунта.' : 'Можно продолжить из этой колеи. Удерживай V для лебёдки.');
+  }
   drawMap();
 }
 function showSteering() {
@@ -372,6 +427,8 @@ function refreshRun(asDemo = false) {
   lapMeters = 0;
   lastLine = 0;
   validLap = true;
+  direction.value = 'forward';
+  if (asDemo) range.value = 'low';
   car = newCar();
   previousProgress = progressAt(car.x, car.z);
   selections();
@@ -387,7 +444,11 @@ function refreshRun(asDemo = false) {
 }
 
 function play() {
-  if (demonstrationDone) refreshRun();
+  if (demonstrationDone && exercise === 'mud') {
+    demonstrationDone = false;
+    run.takeover_s = elapsed;
+    demo.textContent = '▶ Показать манёвр';
+  } else if (demonstrationDone) refreshRun();
   running = true;
   go.hidden = true;
   state.textContent = showingDemo ? 'ПОКАЗ МАНЁВРА' : 'НА ТРАССЕ';
@@ -395,6 +456,7 @@ function play() {
 }
 function pause() {
   if (!running) return;
+  winchInputs.clear();
   running = false;
   residual = 0;
   const savedSetting = driver.gasSetting;
@@ -418,14 +480,19 @@ function takeOver() {
   state.textContent = 'НА ТРАССЕ';
 }
 function simulate() {
-  const control = showingDemo ? demoInput(exercise, car, passport, elapsed, slideAid(), offroadStart.value)
+  const control = showingDemo ? demoInput(exercise, car, passport, elapsed, slideAid(), offroadStart.value, mudThrottle.value === 'full')
     : driver.read(PHYSICS_STEP, Math.hypot(car.vx, car.vz));
-  const input: Controls = rough(exercise) ? { ...control, diffLock: lock.checked, lowRange: true }
+  const input: Controls = rough(exercise) ? { ...control, diffLock: lock.checked, lowRange: range.value === 'low',
+    direction: direction.value === 'reverse' ? 'reverse' : 'forward' }
     : run.slideAid ? { ...control, slideAssist: run.slideAid } : control;
   displayedSteer = control.steer;
   if (rig) stepTowRig(rig, input, PHYSICS_STEP);
+  else if ((exercise === 'mud' || exercise === 'offroad') && mudField) {
+    stepMud(car, passport, mudField, input, PHYSICS_STEP);
+    if (winch) stepWinch(winch, car, passport, winchInputs.size > 0, PHYSICS_STEP);
+  }
   else {
-    const ground = exercise === 'offroad' ? offroadGround : exercise === 'slide' ? padGround : trackSurface;
+    const ground = exercise === 'slide' ? padGround : trackSurface;
     step(car, passport, passport.шина, ground, input, PHYSICS_STEP);
   }
   ticks++;
@@ -446,6 +513,15 @@ function simulate() {
         rollDeg: degrees(car.roll), pitchDeg: degrees(car.pitch), slipDeg: sideslip(car),
         travelMm: car.wheels.map(w => w.travel * 1000), wheelLoadsN: car.wheels.map(w => w.load),
         wheelSlip: car.wheels.map(w => w.slip), poseScale: poseScale(), diffLock: rough(exercise) && lock.checked,
+        ...(rough(exercise) && { lowRange: input.lowRange, direction: input.direction, steeringAssist: input.assist, rearAxleDeg: degrees(car.wheels[2].axleTilt),
+          wheelCamberDeg: car.wheels.map(w => -Math.sign(w.right) * degrees(w.axleTilt)) }),
+        ...((exercise === 'mud' || exercise === 'offroad') && mudField && {
+          rutMaxCm: 100 * mudField.maxDepth, wheelRutCm: car.wheels.map(w => {
+            const hub = центрКолеса(car, w, w.travel);
+            return 100 * mudField!.depthAt(hub.x, hub.z);
+          }),
+        }),
+        ...(winch && { winchN: winch.tensionN, winchLengthM: winch.lengthM, winchAttached: winch.attached }),
         ...(rig && { tensionN: rig.tensionN, towedX: rig.trailer.x, towedZ: rig.trailer.z }),
       });
     } else run.clipped = true;
@@ -476,12 +552,36 @@ function chooseExercise(next: Exercise, asDemo = false) {
   model = rough(next) ? NIVA : next === 'slide' ? TRAINER : LOGAN;
   speedSelect.value = layout === 'cockpit' || next === 'weight' ? '0' : '45';
   bodySelect.value = next === 'weight' ? 'amplified' : 'natural';
-  lock.checked = false;
+  lock.checked = next === 'mud';
+  range.value = 'low';
   refreshRun(asDemo);
 }
 
 courseSelect.onchange = () => chooseExercise(courseSelect.value as Exercise);
 aidSelect.onchange = offroadStart.onchange = () => refreshRun();
+mudThrottle.onchange = mudLine.onchange = () => refreshRun();
+resetSoil.onclick = () => { mudField = createMudField(); refreshRun(); };
+function changeDirection(reverse: boolean) {
+  if (Math.hypot(car.vx, car.vz) >= 2 / 3.6) {
+    direction.value = car.reverse ? 'reverse' : 'forward';
+    runHint.textContent = 'Для смены направления замедлись до 2 км/ч.';
+    return;
+  }
+  if (showingDemo) takeOver();
+  direction.value = reverse ? 'reverse' : 'forward';
+  if (running) scene.focus({ preventScroll: true });
+}
+direction.onchange = () => changeDirection(direction.value === 'reverse');
+range.onchange = () => {
+  if (showingDemo) takeOver();
+  if (running) scene.focus({ preventScroll: true });
+};
+inspection.onchange = () => {
+  selections();
+  drawViews(1);
+  hud();
+  if (running) scene.focus({ preventScroll: true });
+};
 bodySelect.onchange = lock.onchange = () => { if (running) scene.focus({ preventScroll: true }); };
 demo.onclick = () => {
   if (showingDemo) takeOver();
@@ -558,8 +658,43 @@ exportButton.onclick = () => {
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
+function pullWinch(source: string) {
+  if (exercise !== 'mud' || !winch) return;
+  if (!attachWinch(winch, frontHitch(car, passport))) {
+    runHint.textContent = 'Подъедь к столбу. Рабочая длина троса от 2,4 до 22 м.';
+    return;
+  }
+  takeOver();
+  if (!running) play();
+  winchInputs.add(source);
+  hud();
+}
+winchIn.onpointerdown = (event) => {
+  event.preventDefault();
+  winchIn.setPointerCapture(event.pointerId);
+  pullWinch('pointer');
+};
+winchIn.onpointerup = winchIn.onpointercancel = winchIn.onlostpointercapture = () => { winchInputs.delete('pointer'); };
+winchIn.onkeydown = (event) => {
+  if (event.code === 'Space' || event.code === 'Enter') {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!event.repeat) pullWinch(event.code);
+  }
+};
+winchOff.onclick = () => {
+  if (winch) detachWinch(winch);
+  winchInputs.clear();
+  hud();
+};
+window.addEventListener('keyup', (event) => {
+  winchInputs.delete(event.code);
+});
 window.addEventListener('keydown', (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (exercise === 'mud' && e.code === 'KeyV') { pullWinch(e.code); return; }
+  if (rough(exercise) && e.code === 'KeyQ') { changeDirection(direction.value !== 'reverse'); return; }
+  if (exercise === 'mud' && e.code === 'KeyB') { winchOff.click(); return; }
   if (running && showingDemo && ['KeyW','KeyA','KeyS','KeyD','Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) takeOver();
   if (e.code === 'KeyP') {
     if (running) pause();
@@ -595,14 +730,19 @@ let previous = performance.now(),
   nextHud = 0;
 function drawViews(dt: number) {
   const split = layout === 'cockpit';
+  const camera = inspection.value;
   const options = {
     poseScale: poseScale(), offroad: rough(exercise), skidpad: exercise === 'slide',
+    inspection: rough(exercise) && (camera === 'rear' || camera === 'front' || camera === 'soil') ? camera as 'rear' | 'front' | 'soil' : undefined,
+    mud: exercise === 'mud' || exercise === 'offroad' ? mudField : undefined,
+    winch: winch ? { ...winch, hitch: frontHitch(car, passport) } : undefined,
     tow: rig ? { car: rig.trailer, passport: rig.towedPassport, ...towEndpoints(rig), tensionN: rig.tensionN, ropeLength: rig.ropeLength } : undefined,
   };
   view.draw(car, passport, dt, run.samples, split, options);
   if (split) insideView.draw(car, passport, dt, [], true, options);
 }
 function demoFinished(): boolean {
+  if (exercise === 'mud') return car.x >= MUD_EXIT_X || elapsed >= demoTime.mud;
   if (exercise === 'offroad') {
     if (offroadStart.value === 'lock') return elapsed >= 4;
     if (offroadStart.value === 'full') return car.x >= 92 || elapsed >= 75;

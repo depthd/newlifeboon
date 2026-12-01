@@ -16,7 +16,7 @@ export interface WheelSpec {
   readonly radius: number;
   /** Момент инерции колеса в сборе, кг·м². ОЦЕНКА */
   readonly inertia: number;
-  /** Ширина пятна, м — нужна только показу, не счёту. */
+  /** Ширина шины, м; определяет профиль округлого протектора у Нивы. */
   readonly width: number;
 }
 
@@ -53,6 +53,15 @@ export const SETUPS: Record<string, Suspension> = {
   спорт: { label: 'спорт', rideFront: 2.0, rideRear: 2.2, dampFront: 0.52, dampRear: 0.52, barFront: 48000, barRear: 38000, travel: 0.11, ride: 0.6 },
   трек: { label: 'трек', rideFront: 2.7, rideRear: 3.0, dampFront: 0.66, dampRear: 0.66, barFront: 80000, barRear: 64000, travel: 0.08, ride: 0.56 },
 };
+
+export interface SuspensionGeometry {
+  /** Расстояние между нижними чашками пружин жёсткого заднего моста, м. */
+  readonly rearSpringTrack: number;
+  /** Вертикальная жёсткость протектора при касании у ограничителя отбоя, Н/м. */
+  readonly rearContactStiffness: number;
+  /** Изменение развала независимого переднего колеса при сжатии, рад/м. */
+  readonly frontCamberGain: number;
+}
 
 export interface Passport {
   readonly name: string;
@@ -110,6 +119,7 @@ export interface Passport {
   readonly unsprung: number;
   /** Настройка подвески. Меняется на ходу. */
   suspension: Suspension;
+  readonly suspensionGeometry?: SuspensionGeometry;
 
   /** Шина, на которой машина стоит с завода. */
   readonly шина: Tyre;
@@ -323,6 +333,8 @@ export const NIVA: Passport = {
   driveline: 0.86, engineInertia: 0.16, diffLock: 0, wheelFront: nivaWheel, wheelRear: nivaWheel,
   brakeFront: 1460, brakeRear: 760, dragArea: 1.12, liftArea: 0, rollingResistance: 0.017,
   steerLock: 0.55, steerRate: 3, unsprung: 34,
+  // ОЦЕНКА: чашки внутри колеи, отрицательный развал спереди +3,4° на 100 мм сжатия.
+  suspensionGeometry: { rearSpringTrack: 1.02, rearContactStiffness: 195_000, frontCamberGain: 0.60 },
   suspension: { label: 'Нива · грунт', rideFront: 1.28, rideRear: 1.38, dampFront: 0.33,
     dampRear: 0.35, barFront: 6000, barRear: 0, travel: 0.26, ride: 0.76 },
   шина: { gripX: 0.91, gripY: 0.77, loadRef: 3200, loadPower: 0.88,

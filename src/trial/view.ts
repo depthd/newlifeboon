@@ -1,6 +1,7 @@
-import { type Car, углы, точкаКузова } from '../car/car.ts';
-import { carFaces, visualPose, type Point, type Face } from './view-car.ts';
-import { groundFaces, obstacleSigns, padFaces } from './view-ground.ts';
+import { type Car, углы, точкаКузова, wheelFrame } from '../car/car.ts';
+import { carFaces, visualPose, type Point, type Face, type Inspection } from './view-car.ts';
+import { groundFaces, mudFaces, isMudPatch, obstacleSigns, padFaces } from './view-ground.ts';
+import { type MudField } from './mud.ts';
 import { offroadGround } from './offroad.ts';
 import { type Passport, доНоса } from '../car/passport.ts';
 import { pointAt, trackLength, halfWidth, practiceLaneWidth, laneOffset } from './course.ts';
@@ -8,6 +9,9 @@ import { pointAt, trackLength, halfWidth, practiceLaneWidth, laneOffset } from '
 export interface ViewOptions {
   poseScale?: number;
   offroad?: boolean;
+  inspection?: Inspection | 'soil';
+  mud?: MudField;
+  winch?: { anchor: Point; hitch: Point; attached: boolean; tensionN: number; lengthM?: number };
   skidpad?: boolean;
   tow?: { car: Car; passport: Passport; a: Point; b: Point; tensionN: number; ropeLength: number };
 }
@@ -184,16 +188,41 @@ export class TrackView {
     const followsCourse = Math.min(0.75, Math.max(0, (speed - 2) / 8)) * Math.max(0, Math.cos(slip));
     const heading = nose + slip * followsCourse;
     this.heading += angleDelta(heading, this.heading) * (1 - Math.exp(-12 * dt));
-    const scale = options.poseScale ?? 1;
+    const mode = !this.cockpit ? options.inspection : undefined;
+    const soilCamera = mode === 'soil';
+    const inspection = mode === 'rear' || mode === 'front' ? mode : undefined;
+    const scale = inspection ? 1 : (options.poseScale ?? 1);
     const pose = visualPose(car, scale),
       poseAngles = углы(pose.q);
     const rig = options.tow,
       trailCamera = !!rig && !this.cockpit;
     let yaw = this.cockpit ? nose : this.heading + 0.24;
-    const courseHeight = (x: number, z: number) => (options.offroad ? offroadGround(x, z).height : 0);
+    const muddy = (x: number, z: number) => options.mud && isMudPatch(x, z);
+    const courseHeight = (x: number, z: number) =>
+      muddy(x, z) ? options.mud!.sample(x, z).height : options.offroad ? offroadGround(x, z).height : 0;
     let cam: Point;
     if (this.cockpit) {
       cam = точкаКузова(pose, доНоса(p) - p.глаз[0], p.глаз[1] - p.cgHeight, -0.196 * p.width);
+    } else if (soilCamera) {
+      const { hub, forward, axle } = wheelFrame(car, car.wheels[2]);
+      const target = world(hub.x - 0.4 * forward.x, hub.y, hub.z - 0.4 * forward.z);
+      const x = target.x - 1.3 * forward.x - 1.62 * axle.x,
+        z = target.z - 1.3 * forward.z - 1.62 * axle.z;
+      cam = world(x, Math.max(courseHeight(x, z) + 0.49, hub.y + 0.48), z);
+      yaw = Math.atan2(target.z - z, target.x - x);
+    } else if (inspection) {
+      // Look along the selected axle from just outside the bumper. A small
+      // offset also reveals wheel width, the front links and the bite in soil.
+      const pair = inspection === 'front' ? [0, 1] : [2, 3];
+      const l = wheelFrame(car, car.wheels[pair[0]]).hub,
+        r = wheelFrame(car, car.wheels[pair[1]]).hub;
+      const target = world((l.x + r.x) * 0.5, (l.y + r.y) * 0.5, (l.z + r.z) * 0.5);
+      const hd = inspection === 'front' ? 1 : -1;
+      const distance = Math.max(2.6, Math.min(3.45, (2.6 * h) / w));
+      const x = target.x + hd * distance * Math.cos(nose) + 0.96 * Math.sin(nose);
+      const z = target.z + hd * distance * Math.sin(nose) - 0.96 * Math.cos(nose);
+      yaw = Math.atan2(target.z - z, target.x - x);
+      cam = world(x, Math.max(courseHeight(x, z) + 0.46, target.y + 0.3), z);
     } else {
       const hc = Math.cos(this.heading),
         hs = Math.sin(this.heading);
@@ -202,6 +231,11 @@ export class TrackView {
         behind = options.offroad ? 6.5 : 7.1,
         side = options.offroad ? 2.6 : 2.0;
       let y = car.y + 2.35;
+      if (options.mud && muddy(car.x, car.z)) {
+        behind = 4.9;
+        side = 4.7;
+        y = car.y + 2.75;
+      }
       if (trailCamera && rig) {
         cx = (car.x + rig.car.x) * 0.5;
         cz = (car.z + rig.car.z) * 0.5;
@@ -211,7 +245,7 @@ export class TrackView {
       }
       const x = cx - behind * hc + side * hs,
         z = cz - behind * hs - side * hc;
-      if (trailCamera) yaw = Math.atan2(cz - z, cx - x);
+      if (trailCamera || (options.mud && muddy(car.x, car.z))) yaw = Math.atan2(cz - z, cx - x);
       // Follow height more slowly than a sprung chassis so heave stays observable.
       this.cameraHeight =
         this.cameraHeight === undefined
@@ -224,7 +258,13 @@ export class TrackView {
     const f = Math.min(w * 0.88, h * 0.95);
     const horizon = this.cockpit
       ? Math.max(-h * 0.25, Math.min(h * 1.25, h * 0.38 + Math.tan(poseAngles.pitch) * f))
-      : h * 0.36;
+      : inspection
+        ? h * 0.48
+        : soilCamera
+          ? h * 0.31
+          : muddy(car.x, car.z)
+            ? h * 0.235
+            : h * 0.36;
     // Rotate the whole exterior, including distant cues. The dashboard is attached
     // to the body, so a rightward body roll tilts the external horizon left.
     ctx.save();
@@ -336,7 +376,7 @@ export class TrackView {
       ctx.fill();
     }
     // Трава вдали, полигон, тень и машина рисуются в физическом масштабе.
-    const drawFace = (points: Projected[], color: string) => {
+    const drawFace = (points: Projected[], color: string, seam = true) => {
       const near = 0.35;
       if (points.every((t) => t.d < near)) return;
       let clipped = points;
@@ -374,11 +414,12 @@ export class TrackView {
       ctx.closePath();
       ctx.fillStyle = color;
       ctx.fill();
+      if (!seam) return;
       ctx.strokeStyle = color;
       ctx.lineWidth = 0.65;
       ctx.stroke();
     };
-    const paintFace = (face: Face) => drawFace(face.points.map(cameraPoint), face.color);
+    const paintFace = (face: Face) => drawFace(face.points.map(cameraPoint), face.color, !face.detail);
     if (options.offroad) {
       for (const [start, end] of [
         [-1500, -24],
@@ -390,10 +431,13 @@ export class TrackView {
         });
       for (const tile of groundFaces(cam, co, si, (w * 0.5 + margin) / f))
         for (const face of tile) paintFace(face);
+      if (options.mud)
+        for (const tile of mudFaces(options.mud, cam, co, si, (w * 0.5 + margin) / f))
+          for (const face of tile) paintFace(face);
       const nearest = obstacleSigns
         .filter((s) => cameraPoint(world(s.x, s.height, s.z)).d > 1.5)
         .sort((a, b) => Math.hypot(a.x - cam.x, a.z - cam.z) - Math.hypot(b.x - cam.x, b.z - cam.z))[0];
-      for (const label of nearest ? [nearest] : []) {
+      for (const label of nearest && !mode && !muddy(car.x, car.z) ? [nearest] : []) {
         const top = cameraPoint(world(label.x, label.height + 0.9, label.z)),
           foot = cameraPoint(world(label.x, label.height, label.z));
         if (top.d < 1.5 || top.d > 60) continue;
@@ -414,7 +458,130 @@ export class TrackView {
     } else {
       for (const face of terrain) if (!face.practiceOnly || practice) paintFace(face);
     }
+    const sorted: { depth: number; draw: () => void }[] = [];
+    const rope = (a: Point, b: Point, length: number, tension: number, winch = false) => {
+      const chord = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+      const sag = Math.sqrt(Math.max(0, (3 * chord * (length - chord)) / 8));
+      const interpolate = (t: number) => {
+        const x = a.x + t * (b.x - a.x),
+          z = a.z + t * (b.z - a.z);
+        return cameraPoint(
+          world(x, Math.max(courseHeight(x, z) + 0.023, a.y + t * (b.y - a.y) - 4 * t * (1 - t) * sag), z),
+        );
+      };
+      let a0 = interpolate(0);
+      for (let i = 1; i <= 16; i++) {
+        const b0 = interpolate(i / 16),
+          v = a0;
+        a0 = b0;
+        if (Math.min(v.d, b0.d) < 0.35) continue;
+        sorted.push({
+          depth: (v.d + b0.d) * 0.5,
+          draw: () => {
+            ctx.beginPath();
+            ctx.moveTo(w / 2 + (f * v.x) / v.d, horizon + (f * v.y) / v.d);
+            ctx.lineTo(w / 2 + (f * b0.x) / b0.d, horizon + (f * b0.y) / b0.d);
+            ctx.lineWidth = Math.max(2, (f * 0.041) / v.d);
+            ctx.strokeStyle = '#39372f';
+            ctx.stroke();
+            ctx.lineWidth = Math.max(1, (f * 0.022) / v.d);
+            ctx.strokeStyle = winch
+              ? tension > 50
+                ? '#f0dca2'
+                : '#a9b3ad'
+              : tension > 20
+                ? '#ffe267'
+                : '#c6b886';
+            ctx.stroke();
+          },
+        });
+      }
+    };
+    if (options.winch) {
+      const { anchor, hitch, attached, tensionN, lengthM } = options.winch;
+      const floor = courseHeight(anchor.x, anchor.z);
+      const side = 0.15,
+        top = anchor.y + 0.28;
+      const corners = [
+        [-side, -side],
+        [side, -side],
+        [side, side],
+        [-side, side],
+      ];
+      // A timber deadman above the far bank and a bright band at the attachment.
+      for (let i = 0; i < 4; i++) {
+        const a = corners[i],
+          b = corners[(i + 1) % 4];
+        for (const [lo, hi, color] of [
+          [floor, anchor.y - 0.075, i % 2 ? '#6d5138' : '#8e6c47'],
+          [anchor.y - 0.075, anchor.y + 0.065, '#fac46d'],
+          [anchor.y + 0.065, top, '#6d5039'],
+        ] as const) {
+          const pts = [
+            world(anchor.x + a[0], lo, anchor.z + a[1]),
+            world(anchor.x + b[0], lo, anchor.z + b[1]),
+            world(anchor.x + b[0], hi, anchor.z + b[1]),
+            world(anchor.x + a[0], hi, anchor.z + a[1]),
+          ];
+          const projected = pts.map(cameraPoint);
+          sorted.push({
+            depth: projected.reduce((sum, p) => sum + p.d, 0) / 4,
+            draw: () => drawFace(projected, color),
+          });
+        }
+      }
+      if (attached)
+        rope(
+          hitch,
+          anchor,
+          lengthM ?? Math.hypot(hitch.x - anchor.x, hitch.y - anchor.y, hitch.z - anchor.z),
+          tensionN,
+          true,
+        );
+    }
+    const mud = options.mud;
+    if (mud) {
+      // Decorative clods, emitted only with powered relative tread motion on a
+      // loaded muddy contact. Rut height and the forces never use these sprites.
+      car.wheels.forEach((wheel, index) => {
+        if (!wheel.down || wheel.material !== 'mud') return;
+        const { hub, forward, axle } = wheelFrame(car, wheel);
+        const speed = car.vx * forward.x + car.vy * forward.y + car.vz * forward.z;
+        const tread = wheel.spin * wheel.radius - speed,
+          power = Math.min(1, (Math.abs(tread) - 0.9) / 5);
+        if (power <= 0 || !muddy(hub.x, hub.z)) return;
+        const soilHeight = courseHeight(hub.x, hub.z),
+          travel = -Math.sign(tread);
+        for (let i = 0; i < 5; i++) {
+          const phase = (Math.abs(wheel.spinAngle) * 0.17 + i * 0.618 + index * 0.37) % 1;
+          const t = phase * (0.22 + 0.2 * power);
+          const side = Math.sign(wheel.right),
+            lateral = side * (0.09 + power * (0.35 + 0.13 * (i % 3)) * t);
+          const along = travel * (0.07 + power * (1.7 + i * 0.24) * t);
+          const x = hub.x + forward.x * along + axle.x * lateral - car.vx * t * 0.45;
+          const z = hub.z + forward.z * along + axle.z * lateral - car.vz * t * 0.45;
+          const y = soilHeight + 0.065 + (1.2 + 1.55 * power) * t - 4.9 * t * t;
+          if (y < courseHeight(x, z)) continue;
+          const v = cameraPoint(world(x, y, z));
+          if (v.d < 0.35) continue;
+          sorted.push({
+            depth: v.d,
+            draw: () => {
+              const sx = w / 2 + (f * v.x) / v.d,
+                sy = horizon + (f * v.y) / v.d,
+                pixel = Math.max(1, Math.min(6, (f * (0.017 + 0.004 * i)) / v.d));
+              ctx.fillStyle = i % 2 ? '#87522c' : '#a3653e';
+              ctx.beginPath();
+              ctx.ellipse(sx, sy, pixel * 1.45, pixel, phase * 2, 0, Math.PI * 2);
+              ctx.fill();
+            },
+          });
+        }
+      });
+    }
     if (this.cockpit) {
+      sorted.sort((a, b) => b.depth - a.depth);
+      for (const item of sorted) item.draw();
       // Two real corners of the bonnet provide a cue for pitch against the road.
       const nose = доНоса(p);
       const top = p.силуэт
@@ -452,7 +619,6 @@ export class TrackView {
     ctx.stroke();
     const bodies = [{ car, p, pose }];
     if (rig) bodies.push({ car: rig.car, p: rig.passport, pose: visualPose(rig.car, scale) });
-    const sorted: { depth: number; draw: () => void }[] = [];
     for (const body of bodies) {
       const shadow: Projected[] = [],
         yaw = body.car.yaw;
@@ -464,49 +630,143 @@ export class TrackView {
         const z = body.car.z + dx * Math.sin(yaw) + dz * Math.cos(yaw);
         shadow.push(cameraPoint(world(x, courseHeight(x, z) + 0.016, z)));
       }
-      drawFace(shadow, options.offroad ? '#564d38' : '#363c39');
-      for (const face of carFaces(body.car, body.p, body.pose)) {
-        const points = face.points.map(cameraPoint);
+      drawFace(shadow, options.mud || inspection ? '#3e2b1942' : options.offroad ? '#564d38' : '#363c39');
+      for (const face of carFaces(body.car, body.p, body.pose, inspection)) {
+        let polygon = face.points;
+        if (mud && face.part === 'wheel' && muddy(polygon[0].x, polygon[0].z)) {
+          const clear = polygon.map((p) => p.y - courseHeight(p.x, p.z));
+          if (clear.every((h) => h < 0)) continue;
+          if (clear.some((h) => h < 0)) {
+            polygon = [];
+            for (let j = 0; j < clear.length; j++) {
+              const k = (j + 1) % clear.length,
+                a = face.points[j],
+                b = face.points[k];
+              if (clear[j] >= 0) polygon.push(a);
+              if (clear[j] >= 0 !== clear[k] >= 0) {
+                const t = clear[j] / (clear[j] - clear[k]);
+                polygon.push(world(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t));
+              }
+            }
+          }
+        }
+        const points = polygon.map(cameraPoint);
         sorted.push({
           depth:
             (face.anchor
               ? cameraPoint(face.anchor).d
               : points.reduce((sum, v) => sum + v.d, 0) / points.length) -
-            (face.layer ?? 0) * 0.0001,
-          draw: () => drawFace(points, face.color),
+            (face.layer ?? 0) * 0.0001 +
+            (!inspection && face.part === 'suspension' ? body.p.length : 0),
+          draw: () => {
+            if (inspection && face.part === 'shell') ctx.globalAlpha = 0.21;
+            if (face.wire && points.length === 2) {
+              const [a, b] = points;
+              if (Math.min(a.d, b.d) > 0.35) {
+                ctx.strokeStyle = face.color;
+                ctx.lineWidth = Math.max(1.1, (f * face.wire) / a.d);
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(w / 2 + (f * a.x) / a.d, horizon + (f * a.y) / a.d);
+                ctx.lineTo(w / 2 + (f * b.x) / b.d, horizon + (f * b.y) / b.d);
+                ctx.stroke();
+                ctx.lineCap = 'butt';
+              }
+            } else drawFace(points, face.color);
+            ctx.globalAlpha = 1;
+          },
         });
       }
     }
-    if (rig) {
-      const { a, b } = rig,
-        chord = Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-      const sag = Math.sqrt(Math.max(0, (3 * chord * (rig.ropeLength - chord)) / 8));
-      const interpolate = (t: number) => {
-        const x = a.x + t * (b.x - a.x),
-          z = a.z + t * (b.z - a.z);
-        const y = Math.max(courseHeight(x, z) + 0.025, a.y + t * (b.y - a.y) - 4 * t * (1 - t) * sag);
-        return cameraPoint(world(x, y, z));
-      };
-      for (let i = 0; i < 14; i++) {
-        const a = interpolate(i / 14),
-          b = interpolate((i + 1) / 14);
-        if (Math.min(a.d, b.d) < 0.35) continue;
-        const draw = () => {
-          ctx.beginPath();
-          ctx.moveTo(w / 2 + (f * a.x) / a.d, horizon + (f * a.y) / a.d);
-          ctx.lineTo(w / 2 + (f * b.x) / b.d, horizon + (f * b.y) / b.d);
-          ctx.lineWidth = Math.max(1.8, (f * 0.05) / a.d);
-          ctx.strokeStyle = '#39372f';
-          ctx.stroke();
-          ctx.lineWidth = Math.max(1.1, (f * 0.026) / a.d);
-          ctx.strokeStyle = rig.tensionN > 20 ? '#ffe267' : '#c6b886';
-          ctx.stroke();
-        };
-        sorted.push({ depth: (a.d + b.d) / 2, draw });
-      }
-    }
+    if (rig) rope(rig.a, rig.b, rig.ropeLength, rig.tensionN);
     sorted.sort((a, b) => b.depth - a.depth);
     for (const item of sorted) item.draw();
+    if (soilCamera && mud) {
+      const { hub, forward, axle } = wheelFrame(car, car.wheels[2]);
+      // Sample the actual rut just behind the near rear wheel. The vertical
+      // scale marks the original terrain height and its new floor in metres.
+      let depth = 0.001,
+        x = hub.x,
+        z = hub.z;
+      for (let j = -2; j <= 2; j++)
+        for (let i = 2; i <= 11; i++) {
+          const sx = hub.x - i * 0.1 * forward.x + j * 0.06 * axle.x,
+            sz = hub.z - i * 0.1 * forward.z + j * 0.06 * axle.z;
+          const d = mud.depthAt(sx, sz);
+          if (d > depth) {
+            depth = d;
+            x = sx;
+            z = sz;
+          }
+        }
+      if (depth > 0.004) {
+        const y = courseHeight(x, z),
+          floor = cameraPoint(world(x, y + 0.002, z)),
+          old = cameraPoint(world(x, y + depth, z));
+        if (Math.min(floor.d, old.d) > 0.35) {
+          const sx = w / 2 + (f * floor.x) / floor.d,
+            bot = horizon + (f * floor.y) / floor.d,
+            top = horizon + (f * old.y) / old.d;
+          ctx.beginPath();
+          ctx.moveTo(sx, bot);
+          ctx.lineTo(sx, top);
+          ctx.strokeStyle = '#fbdfa0';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(sx - 10, top);
+          ctx.lineTo(sx + 10, top);
+          ctx.setLineDash([3, 2]);
+          ctx.strokeStyle = '#a1e3de';
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(sx - 6, bot);
+          ctx.lineTo(sx + 6, bot);
+          ctx.strokeStyle = '#f6d199';
+          ctx.stroke();
+          const label = (depth * 100).toFixed(depth < 0.1 ? 1 : 0).replace('.', ',') + ' см';
+          ctx.font = 'bold 12px Arial';
+          const len = ctx.measureText(label).width + 8;
+          const lx = Math.max(3, Math.min(w - len - 3, sx - len - 11)),
+            ly = Math.max(38, Math.min(h - 22, top - 8));
+          ctx.fillStyle = '#283731e6';
+          ctx.fillRect(lx, ly, len, 18);
+          ctx.fillStyle = '#ffe4a1';
+          ctx.fillText(label, lx + 4, ly + 13);
+        }
+      }
+    }
+    if (inspection) {
+      const pair = inspection === 'front' ? [0, 1] : [2, 3];
+      const guide = (a: Point, b: Point, dash: boolean) => {
+        const aa = cameraPoint(a),
+          bb = cameraPoint(b);
+        if (Math.min(aa.d, bb.d) < 0.35) return;
+        ctx.beginPath();
+        ctx.moveTo(w / 2 + (f * aa.x) / aa.d, horizon + (f * aa.y) / aa.d);
+        ctx.lineTo(w / 2 + (f * bb.x) / bb.d, horizon + (f * bb.y) / bb.d);
+        ctx.setLineDash(dash ? [5, 4] : []);
+        ctx.lineWidth = 3.3;
+        ctx.strokeStyle = '#283731b0';
+        ctx.stroke();
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = dash ? '#a1e3de' : '#ffe4a1';
+        ctx.stroke();
+        ctx.setLineDash([]);
+      };
+      const wheel = car.wheels[pair[0]];
+      guide(
+        точкаКузова(car, wheel.ahead, 0.78 - p.cgHeight, -p.width * 0.48),
+        точкаКузова(car, wheel.ahead, 0.78 - p.cgHeight, p.width * 0.48),
+        true,
+      );
+      for (const i of pair) {
+        const { hub, axle } = wheelFrame(car, car.wheels[i]);
+        const pt = (s: number) => world(hub.x + axle.x * s, hub.y + axle.y * s, hub.z + axle.z * s);
+        guide(pt(-0.19), pt(0.19), false);
+      }
+    }
     ctx.restore();
   }
 }

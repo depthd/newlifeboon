@@ -58,11 +58,11 @@ export function offroadGround(x: number, z: number): Spot {
 
 const coasting: Controls = { throttle: 0, brake: 0, steer: 0, handbrake: false, assist: false,
   autoReverse: false, neutral: true };
-export function createOffroadCar(passport: Passport = NIVA, start = OFFROAD_START): Car {
+export function createOffroadCar(passport: Passport = NIVA, start = OFFROAD_START, ground = offroadGround): Car {
   const car = createCar(passport, start.x, start.z, start.yaw);
   // Ставим все четыре колеса сразу на склон. Иначе на старте горизонтальный
   // передний бампер оказывается в земле, а демпфер видит мгновенную ступень.
-  const spot = offroadGround(car.x, car.z);
+  const spot = ground(car.x, car.z);
   const cos = Math.cos(start.yaw), sin = Math.sin(start.yaw);
   const pitch = Math.atan2(-spot.nx * cos - spot.nz * sin, spot.ny);
   const roll = Math.asin(Math.max(-1, Math.min(1, -spot.nx * sin + spot.nz * cos)));
@@ -72,13 +72,13 @@ export function createOffroadCar(passport: Passport = NIVA, start = OFFROAD_STAR
   подвесить(car, passport);
   for (const w of car.wheels) {
     const free = центрКолеса(car, w, 0);
-    w.groundPrev = offroadGround(free.x, free.z).height;
+    w.groundPrev = ground(free.x, free.z).height;
   }
   const parking = { ...coasting, handbrake: true };
   // Перед отпусканием тормоза колёса стоят на заданной отметке. Кузов успевает
   // осесть и наклониться даже на горке, без накопленного разбега назад.
   for (let n = 0; n < 480; n++) {
-    step(car, passport, passport.шина, offroadGround, parking, PHYSICS_STEP);
+    step(car, passport, passport.шина, ground, parking, PHYSICS_STEP);
     car.x = start.x; car.z = start.z; car.vx = 0; car.vz = 0;
   }
   return car;

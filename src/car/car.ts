@@ -9,6 +9,8 @@
  */
 
 import { type Passport, bodyInertia, cornerSpring, доНоса, engineTorque, frontArm, rearArm, sprungMass } from './passport.ts';
+import { bodyPoint, suspensionHub as центрКолеса, solveSuspensionGeometry, liveAxleLoads } from './suspension-geometry.ts';
+export { wheelFrame, suspensionHub as центрКолеса } from './suspension-geometry.ts';
 import { coupleAwd } from './awd.ts';
 import { type Tyre, SURFACE_GRIP, tyreForce, peakForce } from './tyre.ts';
 import type { Spot } from './ground.ts';
@@ -32,6 +34,8 @@ export interface Controls {
   /** Положение руля: −1 влево, +1 вправо. */
   readonly steer: number;
   readonly autoReverse?: boolean;
+  /** Выбранное направление на внедорожном полигоне. Обе педали сохраняют назначение. */
+  readonly direction?: 'forward' | 'reverse';
   /** Блокировка межосевого дифференциала и понижающий ряд раздатки 4×4. */
   readonly diffLock?: boolean;
   readonly lowRange?: boolean;
@@ -58,6 +62,10 @@ export interface Wheel {
   readonly right: number;
   readonly radius: number;
   readonly inertia: number;
+  /** Смещение ступицы поперёк относительно статического положения в кузове, м. */
+  hubShift: number;
+  /** Наклон оси вращения к кузову, рад: правый конец оси вверх положителен. */
+  axleTilt: number;
   readonly driven: boolean;
   /** Вращение, рад/с. */
   spin: number;
@@ -86,6 +94,7 @@ export interface Wheel {
    */
   крепление: number;
   material: string;
+  soil?: Spot['soil'];
 }
 
 const ВПЕРЁД: Вектор = { x: 1, y: 0, z: 0 };
@@ -141,13 +150,8 @@ export interface ПозаКузова {
  * записать нечем.
  */
 export function точкаКузова(поза: ПозаКузова, вперёд: number, вверх: number, вправо: number): Вектор {
-  const r = повернуть(поза.q, { x: вперёд, y: вверх, z: вправо });
-  return { x: поза.x + r.x, y: поза.y + r.y, z: поза.z + r.z };
+  return bodyPoint(поза, вперёд, вверх, вправо);
 }
-
-/** Центр колеса в мире при таком ходе подвески. */
-export const центрКолеса = (поза: ПозаКузова, w: Wheel, travel: number): Вектор =>
-  точкаКузова(поза, w.ahead, w.крепление - w.rest + travel, w.right);
 
 /**
  * МАШИНА — твёрдое тело в 3D: центр масс, скорость, поворот (кватернион)
@@ -199,7 +203,7 @@ const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > 
 export function createCar(p: Passport, x: number, z: number, yaw: number): Car {
   const a = frontArm(p), b = rearArm(p);
   const wheel = (ahead: number, right: number, front: boolean): Wheel => ({
-    ahead, right,
+    ahead, right, axleTilt: 0, hubShift: 0,
     radius: front ? p.wheelFront.radius : p.wheelRear.radius,
     inertia: front ? p.wheelFront.inertia : p.wheelRear.inertia,
     driven: p.привод === 'полный' || (p.привод === 'перед' ? front : !front),
@@ -406,12 +410,18 @@ export function step(
    * раньше выходом была скорость, и назад нельзя было разогнаться быстрее
    * пяти километров в час — реверс мигал туда-сюда.
    */
-  if (controls.autoReverse !== false && !car.reverse && Math.abs(u) < 0.5 && controls.brake > 0.15) car.stopHold += dt;
-  else car.stopHold = 0;
-  if (car.stopHold > 0.35) { car.reverse = true; car.stopHold = 0; }
-  if (car.reverse && (controls.throttle > 0.1 || u > 0.5)) car.reverse = false;
-  const throttle = car.reverse ? controls.brake : controls.throttle;
-  const braking = car.reverse ? controls.throttle : controls.brake;
+  if (controls.direction) {
+    car.stopHold = 0;
+    if (Math.hypot(car.vx, car.vz) < 2 / 3.6) car.reverse = controls.direction === 'reverse';
+  } else {
+    if (controls.autoReverse !== false && !car.reverse && Math.abs(u) < 0.5 && controls.brake > 0.15) car.stopHold += dt;
+    else car.stopHold = 0;
+    if (car.stopHold > 0.35) { car.reverse = true; car.stopHold = 0; }
+    if (car.reverse && (controls.throttle > 0.1 || u > 0.5)) car.reverse = false;
+  }
+  const reversePedals = car.reverse && !controls.direction;
+  const throttle = reversePedals ? controls.brake : controls.throttle;
+  const braking = reversePedals ? controls.throttle : controls.brake;
 
   // ── прижимная сила: давит на кузов сверху, дальше её разложит подвеска
   const downforce = 0.5 * AIR * p.liftArea * u * u;
@@ -479,15 +489,20 @@ export function step(
   // насколько ось кузова «вверх» смотрит вверх в мире: 1 — стоит ровно
   const s = повернуть(car.q, ВВЕРХ).y;
   const предел = p.suspension.travel + ОТБОЙНИК;
+  const geometry = p.suspensionGeometry;
+  for (let i = 0; i < 4; i++) car.wheels[i].steer = i < 2 ? car.steer : 0;
+  const supports = geometry ? solveSuspensionGeometry(
+    car, p, geometry, sample, предел, springs[0].mass * G / springs[0].k,
+  ) : undefined;
+  const rearRates = geometry ? [0, 0] : undefined;
 
   for (let i = 0; i < 4; i++) {
     const w = car.wheels[i];
-    const front = i < 2;
-    w.steer = front ? car.steer : 0;
     // где стояло бы колесо на полностью вытянутой подвеске — туда и смотрим землю
     const free = центрКолеса(car, w, 0);
-    const spot = sample(free.x, free.z);
+    const spot = supports?.[i].spot ?? sample(free.x, free.z);
     w.material = spot.material;
+    w.soil = spot.soil;
     if (spot.present === false) {
       w.travel = 0; w.down = false;
       continue;
@@ -497,11 +512,11 @@ export function step(
     // сжатие — вдоль оси подвески: насколько колесо надо поднять по ней,
     // чтобы оно встало на землю. Колесо, смотрящее вбок или вверх (машина
     // на боку, на крыше), земли не касается — там упирается кузов
-    const поднять = spot.height + w.radius - free.y;
+    const поднять = supports ? supports[i].desiredTravel * s : spot.height + w.radius - free.y;
     // Свежий контакт достижим в пределах хода. Поверхность, оказавшаяся
     // сбоку выше полностью сжатого колеса, встречает кузов своей кромкой.
     const reachable = w.down || поднять <= предел * s;
-    w.travel = s > 0.2 && reachable ? clamp(поднять / s, 0, предел) : 0;
+    if (!supports) w.travel = s > 0.2 && reachable ? clamp(поднять / s, 0, предел) : 0;
     w.down = w.travel > 1e-4;
 
     // скорость крепления вверх: движется центр масс и вращается кузов
@@ -510,6 +525,8 @@ export function step(
     const roadRate = clamp((spot.height - w.groundPrev) / dt, -12, 12);
     w.groundPrev = spot.height;
     const squeezeRate = w.down && w.travel < предел ? (roadRate - attachRate) / s : 0;
+
+    if (rearRates && i >= 2) rearRates[i - 2] = squeezeRate;
 
     const spring = springs[i];
     let force = w.down ? spring.k * w.travel + spring.c * squeezeRate : 0;
@@ -520,6 +537,15 @@ export function step(
     // колесо на отбойнике, а земля ещё выше: дальше давит сам кузов через колесо
     сквозь[i] = w.down ? Math.max(0, поднять - предел * s) : 0;
     скоростьУпора[i] = attachRate - roadRate;
+  }
+
+  if (geometry && rearRates) {
+    const rear = liveAxleLoads(car.wheels[2], car.wheels[3], rearRates[0], rearRates[1],
+      springs[2], geometry.rearSpringTrack / p.trackRear, geometry.rearContactStiffness);
+    for (let i = 2; i < 4; i++) {
+      const bump = Math.max(0, car.wheels[i].travel - p.suspension.travel);
+      along[i] = rear[i - 2] + bump * springs[i].k * 8;
+    }
   }
 
   /**
@@ -564,7 +590,10 @@ export function step(
     const front = i < 2;
     // пятно — под центром колеса, на земле
     const c = центрКолеса(car, w, w.travel);
-    const пятно: Вектор = { x: c.x, y: c.y - w.radius, z: c.z };
+    const offset = supports?.[i].offset;
+    const пятно: Вектор = offset
+      ? { x: c.x + offset.x, y: c.y + offset.y, z: c.z + offset.z }
+      : { x: c.x, y: c.y - w.radius, z: c.z };
 
     // скорость СТУПИЦЫ (центра колеса) на твёрдом теле: вращение добавляет
     // своё. Не пятна: шину по дороге тащит ступица, а пятно ниже неё
@@ -592,14 +621,18 @@ export function step(
     w.slip += (slipNow - w.slip) * догнать;
     w.angle += (angleNow - w.angle) * догнать;
 
-    const grip = SURFACE_GRIP[w.material] ?? 1;
+    const grip = w.soil?.grip ?? SURFACE_GRIP[w.material] ?? 1;
     const parked = !front && controls.handbrake && w.down && w.spin === 0 && Math.hypot(alongWheel, acrossWheel) < CRAWL;
     const force = parked ? { x: 0, y: 0, use: 0 } : tyreForce(tyre, { slip: w.slip, angle: w.angle, load: w.load, grip }, front ? 0 : 1);
     w.use = force.use;
 
     // назад в оси курса, потом в мир; вместе с толчком земли вверх
-    const fLong = force.x * cs - force.y * sn;
-    const fLat = force.x * sn + force.y * cs;
+    // Вязкий грунт сминается перед катящимся колесом. Эта внешняя сила
+    // против скорости ступицы; вращение при стоящей машине расходуется на копание.
+    const soilDrag = w.soil ? w.load * w.soil.resistance / Math.max(0.13, Math.hypot(alongWheel, acrossWheel)) : 0;
+    const fx = force.x - soilDrag * alongWheel, fy = force.y - soilDrag * acrossWheel;
+    const fLong = fx * cs - fy * sn;
+    const fLat = fx * sn + fy * cs;
     приложить(пятно, {
       x: fLong * fh.x + fLat * rh.x,
       y: ground[i],
@@ -609,6 +642,13 @@ export function step(
     // раскрутка колеса
     const axleLock = front ? frontLock : lock;
     const share = w.driven ? axleTorque / (awd ? 4 : 2) + (i % 2 === 0 ? -axleLock : axleLock) : 0;
+    // Лопасти протектора в погружённой части колеса перемешивают вязкую
+    // среду. Динамический напор × погружённая площадь × плечо тормозит вал.
+    // ρ·Cd/2 = 900 кг/м³ — оценка для смеси глины и воды на этом полигоне.
+    const overrun = w.soil && w.down ? Math.max(0, Math.abs(w.spin * w.radius) - Math.abs(alongWheel)) : 0;
+    const churn = overrun && w.soil ? Math.sign(w.spin) * 900 * overrun ** 2 * w.soil.depth
+      * (front ? p.wheelFront.width : p.wheelRear.width) * w.radius : 0;
+    const wheelTorque = share - force.x * w.radius - churn;
     const handbrake = !front && controls.handbrake;
     const speedOnRoad = Math.abs(alongWheel);
     const absActive = p.abs && w.down && !handbrake && speedOnRoad > 1.5 && braking > 0;
@@ -619,12 +659,12 @@ export function step(
     const brakeMax = (front ? p.brakeFront : p.brakeRear) * w.brakePressure
       + (handbrake ? p.brakeRear * 1.4 : 0);
     const inertia = w.inertia + (w.driven && !awd ? (p.engineInertia * ratio * ratio) / 2 : 0);
-    let spin = w.spin + ((share - force.x * w.radius) / inertia) * dt;
+    let spin = w.spin + (wheelTorque / inertia) * dt;
     // тормоз не может раскрутить колесо назад — он только гасит вращение
     const stop = (brakeMax / inertia) * dt;
     spin = Math.abs(spin) <= stop ? 0 : spin - Math.sign(spin) * stop;
     if (changes && stops) {
-      changes[i] = ((share - force.x * w.radius) / inertia) * dt;
+      changes[i] = (wheelTorque / inertia) * dt;
       stops[i] = stop;
     } else w.spin = spin;
     if (parked && spin === 0 && w.load > 0) {
