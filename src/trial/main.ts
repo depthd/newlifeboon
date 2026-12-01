@@ -140,11 +140,28 @@ let lapMeters = 0,
   lastLine = 0,
   validLap = true;
 
-const releaseRim = bindRim(rim, (held) => {
+let look = 0;
+const lookKeys = new Set<string>();
+const lookDirections = new Map([['KeyJ', -1], ['KeyL', 1]]);
+addEventListener('keydown', (event) => {
+  if (layout !== 'cockpit' || model !== NIVA || !lookDirections.has(event.code) ||
+      event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement) return;
+  event.preventDefault();
+  lookKeys.add(event.code);
+});
+addEventListener('keyup', (event) => { lookKeys.delete(event.code); });
+addEventListener('blur', () => { lookKeys.clear(); });
+const wheelAngle = () => displayedSteer * passport.steerLock * passport.рулевое;
+const releaseRim = bindRim(rim, (held, angle) => {
   if (held) takeOver();
   if (held && !running) play();
   driver.gripRim(held);
-}, (radians) => driver.turnRim(radians / (passport.steerLock * passport.рулевое)));
+  insideView.nivaCabin.hold(held ? angle ?? null : null, wheelAngle());
+}, (radians) => driver.turnRim(radians / (passport.steerLock * passport.рулевое)), (event, holding) => {
+  if (model !== NIVA) return undefined;
+  const box = rim.getBoundingClientRect();
+  return insideView.nivaCabin.pointerAngle(event.clientX - box.left, event.clientY - box.top, holding);
+});
 
 function underlying(): 'a' | 'b' {
   if (mode === 'stock') return 'a';
@@ -191,6 +208,7 @@ function selections() {
   element('viewport').classList.toggle('split', split);
   scene.setAttribute('aria-label', split ? 'Вид сзади' : 'Вид сзади. Щелчок захватывает мышь для руля.');
   cab.hidden = element('drive-help').hidden = !split;
+  cab.classList.toggle('niva-cab', model === NIVA);
   element('classic-help').hidden = split;
   for (const button of Array.from(document.querySelectorAll<HTMLButtonElement>('.trim-touch'))) button.hidden = !split;
   const inspecting = rough(exercise) && inspection.value !== 'chase';
@@ -409,6 +427,8 @@ function showSteering() {
 function refreshRun(asDemo = false) {
   showingDemo = asDemo;
   displayedSteer = 0;
+  look = 0;
+  lookKeys.clear();
   demonstrationDone = false;
   demo.textContent = asDemo ? 'Взять управление' : '▶ Показать манёвр';
   if (run && run.samples.length) {
@@ -739,7 +759,11 @@ function drawViews(dt: number) {
     tow: rig ? { car: rig.trailer, passport: rig.towedPassport, ...towEndpoints(rig), tensionN: rig.tensionN, ropeLength: rig.ropeLength } : undefined,
   };
   view.draw(car, passport, dt, run.samples, split, options);
-  if (split) insideView.draw(car, passport, dt, [], true, options);
+  if (split) {
+    const target = 0.65 * (Number(lookKeys.has('KeyL')) - Number(lookKeys.has('KeyJ')));
+    look += (target - look) * (1 - Math.exp(-12 * dt));
+    insideView.draw(car, passport, dt, [], true, { ...options, nivaLook: look, wheelAngle: wheelAngle() });
+  }
 }
 function demoFinished(): boolean {
   if (exercise === 'mud') return car.x >= MUD_EXIT_X || elapsed >= demoTime.mud;

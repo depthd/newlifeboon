@@ -1,10 +1,13 @@
 // Angle increments let the driver pick up any part of the rim without a steering jump.
 export function bindRim(
-  rim: HTMLElement, grip: (held: boolean) => void, rotate: (radians: number) => void,
+  rim: HTMLElement, grip: (held: boolean, angle?: number) => void, rotate: (radians: number) => void,
+  mappedAngle?: (event: PointerEvent, holding: boolean) => number | null | undefined,
 ): () => void {
   let pointer: number | null = null;
   let lastAngle: number | null = null;
   function angle(e: PointerEvent) {
+    const mapped = mappedAngle?.(e, pointer !== null);
+    if (mapped !== undefined) return mapped;
     const box = rim.getBoundingClientRect();
     const x = e.clientX - box.left - box.width / 2;
     const y = e.clientY - box.top - box.height / 2;
@@ -20,11 +23,13 @@ export function bindRim(
   }
   rim.onpointerdown = (e) => {
     if (pointer !== null || e.button !== 0) return;
+    const start = angle(e);
+    if (start === null && mappedAngle?.(e, false) === null) return;
     e.preventDefault();
     pointer = e.pointerId;
-    lastAngle = angle(e);
+    lastAngle = start;
     rim.setPointerCapture(pointer);
-    grip(true);
+    grip(true, start ?? undefined);
   };
   rim.onpointermove = (e) => {
     if (e.pointerId !== pointer) return;

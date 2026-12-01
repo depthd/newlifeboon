@@ -6,7 +6,11 @@ import { offroadGround } from './offroad.ts';
 import { type Passport, доНоса } from '../car/passport.ts';
 import { pointAt, trackLength, halfWidth, practiceLaneWidth, laneOffset } from './course.ts';
 
+import { NivaCabin, nivaEye } from './niva-cabin.ts';
+
 export interface ViewOptions {
+  nivaLook?: number;
+  wheelAngle?: number;
   poseScale?: number;
   offroad?: boolean;
   inspection?: Inspection | 'soil';
@@ -167,7 +171,9 @@ export class TrackView {
     private readonly canvas: HTMLCanvasElement,
     private readonly cockpit = false,
   ) {}
+  readonly nivaCabin = new NivaCabin();
   reset(yaw: number) {
+    this.nivaCabin.reset();
     this.heading = yaw;
     this.cameraHeight = undefined;
   }
@@ -196,13 +202,16 @@ export class TrackView {
       poseAngles = углы(pose.q);
     const rig = options.tow,
       trailCamera = !!rig && !this.cockpit;
-    let yaw = this.cockpit ? nose : this.heading + 0.24;
+    const niva = this.cockpit && p.ярлык === 'niva';
+    const look = niva ? options.nivaLook ?? 0 : 0;
+    let yaw = this.cockpit ? nose + look : this.heading + 0.24;
     const muddy = (x: number, z: number) => options.mud && isMudPatch(x, z);
     const courseHeight = (x: number, z: number) =>
       muddy(x, z) ? options.mud!.sample(x, z).height : options.offroad ? offroadGround(x, z).height : 0;
     let cam: Point;
     if (this.cockpit) {
-      cam = точкаКузова(pose, доНоса(p) - p.глаз[0], p.глаз[1] - p.cgHeight, -0.196 * p.width);
+      cam = niva ? точкаКузова(pose, nivaEye.x, nivaEye.y, nivaEye.z)
+        : точкаКузова(pose, доНоса(p) - p.глаз[0], p.глаз[1] - p.cgHeight, -0.196 * p.width);
     } else if (soilCamera) {
       const { hub, forward, axle } = wheelFrame(car, car.wheels[2]);
       const target = world(hub.x - 0.4 * forward.x, hub.y, hub.z - 0.4 * forward.z);
@@ -255,9 +264,11 @@ export class TrackView {
     }
     const co = Math.cos(yaw),
       si = Math.sin(yaw);
-    const f = Math.min(w * 0.88, h * 0.95);
+    const f = niva ? Math.min(w * 0.82, h * 0.69) : Math.min(w * 0.88, h * 0.95);
+    const pitch = poseAngles.pitch * Math.cos(look) - poseAngles.roll * Math.sin(look);
+    const roll = poseAngles.roll * Math.cos(look) + poseAngles.pitch * Math.sin(look);
     const horizon = this.cockpit
-      ? Math.max(-h * 0.25, Math.min(h * 1.25, h * 0.38 + Math.tan(poseAngles.pitch) * f))
+      ? Math.max(-h * 0.25, Math.min(h * 1.25, h * 0.38 + Math.tan(pitch) * f))
       : inspection
         ? h * 0.48
         : soilCamera
@@ -270,13 +281,13 @@ export class TrackView {
     ctx.save();
     if (this.cockpit) {
       ctx.translate(w / 2, horizon);
-      ctx.rotate(-poseAngles.roll);
+      ctx.rotate(-roll);
       ctx.translate(-w / 2, -horizon);
     }
     const margin = this.cockpit
       ? Math.min(
           Math.hypot(w, h),
-          5 + Math.max(w, h) * (Math.abs(Math.sin(poseAngles.roll)) + 1 - Math.cos(poseAngles.roll)),
+          5 + Math.max(w, h) * (Math.abs(Math.sin(roll)) + 1 - Math.cos(roll)),
         )
       : 0;
     const sky = ctx.createLinearGradient(0, 0, 0, horizon);
@@ -376,8 +387,8 @@ export class TrackView {
       ctx.fill();
     }
     // Трава вдали, полигон, тень и машина рисуются в физическом масштабе.
-    const drawFace = (points: Projected[], color: string, seam = true) => {
-      const near = 0.35;
+    const drawFace = (points: Projected[], color: string, seam = true, near = 0.35,
+                      centerY = horizon, overscan = margin) => {
       if (points.every((t) => t.d < near)) return;
       let clipped = points;
       if (points.some((t) => t.d < near)) {
@@ -392,10 +403,10 @@ export class TrackView {
           }
         }
       }
-      const left = -(w / 2 + margin) / f,
+      const left = -(w / 2 + overscan) / f,
         right = -left,
-        top = (-margin - horizon) / f,
-        bottom = (h + margin - horizon) / f;
+        top = (-overscan - centerY) / f,
+        bottom = (h + overscan - centerY) / f;
       if (
         clipped.every((v) => v.x < left * v.d) ||
         clipped.every((v) => v.x > right * v.d) ||
@@ -407,7 +418,7 @@ export class TrackView {
       for (let i = 0; i < clipped.length; i++) {
         const a = clipped[i],
           px = w / 2 + (f * a.x) / a.d,
-          py = horizon + (f * a.y) / a.d;
+          py = centerY + (f * a.y) / a.d;
         if (i === 0) ctx.moveTo(px, py);
         else ctx.lineTo(px, py);
       }
@@ -588,7 +599,7 @@ export class TrackView {
         .filter(([back]) => back > 0 && back < 1.1)
         .reduce((v, [, height]) => Math.max(v, height), 0.45);
       const near = Math.min(p.стёкла.от - 0.05, 1.8);
-      paintFace({
+      if (!niva) paintFace({
         color: '#788b90',
         points: [
           точкаКузова(pose, nose - near, top + 0.08 - p.cgHeight, -p.width * 0.42),
@@ -598,6 +609,8 @@ export class TrackView {
         ],
       });
       ctx.restore();
+      if (niva) this.nivaCabin.draw(ctx, car, options.wheelAngle ?? 0, look, dt, w, h, f,
+        (points, color) => drawFace(points, color, true, 0.06, h * 0.38, 0));
       return;
     }
     const tail = trail.slice(-16).map(({ x, z }) => cameraPoint(world(x, courseHeight(x, z) + 0.025, z)));

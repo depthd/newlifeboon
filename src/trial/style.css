@@ -134,3 +134,15 @@ input[type='checkbox'] { accent-color:var(--acid); }
   .touch { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }
   .touch button { padding:6px 8px; touch-action:none; }
 }
+
+.look-hint { display: none; }
+.niva-cab .look-hint { display: inline; }
+.niva-cab .dash, .niva-cab .rim-face { display: none; }
+.niva-cab #rim {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: none;
+  cursor: default;
+}
+.niva-cab #rim:active { cursor: grabbing; }
