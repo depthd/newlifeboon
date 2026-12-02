@@ -1,47 +1,57 @@
 import type { Car, Controls } from '../car/car.ts';
+import { NIVA } from '../car/passport.ts';
+import { FOREST_ROAD_BOUNDS, forestRoadAt, forestRoadPoint } from './forest-road.ts';
+export { forestRoadHeight as trailHeight, forestRoadSoftness as trailSoftness } from './forest-road.ts';
 
-// Metres in trial coordinates. The wet hollow drains into two oblique logging ruts.
-export const TRAIL_BOUNDS = { xMin: 22, xMax: 82, zMin: -12, zMax: -3 };
-export const TRAIL_VERGE = { xMin: 70, xMax: 81, zMin: -4, zMax: -3 };
-export const TRAIL_POOL = { xMin: 41, xMax: 47, zMin: -10.5, zMax: -4.5 };
-export const TRAIL_START = { x: 25, z: -7.65, yaw: 0.065 };
+export const TRAIL_BOUNDS = FOREST_ROAD_BOUNDS;
+export const TRAIL_VERGE = { xMin: 70, xMax: 83, zMin: -30, zMax: -28 };
+export const TRAIL_POOL = { xMin: 40, xMax: 60, zMin: -27, zMax: -5 };
+export const TRAIL_START = forestRoadPoint(25);
 export const TRAIL_FINISH = 77;
 export const TRAIL_SECONDS = 19;
 export const TRAIL_THROTTLE = 0.72;
+export type TrailLine = 'inside' | 'outside';
 
-const unit = (value: number) => Math.max(0, Math.min(1, value));
-const band = (x: number, from: number, to: number, ramp: number) =>
-  unit(Math.min(x - from, to - x) / ramp);
-const middle = (x: number) => -7.55 + 0.11 * (x - 52);
-const pocket = (x: number, z: number) => band(x, 48, 65, 2) * unit((2.3 - Math.abs(z - middle(x))) / 0.9);
-
-export function trailSoftness(x: number, z: number) {
-  const edges = band(x, TRAIL_BOUNDS.xMin, TRAIL_BOUNDS.xMax, 1) * band(z, -12, -3, 0.6);
-  const approach = band(x, 38, 53, 3) * band(z, -11, -4, 1);
-  const bank = band(x, 47, 69, 3) * band(z, -11, -4, 1);
-  return edges * Math.min(1, 0.04 + 0.38 * approach + 0.18 * bank + 0.80 * pocket(x, z));
+export function trailFinished(car: Pick<Car, 'x' | 'z'>) {
+  if (car.x < TRAIL_FINISH || car.x > TRAIL_FINISH + 1.5) return false;
+  const road = forestRoadAt(car.x, car.z);
+  return Math.abs(road.offsetM) <= road.halfWidthM;
 }
 
-export function trailHeight(x: number, z: number, underlying: number) {
-  const pool = TRAIL_POOL;
-  const water = unit(Math.min(x - pool.xMin, pool.xMax - x, z - pool.zMin, pool.zMax - z) / 0.9);
-  const ruts = band(x, 48, 66, 2);
-  const cross = z - middle(x);
-  const groove = unit((0.58 - Math.abs(Math.abs(cross) - 0.74)) / 0.35);
-  const ridge = unit(1 - Math.abs((x - 36 + (z + 7.5) * 0.55) / 1.4));
-  const lip = unit(1 - Math.abs((x - 63) / 1.45));
-  const lane = band(z, -12, -3, 0.8);
-  return underlying + lane * (0.13 * ridge - 0.12 * water
-    - ruts * (0.045 + 0.14 * groove) * unit((3 - Math.abs(cross)) / 0.9)
-    + lip * (0.06 + 0.22 * pocket(x, z)));
+function ramp(x: number, start: number, end: number) {
+  const u = Math.max(0, Math.min(1, (x - start) / (end - start)));
+  return u * u * (3 - 2 * u);
 }
 
-/** A driver uses only gas and steering, with a look-ahead towards the lighter shoulder. */
-export function trailInput(car: Car, steady = false): Controls {
-  const x = car.x;
-  const targetZ = TRAIL_START.z + 2.55 * band(x + 4, 42, 75, 7);
-  const desiredYaw = Math.atan2(targetZ - car.z, 3.8);
-  return { throttle: steady ? 0.28 : x < 47 ? TRAIL_THROTTLE : x < 64 ? 0.86 : 0.60,
-    steer: steady ? 0 : Math.max(-0.55, Math.min(0.55, 1.55 * (desiredYaw - car.yaw))),
-    brake: 0, handbrake: false, assist: false, lowRange: true, diffLock: true, direction: 'forward' };
+/** The demo driver aims at a point on the road and works the pedals. Manual driving uses no part of this controller. */
+export function trailInput(car: Car, steady = false, line: TrailLine = 'inside'): Controls {
+  const speed = Math.hypot(car.vx, car.vz);
+  const ahead = 3.1 + 0.22 * speed;
+  const station = car.x + ahead * Math.cos(car.yaw);
+  const offset = (line === 'inside' ? -1.05 : 1.05) * ramp(station, 46, 53) * (1 - ramp(station, 61, 71));
+  const target = forestRoadPoint(station, offset);
+  const dx = target.x - car.x, dz = target.z - car.z;
+  const error = Math.atan2(dz, dx) - car.yaw;
+  const steer = Math.atan2(2 * NIVA.wheelbase * Math.sin(error), Math.hypot(dx, dz)) / NIVA.steerLock;
+  const targetSpeed = 5.65 - 0.65 * ramp(car.x, 34, 43) + 1.3 * ramp(car.x, 54, 66);
+  const gas = 0.44 + 0.25 * (targetSpeed - speed);
+  return {
+    throttle: steady ? 0.28 : Math.max(0.10, Math.min(0.9, gas)),
+    brake: steady ? 0 : Math.min(0.25, Math.max(0, (speed - targetSpeed - 1) * 0.12)),
+    steer: steady ? 0 : Math.max(-1, Math.min(1, steer)),
+    handbrake: false, assist: false, lowRange: true, diffLock: true, direction: 'forward',
+  };
+}
+
+/** A new driver per run lets the pedal lift start at the actual bog on a rutted replay. */
+export function createTrailDriver(strategy: string) {
+  let liftAt: number | undefined;
+  return (car: Car, seconds: number): Controls => {
+    const input = trailInput(car, strategy === 'steady', strategy === 'outside' ? 'outside' : 'inside');
+    if (strategy === 'recover') {
+      if (liftAt === undefined && car.x >= 55) liftAt = seconds;
+      if (liftAt !== undefined && seconds - liftAt < 2.5) return { ...input, throttle: 0.08 };
+    }
+    return input;
+  };
 }

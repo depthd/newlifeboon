@@ -1,4 +1,4 @@
-import { TRAIL_FINISH, TRAIL_SECONDS, TRAIL_THROTTLE, trailInput } from './forest-trail.ts';
+import { TRAIL_SECONDS, TRAIL_THROTTLE, trailFinished, createTrailDriver } from './forest-trail.ts';
 import { type Car, type Controls, createCar, PHYSICS_STEP, step } from '../car/car.ts';
 import { createDriver, type DriveLayout, type KeyboardSteering } from '../car/controls.ts';
 import { LOGAN, NIVA, VIPER, type Passport } from '../car/passport.ts';
@@ -115,7 +115,15 @@ const keepRuts = element<HTMLInputElement>('keep-ruts');
 const requestedTerrain = TERRAIN_PRESETS.find(preset => preset === params.get('terrain'));
 terrainPreset.value = requestedTerrain ?? (params.has('line') || params.has('pedal') ? 'clay' : 'forest-trail');
 const trailDrive = element<HTMLSelectElement>('trail-drive');
-if (params.get('strategy') === 'steady') trailDrive.value = 'steady';
+const trailStrategy = params.get('strategy');
+if (trailStrategy && Array.from(trailDrive.options).some(option => option.value === trailStrategy)) trailDrive.value = trailStrategy;
+let trailDriver: ReturnType<typeof createTrailDriver>;
+const trailHints: Record<string, string> = {
+  momentum: 'Внутренняя линия через мокрую колею.',
+  outside: 'Наружная линия по мягкой кромке.',
+  recover: 'В колее водитель ослабит газ, затем вернёт тягу на подъёме.',
+  steady: 'Прямо, постоянный газ 28%.',
+};
 const forestTrail = () => exercise === 'mud' && terrainPreset.value === 'forest-trail';
 const requestedDepth = params.get('depth');
 const depthOption = Array.from(fordDepth.options).find(option => Number(option.value) === Number(requestedDepth));
@@ -321,6 +329,7 @@ function startRoadCar(startX: number, startKmh: number): Car {
 }
 
 function newCar(): Car {
+  trailDriver = createTrailDriver(trailDrive.value);
   const balance: Balance = mode === 'balance' ? underlying() : 'standard';
   passport = trialPassport(model, balance);
   driver.assist = mode === 'stock' || (mode === 'assist' && underlying() === 'b');
@@ -495,9 +504,9 @@ function hud() {
       + ' м. ' + (car.x >= MUD_EXIT_X ? 'Добралась до плотного грунта.' : winch ? 'Можно продолжить из этой колеи. Удерживай V для лебёдки.' : 'Можно повторить заезд.');
     if (forestTrail()) {
       runHint.textContent = demonstrationDone
-        ? (car.x >= TRAIL_FINISH ? 'Вышла на твёрдый грунт' : 'Осталась в колее') + ' · ' + elapsed.toFixed(1) + ' с · от старта ' + (car.x - run.start_m).toFixed(1) + ' м.'
-        : showingDemo ? (trailDrive.value === 'steady' ? 'Прямо, постоянный газ 28%.' : 'Разгон, правый край лужи, затем выезд из колеи.')
-        : 'W — газ, A и D — руль. У лужи держись светлой правой кромки.';
+        ? (trailFinished(car) ? 'Финиш на подъёме' : 'Машина не дошла до финиша') + ' · ' + elapsed.toFixed(1) + ' с.'
+        : showingDemo ? trailHints[trailDrive.value]
+        : 'W — газ, A и D — руль. Перед лужей поверни влево. За низиной дорога поднимается вправо.';
     }
   }
   drawMap();
@@ -585,7 +594,7 @@ function takeOver() {
   state.textContent = 'НА ТРАССЕ';
 }
 function simulate() {
-  const control = showingDemo && forestTrail() ? trailInput(car, trailDrive.value === 'steady') : showingDemo && crossRut() ? crossRutInput(elapsed) : showingDemo ? demoInput(exercise, car, passport, elapsed, slideAid(), offroadStart.value, mudThrottle.value === 'full')
+  const control = showingDemo && forestTrail() ? trailDriver(car, elapsed) : showingDemo && crossRut() ? crossRutInput(elapsed) : showingDemo ? demoInput(exercise, car, passport, elapsed, slideAid(), offroadStart.value, mudThrottle.value === 'full')
     : driver.read(PHYSICS_STEP, Math.hypot(car.vx, car.vz));
   const input: Controls = rough(exercise) ? { ...control, diffLock: lock.checked, lowRange: range.value === 'low',
     direction: direction.value === 'reverse' ? 'reverse' : 'forward' }
@@ -858,7 +867,7 @@ function drawViews(dt: number) {
   }
 }
 function demoFinished(): boolean {
-  if (forestTrail()) return car.x >= TRAIL_FINISH || elapsed >= TRAIL_SECONDS;
+  if (forestTrail()) return trailFinished(car) || elapsed >= TRAIL_SECONDS;
   if (exercise === 'mud') return car.x >= MUD_EXIT_X || elapsed >= demoTime.mud;
   if (exercise === 'offroad') {
     if (offroadStart.value === 'lock') return elapsed >= 4;

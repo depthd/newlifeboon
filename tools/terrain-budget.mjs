@@ -21,9 +21,9 @@ try {
     const { createMudField, createMudCar, stepMud, MUD_GENTLE_GAS } = await import('/src/trial/mud.ts');
     const canvases = document.querySelectorAll('canvas');
     const outside = new TrackView(canvases[0]), cockpit = new TrackView(canvases[1], true);
-    const { TRAIL_FINISH, trailInput } = await import('/src/trial/forest-trail.ts');
+    const { trailFinished, trailInput } = await import('/src/trial/forest-trail.ts');
     const field = createMudField(forestTrail ? 'forest-trail' : 'clay');
-    const finish = forestTrail ? TRAIL_FINISH : 63;
+    const finished = car => forestTrail ? trailFinished(car) : car.x >= 63;
     const input = { throttle: MUD_GENTLE_GAS, steer: 0, brake: 0, handbrake: false,
       assist: false, lowRange: true, diffLock: true, direction: 'forward' };
     const percentile = (sorted, p) => +sorted[Math.ceil(p * sorted.length) - 1].toFixed(2);
@@ -36,7 +36,7 @@ try {
       let stepMs = 0;
       // Drive from the shared start through the grass verge before restarting.
       // Timings include both cameras and exclude the wait for vsync.
-      while (car.x < finish && frames.length < 30 * 30) {
+      while (!finished(car) && frames.length < 30 * 30) {
         await new Promise(resolve => requestAnimationFrame(resolve));
         const start = performance.now();
         for (let k = 0; k < 20; k++) stepMud(car, NIVA, field, forestTrail ? trailInput(car) : input, PHYSICS_STEP);
@@ -50,7 +50,7 @@ try {
       }
       frames.sort((a, b) => a - b);
       drawing.sort((a, b) => a - b);
-      summaries.push({ pass, frames: frames.length, exitX: +car.x.toFixed(2),
+      summaries.push({ pass, reachedExit: finished(car), frames: frames.length, exitX: +car.x.toFixed(2),
         physicsMsPer20Steps: +(stepMs / frames.length).toFixed(2), drawP50Ms: percentile(drawing, 0.50),
         frameP50Ms: percentile(frames, 0.50), frameP95Ms: percentile(frames, 0.95),
         spraySlots: field.spray.length, rippleSlots: field.ripples.length, rutCm: +(field.maxDepth * 100).toFixed(2) });
@@ -58,7 +58,7 @@ try {
     return summaries;
   }, forestTrail);
   console.log('Chromium', browser.version(), 'two canvases 560x370, DPR 1'); console.table(results);
-  assert.ok(results.every(row => row.exitX >= (forestTrail ? 77 : 63)), 'Each pass must reach the exit');
+  assert.ok(results.every(row => row.reachedExit), 'Each pass must reach the exit');
   assert.ok(results.every(row => row.spraySlots <= 192 && row.rippleSlots <= 40));
 } finally {
   await browser?.close();
