@@ -1,0 +1,78 @@
+import type { Car, Controls } from './car.ts';
+import { engineTorque, type Passport } from './passport.ts';
+
+const radiansPerRpm = Math.PI / 30;
+const unit = (value: number) => Math.min(1, Math.max(0, value));
+
+/** Five-speed manual box with an automatic driver. The crankshaft has its own
+ * angular momentum. Driver clutch pressure and shift timing are estimates. */
+export function engineStep(car: Car, p: Passport, input: Controls, pedal: number, transfer: number,
+  carrier: number, dt: number): number {
+  const box = p.clutch!;
+  const ratioForGear = () => (car.reverse ? -box.reverseRatio : p.gears[car.gear]) * p.finalDrive * transfer;
+  let ratio = ratioForGear();
+  const shaftRpm = carrier * ratio / radiansPerRpm;
+  car.shiftLeft = Math.max(0, car.shiftLeft - dt);
+  if (!input.neutral && !car.reverse && !car.shiftLeft) {
+    // At small pedal openings a driver shifts earlier. Fixed-gear benches can
+    // disable this driver by setting the upper/lower shift thresholds to ∞/0.
+    const up = p.переключение.вверх * (0.44 + 0.56 * pedal);
+    const down = p.переключение.вниз * (0.63 + 0.37 * pedal);
+    if (shaftRpm > up && car.gear + 1 < p.gears.length) {
+      car.gear++;
+      car.shiftLeft = .25;
+    } else if (shaftRpm < down && car.gear > 0) {
+      car.gear--;
+      car.shiftLeft = .20;
+    }
+    ratio = ratioForGear();
+  }
+  const ceiling = car.reverse ? 3500 : p.cutoffRpm;
+  const fueling = car.shiftLeft > 0 || car.rpm >= ceiling ? 0 : pedal;
+  // A butterfly's flow area is nonlinear in pedal angle. Approximate the
+  // net full-load data with an estimated part-load pumping loss.
+  const air = fueling * (1 + .45 * (1 - fueling));
+  const wide = engineTorque(p, car.rpm);
+  const loss = 6 + .0034 * car.rpm;
+  const idle = Math.max(0, Math.min(32, loss + (p.idleRpm - car.rpm) * .17));
+  const combustion = Math.max(air * (wide + loss), idle);
+  const net = combustion - loss;
+  car.engineThrottle = pedal;
+  car.engineTorqueNm = Math.max(0, net);
+  car.engineLoad = unit(car.engineTorqueNm / wide);
+  car.clutchTorqueNm = 0;
+  car.rpm = Math.max(0, car.rpm + net * dt / (p.engineInertia * radiansPerRpm));
+
+  // The driver meters the axial clamping force on takeoff, then fully releases
+  // the pedal as the gearbox input catches the crankshaft. Closing at a finite
+  // rate avoids an instantaneous rpm jump when the next ratio is selected.
+  const launch = p.idleRpm + box.launchRiseRpm * pedal;
+  const rolling = unit((shaftRpm - launch + 180) / 400);
+  const slipping = unit((car.rpm - launch + 320) / 600) * unit(pedal / .08);
+  const target = Math.max(rolling,slipping);
+  car.clutchEngagement = input.neutral || car.shiftLeft > 0 ? 0
+    : Math.min(target,car.clutchEngagement + dt * 5);
+  return input.neutral || car.shiftLeft > 0 ? 0 : ratio;
+}
+
+/** One bounded dry-friction impulse. Slip couples the crankshaft to the mean
+ * of four driven wheel speeds. Do not reflect the inertia onto the wheels
+ * again: the equal/opposite crank impulse already accounts for it. */
+export function applyClutch(car: Car, p: Passport, ratio: number, delta: number[], brakes: number[], dt: number) {
+  if (!ratio || !car.clutchEngagement) return;
+  let carrier = 0, inverse = 0;
+  for (let i=0; i<4; i++) {
+    const wheel = car.wheels[i];
+    const free = wheel.spin + delta[i];
+    carrier += Math.sign(free) * Math.max(0, Math.abs(free) - brakes[i]) / 4;
+    inverse += 1 / (16 * wheel.inertia);
+  }
+  const slip = car.rpm * radiansPerRpm - carrier * ratio;
+  const efficiency = slip >= 0 ? p.driveline : 1 / p.driveline;
+  const impulse = slip / (1 / p.engineInertia + ratio * ratio * inverse * efficiency);
+  const limit = p.clutch!.capacityNm * car.clutchEngagement * dt;
+  const applied = Math.max(-limit, Math.min(limit, impulse));
+  car.rpm = Math.max(0, car.rpm - applied / (p.engineInertia * radiansPerRpm));
+  car.clutchTorqueNm = applied / dt;
+  for (let i=0; i<4; i++) delta[i] += applied * ratio * efficiency / (4 * car.wheels[i].inertia);
+}
