@@ -1,4 +1,4 @@
-import type { Car } from '../car/car.ts';
+import type { Car, Sampler } from '../car/car.ts';
 import type { Point } from './view-car.ts';
 
 import { CabinShell, instrumentX, dialAngle, gauges } from './niva-dash.ts';
@@ -49,6 +49,8 @@ export class NivaCabin {
     h: number,
     f: number,
     trees: readonly Point[],
+    ground: Sampler,
+    waterAt?: (x: number, z: number) => number,
   ) {
     const co = Math.cos(look),
       si = Math.sin(look),
@@ -129,7 +131,7 @@ export class NivaCabin {
       ctx.beginPath();
       ctx.roundRect(0, 0, 176, 48, 7);
       ctx.clip();
-      ctx.drawImage(this.mirror.draw(car, trees, dt), 0, 0);
+      ctx.drawImage(this.mirror.draw(car, trees, dt, ground, waterAt), 0, 0);
       ctx.restore();
     }
 

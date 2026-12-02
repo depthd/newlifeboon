@@ -1,4 +1,5 @@
 import { type Car, type ПозаКузова, углы, точкаКузова, wheelFrame } from '../car/car.ts';
+import { dot } from '../car/contact-math.ts';
 import { type Passport, доНоса } from '../car/passport.ts';
 
 export type Point = { x: number; y: number; z: number };
@@ -249,15 +250,29 @@ export function carFaces(car: Car, p: Passport, pose: ПозаКузова, insp
     const side = Math.sign(wheel.right);
     const width = wheel.ahead > 0 ? p.wheelFront.width : p.wheelRear.width;
     const wheelStart = mesh.length;
+    const casing = wheel.verticalMotion;
+    const freeRadius = wheel.radius + (casing?.nominalDeflection ?? 0);
+    const rimRadius = wheel.radius * 0.58;
+    const normal = casing?.normal ?? frame.up;
+    const compression = Math.min(freeRadius - rimRadius, casing?.tyreCompression ?? 0);
+    const tangentX = dot(frame.forward, normal), tangentY = dot(frame.up, normal);
+    const tangentZ = dot(frame.axle, normal);
+    const planeRadius = (freeRadius - width / 2) * Math.hypot(tangentX, tangentY) + width / 2;
+    const shear = Math.max(-width / 4, Math.min(width / 4, casing?.lateralDeflection ?? 0));
     function vertex(angle: number, rad: number, axial: number) {
-      const x = rad * Math.cos(angle),
-        y = rad * Math.sin(angle);
-      const { hub, forward, up, axle } = frame,
-        z = side * axial;
+      const rubber = Math.max(0, Math.min(1, (rad - rimRadius) / (wheel.radius - rimRadius)));
+      const radius = rad + rubber * (freeRadius - wheel.radius);
+      const x = radius * Math.cos(angle), y = radius * Math.sin(angle), z = side * axial;
+      const depth = -(tangentX * x + tangentY * y + tangentZ * z);
+      const cut = rubber * Math.max(0, depth - (planeRadius - compression));
+      const patch = compression > 0 ? Math.max(0, Math.min(1,
+        (depth - planeRadius + 3 * compression) / (3 * compression))) : 0;
+      const offset = z + patch * rubber * (shear + Math.sign(z) * compression * 0.32);
+      const { hub, forward, up, axle } = frame;
       return {
-        x: hub.x + forward.x * x + up.x * y + axle.x * z,
-        y: hub.y + forward.y * x + up.y * y + axle.y * z,
-        z: hub.z + forward.z * x + up.z * y + axle.z * z,
+        x: hub.x + forward.x * x + up.x * y + axle.x * offset + normal.x * cut,
+        y: hub.y + forward.y * x + up.y * y + axle.y * offset + normal.y * cut,
+        z: hub.z + forward.z * x + up.z * y + axle.z * offset + normal.z * cut,
       };
     }
     const ring: Point[] = [],

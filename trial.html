@@ -18,18 +18,19 @@
         <select id="exercise">
           <option value="road">Полоса и круг</option><option value="weight">Газ, тормоз и перекладка</option>
           <option value="slide">Управляемый занос</option><option value="offroad">Ход подвески и блокировка</option>
-          <option value="mud">Грязь, колея и лебёдка</option>
+          <option value="mud">Грунт, снег и брод</option>
           <option value="tow">Буксировка на тросе</option>
         </select>
       </label>
       <fieldset class="car-choice"><legend>Машина</legend><div class="switch" id="cars">
-        <button data-car="logan">Logan</button><button data-car="coupe">Учебное купе</button><button data-car="viper">Viper</button><button data-car="niva" hidden>Внедорожник 4×4</button>
+        <button data-car="logan">Logan</button><button data-car="coupe">Учебное купе</button><button data-car="viper">Viper</button><button data-car="niva" hidden>Нива 1.7 · 4×4</button>
       </div></fieldset>
       <button id="demo" type="button">▶ Показать манёвр</button>
+      <button id="niva-audio" type="button" aria-pressed="false" hidden>Включить звук</button>
     </div>
     <section class="view" id="viewport" aria-label="Окна вождения">
       <div id="cab" hidden>
-        <canvas id="windshield" aria-label="Дорога с места водителя"></canvas>
+        <canvas id="windshield" tabindex="0" aria-label="Дорога с места водителя"></canvas>
         <div class="dash"></div><div class="view-label">Из салона <span class="look-hint">· J / L взгляд</span></div>
         <div id="rim" role="img" aria-label="Руль. Зажми обод мышью и веди по кругу. Также работают A и D."><div class="rim-face"><i></i><i></i><i></i><b></b></div></div>
         <div class="cab-readout"><span>Газ <b id="pedal">0%</b> <em>из <b id="setting">35%</b></em></span><span><span id="offset-label">От центра полосы</span> <b id="offset">0 см</b></span></div>
@@ -43,8 +44,17 @@
       </div>
     </section>
     <section id="mud-tools" class="mud-tools" aria-label="Опыт в грязи" hidden>
+      <label>Покрытие <select id="terrain-preset">
+        <option value="clay">Мокрая глина</option><option value="dirt">Плотный грунт</option>
+        <option value="snow-loose">Рыхлый снег · 14 см</option><option value="snow-packed">Укатанный снег</option>
+        <option value="water-rock">Вода · каменное дно</option><option value="water-clay">Вода · глинистое дно</option>
+      </select></label>
+      <label id="ford-depth-label" hidden>Глубина на ровном дне <select id="ford-depth">
+        <option value="0.05">5 см</option><option value="0.10">10 см</option><option value="0.18" selected>18 см</option><option value="0.20">20 см</option>
+      </select></label>
+      <label><input id="keep-ruts" type="checkbox"> Сохранить следы для показа</label>
       <label>Газ в показе <select id="mud-throttle"><option value="full">В пол</option><option value="gentle">Малый газ</option></select></label>
-      <label>Линия старта <select id="mud-line"><option value="center">Середина лужи</option><option value="edge">Плотный край</option></select></label>
+      <label>Линия старта <select id="mud-line"><option value="center">Основная полоса</option><option value="edge">Плотный край</option><option value="fresh">Соседняя полоса</option></select></label>
       <div id="soil-reading"></div>
       <div class="mud-actions"><button type="button" id="winch-in" title="Удерживать или нажать V">Тянуть лебёдкой · V</button><button type="button" id="winch-off" disabled>Отцепить · B</button></div>
     </section>
@@ -55,7 +65,7 @@
     <div class="under-view"><p id="run-hint"></p><div class="actions"><button id="restart">↺ На старт</button><button id="reset-soil" hidden>Разровнять грунт</button><button id="export" disabled>Скачать заезды</button></div></div>
     <div class="panels">
       <section><h2>За рулём</h2>
-        <fieldset><legend>Управление и вид</legend><div class="switch" id="layouts"><button data-layout="classic">Обычный</button><button data-layout="cockpit">Салон + вид сзади</button></div></fieldset>
+        <fieldset><legend>Управление и вид</legend><div class="switch" id="layouts"><button data-layout="classic">Обычный</button><button data-layout="driver">Из салона</button><button data-layout="cockpit">Салон + вид сзади</button></div></fieldset>
         <p id="drive-help">Держи W, чтобы ехать. Shift прибавляет газ, S убавляет. Пробел тормозит. Зажми обод мышью и веди по кругу. Отпусти, чтобы руль плавно вернулся.</p>
         <p id="classic-help" hidden>W — газ, S или пробел — тормоз, A и D — руль. Щёлкни на трассу, чтобы рулить движением мыши. Esc освобождает курсор.</p>
         <div class="drive-settings">

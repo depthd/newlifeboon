@@ -60,11 +60,12 @@ try {
   const opposite = await turn(-0.37, -0.14, 30);
   assert.ok(opposite.rimRadians < -0.5, 'Opposite grip reverses the cabin rim');
 
+  const beforeBrake = await readSpeed();
   await page.keyboard.up('KeyW');
   await page.keyboard.down('Space');
   await page.waitForTimeout(2400);
   const braked = await readSpeed();
-  assert.ok(braked < accelerated, 'Niva slows under braking');
+  assert.ok(braked < beforeBrake, 'Niva slows from ' + beforeBrake + ' km/h under braking, observed ' + braked);
 
   const canvas = page.locator('#windshield');
   const image = () => canvas.evaluate(element => element.toDataURL());
@@ -83,7 +84,7 @@ try {
     return Math.abs(Number.parseFloat(transform.slice('rotate('.length))) < 0.02;
   });
   assert.deepEqual(errors, []);
-  console.log({ accelerated, first, opposite, braked });
+  console.log({ accelerated, first, opposite, beforeBrake, braked });
 } finally {
   await browser.close();
 }

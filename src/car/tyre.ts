@@ -10,6 +10,27 @@
  * Подробности и вывод — docs/how-cars-work.md §3.
  */
 
+import { cross, dot, scale, type Вектор } from './contact-math.ts';
+
+/**
+ * Пересечение плоскости колеса с плоскостью дороги — направление качения.
+ * Поперечная ось тоже лежит на дороге. В предельном случае колесо лежит
+ * боковиной: используем проекцию продольной оси обода, чтобы базис был конечным.
+ */
+export function tyreContactFrame(normal: Вектор, axle: Вектор, rimForward: Вектор, offset: Вектор) {
+  let forward = cross(normal, axle);
+  if (dot(forward, forward) < 1e-10) {
+    const projection = dot(rimForward, normal);
+    forward = { x: rimForward.x - projection * normal.x, y: rimForward.y - projection * normal.y,
+      z: rimForward.z - projection * normal.z };
+  }
+  forward = scale(forward, 1 / Math.sqrt(dot(forward, forward)));
+  const right = cross(forward, normal);
+  // Одно плечо связывает окружную скорость с ω и продольную силу с моментом.
+  const rollingRadius = dot(cross(axle, offset), forward);
+  return { forward, right, rollingRadius };
+}
+
 /** Форма кривой. Пик ровно при s = 1, дальше спад до ~0.82 от пика. */
 const SHAPE_B = 3.33;
 const SHAPE_C = 1.6;

@@ -9,12 +9,13 @@
  */
 
 import { type Passport, bodyInertia, cornerSpring, доНоса, engineTorque, frontArm, rearArm, sprungMass } from './passport.ts';
-import { bodyPoint, suspensionHub as центрКолеса, solveSuspensionGeometry, liveAxleLoads } from './suspension-geometry.ts';
+import { bodyPoint, wheelFrame, suspensionHub as центрКолеса, stepSuspension } from './suspension-geometry.ts';
 export { wheelFrame, suspensionHub as центрКолеса } from './suspension-geometry.ts';
+import { engineStep, applyClutch } from './manual-powertrain.ts';
 import { coupleAwd } from './awd.ts';
-import { type Tyre, SURFACE_GRIP, tyreForce, peakForce } from './tyre.ts';
+import { type Tyre, SURFACE_GRIP, tyreForce, peakForce, tyreContactFrame } from './tyre.ts';
 import type { Spot } from './ground.ts';
-import { type Вектор, type Кватернион, повернуть, вОсиКузова, cross } from './contact-math.ts';
+import { type Вектор, type Кватернион, повернуть, вОсиКузова, cross, dot } from './contact-math.ts';
 export { type Вектор, type Кватернион, повернуть } from './contact-math.ts';
 import { hullContacts } from './contacts.ts';
 import { solveContacts, type RigidContact } from './contact-impulse.ts';
@@ -75,6 +76,8 @@ export interface Wheel {
   brakePressure: number;
   /** Сжатие подвески от свободного положения, м. Ноль — колесо висит. */
   travel: number;
+  contactMotion?: { along: number; across: number; rollingRadius: number };
+  verticalMotion?: { rate: number; carrierSpeed: number; tyreCompression: number; nominalDeflection?: number; normal?: Вектор; lateralDeflection?: number };
   /** Свободная длина подвески, м. */
   rest: number;
   /** Высота земли под колесом на прошлом шаге — демпферу нужна скорость дороги. */
@@ -178,14 +181,24 @@ export interface Car extends ПозаКузова {
   /** Вращение по курсу, рад/с: + — курс растёт. Это вертикальная доля угловой скорости. */
   yawRate: number;
   steer: number;
+  /** Запрос водителя до помощи и механического ограничения скорости руля, −1..1. */
+  steeringInput: number;
+  /** Вход neutral разъединяет привод. Поле neutral ниже относится к рулю. */
+  transmissionNeutral: boolean;
   wheels: Wheel[];
   gear: number;
   reverse: boolean;
   rpm: number;
   /** Фактически приложенный положительный момент двигателя до коробки, Н·м. */
   engineTorqueNm: number;
+  /** Момент на сцеплении (Н·м, может быть отрицательным), и давление 0..1. */
+  clutchTorqueNm: number;
+  clutchEngagement: number;
   /** Доля доступного момента (0 при переключении/отсечке), не нагрузка шины. */
   engineLoad: number;
+  /** Net crank torque divided by available positive torque, including overrun. */
+  netEngineLoad: number;
+  limiterActive: boolean;
   /** Эффективный газ, включая задний ход. */
   engineThrottle: number;
   shiftLeft: number;
@@ -219,7 +232,7 @@ export function createCar(p: Passport, x: number, z: number, yaw: number): Car {
     // курс растёт против вращения вокруг вертикали мира (см. `изУглов`)
     get yawRate() { return -this.вращение.y; },
     set yawRate(v: number) { this.вращение.y = -v; },
-    steer: 0,
+    steer: 0, steeringInput: 0, transmissionNeutral: false,
     // порядок: переднее левое, переднее правое, заднее левое, заднее правое
     wheels: [
       wheel(a, -p.trackFront / 2, true),
@@ -228,7 +241,7 @@ export function createCar(p: Passport, x: number, z: number, yaw: number): Car {
       wheel(-b, p.trackRear / 2, false),
     ],
     gear: 0, reverse: false, rpm: p.idleRpm, shiftLeft: 0, stopHold: 0,
-    placed: false, neutral: 0, helped: 0, engineTorqueNm: 0, engineLoad: 0, engineThrottle: 0,
+    placed: false, neutral: 0, helped: 0, engineTorqueNm: 0, engineLoad: 0, netEngineLoad: 0, limiterActive: false, engineThrottle: 0, clutchTorqueNm: 0, clutchEngagement: 0,
   };
 }
 
@@ -383,13 +396,15 @@ export function step(
   const yaw = car.yaw;
   const cos = Math.cos(yaw), sin = Math.sin(yaw);
   // оси курса на земле: вперёд и вправо
-  const fh: Вектор = { x: cos, y: 0, z: sin }, rh: Вектор = { x: -sin, y: 0, z: cos };
+  const fh: Вектор = { x: cos, y: 0, z: sin };
   const u = car.vx * cos + car.vz * sin;          // вперёд
   const v = -car.vx * sin + car.vz * cos;         // вправо
   const ω = car.вращение;
 
   // ── руль
-  let wanted = clamp(controls.steer, -1, 1) * p.steerLock;
+  car.steeringInput = clamp(controls.steer, -1, 1);
+  car.transmissionNeutral = controls.neutral === true;
+  let wanted = car.steeringInput * p.steerLock;
   car.neutral = Math.atan2(v + car.yawRate * frontArm(p), Math.max(Math.abs(u), 1)) * Math.sign(u || 1);
   if (controls.assist) {
     const assisted = controls.slideAssist
@@ -447,34 +462,40 @@ export function step(
   const ratio = controls.neutral ? 0 : (car.reverse ? 2.9 : p.gears[car.gear]) * p.finalDrive * transfer;
   let spinAvg = (car.wheels[левое].spin + car.wheels[правое].spin) / 2;
   if (awd) spinAvg = (spinAvg + (car.wheels[0].spin + car.wheels[1].spin) / 2) / 2;
-  const fromWheels = (Math.abs(spinAvg) * ratio * 60) / (2 * Math.PI);
-  // сцепление буксует на старте — иначе мотор глохнет на нулевой скорости
-  car.rpm = clamp(Math.max(fromWheels, throttle > 0.05 ? 3400 : p.idleRpm), p.idleRpm, p.cutoffRpm);
+  let manualRatio = 0, axleTorque = 0;
+  if (p.clutch && awd) manualRatio = engineStep(car, p, controls, throttle, transfer, spinAvg, dt);
+  else {
+    const fromWheels = (Math.abs(spinAvg) * ratio * 60) / (2 * Math.PI);
+    // сцепление буксует на старте — иначе мотор глохнет на нулевой скорости
+    car.rpm = clamp(Math.max(fromWheels, throttle > 0.05 ? 3400 : p.idleRpm), p.idleRpm, p.cutoffRpm);
 
-  if (car.shiftLeft > 0) car.shiftLeft -= dt;
-  else if (!car.reverse) {
-    if (fromWheels > p.переключение.вверх && car.gear + 1 < p.gears.length) { car.gear++; car.shiftLeft = 0.25; }
-    else if (fromWheels < p.переключение.вниз && car.gear > 0) { car.gear--; car.shiftLeft = 0.2; }
+    if (car.shiftLeft > 0) car.shiftLeft -= dt;
+    else if (!car.reverse) {
+      if (fromWheels > p.переключение.вверх && car.gear + 1 < p.gears.length) { car.gear++; car.shiftLeft = 0.25; }
+      else if (fromWheels < p.переключение.вниз && car.gear > 0) { car.gear--; car.shiftLeft = 0.2; }
+    }
+
+    // на заднем ходу мотор придушен: иначе передача 2.9 разгоняет назад до 80 км/ч
+    const ceiling = car.reverse ? 3500 : p.cutoffRpm - 1;
+    car.limiterActive = car.rpm >= ceiling;
+    const cut = car.shiftLeft > 0 || car.limiterActive;
+    const engine = cut ? 0 : engineTorque(p, car.rpm) * throttle;
+    car.engineThrottle = throttle;
+    car.engineTorqueNm = engine;
+    car.engineLoad = cut ? 0 : throttle;
+    const push = engine * ratio * p.driveline * (car.reverse ? -1 : 1);
+    /**
+     * Торможение двигателем ГАСИТ вращение, а не крутит колёса.
+     * Раньше оно было просто отрицательным моментом — и на стоянке медленно
+     * увозило машину назад само по себе. Теперь оно всегда против вращения
+     * и исчезает вместе с ним.
+     */
+    const rolling = Math.sign(spinAvg) * Math.min(1, Math.abs(spinAvg) / 3);
+    const engineBrake = cut || throttle > 0.05
+      ? 0 : engineTorque(p, car.rpm) * 0.12 * ratio * p.driveline * rolling;
+    car.netEngineLoad = car.engineLoad - (engineBrake === 0 ? 0 : .12 * Math.abs(rolling));
+    axleTorque = push - engineBrake;
   }
-
-  // на заднем ходу мотор придушен: иначе передача 2.9 разгоняет назад до 80 км/ч
-  const ceiling = car.reverse ? 3500 : p.cutoffRpm - 1;
-  const cut = car.shiftLeft > 0 || car.rpm >= ceiling;
-  const engine = cut ? 0 : engineTorque(p, car.rpm) * throttle;
-  car.engineThrottle = throttle;
-  car.engineTorqueNm = engine;
-  car.engineLoad = cut ? 0 : throttle;
-  const push = engine * ratio * p.driveline * (car.reverse ? -1 : 1);
-  /**
-   * Торможение двигателем ГАСИТ вращение, а не крутит колёса.
-   * Раньше оно было просто отрицательным моментом — и на стоянке медленно
-   * увозило машину назад само по себе. Теперь оно всегда против вращения
-   * и исчезает вместе с ним.
-   */
-  const rolling = Math.sign(spinAvg) * Math.min(1, Math.abs(spinAvg) / 3);
-  const engineBrake = cut || throttle > 0.05
-    ? 0 : engineTorque(p, car.rpm) * 0.12 * ratio * p.driveline * rolling;
-  const axleTorque = push - engineBrake;
 
   // вязкостная блокировка: колёса тянут друг друга, разница скоростей давит
   const lock = clamp((car.wheels[левое].spin - car.wheels[правое].spin) * p.diffLock, -2500, 2500);
@@ -487,14 +508,12 @@ export function step(
   const сквозь = [0, 0, 0, 0], скоростьУпора = [0, 0, 0, 0];
   let nx = 0, ny = 0, nz = 0, опора = 0;
   // насколько ось кузова «вверх» смотрит вверх в мире: 1 — стоит ровно
-  const s = повернуть(car.q, ВВЕРХ).y;
+  const bodyUp = повернуть(car.q, ВВЕРХ);
+  const s = bodyUp.y;
   const предел = p.suspension.travel + ОТБОЙНИК;
   const geometry = p.suspensionGeometry;
   for (let i = 0; i < 4; i++) car.wheels[i].steer = i < 2 ? car.steer : 0;
-  const supports = geometry ? solveSuspensionGeometry(
-    car, p, geometry, sample, предел, springs[0].mass * G / springs[0].k,
-  ) : undefined;
-  const rearRates = geometry ? [0, 0] : undefined;
+  const supports = geometry ? stepSuspension(car, p, geometry, sample, предел, springs, dt) : undefined;
 
   for (let i = 0; i < 4; i++) {
     const w = car.wheels[i];
@@ -503,6 +522,11 @@ export function step(
     const spot = supports?.[i].spot ?? sample(free.x, free.z);
     w.material = spot.material;
     w.soil = spot.soil;
+    if (supports) {
+      ground[i] = supports[i].bodyForceY;
+      if (w.down) { опора += 0.25; nx += spot.nx / 4; ny += spot.ny / 4; nz += spot.nz / 4; }
+      continue;
+    }
     if (spot.present === false) {
       w.travel = 0; w.down = false;
       continue;
@@ -512,11 +536,11 @@ export function step(
     // сжатие — вдоль оси подвески: насколько колесо надо поднять по ней,
     // чтобы оно встало на землю. Колесо, смотрящее вбок или вверх (машина
     // на боку, на крыше), земли не касается — там упирается кузов
-    const поднять = supports ? supports[i].desiredTravel * s : spot.height + w.radius - free.y;
+    const поднять = spot.height + w.radius - free.y;
     // Свежий контакт достижим в пределах хода. Поверхность, оказавшаяся
     // сбоку выше полностью сжатого колеса, встречает кузов своей кромкой.
     const reachable = w.down || поднять <= предел * s;
-    if (!supports) w.travel = s > 0.2 && reachable ? clamp(поднять / s, 0, предел) : 0;
+    w.travel = s > 0.2 && reachable ? clamp(поднять / s, 0, предел) : 0;
     w.down = w.travel > 1e-4;
 
     // скорость крепления вверх: движется центр масс и вращается кузов
@@ -525,8 +549,6 @@ export function step(
     const roadRate = clamp((spot.height - w.groundPrev) / dt, -12, 12);
     w.groundPrev = spot.height;
     const squeezeRate = w.down && w.travel < предел ? (roadRate - attachRate) / s : 0;
-
-    if (rearRates && i >= 2) rearRates[i - 2] = squeezeRate;
 
     const spring = springs[i];
     let force = w.down ? spring.k * w.travel + spring.c * squeezeRate : 0;
@@ -539,21 +561,12 @@ export function step(
     скоростьУпора[i] = attachRate - roadRate;
   }
 
-  if (geometry && rearRates) {
-    const rear = liveAxleLoads(car.wheels[2], car.wheels[3], rearRates[0], rearRates[1],
-      springs[2], geometry.rearSpringTrack / p.trackRear, geometry.rearContactStiffness);
-    for (let i = 2; i < 4; i++) {
-      const bump = Math.max(0, car.wheels[i].travel - p.suspension.travel);
-      along[i] = rear[i - 2] + bump * springs[i].k * 8;
-    }
-  }
-
   /**
    * Стабилизатор связывает колёса одной оси: он не мешает обоим сжиматься
    * вместе и мешает сжиматься по-разному. Поэтому он влияет ТОЛЬКО на крен —
    * и именно им настраивается характер машины (docs/how-cars-work.md §5.5).
    */
-  for (const [a, b, bar] of [[0, 1, p.suspension.barFront], [2, 3, p.suspension.barRear]] as const) {
+  if (!supports) for (const [a, b, bar] of [[0, 1, p.suspension.barFront], [2, 3, p.suspension.barRear]] as const) {
     const twist = (car.wheels[a].travel - car.wheels[b].travel) / 2;
     if (car.wheels[a].down) along[a] = Math.max(0, along[a] + bar * twist);
     if (car.wheels[b].down) along[b] = Math.max(0, along[b] - bar * twist);
@@ -566,7 +579,7 @@ export function step(
    * вся сила, и когда сжатие мерили вдоль наклонённой оси, приземлившуюся
    * боком машину выстреливало в небо (снято).
    */
-  for (let i = 0; i < 4; i++) {
+  if (!supports) for (let i = 0; i < 4; i++) {
     const w = car.wheels[i];
     ground[i] = along[i] * s + (сквозь[i] > 0 ? упор(сквозь[i], скоростьУпора[i]) : 0);
     // прижимная сила давит на кузов и через подвеску доходит до колёс
@@ -589,21 +602,33 @@ export function step(
     const w = car.wheels[i];
     const front = i < 2;
     // пятно — под центром колеса, на земле
-    const c = центрКолеса(car, w, w.travel);
-    const offset = supports?.[i].offset;
+    const support = supports?.[i];
+    const rim = support ? wheelFrame(car, w) : undefined;
+    const c = rim?.hub ?? центрКолеса(car, w, w.travel);
+    const offset = support?.offset;
     const пятно: Вектор = offset
       ? { x: c.x + offset.x, y: c.y + offset.y, z: c.z + offset.z }
       : { x: c.x, y: c.y - w.radius, z: c.z };
 
-    // скорость СТУПИЦЫ (центра колеса) на твёрдом теле: вращение добавляет
-    // своё. Не пятна: шину по дороге тащит ступица, а пятно ниже неё
-    const rp = cross(ω, { x: c.x - car.x, y: c.y - car.y, z: c.z - car.z });
-    const pvx = car.vx + rp.x, pvz = car.vz + rp.z;
-    const pointLong = pvx * cos + pvz * sin;
-    const pointLat = -pvx * sin + pvz * cos;
-    const cs = Math.cos(w.steer), sn = Math.sin(w.steer);
-    const alongWheel = pointLong * cs + pointLat * sn;
-    const acrossWheel = -pointLong * sn + pointLat * cs;
+    const normal = support ? { x: support.spot.nx, y: support.spot.ny, z: support.spot.nz } : ВВЕРХ;
+    let longitudinal: Вектор, lateral: Вектор, rollingRadius = w.radius;
+    if (rim && offset) {
+      const frame = tyreContactFrame(normal, rim.axle, rim.forward, offset);
+      longitudinal = frame.forward; lateral = frame.right; rollingRadius = frame.rollingRadius;
+    } else {
+      const cs = Math.cos(w.steer), sn = Math.sin(w.steer);
+      longitudinal = { x: cs * cos - sn * sin, y: 0, z: cs * sin + sn * cos };
+      lateral = { x: -longitudinal.z, y: 0, z: longitudinal.x };
+    }
+    // У объёмного колеса берём скорость точки приложения силы до собственного
+    // вращения шины, включая движение кузова вверх и угловую скорость.
+    const where = support ? пятно : c;
+    const rp = cross(ω, { x: where.x - car.x, y: where.y - car.y, z: where.z - car.z });
+    const hubRate = w.verticalMotion?.rate ?? 0;
+    const velocity = { x: car.vx + rp.x + hubRate * bodyUp.x,
+      y: car.vy + rp.y + hubRate * bodyUp.y, z: car.vz + rp.z + hubRate * bodyUp.z };
+    const alongWheel = dot(velocity, longitudinal), acrossWheel = dot(velocity, lateral);
+    w.contactMotion = { along: alongWheel, across: acrossWheel, rollingRadius };
     const reference = Math.max(Math.abs(alongWheel), CRAWL);
 
     /**
@@ -615,7 +640,7 @@ export function step(
      * через верное (проскальзывание ±30% попеременно), и эта дрожь шла
      * в кузов. Нашлось на Логане: его задние колёса на старте «буксовали».
      */
-    const slipNow = (w.spin * w.radius - alongWheel) / reference;
+    const slipNow = (w.spin * rollingRadius - alongWheel) / reference;
     const angleNow = Math.atan2(acrossWheel, reference);
     const догнать = Math.min(1, (reference * dt) / tyre.relaxation);
     w.slip += (slipNow - w.slip) * догнать;
@@ -625,19 +650,28 @@ export function step(
     const parked = !front && controls.handbrake && w.down && w.spin === 0 && Math.hypot(alongWheel, acrossWheel) < CRAWL;
     const force = parked ? { x: 0, y: 0, use: 0 } : tyreForce(tyre, { slip: w.slip, angle: w.angle, load: w.load, grip }, front ? 0 : 1);
     w.use = force.use;
+    if (w.verticalMotion && geometry) {
+      // Approximate casing shear for the rendered tread using the available
+      // casing stiffness. It has no feedback into the force calculation.
+      w.verticalMotion.lateralDeflection = force.y / geometry.rearContactStiffness;
+    }
 
     // назад в оси курса, потом в мир; вместе с толчком земли вверх
     // Вязкий грунт сминается перед катящимся колесом. Эта внешняя сила
     // против скорости ступицы; вращение при стоящей машине расходуется на копание.
     const soilDrag = w.soil ? w.load * w.soil.resistance / Math.max(0.13, Math.hypot(alongWheel, acrossWheel)) : 0;
     const fx = force.x - soilDrag * alongWheel, fy = force.y - soilDrag * acrossWheel;
-    const fLong = fx * cs - fy * sn;
-    const fLat = fx * sn + fy * cs;
     приложить(пятно, {
-      x: fLong * fh.x + fLat * rh.x,
-      y: ground[i],
-      z: fLong * fh.z + fLat * rh.z,
+      x: fx * longitudinal.x + fy * lateral.x + w.load * normal.x,
+      y: ground[i] + fx * longitudinal.y + fy * lateral.y,
+      z: fx * longitudinal.z + fy * lateral.z + w.load * normal.z,
     });
+
+    // Vertical reactions pass through the unsprung mass and spring. Apply each
+    // shoulder's horizontal reaction at its own contact lever for yaw and roll.
+    if (support) for (const hit of support.shoulder) {
+      приложить(hit.point, { x: hit.normal.x * hit.force, y: 0, z: hit.normal.z * hit.force });
+    }
 
     // раскрутка колеса
     const axleLock = front ? frontLock : lock;
@@ -648,11 +682,11 @@ export function step(
     const overrun = w.soil && w.down ? Math.max(0, Math.abs(w.spin * w.radius) - Math.abs(alongWheel)) : 0;
     const churn = overrun && w.soil ? Math.sign(w.spin) * 900 * overrun ** 2 * w.soil.depth
       * (front ? p.wheelFront.width : p.wheelRear.width) * w.radius : 0;
-    const wheelTorque = share - force.x * w.radius - churn;
+    const wheelTorque = share - force.x * rollingRadius - churn;
     const handbrake = !front && controls.handbrake;
     const speedOnRoad = Math.abs(alongWheel);
     const absActive = p.abs && w.down && !handbrake && speedOnRoad > 1.5 && braking > 0;
-    const slipOnBrake = (speedOnRoad - w.spin * w.radius * Math.sign(alongWheel)) / Math.max(speedOnRoad, CRAWL);
+    const slipOnBrake = (speedOnRoad - w.spin * rollingRadius * Math.sign(alongWheel)) / Math.max(speedOnRoad, CRAWL);
     w.brakePressure = absActive
       ? brakePressure(w.brakePressure, braking, slipOnBrake, tyre.peakSlip, dt)
       : braking;
@@ -671,11 +705,14 @@ export function step(
       const peak = peakForce(tyre, grip, w.load);
       const brakeReserve = Math.max(0, brakeMax - Math.abs(share)) / w.radius;
       const holding = Math.min(peak.x, peak.y * (tyre.lateralGripByAxle?.[1] ?? 1), brakeReserve);
-      contacts.push({ point: пятно, normal: ВВЕРХ, depth: 0, friction: 0, parkingGrip: holding * dt });
+      contacts.push({ point: пятно, normal, depth: 0, friction: 0, parkingGrip: holding * dt });
     }
   }
 
-  if (changes && stops) coupleAwd(car.wheels, changes, stops, p.engineInertia * ratio * ratio, controls.diffLock === true);
+  if (changes && stops) {
+    if (p.clutch) applyClutch(car, p, manualRatio, changes, stops, dt);
+    coupleAwd(car.wheels, changes, stops, p.clutch ? 0 : p.engineInertia * ratio * ratio, controls.diffLock === true);
+  }
   for (const w of car.wheels) w.spinAngle = (w.spinAngle + w.spin * dt) % (2 * Math.PI);
 
   /**
@@ -701,8 +738,8 @@ export function step(
    * пружины. Никакой формулы переноса веса нет.
    */
   // уклон: сила тяжести вдоль поверхности, из нормали под машиной — пока она на ней стоит
-  const slopeX = G * ny * nx * опора;
-  const slopeZ = G * ny * nz * опора;
+  const slopeX = supports ? 0 : G * ny * nx * опора;
+  const slopeZ = supports ? 0 : G * ny * nz * опора;
   car.vx += (сила.x / p.mass + slopeX) * dt;
   car.vz += (сила.z / p.mass + slopeZ) * dt;
   car.vy += (сила.y / sprung) * dt;

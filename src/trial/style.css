@@ -146,3 +146,5 @@ input[type='checkbox'] { accent-color:var(--acid); }
   cursor: default;
 }
 .niva-cab #rim:active { cursor: grabbing; }
+
+.mud-tools [hidden] { display: none; }
