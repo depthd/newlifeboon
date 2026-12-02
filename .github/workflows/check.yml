@@ -44,7 +44,8 @@ jobs:
 
   brauzer:
     name: браузер
-    runs-on: ubuntu-latest
+    # Playwright 1.56 provides Chromium and its system dependencies for this runner.
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
