@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { PHYSICS_STEP, step, type Controls } from '../src/car/car.ts';
 import { NIVA } from '../src/car/passport.ts';
-import { createMudCar, createMudField, MUD_START, MUD_FRESH_Z, terrainContact, type TerrainPreset } from '../src/trial/mud.ts';
+import { createMudCar, createMudField, MUD_START, MUD_FRESH_Z, stepMud, terrainContact, type TerrainPreset } from '../src/trial/mud.ts';
+import { createOffroadCar } from '../src/trial/offroad.ts';
 import { mudFaces } from '../src/trial/view-ground.ts';
 
 const controls: Controls = { throttle: 0.28, steer: 0, brake: 0, handbrake: false,
@@ -25,8 +26,10 @@ function pass(field: ReturnType<typeof createMudField>, z = MUD_START.z, throttl
     for (const w of car.wheels) if (w.down && w.soil) {
       load += w.load;
       slip += Math.abs(w.slip);
-      rut = Math.max(rut, field.depthAt(w.soil.x, w.soil.z));
-      water = Math.max(water, field.waterAt(w.soil.x, w.soil.z));
+      for (const { point } of w.patches ?? []) {
+        rut = Math.max(rut, field.depthAt(point.x, point.z));
+        water = Math.max(water, field.waterAt(point.x, point.z));
+      }
       contacts++;
     }
     ticks++;
@@ -43,11 +46,62 @@ function pass(field: ReturnType<typeof createMudField>, z = MUD_START.z, throttl
 pass(createMudField());
 const field = createMudField();
 const first = pass(field);
+const oldFloor = field.sample(43, MUD_START.z + NIVA.trackFront / 2).height;
+assert.ok(oldFloor < -0.003);
+const away = createOffroadCar(NIVA, { x: 70, z: -5.5, yaw: 0 }, field.sample);
+for (let i = 0; i < 600; i++) field.advance(away, NIVA, PHYSICS_STEP);
+assert.equal(field.sample(43, MUD_START.z + NIVA.trackFront / 2).height, oldFloor);
+assert.equal(field.depthAt(43, MUD_FRESH_Z + NIVA.trackFront / 2), 0);
 const second = pass(field);
+assert.ok(Math.abs(second.pathM - first.pathM) > 0.1);
 const fresh = pass(field, MUD_FRESH_Z);
 for (const key of ['pathM', 'advanceM', 'rutCm'] as const) assert.ok(Math.abs(first[key] - fresh[key]) < 0.002, key);
 const full = pass(createMudField(), MUD_START.z, 1);
 console.table({ first, second, fresh, full });
+
+// Один автомобиль проходит отметку обеими осями, покидает весь участок,
+// тормозит и возвращается задним ходом. Между фазами ничего не пересоздаётся.
+function driveBack() {
+  const bed = createMudField(), car = createMudCar(NIVA, bed);
+  const marker = 46;
+  const input = { ...controls };
+  const measure = (index: number) => {
+    const wheel = car.wheels[index];
+    return terrainContact(bed, car, wheel) ?? undefined;
+  };
+  let front: ReturnType<typeof measure>, rear: ReturnType<typeof measure>;
+  let awayHeight: number | undefined;
+  for (let tick = 0; tick < 40 / PHYSICS_STEP; tick++) {
+    stepMud(car, NIVA, bed, input, PHYSICS_STEP);
+    if (awayHeight === undefined) {
+      const firstAxle = measure(0), lastAxle = measure(2);
+      if (!front && firstAxle && firstAxle.x >= marker) front = firstAxle;
+      if (!rear && lastAxle && lastAxle.x >= marker) rear = lastAxle;
+      if (car.x < 66) continue;
+      assert.ok(front && rear);
+      assert.ok(Math.hypot(front.x - rear.x, front.z - rear.z) < 0.02);
+      assert.ok(rear.y < front.y - 0.005);
+      awayHeight = bed.sample(marker, front.z).height;
+      input.brake = 1;
+      input.throttle = 0;
+    } else if (input.direction === 'forward') {
+      assert.equal(bed.sample(marker, front!.z).height, awayHeight);
+      if (Math.hypot(car.vx, car.vz) >= 0.1) continue;
+      input.direction = 'reverse';
+      input.throttle = controls.throttle;
+      input.brake = 0;
+    } else {
+      const returning = measure(2);
+      if (!returning || returning.x > marker) continue;
+      assert.ok(front && rear && returning.y < -0.015 && Math.abs(returning.z - front.z) < 0.1);
+      assert.ok(bed.offsetAt(marker, front.z + MUD_FRESH_Z - MUD_START.z) === 0);
+      return { frontCm: -front.y * 100, rearCm: -rear.y * 100,
+        awayCm: -awayHeight * 100, returningCm: -returning.y * 100, returnTimeS: (tick + 1) * PHYSICS_STEP };
+    }
+  }
+  assert.fail('Машина должна вернуться к той же отметке');
+}
+console.log(driveBack());
 
 // Независимо меняем только нагрузку и скорость протектора одного колеса.
 function footprint(load: number, treadMps: number) {
@@ -58,6 +112,8 @@ function footprint(load: number, treadMps: number) {
   for (const other of car.wheels) other.down = false;
   w.down = true; w.load = load; w.spin = treadMps / w.radius;
   w.soil = bed.sample(x, z).soil;
+  w.patches = [{ ...w.patches![0], point: { x, y: bed.sample(x, z).height, z }, soil: w.soil,
+    loadN: load, alongMps: 0, lateralMps: 0, treadRelativeMps: treadMps }];
   for (let i = 0; i < 300; i++) bed.advance(car, NIVA, PHYSICS_STEP);
   return { load, treadMps, rutCm: bed.depthAt(x, z) * 100, grip: bed.sample(x, z).soil!.grip };
 }
@@ -83,10 +139,48 @@ const results = conditions.map(([preset, depth]) => {
   }
   const car = createMudCar(NIVA, bed);
   assert.equal(terrainContact(bed, car, { ...car.wheels[0], down: false }), null);
+  const originalGrass = preset === 'dirt' ? grassBlades(bed) : [];
   const run = pass(bed);
   verifyMesh(bed);
+  if (preset === 'dirt') {
+    const currentGrass = grassBlades(bed);
+    assert.ok(originalGrass.length > 100 && currentGrass.length === originalGrass.length);
+    let mostBentM = 0, controlBlades = 0;
+    for (let k = 0; k < originalGrass.length; k++) {
+      const old = originalGrass[k], blade = currentGrass[k];
+      const root = blade.points[0], tip = blade.points[2];
+      const previousHeight = old.points[2].y - old.points[0].y;
+      const loss = previousHeight - (tip.y - root.y);
+      if (root.z >= MUD_START.z - 1.1 && root.z <= MUD_START.z + 1.1) mostBentM = Math.max(mostBentM, loss);
+      if (Math.abs(root.z - MUD_FRESH_Z) < 0.9) {
+        assert.deepEqual(blade.points, old.points);
+        controlBlades++;
+      }
+    }
+    assert.ok(mostBentM > 0.02 && controlBlades > 0);
+    console.log({ grassHeightLossCm: mostBentM * 100, unchangedControlBlades: controlBlades });
+  }
+  if (preset === 'water-clay' || preset === 'water-rock') {
+    // All post-pass depth samples are taken inside the basin, excluding grass tracks at the exit.
+    let maxRut = 0;
+    for (let i = 0; i < 80; i++) for (let j = 0; j < 20; j++) {
+      const px = 45 + i * 0.1, pz = -6.5 + j * 0.1;
+      maxRut = Math.max(maxRut, bed.depthAt(px, pz));
+    }
+    assert.ok(preset === 'water-rock' ? maxRut === 0 : maxRut > 0.005 && maxRut <= 0.12);
+    assert.ok(bed.ripples.length > 0 && bed.ripples.length <= 40);
+    const before = bed.maxDepth;
+    bed.advance(away, NIVA, 1.0);
+    assert.ok(bed.ripples.every(r => bed.time - r.born > 0.9));
+    assert.equal(bed.maxDepth, before);
+  }
   return { preset, depth: preset.startsWith('water-') ? depth : undefined, ...run };
 });
+
+function grassBlades(bed: ReturnType<typeof createMudField>) {
+  return mudFaces(bed, { x: 54, y: 1, z: -7.5 }, 1, 0, 3).flat()
+    .filter(face => face.detail && face.points.length === 3 && face.points[0].x > 57);
+}
 
 function verifyMesh(bed: ReturnType<typeof createMudField>) {
   const faces = mudFaces(bed, { x: 34, y: 1, z: -6 }, 1, 0, 3).flat();
@@ -108,6 +202,34 @@ function verifyMesh(bed: ReturnType<typeof createMudField>) {
 }
 verifyMesh(field);
 const [, loose, packed, rock10, rock18, soft18] = results;
-assert.ok(loose.rutCm > 1 && packed.rutCm === 0);
+assert.ok(loose.rutCm > 1 && packed.rutCm > 0 && packed.rutCm < 0.91);
 assert.ok(rock10.pathM > rock18.pathM && rock18.pathM > soft18.pathM);
 console.table(results);
+
+function press(preset: TerrainPreset, x: number, z: number, seconds: number) {
+  const bed = createMudField(preset), car = createOffroadCar(NIVA, { x, z, yaw: 0 }, bed.sample);
+  const w = car.wheels[0];
+  for (const other of car.wheels) other.down = false;
+  w.soil = bed.sample(x, z).soil;
+  w.patches = [{ ...w.patches![0], point: { x, y: bed.sample(x, z).height, z }, soil: w.soil,
+    loadN: 3300, alongMps: 0, lateralMps: 1.5, treadRelativeMps: 2 }];
+  w.load = 3300; w.down = false;
+  bed.advance(car, NIVA, PHYSICS_STEP);
+  assert.equal(bed.depthAt(x, z), 0);
+  w.down = true;
+  for (let i = 0; i < seconds / PHYSICS_STEP; i++) bed.advance(car, NIVA, PHYSICS_STEP);
+  return bed;
+}
+const clayStamp = press('clay', 44, -5.5, 6);
+assert.ok(clayStamp.depthAt(44, -5.5) <= 0.255 && clayStamp.depthAt(44, -5.5) > 0.25);
+const rightBank = clayStamp.offsetAt(43.9, -5.2), leftBank = clayStamp.offsetAt(43.9, -5.8);
+assert.ok(rightBank > leftBank && rightBank > 0.005 && rightBank <= 0.055);
+assert.equal(clayStamp.sample(43.9, -5.2).height, rightBank);
+const verge = press('clay', 60, -6.5, 1);
+assert.ok(verge.compressedAt(60, -6.5) > 0.8);
+assert.equal(verge.compressedAt(60, -7.5), 0);
+const grassGrip = verge.sample(60, -6.5).soil!.grip;
+assert.ok(grassGrip > verge.sample(60, -7.5).soil!.grip);
+console.log({ raisedBankCm: rightBank * 100, oppositeBankCm: leftBank * 100, grassBent: verge.compressedAt(60, -6.5), grassGrip });
+verifyMesh(clayStamp);
+verifyMesh(verge);

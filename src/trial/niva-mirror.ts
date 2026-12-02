@@ -1,3 +1,4 @@
+import { NIVA } from '../car/passport.ts';
 import type { Car, Sampler } from '../car/car.ts';
 import type { Point } from './view-car.ts';
 
@@ -41,7 +42,7 @@ export class CabinMirror {
       const d = -co * dx - si * dz;
       if (d < 9 || d > 220) continue;
       const sx = w / 2 + (f * (-si * dx + co * dz)) / d,
-        sy = horizon + (f * 1.38) / d;
+        sy = horizon + (f * NIVA.глаз[1]) / d;
       if (sx < -12 || sx > w + 12) continue;
       const size = Math.min(34, (f * tree.y) / d);
       c.fillStyle = d > 80 ? '#778e84' : '#597368';
@@ -53,7 +54,7 @@ export class CabinMirror {
     }
     const soil: Record<string, string> = { gravel: '#979781', mud: '#846d54', snow: '#d8dfe0', asphalt: '#767879', marking: '#b7b6ac', rock: '#94968b', dirt: '#99896d' };
     for (let y = Math.max(0, Math.floor(horizon) + 2); y < h + 12; y += 3) {
-      const d = (f * 1.38) / (y + 1.5 - horizon);
+      const d = (f * NIVA.глаз[1]) / (y + 1.5 - horizon);
       for (let x = -12; x < w + 12; x += 5) {
         const lateral = ((x + 2.5 - w / 2) * d) / f;
         const wx = car.x - d * co - lateral * si,

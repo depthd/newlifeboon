@@ -1,4 +1,6 @@
-import type { Car } from '../../car/car.ts';
+import { primaryPatch, wheelSoundContact } from '../../car/wheel-contact.ts';
+import { contactMotion } from '../../car/tread-motion.ts';
+import { центрКолеса, type Car } from '../../car/car.ts';
 import type { Passport } from '../../car/passport.ts';
 import type { terrainContact } from '../../trial/mud.ts';
 import type { Niva17State } from '../niva17/player.ts';
@@ -31,19 +33,30 @@ export function vehicleSoundFrame(
 ): VehicleSoundFrame {
   const wheels = car.wheels.map((w, index) => {
     const ground = wheelTerrain?.[index];
-    const motion = w.contactMotion;
+    if (w.patches) {
+      const observed = wheelSoundContact(w);
+      const face = primaryPatch(w.patches);
+      if (!observed || !face) {
+        return { down: false, load: 0, spin: w.spin, radius: w.radius, material: 'air', soilDepth: 0, use: 0, along: 0, across: 0 };
+      }
+      if (ground && ground.x === face.point.x && ground.z === face.point.z) {
+        return { ...observed, soilDepth: ground.rutM, waterDepth: ground.waterM };
+      }
+      return observed;
+    }
+    const motion = contactMotion(car, w, центрКолеса(car, w, w.travel));
     // use is the combined relaxed slip and slip angle divided by their tyre-specific peaks.
     return {
       down: w.down,
       load: ground?.loadN ?? w.load,
       use: w.use,
       spin: w.spin,
-      radius: motion?.rollingRadius ?? w.radius,
+      radius: w.radius,
       material: ground?.material ?? w.material,
       soilDepth: ground?.rutM ?? w.soil?.depth ?? 0,
       ...(ground && { waterDepth: ground.waterM }),
-      along: motion?.along ?? 0,
-      across: motion?.across ?? 0,
+      along: motion.along,
+      across: motion.across,
     };
   });
   return {

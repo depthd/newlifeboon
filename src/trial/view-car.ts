@@ -1,5 +1,4 @@
 import { type Car, type ПозаКузова, углы, точкаКузова, wheelFrame } from '../car/car.ts';
-import { dot } from '../car/contact-math.ts';
 import { type Passport, доНоса } from '../car/passport.ts';
 
 export type Point = { x: number; y: number; z: number };
@@ -250,52 +249,46 @@ export function carFaces(car: Car, p: Passport, pose: ПозаКузова, insp
     const side = Math.sign(wheel.right);
     const width = wheel.ahead > 0 ? p.wheelFront.width : p.wheelRear.width;
     const wheelStart = mesh.length;
-    const casing = wheel.verticalMotion;
-    const freeRadius = wheel.radius + (casing?.nominalDeflection ?? 0);
-    const rimRadius = wheel.radius * 0.58;
-    const normal = casing?.normal ?? frame.up;
-    const compression = Math.min(freeRadius - rimRadius, casing?.tyreCompression ?? 0);
-    const tangentX = dot(frame.forward, normal), tangentY = dot(frame.up, normal);
-    const tangentZ = dot(frame.axle, normal);
-    const planeRadius = (freeRadius - width / 2) * Math.hypot(tangentX, tangentY) + width / 2;
-    const shear = Math.max(-width / 4, Math.min(width / 4, casing?.lateralDeflection ?? 0));
     function vertex(angle: number, rad: number, axial: number) {
-      const rubber = Math.max(0, Math.min(1, (rad - rimRadius) / (wheel.radius - rimRadius)));
-      const radius = rad + rubber * (freeRadius - wheel.radius);
-      const x = radius * Math.cos(angle), y = radius * Math.sin(angle), z = side * axial;
-      const depth = -(tangentX * x + tangentY * y + tangentZ * z);
-      const cut = rubber * Math.max(0, depth - (planeRadius - compression));
-      const patch = compression > 0 ? Math.max(0, Math.min(1,
-        (depth - planeRadius + 3 * compression) / (3 * compression))) : 0;
-      const offset = z + patch * rubber * (shear + Math.sign(z) * compression * 0.32);
+      const rubber = wheel.freeRadius !== undefined && rad > wheel.radius * 0.8;
+      if (rubber) {
+        const crown = width / 2;
+        const shoulder = Math.sqrt(Math.max(0, crown*crown - axial*axial));
+        rad += wheel.freeRadius! - wheel.radius - crown + shoulder;
+      }
+      const x = rad * Math.cos(angle), y = rad * Math.sin(angle), z = side * axial;
       const { hub, forward, up, axle } = frame;
-      return {
-        x: hub.x + forward.x * x + up.x * y + axle.x * offset + normal.x * cut,
-        y: hub.y + forward.y * x + up.y * y + axle.y * offset + normal.y * cut,
-        z: hub.z + forward.z * x + up.z * y + axle.z * offset + normal.z * cut,
+      const point = {
+        x: hub.x + forward.x * x + up.x * y + axle.x * z,
+        y: hub.y + forward.y * x + up.y * y + axle.y * z,
+        z: hub.z + forward.z * x + up.z * y + axle.z * z,
       };
+      // The rigid rim keeps its radius. Flatten only rubber against the actual loaded faces.
+      if (rubber) for (const patch of wheel.patches ?? []) {
+        const n = patch.normal, q = patch.point;
+        const depth = (q.x-point.x)*n.x + (q.y-point.y)*n.y + (q.z-point.z)*n.z;
+        if (depth > 0) { point.x += depth*n.x; point.y += depth*n.y; point.z += depth*n.z; }
+      }
+      return point;
     }
     const ring: Point[] = [],
       rim: Point[] = [];
-    for (let i = 0; i < 16; i++) {
-      const a = (i * Math.PI) / 8,
-        b = ((i + 1) * Math.PI) / 8;
+    const segments = wheel.freeRadius ? 36 : 16;
+    for (let i = 0; i < segments; i++) {
+      const a = i * 2 * Math.PI / segments,
+        b = (i + 1) * 2 * Math.PI / segments;
       const outside = vertex(a, wheel.radius, width / 2);
       ring.push(outside);
       rim.push(vertex(a, wheel.radius * 0.58, width * 0.51));
-      add(
-        wheel.material === 'mud'
-          ? Math.sin(a) * 0.4 + Math.sin(4 * (a + wheel.spinAngle)) * 0.4 > 0
-            ? '#68432b'
-            : '#3e332b'
-          : Math.sin(a) > 0.25
-            ? '#424647'
-            : '#252a2a',
-        outside,
-        vertex(b, wheel.radius, width / 2),
-        vertex(b, wheel.radius, -width / 2),
-        vertex(a, wheel.radius, -width / 2),
-      );
+      const color = wheel.material === 'mud'
+        ? Math.sin(a)*0.4 + Math.sin(4*(a+wheel.spinAngle))*0.4 > 0 ? '#68432b' : '#3e332b'
+        : Math.sin(a)>0.25 ? '#424647' : '#252a2a';
+      const bands = wheel.freeRadius ? [-0.5,-0.36,0,0.36,0.5] : [-0.5,0.5];
+      for (let j=1; j<bands.length; j++) {
+        const lo = width*bands[j-1], hi = width*bands[j];
+        add(color,vertex(a,wheel.radius,hi),vertex(b,wheel.radius,hi),
+          vertex(b,wheel.radius,lo),vertex(a,wheel.radius,lo));
+      }
     }
     if (inspection || wheel.material === 'mud') {
       // V-shaped tread blocks rotate about the resolved wheel axis. From

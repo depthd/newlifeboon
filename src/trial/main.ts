@@ -1,4 +1,4 @@
-import { type Car, type Controls, createCar, PHYSICS_STEP, step, центрКолеса } from '../car/car.ts';
+import { type Car, type Controls, createCar, PHYSICS_STEP, step } from '../car/car.ts';
 import { createDriver, type DriveLayout, type KeyboardSteering } from '../car/controls.ts';
 import { LOGAN, NIVA, VIPER, type Passport } from '../car/passport.ts';
 import { halfWidth, laneOffset, practiceLaneCenter, pointAt, progressAt, trackLength, trackSurface } from './course.ts';
@@ -13,7 +13,7 @@ import { drawSuspension } from './suspension-chart.ts';
 import { drawRutSection } from './rut-section.ts';
 import { createTrialVehicleAudio } from '../audio/tyres/player.ts';
 import { vehicleSoundFrame } from '../audio/tyres/frame.ts';
-import { createMudCar, createMudField, terrainContact, TERRAIN_PRESETS, type TerrainPreset, MUD_START, MUD_FRESH_Z, MUD_EDGE_Z, MUD_EXIT_X, MUD_GENTLE_GAS, stepMud } from './mud.ts';
+import { createMudCar, createMudField, terrainContact, terrainContacts, TERRAIN_PRESETS, type TerrainPreset, crossRutInput, MUD_START, MUD_FRESH_Z, MUD_EDGE_Z, MUD_EXIT_X, MUD_GENTLE_GAS, stepMud } from './mud.ts';
 import { attachWinch, createWinch, detachWinch, frontHitch, MUD_ANCHOR, stepWinch, type Winch } from './winch.ts';
 
 type Mode = 'stock' | 'balance' | 'assist';
@@ -22,7 +22,9 @@ type Sample = { t: number; x: number; z: number; kmh: number; steer: number; whe
   rollDeg: number; pitchDeg: number; slipDeg: number; travelMm: number[]; wheelLoadsN: number[]; wheelSlip: number[];
   diffLock: boolean; tensionN?: number; towedX?: number; towedZ?: number; poseScale: number;
   rutMaxCm?: number; wheelRutCm?: number[]; wheelCamberDeg?: number[]; rearAxleDeg?: number;
+  wheelDown?: boolean[];
   wheelTerrain?: ReturnType<typeof terrainContact>[];
+  wheelTerrainPatches?: ReturnType<typeof terrainContacts>[];
   winchN?: number; winchLengthM?: number; winchAttached?: boolean; lowRange?: boolean; direction?: 'forward' | 'reverse'; steeringAssist?: boolean;
 };
 type Run = {
@@ -67,6 +69,7 @@ const go = element<HTMLButtonElement>('start'),
   exportButton = element<HTMLButtonElement>('export');
 const speedEl = element('speed'),
   gearEl = element('gear'),
+  cabRpm = element('cab-rpm'),
   clockEl = element('simclock'),
   lapEl = element('lap'),
   steeringEl = element('steering-angle');
@@ -112,6 +115,7 @@ if (requestedTerrain) terrainPreset.value = requestedTerrain;
 const requestedDepth = params.get('depth');
 const depthOption = Array.from(fordDepth.options).find(option => Number(option.value) === Number(requestedDepth));
 if (depthOption) fordDepth.value = depthOption.value;
+const crossRut = () => exercise === 'mud' && terrainPreset.value === 'clay-ruts';
 const waterSelected = () => terrainPreset.value.startsWith('water-');
 const inspection = element<HTMLSelectElement>('inspection'), resetSoil = element<HTMLButtonElement>('reset-soil');
 const winchIn = element<HTMLButtonElement>('winch-in'), winchOff = element<HTMLButtonElement>('winch-off');
@@ -262,6 +266,7 @@ function selections() {
   axleReading.hidden = !rough(exercise);
   element('mud-tools').hidden = exercise !== 'mud';
   element('ford-depth-label').hidden = !waterSelected();
+  mudThrottle.parentElement!.hidden = mudLine.parentElement!.hidden = crossRut();
   winchIn.parentElement!.hidden = terrainPreset.value !== 'clay';
   resetSoil.hidden = exercise !== 'mud' && !(exercise === 'offroad' && offroadStart.value === 'full');
   element('road-modes').hidden = exercise !== 'road';
@@ -275,7 +280,7 @@ function selections() {
       weight: 'Один манёвр в двух видах. Усиление ×2,5 меняет только показ движения кузова.',
       slide: 'Поймать машину — больше помощи при срыве задней оси. Удержать боком — больше свободы для скольжения. «Показать манёвр» повторяет одинаковый вход.',
       offroad: 'У 4×4 пониженная передача. Блокировка связывает переднюю и заднюю оси. Попробуй тот же подъём с ней и без неё.',
-      mud: '«На старт» сохраняет следы. Для повторного показа по той же колее включи «Сохранить следы для показа». На глине V тянет лебёдку, B отцепляет трос.',
+      mud: '«На старт» сохраняет следы. «Восстановить участок» возвращает исходный профиль. На глине V тянет лебёдку, B отцепляет трос.',
       tow: '4×4 тянет Logan гибким тросом. За задней машиной можно следить справа, натяжение показано в салоне.',
     }[exercise];
   }
@@ -327,7 +332,7 @@ function newCar(): Car {
   let c: Car;
   if (rig) c = rig.car;
   else if (exercise === 'mud') {
-    c = createMudCar(passport, mudField, mudLine.value === 'edge' ? MUD_EDGE_Z : mudLine.value === 'fresh' ? MUD_FRESH_Z : MUD_START.z);
+    c = createMudCar(passport, mudField, crossRut() ? MUD_START.z : mudLine.value === 'edge' ? MUD_EDGE_Z : mudLine.value === 'fresh' ? MUD_FRESH_Z : MUD_START.z);
     if (mudField?.preset === 'clay') winch = createWinch(mudField!.sample(MUD_ANCHOR.x, MUD_ANCHOR.z).height);
   }
   else if (exercise === 'offroad') {
@@ -339,7 +344,7 @@ function newCar(): Car {
   else c = startRoadCar(startX, showingDemo && exercise === 'weight' ? 0 : Number(speedSelect.value));
   if (exercise === 'slide') driver.gasSetting = 0.8;
   if (rough(exercise)) driver.gasSetting = 0.28;
-  if (exercise === 'mud') driver.gasSetting = MUD_GENTLE_GAS;
+  if (exercise === 'mud') driver.gasSetting = crossRut() ? crossRutInput(0).throttle : MUD_GENTLE_GAS;
   run = {
     model: model.ярлык,
     mode,
@@ -351,7 +356,7 @@ function newCar(): Car {
     start_m: c.x,
     start_z: c.z,
     ...((exercise === 'mud' || exercise === 'offroad') && mudField && { initialRutMaxCm: mudField.maxDepth * 100 }),
-    ...(exercise === 'mud' && { mudPedal: mudThrottle.value, mudLine: mudLine.value,
+    ...(exercise === 'mud' && { mudPedal: crossRut() ? '0.42' : mudThrottle.value, mudLine: crossRut() ? 'center' : mudLine.value,
       terrainPreset: mudField?.preset, fordDepthM: waterSelected() ? Number(fordDepth.value) : undefined }),
     start_kmh: exercise === 'slide' ? SLIDE_START_KMH : 3.6 * Math.hypot(c.vx, c.vz),
     exercise, demonstration: showingDemo,
@@ -414,6 +419,7 @@ function drawMap() {
 
 function hud() {
   speedEl.textContent = Math.round(3.6 * Math.hypot(car.vx, car.vz)).toString();
+  if (model === NIVA && layout === 'cockpit') cabRpm.textContent = String(Math.round(car.rpm));
   gearEl.textContent = car.reverse ? 'R' : String(car.gear + 1);
   clockEl.textContent = timeText(elapsed);
   lapEl.textContent = run.laps.length
@@ -422,7 +428,7 @@ function hud() {
       ? 'Первый круг'
       : 'Вне трассы';
   if (exercise !== 'road') lapEl.textContent = exercise === 'slide' ? model.name : '4 колеса';
-  if (exercise === 'mud') lapEl.textContent = 'Пунктир — до проезда';
+  if (exercise === 'mud') lapEl.textContent = 'Пунктир — исходный уровень слоя';
   const slip = sideslip(car);
   const loaded = car.wheels.filter(w => w.load > 1).length;
   if (layout === 'cockpit') {
@@ -460,15 +466,21 @@ function hud() {
   if (exercise === 'mud' && mudField) {
     const treadSpeed = car.wheels.reduce((sum, w) => sum + Math.abs(w.spin) * w.radius, 0) * 3.6 / car.wheels.length;
     soilReading.textContent = 'Колея до ' + (100 * mudField.maxDepth).toFixed(1) + ' см · скорость протектора ' + treadSpeed.toFixed(1) + ' км/ч';
+    if (crossRut()) {
+      const wheel = car.wheels[1];
+      const support = !wheel.down ? 'вывешено' : wheel.load <= 0 ? 'разгружено' : (wheel.load / 1000).toFixed(1) + ' кН';
+      soilReading.textContent = 'Переднее правое · ' + support + ' · крен ' + degrees(car.roll).toFixed(1) + '°';
+    }
     if (waterSelected()) {
       const field = mudField;
-      const waterCm = Math.max(...car.wheels.map(w => 100 * (terrainContact(field, car, w)?.waterM ?? 0)));
+      const waterCm = Math.max(...car.wheels.map(w => Math.max(0, ...terrainContacts(field, w).map(p => 100 * p.waterM))));
       soilReading.textContent = 'Глубина у колёс до ' + waterCm.toFixed(1) + ' см';
     }
     winchOff.disabled = !winch?.attached;
     winchIn.setAttribute('aria-pressed', String(winchInputs.size > 0));
     if (winch?.attached) soilReading.textContent += ' · трос ' + (winch.tensionN / 1000).toFixed(1) + ' кН';
     if (showingDemo) runHint.textContent = 'Смотри, как быстро крутятся колёса и сколько метров прошла машина. Для сравнения смени газ или линию старта.';
+    if (showingDemo && crossRut()) runHint.textContent = 'Две колеи под углом 38° · газ 42% · короткий поворот вправо и возврат руля.';
     if (demonstrationDone) runHint.textContent = 'За ' + elapsed.toFixed(0) + ' с машина прошла ' + (car.x - run.start_m).toFixed(1)
       + ' м. ' + (car.x >= MUD_EXIT_X ? 'Добралась до плотного грунта.' : winch ? 'Можно продолжить из этой колеи. Удерживай V для лебёдки.' : 'Можно повторить заезд.');
   }
@@ -557,7 +569,7 @@ function takeOver() {
   state.textContent = 'НА ТРАССЕ';
 }
 function simulate() {
-  const control = showingDemo ? demoInput(exercise, car, passport, elapsed, slideAid(), offroadStart.value, mudThrottle.value === 'full')
+  const control = showingDemo && crossRut() ? crossRutInput(elapsed) : showingDemo ? demoInput(exercise, car, passport, elapsed, slideAid(), offroadStart.value, mudThrottle.value === 'full')
     : driver.read(PHYSICS_STEP, Math.hypot(car.vx, car.vz));
   const input: Controls = rough(exercise) ? { ...control, diffLock: lock.checked, lowRange: range.value === 'low',
     direction: direction.value === 'reverse' ? 'reverse' : 'forward' }
@@ -593,10 +605,9 @@ function simulate() {
         ...(rough(exercise) && { lowRange: input.lowRange, direction: input.direction, steeringAssist: input.assist, rearAxleDeg: degrees(car.wheels[2].axleTilt),
           wheelCamberDeg: car.wheels.map(w => -Math.sign(w.right) * degrees(w.axleTilt)) }),
         ...((exercise === 'mud' || exercise === 'offroad') && mudField && {
-          rutMaxCm: 100 * mudField.maxDepth, wheelTerrain: car.wheels.map(w => terrainContact(mudField!, car, w)), wheelRutCm: car.wheels.map(w => {
-            const hub = центрКолеса(car, w, w.travel);
-            return 100 * mudField!.depthAt(hub.x, hub.z);
-          }),
+          rutMaxCm: 100 * mudField.maxDepth, wheelDown: car.wheels.map(w => w.down), wheelTerrain: car.wheels.map(w => terrainContact(mudField!, car, w)),
+          wheelTerrainPatches: car.wheels.map(w => terrainContacts(mudField!, w)),
+          wheelRutCm: car.wheels.map(w => Math.max(0, ...(w.patches ?? []).map(p => 100 * mudField!.depthAt(p.point.x, p.point.z)))),
         }),
         ...(winch && { winchN: winch.tensionN, winchLengthM: winch.lengthM, winchAttached: winch.attached }),
         ...(rig && { tensionN: rig.tensionN, towedX: rig.trailer.x, towedZ: rig.trailer.z }),

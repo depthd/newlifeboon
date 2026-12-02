@@ -1,42 +1,26 @@
 import type { Car, Sampler } from '../car/car.ts';
 import type { Point } from './view-car.ts';
 
-import { CabinShell, instrumentX, dialAngle, gauges } from './niva-dash.ts';
+import { CabinShell, instrumentX, dialY, displayY, dialAngle, gauges } from './niva-dash.ts';
 import { CabinMirror } from './niva-mirror.ts';
-import { gripStamp, wheelStamp, WheelGripPose } from './niva-wheel.ts';
-
-export const nivaEye = { x: 0.042, y: 0.74, z: -0.32928 };
-const wheel = { x: 0.902, y: 0.41, z: nivaEye.z };
-const radius = 0.193;
-type Projection = (point: Point) => { x: number; y: number; d: number };
-
-function pointOnWheel(angle: number, r = radius, x = wheel.x): Point {
-  return { x, y: wheel.y - r * Math.sin(angle), z: wheel.z + r * Math.cos(angle) };
-}
+import { gripStamp, WheelGripPose } from './niva-wheel.ts';
+import { armPose, columnMountDepth, mirror, wheel, wheelPoint, palmFrame, type CabinCamera } from './niva-layout.ts';
+import { RimImage } from './niva-rim-image.ts';
 
 export class NivaCabin {
   readonly grips = new WheelGripPose();
   private readonly shell = new CabinShell();
   private readonly mirror = new CabinMirror();
-  private readonly wheelImage = wheelStamp();
+  private readonly rim = new RimImage();
   private readonly handImages = [0, 0.5, 1].map(gripStamp);
-  private camera = { co: 1, si: 0, f: 1, cx: 0, cy: 0 };
+  private camera?: CabinCamera;
 
   reset() {
     this.grips.reset();
   }
 
   pointerAngle(x: number, y: number, holding: boolean) {
-    const { co, si, f, cx, cy } = this.camera;
-    const screenX = (x - cx) / f;
-    const forward = co - si * screenX;
-    if (forward <= 0.01) return null;
-    const depth = (wheel.x - nivaEye.x) / forward;
-    const lateral = (si + co * screenX) * depth;
-    const down = ((y - cy) * depth) / f + wheel.y - nivaEye.y;
-    const distance = Math.hypot(lateral, down);
-    if (holding ? distance < radius * 0.28 : Math.abs(distance - radius) > 0.046) return null;
-    return Math.atan2(down, lateral);
+    return this.camera?.pointerAngle(x, y, holding) ?? null;
   }
 
   draw(
@@ -47,26 +31,13 @@ export class NivaCabin {
     dt: number,
     w: number,
     h: number,
-    f: number,
+    camera: CabinCamera,
     trees: readonly Point[],
     ground: Sampler,
     waterAt?: (x: number, z: number) => number,
   ) {
-    const co = Math.cos(look),
-      si = Math.sin(look),
-      cx = w / 2,
-      cy = h * 0.38;
-    this.camera = { co, si, f, cx, cy };
-    const project: Projection = ({ x, y, z }) => {
-      const dx = x - nivaEye.x,
-        dz = z - nivaEye.z;
-      return { x: co * dz - si * dx, y: nivaEye.y - y, d: co * dx + si * dz };
-    };
-
-    const screen = (point: Point) => {
-      const p = project(point);
-      return { x: cx + (p.x * f) / p.d, y: cy + (p.y * f) / p.d, scale: f / p.d, d: p.d };
-    };
+    this.camera = camera;
+    const { screen } = camera;
     const stroke = (points: Point[], width: number, color: string) => {
       const positions = points.map(screen);
       if (positions.some((p) => p.d <= 0.06)) return;
@@ -82,7 +53,7 @@ export class NivaCabin {
       ctx.stroke();
     };
     const p = (x: number, y: number, z: number) => ({ x, y, z });
-    this.shell.draw(ctx, project, w, h, f, look);
+    this.shell.draw(ctx, camera, w, h, look);
     const speed = 3.6 * Math.hypot(car.vx, car.vz);
     for (const [z, value, max] of [
       [gauges.rpm.z, car.rpm / 1000, gauges.rpm.max],
@@ -90,13 +61,13 @@ export class NivaCabin {
     ]) {
       const a = dialAngle(value, max);
       stroke(
-        [p(instrumentX, 0.508, z), p(instrumentX, 0.508 - 0.047 * Math.sin(a), z + 0.047 * Math.cos(a))],
+        [p(instrumentX, dialY, z), p(instrumentX, dialY - 0.047 * Math.sin(a), z + 0.047 * Math.cos(a))],
         0.0042,
         '#f4ebdf',
       );
     }
-    const display = screen(p(instrumentX, 0.559, wheel.z));
-    if (display.d > 0.1) {
+    const display = screen(p(instrumentX, displayY, wheel.z));
+    if (display.d > 0.1 && w >= 285) {
       const size = Math.max(9, Math.min(16, display.scale * 0.025));
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -109,12 +80,12 @@ export class NivaCabin {
     }
 
     // Rear-view mirror housing sits slightly inboard, canted toward the eye.
-    const topLeft = screen(p(0.48, 0.908, -0.138)),
-      topRight = screen(p(0.535, 0.92, 0.058));
+    const topLeft = screen(mirror.left),
+      topRight = screen(mirror.right);
     if (topLeft.d > 0.1 && topRight.d > 0.1) {
-      const bottomLeft = screen(p(0.48, 0.855, -0.138));
-      stroke([p(0.478, 0.926, -0.048), p(0.478, 0.926, -0.031)], 0.014, '#343a39');
-      stroke([p(0.478, 0.927, -0.041), p(0.49, 0.923, -0.041), p(0.5, 0.912, -0.039)], 0.01, '#282e2d');
+      const bottomLeft = screen(mirror.bottomLeft);
+      stroke([p(0.394, 0.899, -0.048), p(0.394, 0.899, -0.031)], 0.014, '#343a39');
+      stroke([mirror.mount, p(0.37, 0.878, -0.041), p(0.382, 0.845, -0.039)], 0.01, '#282e2d');
       ctx.save();
       ctx.transform(
         (topRight.x - topLeft.x) / 176,
@@ -135,65 +106,22 @@ export class NivaCabin {
       ctx.restore();
     }
 
-    // Rotate the stamped wheel in its physical plane, then project vertical
-    // strips. Looking sideways changes depth across the rim, including its
-    // hit area. Keep the unrotated outer radius at the verified 193 mm.
-    // Column shroud and indicator stalks fill the recess below the cluster.
-    const stalk = (z: number, rise: number) => [
-      p(0.76, 0.379, wheel.z),
-      p(0.769, 0.378 + rise * 0.62, wheel.z + z * 0.74),
-      p(0.76, 0.378 + rise, wheel.z + z),
-    ];
+    // Shroud exits the vertical apron along the steering column.
+    const column = wheelPoint(0, 0, -0.103);
+    stroke([wheelPoint(0, 0, -0.025), wheelPoint(0, 0, -columnMountDepth)], 0.066, '#2b3234');
     for (const [z, rise] of [
-      [-0.152, 0.045],
-      [0.145, 0.021],
+      [-0.155, 0.041],
+      [0.151, 0.019],
     ]) {
-      const points = stalk(z, rise);
-      stroke(points, 0.013, '#1a2021');
-      stroke(points.slice(1), 0.02, '#303638');
+      const points = [
+        column,
+        p(column.x, column.y + rise * 0.65, column.z + z * 0.72),
+        p(column.x - 0.012, column.y + rise, column.z + z),
+      ];
+      stroke(points, 0.012, '#202628');
+      stroke(points.slice(1), 0.017, '#414748');
     }
-    const hub = screen(wheel);
-    if (hub.d > 0.12) {
-      const edge = 0.215;
-      const paintWheel = () => {
-        ctx.rotate(angle);
-        ctx.drawImage(this.wheelImage, -edge, -edge, 2 * edge, 2 * edge);
-      };
-      if (Math.abs(look) < 0.001) {
-        ctx.save();
-        ctx.transform(hub.scale, 0, 0, hub.scale, hub.x, hub.y);
-        paintWheel();
-        ctx.restore();
-      } else {
-        // Each pair of triangles shares all four projected corners. This
-        // keeps the rubber outline continuous when the driver looks sideways.
-        const count = 8,
-          span = (2 * edge) / count;
-        for (let j = 0; j < count; j++) {
-          const left = -edge + span * j;
-          for (const sign of [-1, 1]) {
-            const z = sign === -1 ? left : left + span;
-            const y = sign * edge;
-            const a = screen(p(wheel.x, wheel.y - y, wheel.z + z));
-            const b = screen(p(wheel.x, wheel.y - y, wheel.z + z - sign * span));
-            const c = screen(p(wheel.x, wheel.y + y, wheel.z + z));
-            const xx = (b.x - a.x) / (-sign * span),
-              xy = (b.y - a.y) / (-sign * span);
-            const yy = (c.y - a.y) / (-2 * y);
-            ctx.save();
-            ctx.beginPath();
-            ctx.moveTo(a.x, a.y);
-            ctx.lineTo(b.x, b.y);
-            ctx.lineTo(c.x, c.y);
-            ctx.closePath();
-            ctx.clip();
-            ctx.transform(xx, xy, 0, yy, a.x - xx * z, a.y - xy * z - yy * y);
-            paintWheel();
-            ctx.restore();
-          }
-        }
-      }
-    }
+    this.rim.draw(ctx, camera, w, h, look, angle);
 
     this.grips.step(angle, dt);
     // Draw the loaded hand last, over the one reaching for the next grip.
@@ -201,72 +129,12 @@ export class NivaCabin {
       const side = i === 0 ? -1 : 1;
       const hand = this.grips.angles[i];
       const lift = this.grips.lift[i];
-      const touch = pointOnWheel(hand, radius + lift, wheel.x - 0.005 - lift);
-      // Hand-local axes: inward across the rim and down the fingers.
-      const inwardZ = -Math.cos(hand),
-        inwardY = Math.sin(hand);
-      const downZ = -side * Math.sin(hand),
-        downY = -side * Math.cos(hand);
-      const local = (u: number, v: number) =>
-        p(touch.x, touch.y + u * inwardY + v * downY, touch.z + u * inwardZ + v * downZ);
+      const local = palmFrame(hand, side, lift);
+      const touch = local(0, 0);
       const wrist = local(-0.025, 0.046);
-      const sleeve = p(0.52, 0.095, wheel.z + side * 0.192);
-      const elbow = p(0.29, -0.026, wheel.z + side * 0.247);
-      const cuffPoint = p(wrist.x - 0.045, wrist.y - 0.032, wrist.z + side * 0.015);
-      const cuff = screen(cuffPoint),
-        bend = screen(sleeve),
-        end = screen(elbow);
-      stroke([cuffPoint, wrist], 0.044, '#b48465');
-      if (Math.min(cuff.d, bend.d, end.d) > 0.06) {
-        const dz = cuff.x - bend.x,
-          dy = cuff.y - bend.y,
-          len = Math.hypot(dz, dy) || 1;
-        const nx = -dy / len,
-          ny = dz / len;
-        const fabric = ctx.createLinearGradient(
-          cuff.x - nx * 0.034 * cuff.scale,
-          cuff.y - ny * 0.034 * cuff.scale,
-          cuff.x + nx * 0.034 * cuff.scale,
-          cuff.y + ny * 0.034 * cuff.scale,
-        );
-        fabric.addColorStop(0, '#1e2b30');
-        fabric.addColorStop(0.38, '#4e5e62');
-        fabric.addColorStop(0.74, '#3e4c50');
-        fabric.addColorStop(1, '#263338');
-        const nearCuff = { x: cuff.x - 0.17 * dz, y: cuff.y - 0.17 * dy, scale: cuff.scale * 1.04 };
-        const profile = [
-          [end, 0.056],
-          [bend, 0.051],
-          [nearCuff, 0.038],
-          [cuff, 0.031],
-        ] as const;
-        ctx.beginPath();
-        for (const [v, r] of profile) ctx.lineTo(v.x + nx * r * v.scale, v.y + ny * r * v.scale);
-        for (let j = profile.length - 1; j >= 0; j--) {
-          const [v, r] = profile[j];
-          ctx.lineTo(v.x - nx * r * v.scale, v.y - ny * r * v.scale);
-        }
-        ctx.closePath();
-        ctx.fillStyle = fabric;
-        ctx.fill();
-        ctx.beginPath();
-        ctx.moveTo(cuff.x + nx * 0.029 * cuff.scale, cuff.y + ny * 0.029 * cuff.scale);
-        ctx.lineTo(cuff.x - nx * 0.029 * cuff.scale, cuff.y - ny * 0.029 * cuff.scale);
-        ctx.strokeStyle = '#263338';
-        ctx.lineWidth = 0.013 * cuff.scale;
-        ctx.stroke();
-        ctx.strokeStyle = '#66716d';
-        ctx.lineWidth = 0.002 * cuff.scale;
-        ctx.beginPath();
-        ctx.moveTo(nearCuff.x + nx * 0.036 * cuff.scale, nearCuff.y + ny * 0.036 * cuff.scale);
-        ctx.quadraticCurveTo(
-          nearCuff.x + 0.055 * dz,
-          nearCuff.y + 0.055 * dy,
-          nearCuff.x - nx * 0.03 * cuff.scale,
-          nearCuff.y - ny * 0.03 * cuff.scale,
-        );
-        ctx.stroke();
-      }
+      const { shoulder, elbow, cuff } = armPose(wrist, side);
+      stroke([cuff, wrist], 0.043, '#bd9072');
+      this.sleeve(ctx, camera, shoulder, elbow, cuff);
       const origin = screen(touch),
         u = screen(local(0.05, 0)),
         v = screen(local(0, 0.05));
@@ -284,5 +152,113 @@ export class NivaCabin {
         ctx.restore();
       }
     }
+    // A compact split pane cannot resolve the lettering on a physical dial.
+    // Repeat the live values just above the existing pedal/position readout.
+    if (w < 285) {
+      const reading =
+        Math.round(speed) + ' км/ч   ' + Math.round(car.rpm) + ' об/м   ' + (car.reverse ? 'R' : car.gear + 1);
+      ctx.font = '600 11px monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      const y = h - 51;
+      ctx.fillStyle = '#202729';
+      ctx.fillRect(5, y - 10, ctx.measureText(reading).width + 12, 20);
+      ctx.fillStyle = '#efeada';
+      ctx.fillText(reading, 11, y);
+    }
+  }
+
+  private sleeve(ctx: CanvasRenderingContext2D, camera: CabinCamera, shoulder: Point, elbow: Point, cuff: Point) {
+    const mix = (a: Point, b: Point, t: number) => ({
+      x: a.x + (b.x - a.x) * t,
+      y: a.y + (b.y - a.y) * t,
+      z: a.z + (b.z - a.z) * t,
+    });
+    const section = (p: Point, radius: number) => ({ ...camera.project(p), radius });
+    const sections = [
+      section(shoulder, 0.055),
+      section(mix(shoulder, elbow, 0.78), 0.05),
+      section(elbow, 0.048),
+      section(mix(elbow, cuff, 0.22), 0.046),
+      section(mix(elbow, cuff, 0.57), 0.039),
+      section(mix(elbow, cuff, 0.86), 0.034),
+      section(cuff, 0.028),
+    ];
+    const near = 0.055;
+    const visible = [];
+    for (let i = 0; i < sections.length; i++) {
+      const a = sections[i],
+        b = sections[i + 1];
+      if (a.d >= near) visible.push(a);
+      if (b && a.d >= near !== b.d >= near) {
+        const t = (near - a.d) / (b.d - a.d);
+        visible.push({
+          x: a.x + t * (b.x - a.x),
+          y: a.y + t * (b.y - a.y),
+          d: near,
+          radius: a.radius + t * (b.radius - a.radius),
+        });
+      }
+    }
+    if (visible.length < 2) return;
+    const centers = visible.map((p) => ({
+      x: camera.cx + (camera.f * p.x) / p.d,
+      y: camera.cy + (camera.f * p.y) / p.d,
+      r: (camera.f * p.radius) / p.d,
+    }));
+    const profile = centers.map((p, i) => {
+      const a = centers[Math.max(0, i - 1)],
+        b = centers[Math.min(centers.length - 1, i + 1)];
+      const length = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const nx = (b.y - a.y) / length,
+        ny = (a.x - b.x) / length;
+      return {
+        x: p.x,
+        y: p.y,
+        r: p.r,
+        left: { x: p.x - p.r * nx, y: p.y - p.r * ny },
+        right: { x: p.x + p.r * nx, y: p.y + p.r * ny },
+      };
+    });
+    const q = profile[profile.length - 1];
+    const cloth = ctx.createLinearGradient(q.left.x, q.left.y, q.right.x, q.right.y);
+    cloth.addColorStop(0, '#29363a');
+    cloth.addColorStop(0.42, '#505f63');
+    cloth.addColorStop(1, '#2f3c41');
+    ctx.fillStyle = cloth;
+    const left = profile.map((p) => p.left),
+      right = profile.map((p) => p.right).reverse();
+    const edge = (points: { x: number; y: number }[]) => {
+      for (let i = 1; i < points.length - 1; i++) {
+        const p = points[i],
+          next = points[i + 1];
+        ctx.quadraticCurveTo(p.x, p.y, (p.x + next.x) / 2, (p.y + next.y) / 2);
+      }
+      const last = points[points.length - 1];
+      ctx.lineTo(last.x, last.y);
+    };
+    ctx.beginPath();
+    ctx.moveTo(left[0].x, left[0].y);
+    edge(left);
+    ctx.lineTo(right[0].x, right[0].y);
+    edge(right);
+    ctx.closePath();
+    ctx.fill();
+    if (sections[sections.length - 1].d < near || profile.length < 3) return;
+    const seam = profile[profile.length - 2];
+    ctx.fillStyle = '#37464a';
+    ctx.beginPath();
+    ctx.moveTo(seam.left.x, seam.left.y);
+    ctx.quadraticCurveTo(q.x, q.y, seam.right.x, seam.right.y);
+    ctx.lineTo(q.right.x, q.right.y);
+    ctx.lineTo(q.left.x, q.left.y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(seam.left.x, seam.left.y);
+    ctx.quadraticCurveTo(q.x, q.y, seam.right.x, seam.right.y);
+    ctx.strokeStyle = '#70807e';
+    ctx.lineWidth = Math.max(0.6, q.r * 0.064);
+    ctx.stroke();
   }
 }

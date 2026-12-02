@@ -1,12 +1,15 @@
+import { nivaCabinAnchors } from '../car/niva-cabin-anchors.ts';
+import { TerrainRaster } from './terrain-raster.ts';
 import { type Car, углы, точкаКузова, wheelFrame } from '../car/car.ts';
 import { carFaces, visualPose, type Point, type Face, type Inspection } from './view-car.ts';
 import { groundFaces, mudFaces, obstacleSigns, padFaces } from './view-ground.ts';
-import { terrainContact, WATER_BOUNDS, WATER_LEVEL_M, type MudField } from './mud.ts';
+import { terrainContacts, WATER_BOUNDS, WATER_LEVEL_M, type MudField } from './mud.ts';
 import { offroadGround } from './offroad.ts';
 import { type Passport, доНоса } from '../car/passport.ts';
 import { pointAt, trackLength, halfWidth, practiceLaneWidth, laneOffset, trackSurface } from './course.ts';
 
-import { NivaCabin, nivaEye } from './niva-cabin.ts';
+import { NivaCabin } from './niva-cabin.ts';
+import { cabinCamera, worldSight } from './niva-layout.ts';
 
 export interface ViewOptions {
   nivaLook?: number;
@@ -165,6 +168,7 @@ function signTexture(label: string) {
 }
 
 export class TrackView {
+  private soilLayer?: TerrainRaster;
   private heading = 0;
   private cameraHeight: number | undefined;
   constructor(
@@ -200,12 +204,13 @@ export class TrackView {
     const mode = !this.cockpit ? options.inspection : undefined;
     const soilCamera = mode === 'soil';
     const inspection = mode === 'rear' || mode === 'front' ? mode : undefined;
-    const scale = inspection ? 1 : (options.poseScale ?? 1);
+    const niva = this.cockpit && p.ярлык === 'niva';
+    const axleView = options.inspection === 'front' || options.inspection === 'rear';
+    const scale = inspection || (niva && axleView) ? 1 : (options.poseScale ?? 1);
     const pose = visualPose(car, scale),
       poseAngles = углы(pose.q);
     const rig = options.tow,
       trailCamera = !!rig && !this.cockpit;
-    const niva = this.cockpit && p.ярлык === 'niva';
     const look = niva ? options.nivaLook ?? 0 : 0;
     let yaw = this.cockpit ? nose + look : this.heading + 0.24;
     const muddy = (x: number, z: number) => options.mud?.contains(x, z);
@@ -213,8 +218,9 @@ export class TrackView {
       muddy(x, z) ? options.mud!.sample(x, z).height : options.offroad ? offroadGround(x, z).height : 0;
     let cam: Point;
     if (this.cockpit) {
-      cam = niva ? точкаКузова(pose, nivaEye.x, nivaEye.y, nivaEye.z)
-        : точкаКузова(pose, доНоса(p) - p.глаз[0], p.глаз[1] - p.cgHeight, -0.196 * p.width);
+      const eye = p.ярлык === 'niva' ? nivaCabinAnchors(p).eye :
+        { x: доНоса(p) - p.глаз[0], y: p.глаз[1] - p.cgHeight, z: -0.196 * p.width };
+      cam = точкаКузова(pose, eye.x, eye.y, eye.z);
     } else if (soilCamera) {
       const { hub, forward, axle } = wheelFrame(car, car.wheels[2]);
       const target = world(hub.x - 0.4 * forward.x, hub.y, hub.z - 0.4 * forward.z);
@@ -265,13 +271,16 @@ export class TrackView {
           : this.cameraHeight + (y - this.cameraHeight) * (1 - Math.exp(-3.5 * dt));
       cam = world(x, Math.max(this.cameraHeight, courseHeight(x, z) + 1.4), z);
     }
+    const cabin = niva ? cabinCamera(w, h, look) : undefined;
+    const sight = cabin && worldSight(cabin, pose.q);
+    if (sight) yaw = sight.yaw;
+    const pitch = sight?.pitch ?? poseAngles.pitch, roll = sight?.roll ?? -poseAngles.roll;
     const co = Math.cos(yaw),
       si = Math.sin(yaw);
-    const f = niva ? Math.min(w * 0.82, h * 0.69) : Math.min(w * 0.88, h * 0.95);
-    const pitch = poseAngles.pitch * Math.cos(look) - poseAngles.roll * Math.sin(look);
-    const roll = poseAngles.roll * Math.cos(look) + poseAngles.pitch * Math.sin(look);
+    const f = cabin?.f ?? Math.min(w * 0.88, h * 0.95);
+    const cy = cabin?.cy ?? h * 0.38;
     const horizon = this.cockpit
-      ? Math.max(-h * 0.25, Math.min(h * 1.25, h * 0.38 + Math.tan(pitch) * f))
+      ? Math.max(-h * 0.25, Math.min(h * 1.25, cy + Math.tan(pitch) * f))
       : inspection
         ? h * 0.48
         : soilCamera
@@ -283,9 +292,10 @@ export class TrackView {
     // to the body, so a rightward body roll tilts the external horizon left.
     ctx.save();
     if (this.cockpit) {
-      ctx.translate(w / 2, horizon);
-      ctx.rotate(-roll);
-      ctx.translate(-w / 2, -horizon);
+      const pivotY = cabin ? cy : horizon;
+      ctx.translate(w / 2, pivotY);
+      ctx.rotate(roll);
+      ctx.translate(-w / 2, -pivotY);
     }
     const margin = this.cockpit
       ? Math.min(
@@ -342,10 +352,13 @@ export class TrackView {
     field.addColorStop(1, options.skidpad ? '#545a59' : '#778753');
     ctx.fillStyle = field;
     ctx.fillRect(-margin, horizon - 1, w + 2 * margin, h + margin - horizon + 2);
+    const horizonOffset = (cy - horizon) / f;
     const cameraPoint = (v: Point): Projected => {
       const x = v.x - cam.x,
         z = v.z - cam.z;
-      return { x: -si * x + co * z, y: cam.y - v.y, d: co * x + si * z };
+      const ahead = co * x + si * z, down = cam.y - v.y;
+      const side = -si * x + co * z;
+      return sight ? sight.groundPoint(side, ahead, down, horizonOffset) : { x: side, y: down, d: ahead };
     };
     for (let ti = 0; ti < trees.length; ti++) {
       const tree = trees[ti];
@@ -445,14 +458,33 @@ export class TrackView {
         });
       for (const tile of groundFaces(cam, co, si, (w * 0.5 + margin) / f))
         for (const face of tile) paintFace(face);
-      if (options.mud)
-        for (const tile of mudFaces(options.mud, cam, co, si, (w * 0.5 + margin) / f))
-          for (const face of tile) paintFace(face);
+      if (options.mud) {
+        this.soilLayer ??= new TerrainRaster();
+        const tiles = mudFaces(options.mud, cam, co, si, (w * 0.5 + margin) / f);
+        this.soilLayer.draw(ctx, tiles, cameraPoint, w, h, f, horizon, this.cockpit ? -poseAngles.roll : 0);
+      }
       if (options.mud?.preset.startsWith('water-')) {
         const { xMin, xMax, zMin, zMax } = WATER_BOUNDS;
         const y = WATER_LEVEL_M;
         paintFace({ points: [world(xMin, y, zMin), world(xMax, y, zMin),
           world(xMax, y, zMax), world(xMin, y, zMax)], color: '#3e95a68f', detail: true });
+        for (const ring of options.mud.ripples) {
+          const age = options.mud.time - ring.born;
+          if (age > 0.9) continue;
+          const radius = 0.045 + 0.45 * age;
+          ctx.beginPath();
+          let started = false;
+          for (let j = 0; j <= 14; j++) {
+            const angle = j * Math.PI / 7;
+            const x = ring.x + radius * Math.cos(angle), z = ring.z + radius * Math.sin(angle);
+            const p = cameraPoint(world(x, y + 0.002, z));
+            if (p.d <= 0.35 || x <= xMin || x >= xMax || z <= zMin || z >= zMax) { started = false; continue; }
+            ctx[started ? 'lineTo' : 'moveTo'](w / 2 + f * p.x / p.d, horizon + f * p.y / p.d);
+            started = true;
+          }
+          ctx.strokeStyle = 'rgba(207,239,237,' + (0.65 * (1 - age / 0.9) * ring.strength) + ')';
+          ctx.lineWidth = 1; ctx.stroke();
+        }
       }
       const nearest = obstacleSigns
         .filter((s) => cameraPoint(world(s.x, s.height, s.z)).d > 1.5)
@@ -563,42 +595,44 @@ export class TrackView {
     if (mud) {
       // Частицы берут материал и скорость из нагруженного контакта.
       car.wheels.forEach((wheel, index) => {
-        const contact = terrainContact(mud, car, wheel);
-        if (!contact) return;
-        const water = contact.waterM > 0.01;
-        const snow = contact.material === 'snow' && mud.preset === 'snow-loose';
-        if (!water && !snow && contact.material !== 'mud') return;
-        const { forward, axle } = wheelFrame(car, wheel);
-        const tread = contact.treadRelativeMps;
-        const movement = water ? contact.hubSpeedMps + Math.abs(tread) * 0.35 : Math.abs(tread);
-        const power = Math.min(1, (movement - (snow || water ? 0.35 : 0.9)) / 5);
-        if (power <= 0) return;
-        const soilHeight = contact.y + contact.waterM, travel = water ? -1 : -Math.sign(tread);
-        for (let i = 0; i < 5; i++) {
-          const phase = (Math.abs(wheel.spinAngle) * 0.17 + i * 0.618 + index * 0.37) % 1;
-          const t = phase * (0.22 + 0.2 * power);
-          const side = Math.sign(wheel.right),
-            lateral = side * (0.09 + power * (0.35 + 0.13 * (i % 3)) * t);
-          const along = travel * (0.07 + power * (1.7 + i * 0.24) * t);
-          const x = contact.x + forward.x * along + axle.x * lateral - car.vx * t * 0.45;
-          const z = contact.z + forward.z * along + axle.z * lateral - car.vz * t * 0.45;
-          const y = soilHeight + 0.065 + (1.2 + 1.55 * power) * t - 4.9 * t * t;
-          if (water && y < WATER_LEVEL_M && mud.waterAt(x, z) > 0) continue;
-          if (y < courseHeight(x, z)) continue;
-          const v = cameraPoint(world(x, y, z));
-          if (v.d < 0.35) continue;
-          sorted.push({
-            depth: v.d,
-            draw: () => {
-              const sx = w / 2 + (f * v.x) / v.d,
-                sy = horizon + (f * v.y) / v.d,
-                pixel = Math.max(1, Math.min(6, (f * (0.017 + 0.004 * i)) / v.d));
-              ctx.fillStyle = water ? '#bce6edb8' : snow ? '#ebf5f3' : i % 2 ? '#87522c' : '#a3653e';
-              ctx.beginPath();
-              ctx.ellipse(sx, sy, pixel * 1.45, pixel, phase * 2, 0, Math.PI * 2);
-              ctx.fill();
-            },
-          });
+        for (const contact of terrainContacts(mud, wheel)) {
+          if (!mud.contains(contact.x, contact.z)) continue;
+          const water = contact.waterM > 0.01;
+          const snow = contact.material === 'snow' && mud.preset === 'snow-loose';
+          if (!water && !snow && contact.material !== 'mud') continue;
+          const { forward, right: axle } = contact;
+          const tread = contact.treadRelativeMps;
+          const slipSpeed = Math.hypot(tread, contact.lateralMps);
+          const movement = water ? contact.hubSpeedMps + slipSpeed * 0.35 : slipSpeed;
+          const power = Math.min(1, (movement - (snow || water ? 0.35 : 0.9)) / 5);
+          if (power <= 0) continue;
+          const soilHeight = contact.surfaceY + contact.waterM, travel = water ? -1 : -Math.sign(tread);
+          for (let i = 0; i < 5; i++) {
+            const phase = (Math.abs(wheel.spinAngle) * 0.17 + i * 0.618 + index * 0.37) % 1;
+            const t = phase * (0.22 + 0.2 * power);
+            const side = Math.abs(contact.lateralMps) > Math.abs(tread) ? Math.sign(contact.lateralMps) : Math.sign(wheel.right),
+              lateral = side * (0.09 + power * (0.35 + 0.13 * (i % 3)) * t);
+            const along = travel * (0.07 + power * (1.7 + i * 0.24) * t);
+            const x = contact.x + forward.x * along + axle.x * lateral - car.vx * t * 0.45;
+            const z = contact.z + forward.z * along + axle.z * lateral - car.vz * t * 0.45;
+            const y = soilHeight + 0.065 + (1.2 + 1.55 * power) * t - 4.9 * t * t;
+            if (water && y < WATER_LEVEL_M && mud.waterAt(x, z) > 0) continue;
+            if (y < courseHeight(x, z)) continue;
+            const v = cameraPoint(world(x, y, z));
+            if (v.d < 0.35) continue;
+            sorted.push({
+              depth: v.d,
+              draw: () => {
+                const sx = w / 2 + (f * v.x) / v.d,
+                  sy = horizon + (f * v.y) / v.d,
+                  pixel = Math.max(1, Math.min(6, (f * (0.017 + 0.004 * i)) / v.d));
+                ctx.fillStyle = water ? '#bce6edb8' : snow ? '#ebf5f3' : i % 2 ? '#87522c' : '#a3653e';
+                ctx.beginPath();
+                ctx.ellipse(sx, sy, pixel * 1.45, pixel, phase * 2, 0, Math.PI * 2);
+                ctx.fill();
+              },
+            });
+          }
         }
       });
     }
@@ -621,9 +655,9 @@ export class TrackView {
         ],
       });
       ctx.restore();
-      if (niva) {
+      if (cabin) {
         const ground = options.mud?.sample ?? (options.offroad ? offroadGround : trackSurface);
-        this.nivaCabin.draw(ctx, car, options.wheelAngle ?? 0, look, dt, w, h, f, trees, ground, options.mud?.waterAt);
+        this.nivaCabin.draw(ctx, car, options.wheelAngle ?? 0, look, dt, w, h, cabin, trees, ground, options.mud?.waterAt);
       }
       return;
     }
