@@ -1,0 +1,53 @@
+{
+  "field_segments": [
+    {
+      "seconds": [
+        0.48,
+        1.28
+      ],
+      "median_rpm": 1350,
+      "median_dbfs": -13.19,
+      "above_0.98_percent": 0.0
+    },
+    {
+      "seconds": [
+        1.6,
+        2.25
+      ],
+      "median_rpm": 2520,
+      "median_dbfs": -4.44,
+      "above_0.98_percent": 14.52
+    },
+    {
+      "seconds": [
+        4.72,
+        5.57
+      ],
+      "median_rpm": 2370,
+      "median_dbfs": -3.44,
+      "above_0.98_percent": 16.32
+    },
+    {
+      "seconds": [
+        11.24,
+        12.26
+      ],
+      "median_rpm": 2400,
+      "median_dbfs": -3.71,
+      "above_0.98_percent": 15.11
+    },
+    {
+      "seconds": [
+        14.0,
+        15.18
+      ],
+      "median_rpm": 1395,
+      "median_dbfs": -12.77,
+      "above_0.98_percent": 0.0
+    }
+  ],
+  "minus6db_normalized_max_abs_error": 6.221007953222113e-08,
+  "idle_rpm_estimate": 945,
+  "idle_residual_p90_p10_db": 1.187,
+  "idle_revolution_depth": 0.148
+}

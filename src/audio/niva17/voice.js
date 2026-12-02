@@ -2,6 +2,8 @@ import profile from './profile.js';
 
 const tau = 2 * Math.PI;
 const tableSize = 1024;
+// Estimated on the independent 1200L idle take by tools/niva17/fit-dynamics.py.
+const idlePressureVariation = 0.148;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const mix = (a, b, t) => a + (b - a) * t;
 const bounds = (value, fallback, lo, hi) => (Number.isFinite(value) ? clamp(value, lo, hi) : fallback);
@@ -45,10 +47,17 @@ export class Niva17Voice {
     if (!Number.isFinite(sampleRate) || sampleRate < 12000) throw Error('Unsupported sample rate');
     this.rate = sampleRate;
     this.random = rng(seed);
+    this.pressureRandom = rng(seed ^ 0x46be57);
     this.state = { ...initial };
     this.setState(state);
     this.rpm = this.state.rpm;
-    this.drive = 0.25;
+    this.charge = 0;
+    this.fuel = 1;
+    this.drag = 0;
+    this.pressure = this.nextPressure = 0;
+    this.fillStep = -Math.expm1(-1 / (0.065 * sampleRate));
+    this.drainStep = -Math.expm1(-1 / (0.095 * sampleRate));
+    this.pressureStep = -Math.expm1(-1 / (0.032 * sampleRate));
     this.level = 0;
     this.phase = 0;
     this.wander = this.nextWander = 0;
@@ -96,15 +105,15 @@ export class Niva17Voice {
     const blend = clamp((hz - keys[left]) / (keys[left + 1] - keys[left]), 0, 1);
     const a = tables[left],
       b = tables[left + 1];
-    const overrun = state.gear !== 0 && state.load < 0;
-    const idle = clamp((1450 - this.rpm) / 600, 0, 1);
-    const drive = state.fuelCut ? 0 : clamp(0.15 + 0.65 * state.load + 0.2 * state.throttle, 0, 1);
-    const level =
-      !state.running || state.rpm < 80
-        ? 0
-        : state.fuelCut
-          ? 0.036
-          : 0.115 + 0.12 * idle + 0.25 * drive - (overrun ? 0.045 : 0);
+    const idle = clamp((1550 - this.rpm) / 550, 0, 1);
+    const pressureDepth = 0.018 + (idlePressureVariation - 0.018) * idle;
+    const demand = 0.7 * Math.max(0, state.load) + 0.3 * state.throttle;
+    const chargeStep = demand >= this.charge ? this.fillStep : this.drainStep;
+    const drag = state.gear === 0 ? 0 : Math.max(0, -state.load);
+    const fuel = state.fuelCut ? 0 : 1;
+    // At fixed energy per firing, mean power scales with firings/second.
+    // The compressed training recording cannot set a free high-RPM gain curve.
+    const level = state.running && state.rpm >= 80 ? Math.sqrt(clamp(state.rpm, 700, 4000) / 1800) : 0;
     for (let k = 0; k < this.bands.length; k++) {
       const band = this.bands[k];
       band.gain = band.norm * mix(profile.knots[left].noise[k], profile.knots[left + 1].noise[k], blend);
@@ -112,13 +121,17 @@ export class Niva17Voice {
     for (let n = 0; n < out.length; n++) {
       this.rpm += this.rpmStep * (state.rpm - this.rpm);
       this.level += this.envelopeStep * (level - this.level);
-      this.drive += this.envelopeStep * (drive - this.drive);
+      this.charge += chargeStep * (demand - this.charge);
+      this.fuel += this.envelopeStep * (fuel - this.fuel);
+      this.drag += this.drainStep * (drag - this.drag);
+      this.pressure += this.pressureStep * (this.nextPressure - this.pressure);
       this.wander += this.envelopeStep * (this.nextWander - this.wander);
       // One table spans two firing periods; four-cylinder four-stroke cadence is rpm / 30 Hz.
       this.phase += (this.rpm / (60 * this.rate)) * (1 + (0.003 + 0.009 * idle) * this.wander);
       if (this.phase >= 1) {
         this.phase -= 1;
         this.nextWander = this.random();
+        this.nextPressure = this.pressureRandom();
       }
       const p = this.phase * tableSize,
         i = Math.floor(p),
@@ -136,7 +149,10 @@ export class Niva17Voice {
         noise += y * band.gain;
       }
       const pulse = 1 + 0.26 * Math.cos(2 * tau * this.phase);
-      const v = mix(soft, hard, this.drive) * (1 + 0.035 * this.wander) + noise * pulse;
+      const mechanical = 0.04 * (0.8 * soft + 0.7 * noise);
+      const firing = mix(soft, hard, 0.12 + 0.8 * this.charge) + noise * pulse;
+      const chargeGain = (0.11 + 0.23 * this.charge) * (1 - 0.3 * this.drag);
+      const v = mechanical + this.fuel * chargeGain * (1 + pressureDepth * this.pressure) * firing;
       out[n] = 0.83 * Math.tanh((this.level * v) / 0.83);
     }
     return out;
