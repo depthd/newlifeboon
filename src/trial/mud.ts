@@ -1,4 +1,5 @@
 import { step, центрКолеса, type Car, type Controls } from '../car/car.ts';
+import { primaryPatch, type WheelPatch } from '../car/wheel-contact.ts';
 import type { Spot } from '../car/ground.ts';
 import { atPoint, applyImpulse } from '../car/two-body.ts';
 import { NIVA, type Passport } from '../car/passport.ts';
@@ -202,7 +203,7 @@ export function createMudField(preset: TerrainPreset = 'clay', waterDepthM = 0.1
         const hub = центрКолеса(car, w, w.travel);
         const immersed = Math.min(waterAt(hub.x, hub.z), WATER_LEVEL_M - hub.y + w.radius);
         if (immersed <= 0) continue;
-        const speedAtSurface = Math.hypot(car.vx, car.vz) + 0.35 * Math.abs(w.terrainMotion?.slipMps ?? 0);
+        const speedAtSurface = Math.hypot(car.vx, car.vz) + 0.35 * Math.abs(primaryPatch(w.patches)?.treadRelativeMps ?? 0);
         if (time >= emitAfter[k] && speedAtSurface > 0.3) {
           ripples[nextRing] = { x: hub.x, z: hub.z, born: time, strength: bounded(speedAtSurface * immersed * 2.5) };
           nextRing = (nextRing + 1) % 40;
@@ -225,78 +226,84 @@ export function createMudField(preset: TerrainPreset = 'clay', waterDepthM = 0.1
     let changed = false;
     for (let k = 0; k < 4; k++) {
       const w = car.wheels[k];
-      if (!w.down || w.load <= 0 || !w.soil || !w.terrainMotion) continue;
-      const { x, z } = w.soil;
-      const patch = findPatch(x, z);
-      const grass = patch === SHOULDER;
-      if (!patch || (flooded && !softBed && !grass)) continue;
-      const heading = car.yaw + w.steer, f = Math.cos(heading), h = Math.sin(heading);
-      const { along, across, slipMps } = w.terrainMotion;
-      // Упругая деформация протектора при качении не вырезает дорожку.
-      const sliding = Math.max(0, Math.hypot(slipMps, across) - 0.15 * Math.abs(along) - 0.14);
-      const width = (k < 2 ? passport.wheelFront : passport.wheelRear).width;
-      const pressure = w.load / (72000 * width * 0.24);
-      const compactionDepth = 0.030 * Math.min(2, pressure) ** 0.55;
-      const length = 0.34, side = width / 2 + 0.13;
-      const xExtent = Math.hypot(length * f, side * h), zExtent = Math.hypot(length * h, side * f);
-      const left = Math.max(0, Math.ceil((x - xExtent - xMin) / spacing));
-      const right = Math.min(cols - 1, Math.floor((x + xExtent - xMin) / spacing));
-      const back = Math.max(0, Math.ceil((z - zExtent - zMin) / spacing));
-      const front = Math.min(rows - 1, Math.floor((z + zExtent - zMin) / spacing));
-      let moved = false;
-      const pushClay = (clay || softBed) && !grass;
-      const bermOffset = side + spacing;
-      const throwSide = bounded(0.5 + 0.35 * across);
-      const trail = Math.max(-1, Math.min(1, slipMps)) * 0.12;
-      const deposits = pushClay ? [-1, 1].map(sign => ({
-        i: Math.round((-sign * h * bermOffset - f * trail) / spacing),
-        j: Math.round((sign * f * bermOffset - h * trail) / spacing),
-        share: sign > 0 ? throwSide : 1 - throwSide,
-      })) : [];
-      for (let j = back; j <= front; j++) for (let i = left; i <= right; i++) {
-        const dx = xMin + i * spacing - x, dz = zMin + j * spacing - z;
-        const u = (dx * f + dz * h) / length, v = (-dx * h + dz * f) / side;
-        const radius2 = u * u + v * v;
-        if (radius2 >= 1) continue;
-        const a = j * cols + i;
-        const gx = xMin + i * spacing, gz = zMin + j * spacing;
-        if ((gx > MUD_BOUNDS.xMax) !== grass) continue;
-        const s = grass ? bounded(Math.min(gx - SHOULDER.xMin, SHOULDER.xMax - gx,
-          gz - SHOULDER.zMin, SHOULDER.zMax - gz) / 0.25) : layer[a];
-        if (s === 0) continue;
-        const time = dt * pressure * (1 - radius2) ** 2;
-        const compact = (grass ? 0.22 : compactScale) * compactionDepth * s;
-        const limit = (grass ? 0.010 : plasticLimit) * s;
-        const shear = Math.min(1, time * sliding / 0.55);
-        const d = Math.min(limit, depth[a] + Math.max(0, compact - depth[a]) * Math.min(1, 3.5 * time)
-          + (limit - depth[a]) * shear);
-        const pressed = grass || loose || packed || preset === 'dirt' ? Math.min(1, 3 * time + shear) : shear;
-        const disturbed = damage[a] + (1 - damage[a]) * pressed;
-        if (d - depth[a] < 1e-9 && disturbed - damage[a] < 1e-9) continue;
-        // A fraction of the displaced clay reaches the shoulders of the imprint.
-        // Storage is bounded by the local layer and the assumed stable bank height.
-        if (pushClay && d > depth[a]) {
-          const displaced = (d - depth[a]) * (0.12 + 0.24 * bounded(sliding / 2));
-          for (const target of deposits) {
-            const ti = i + target.i, tj = j + target.j;
-            if (ti <= 0 || ti >= cols - 1 || tj <= 0 || tj >= rows - 1) continue;
-            const dest = tj * cols + ti;
-            if (layer[dest] > 0) depth[dest] = Math.max(-0.055 * layer[dest], depth[dest] - displaced * target.share);
+      if (!w.down) continue;
+      for (const contact of w.patches ?? []) {
+        if (!contact.soil) continue;
+        const { x, z } = contact.point;
+        const patch = findPatch(x, z);
+        const grass = patch === SHOULDER;
+        if (!patch || (flooded && !softBed && !grass)) continue;
+        const { forward, right: sideAxis, alongMps: along, lateralMps: across, treadRelativeMps: slipMps } = contact;
+        // Project the patch-plane ellipse onto the height field. Its area scales
+        // by normal.y. Invert that projection to evaluate each node in the patch.
+        const det = forward.x * sideAxis.z - forward.z * sideAxis.x;
+        if (Math.abs(det) < 1e-8) continue;
+        // Упругая деформация протектора при качении не вырезает дорожку.
+        const sliding = Math.max(0, Math.hypot(slipMps, across) - 0.15 * Math.abs(along) - 0.14);
+        const width = (k < 2 ? passport.wheelFront : passport.wheelRear).width;
+        const pressure = contact.loadN / (72000 * width * 0.24);
+        const compactionDepth = 0.030 * Math.min(2, pressure) ** 0.55;
+        const length = 0.34, side = width / 2 + 0.13;
+        const xExtent = Math.hypot(length * forward.x, side * sideAxis.x), zExtent = Math.hypot(length * forward.z, side * sideAxis.z);
+        const left = Math.max(0, Math.ceil((x - xExtent - xMin) / spacing));
+        const right = Math.min(cols - 1, Math.floor((x + xExtent - xMin) / spacing));
+        const back = Math.max(0, Math.ceil((z - zExtent - zMin) / spacing));
+        const front = Math.min(rows - 1, Math.floor((z + zExtent - zMin) / spacing));
+        let moved = false;
+        const pushClay = (clay || softBed) && !grass;
+        const bermOffset = side + spacing;
+        const throwSide = bounded(0.5 + 0.35 * across);
+        const trail = Math.max(-1, Math.min(1, slipMps)) * 0.12;
+        const deposits = pushClay ? [-1, 1].map(sign => ({
+          i: Math.round((sign * sideAxis.x * bermOffset - forward.x * trail) / spacing),
+          j: Math.round((sign * sideAxis.z * bermOffset - forward.z * trail) / spacing),
+          share: sign > 0 ? throwSide : 1 - throwSide,
+        })) : [];
+        for (let j = back; j <= front; j++) for (let i = left; i <= right; i++) {
+          const dx = xMin + i * spacing - x, dz = zMin + j * spacing - z;
+          const u = (sideAxis.z * dx - sideAxis.x * dz) / (det * length), v = (forward.x * dz - forward.z * dx) / (det * side);
+          const radius2 = u * u + v * v;
+          if (radius2 >= 1) continue;
+          const a = j * cols + i;
+          const gx = xMin + i * spacing, gz = zMin + j * spacing;
+          if ((gx > MUD_BOUNDS.xMax) !== grass) continue;
+          const s = grass ? bounded(Math.min(gx - SHOULDER.xMin, SHOULDER.xMax - gx,
+            gz - SHOULDER.zMin, SHOULDER.zMax - gz) / 0.25) : layer[a];
+          if (s === 0) continue;
+          const time = dt * pressure * (1 - radius2) ** 2;
+          const compact = (grass ? 0.22 : compactScale) * compactionDepth * s;
+          const limit = (grass ? 0.010 : plasticLimit) * s;
+          const shear = Math.min(1, time * sliding / 0.55);
+          const d = Math.min(limit, depth[a] + Math.max(0, compact - depth[a]) * Math.min(1, 3.5 * time)
+            + (limit - depth[a]) * shear);
+          const pressed = grass || loose || packed || preset === 'dirt' ? Math.min(1, 3 * time + shear) : shear;
+          const disturbed = damage[a] + (1 - damage[a]) * pressed;
+          if (d - depth[a] < 1e-9 && disturbed - damage[a] < 1e-9) continue;
+          // A fraction of the displaced clay reaches the shoulders of the imprint.
+          // Storage is bounded by the local layer and the assumed stable bank height.
+          if (pushClay && d > depth[a]) {
+            const displaced = (d - depth[a]) * (0.12 + 0.24 * bounded(sliding / 2));
+            for (const target of deposits) {
+              const ti = i + target.i, tj = j + target.j;
+              if (ti <= 0 || ti >= cols - 1 || tj <= 0 || tj >= rows - 1) continue;
+              const dest = tj * cols + ti;
+              if (layer[dest] > 0) depth[dest] = Math.max(-0.055 * layer[dest], depth[dest] - displaced * target.share);
+            }
           }
+          depth[a] = d; damage[a] = disturbed;
+          maxDepth = Math.max(maxDepth, d);
+          moved = true;
         }
-        depth[a] = d; damage[a] = disturbed;
-        maxDepth = Math.max(maxDepth, d);
-        moved = true;
-      }
-      if (moved) {
-        changed = true;
-        // Соседняя плитка может читать изменившуюся граничную вершину.
-        const margin = spacing + (pushClay ? bermOffset + Math.abs(trail) + spacing : 0);
-        for (let j = Math.floor(z - zExtent - margin); j <= Math.floor(z + zExtent + margin); j++)
-          for (let i = Math.floor(x - xExtent - margin); i <= Math.floor(x + xExtent + margin); i++) {
-            const tile = tileIndex(i, j);
-            if (tile >= 0) tiles[tile] = revision + 1;
-          }
+        if (moved) {
+          changed = true;
+          // Соседняя плитка может читать изменившуюся граничную вершину.
+          const margin = spacing + (pushClay ? bermOffset + Math.abs(trail) + spacing : 0);
+          for (let j = Math.floor(z - zExtent - margin); j <= Math.floor(z + zExtent + margin); j++)
+            for (let i = Math.floor(x - xExtent - margin); i <= Math.floor(x + xExtent + margin); i++) {
+              const tile = tileIndex(i, j);
+              if (tile >= 0) tiles[tile] = revision + 1;
+            }
+        }
       }
     }
     if (changed) revision++;
@@ -324,13 +331,25 @@ export function stepMud(car: Car, passport: Passport, field: MudField, controls:
   field.advance(car, passport, dt);
 }
 
-export function terrainContact(field: MudField, _car: Car, wheel: Car['wheels'][number]) {
-  const motion = wheel.terrainMotion;
-  if (!wheel.down || wheel.load <= 0 || !wheel.soil || !motion) return null;
-  const { x, z } = wheel.soil;
-  return { material: wheel.material, x, z, y: field.sample(x, z).height, contactY: motion.y,
-    loadN: wheel.load, treadRelativeMps: motion.slipMps, lateralMps: motion.across,
-    hubSpeedMps: Math.hypot(motion.along, motion.across), tyreFxN: motion.tyreFxN, tyreFyN: motion.tyreFyN,
-    normalX: motion.normalX, normalZ: motion.normalZ, wallXN: motion.wallXN, wallZN: motion.wallZN,
+function patchSample(field: MudField, p: WheelPatch) {
+  const { x, y, z } = p.point;
+  return { material: p.material, x, y, z, contactY: y, surfaceY: field.sample(x, z).height,
+    normal: { ...p.normal }, forward: { ...p.forward }, right: { ...p.right },
+    normalX: p.normal.x, normalZ: p.normal.z, loadN: p.loadN,
+    wallXN: p.normal.x * p.loadN, wallZN: p.normal.z * p.loadN,
+    alongMps: p.alongMps, lateralMps: p.lateralMps, treadRelativeMps: p.treadRelativeMps, hubSpeedMps: p.hubSpeedMps,
+    longitudinalForceN: p.longitudinalForceN, lateralForceN: p.lateralForceN,
+    tyreFxN: p.longitudinalForceN, tyreFyN: p.lateralForceN,
     rutM: field.depthAt(x, z), waterM: field.waterAt(x, z) };
+}
+
+/** All loaded faces in solver order, including a face outside the editable area. */
+export function terrainContacts(field: MudField, wheel: Car['wheels'][number]) {
+  return wheel.down ? (wheel.patches ?? []).map(p => patchSample(field, p)) : [];
+}
+
+/** One representative soil contact for existing single-voice consumers. */
+export function terrainContact(field: MudField, _car: Car, wheel: Car['wheels'][number]) {
+  const patch = wheel.down && primaryPatch(wheel.patches?.filter(p => p.soil));
+  return patch ? patchSample(field, patch) : null;
 }

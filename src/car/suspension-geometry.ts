@@ -1,6 +1,6 @@
 import type { Car, ПозаКузова, Sampler, Wheel } from './car.ts';
-import { cross, dot, повернуть, type Вектор } from './contact-math.ts';
-import type { Spot } from './ground.ts';
+import { add, scale, subtract, cross, повернуть, type Вектор } from './contact-math.ts';
+import { bottomTravel, wheelPatches } from './wheel-contact.ts';
 import type { Passport, SuspensionGeometry } from './passport.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -35,8 +35,7 @@ function configureWheels(car: Car, p: Passport, geometry: SuspensionGeometry, st
   const [fl, fr, rl, rr] = car.wheels;
   for (const w of [fl, fr]) {
     // Equal compression gives inward camber on both sides; positive axle angle means right end up.
-    w.axleTilt =
-      Math.sign(w.right) * clamp((w.travel - staticTravel) * geometry.frontCamberGain, -0.14, 0.14);
+    w.axleTilt = Math.sign(w.right) * clamp((w.travel - staticTravel) * geometry.frontCamberGain, -0.14, 0.14);
   }
   // The two independent coordinates are the height of the beam centre and axle roll.
   // Spring travel specifies the vertical projection of the beam; its true length is fixed.
@@ -49,127 +48,164 @@ function configureWheels(car: Car, p: Passport, geometry: SuspensionGeometry, st
   rl.axleTilt = rr.axleTilt = axleTilt;
 }
 
-/** Lowest point of a rounded tread along a plane normal, relative to its hub. */
-function treadOffset(axis: Вектор, normal: Вектор, radius: number, crown: number): Вектор {
-  const component = clamp(dot(axis, normal), -1, 1);
-  const projected = Math.sqrt(Math.max(0, 1 - component * component));
-  const length = projected > 1e-7 ? (radius - crown) / projected : 0;
-  return {
-    x: -normal.x * crown - (normal.x - component * axis.x) * length,
-    y: -normal.y * crown - (normal.y - component * axis.y) * length,
-    z: -normal.z * crown - (normal.z - component * axis.z) * length,
-  };
-}
+type CornerSpring = { k: number; c: number; mass: number };
 
-interface Support {
-  readonly spot: Spot;
-  readonly offset: Вектор;
-  readonly desiredTravel: number;
-}
-
-const treadArc = [-0.8, -0.4, 0, 0.4, 0.8].map(angle => [Math.sin(angle), Math.cos(angle)]);
-
-function supportAt(car: Car, w: Wheel, crown: number, sample: Sampler, bodyUp: Вектор): Support {
-  const hub = suspensionHub(car, w, w.travel);
-  const axle = wheelAxle(car, w);
-  const at = (offset: Вектор) => {
-    const spot = sample(hub.x + offset.x, hub.z + offset.z);
-    const alignment = bodyUp.x * spot.nx + bodyUp.y * spot.ny + bodyUp.z * spot.nz;
-    const lift =
-      spot.present === false || alignment <= 0.15
-        ? -Infinity
-        : ((spot.height - hub.y - offset.y) * spot.ny) / alignment;
-    return { spot, offset, desiredTravel: w.travel + lift };
-  };
-  const bottom = at(treadOffset(axle, vertical, w.radius, crown));
-  if (bottom.spot.present === false) return bottom;
-  let best = bottom;
-  if (bottom.spot.soil) {
-    // At a lip the plane under the centre can be flat or already below the
-    // wheel while the leading/trailing edge is still supported. Probe the
-    // rounded underside; every candidate is tested against its actual facet.
-    const forward = повернуть(car.q, { x: Math.cos(w.steer), y: 0, z: Math.sin(w.steer) });
-    const up = cross(axle, forward);
-    for (const [sin, cos] of treadArc) for (const side of [-0.75, 0, 0.75]) {
-      const r = w.radius - crown + crown * Math.sqrt(1 - side * side);
-      const lateral = crown * side;
-      const probe = at({
-        x: r * (forward.x * sin - up.x * cos) + axle.x * lateral,
-        y: r * (forward.y * sin - up.y * cos) + axle.y * lateral,
-        z: r * (forward.z * sin - up.z * cos) + axle.z * lateral,
-      });
-      if (probe.desiredTravel > best.desiredTravel) best = probe;
-    }
-  }
-  if (Math.abs(best.spot.nx) + Math.abs(best.spot.nz) < 1e-7) return best;
-  const n = { x: best.spot.nx, y: best.spot.ny, z: best.spot.nz };
-  const tangent = at(treadOffset(axle, n, w.radius, crown));
-  return tangent.desiredTravel > best.desiredTravel ? tangent : best;
-}
-
-/** Quasi-static road contact; wheel travel, projected track, and tangency are mutually dependent. */
-export function solveSuspensionGeometry(
+/** Integrate four unsprung masses; rigid rear axle heave and roll retain distinct inertia. */
+export function prepareSuspension(
   car: Car,
   p: Passport,
   geometry: SuspensionGeometry,
   sample: Sampler,
   maximum: number,
-  staticTravel: number,
-): Support[] {
+  springs: readonly CornerSpring[],
+  steerRate: number,
+) {
+  const gravity = 9.80665;
   const up = повернуть(car.q, vertical);
-  const contacts: Support[] = [];
-  const solve = () => {
-    configureWheels(car, p, geometry, staticTravel);
-    for (let i = 0; i < 4; i++) {
-      contacts[i] = supportAt(
-        car,
-        car.wheels[i],
-        (i < 2 ? p.wheelFront : p.wheelRear).width / 2,
-        sample,
-        up,
-      );
-    }
+  const staticTravel = (springs[0].mass * gravity) / springs[0].k;
+  const frameSpeed = (w: Wheel) => {
+    const hub = suspensionHub(car, w, w.travel);
+    const rotation = cross(car.вращение, { x: hub.x - car.x, y: hub.y - car.y, z: hub.z - car.z });
+    return (car.vx + rotation.x) * up.x + (car.vy + rotation.y) * up.y + (car.vz + rotation.z) * up.z;
   };
-  for (let pass = 0; pass < 5; pass++) {
-    solve();
-    let change = 0;
+  if (!car.wheels[0].verticalMotion) {
+    // At spawn the radius in the passport is the rolling radius under nominal load.
     for (let i = 0; i < 4; i++) {
-      const w = car.wheels[i],
-        requested = contacts[i].desiredTravel;
-      const travel = up.y > 0.2 && (w.down || requested <= maximum) ? clamp(requested, 0, maximum) : 0;
-      change = Math.max(change, Math.abs(travel - w.travel));
-      w.travel = travel;
+      const w = car.wheels[i];
+      const travel = bottomTravel(
+        wheelFrame(car, w),
+        w,
+        (i < 2 ? p.wheelFront : p.wheelRear).width / 2,
+        up,
+        sample,
+      );
+      w.travel = clamp(travel, 0, maximum);
+      w.verticalMotion = { rate: 0, carrierSpeed: frameSpeed(w), tyreCompression: 0 };
     }
-    if (change < 1e-6) break;
   }
-  solve();
-  return contacts;
+  configureWheels(car, p, geometry, staticTravel);
+  const velocity = car.wheels.map((w) => {
+    const v = frameSpeed(w),
+      state = w.verticalMotion!;
+    // An acceleration of the body changes relative wheel speed without changing
+    // wheel momentum. Using the measured delta also accounts for pitch and roll.
+    const relative = state.rate + state.carrierSpeed - v;
+    state.carrierSpeed = v;
+    return relative;
+  });
+  const wheelSpring = (i: number, travel: number, rate: number) => {
+    const { k, c } = springs[i];
+    // Oil damper offers more resistance on extension than on compression.
+    return k * travel + c * (rate < 0 ? 1.18 : 0.82) * rate;
+  };
+  const beamRatio = geometry.rearSpringTrack / p.trackRear;
+  const outer = (1 + beamRatio) / 2,
+    inner = 1 - outer;
+  const left = car.wheels[2].travel,
+    right = car.wheels[3].travel;
+  // B maps hub motion to the inboard seats; B transpose returns their reactions.
+  const lf = wheelSpring(2, outer * left + inner * right, outer * velocity[2] + inner * velocity[3]);
+  const rf = wheelSpring(3, inner * left + outer * right, inner * velocity[2] + outer * velocity[3]);
+  const springForces = [
+    wheelSpring(0, car.wheels[0].travel, velocity[0]),
+    wheelSpring(1, car.wheels[1].travel, velocity[1]),
+    outer * lf + inner * rf,
+    inner * lf + outer * rf,
+  ];
+  for (let i = 0; i < 4; i++) {
+    const w = car.wheels[i],
+      spring = springs[i];
+    const over = Math.max(0, w.travel - p.suspension.travel);
+    springForces[i] +=
+      8 * spring.k * over + 0.45 * spring.c * Math.max(0, velocity[i]) * clamp(over / 0.025, 0, 1);
+    // Progressive rebound buffer in the final 12 mm of droop.
+    const stop = Math.max(0, 0.012 - w.travel);
+    springForces[i] -= 9 * spring.k * stop + (0.5 * spring.c * Math.max(0, -velocity[i]) * stop) / 0.012;
+  }
+  for (const [a, b, bar] of [
+    [0, 1, p.suspension.barFront],
+    [2, 3, p.suspension.barRear],
+  ]) {
+    const twist = ((car.wheels[a].travel - car.wheels[b].travel) * bar) / 2;
+    springForces[a] += twist;
+    springForces[b] -= twist;
+  }
+  const rearTilt = car.wheels[2].axleTilt;
+  const rearTiltRate = (velocity[3] - velocity[2]) / (p.trackRear * Math.max(0.1, Math.cos(rearTilt)));
+  const corners = car.wheels.map((w, i) => {
+    const frame = wheelFrame(car, w);
+    const shiftRate = i < 2 ? 0 : (-Math.sign(w.right) * p.trackRear * Math.sin(rearTilt) * rearTiltRate) / 2;
+    const relative = повернуть(car.q, { x: 0, y: velocity[i], z: shiftRate });
+    const translation = { x: car.vx, y: car.vy, z: car.vz };
+    const hubVelocity = add(add(translation, cross(car.вращение, subtract(frame.hub, car))), relative);
+    const tiltRate =
+      i >= 2
+        ? rearTiltRate
+        : Math.abs(w.axleTilt) < 0.14
+          ? Math.sign(w.right) * geometry.frontCamberGain * velocity[i]
+          : 0;
+    const carrierOmega = add(
+      add(car.вращение, scale(frame.forward, -tiltRate)),
+      scale(up, i < 2 ? -steerRate : 0),
+    );
+    const stiffness = geometry.rearContactStiffness;
+    w.freeRadius = w.radius + ((springs[i].mass + p.unsprung) * gravity) / stiffness;
+    const patches = wheelPatches(
+      w,
+      frame,
+      w.freeRadius,
+      (i < 2 ? p.wheelFront : p.wheelRear).width / 2,
+      sample,
+      hubVelocity,
+      carrierOmega,
+      stiffness,
+      p.unsprung,
+    );
+    w.patches = patches;
+    w.load = patches.reduce((sum, patch) => sum + patch.loadN, 0);
+    w.down = patches.length > 0;
+    w.verticalMotion!.tyreCompression = Math.max(0, ...patches.map((p) => p.compressionM));
+    return { hub: frame.hub, axialForce: 0 };
+  });
+  return { up, velocity, springForces, corners, staticTravel };
 }
 
-/**
- * Rear spring seats are inboard on the rigid tube. Interpolate hub displacement
- * and velocity to the seats, then use the transpose of the same mapping to return
- * seat forces to the hubs. This preserves virtual work and total vertical force.
- */
-export function liveAxleLoads(
-  left: Wheel,
-  right: Wheel,
-  leftRate: number,
-  rightRate: number,
-  spring: { k: number; c: number },
-  motionRatio: number,
-  contactStiffness: number,
-): [number, number] {
-  const outer = (1 + motionRatio) / 2,
-    inner = 1 - outer;
-  const l = left.travel * spring.k + leftRate * spring.c;
-  const r = right.travel * spring.k + rightRate * spring.c;
-  const leftSeat = Math.max(0, l * outer + r * inner);
-  const rightSeat = Math.max(0, l * inner + r * outer);
-  // At full droop the beam can already carry opposite spring load. Transfer it
-  // gradually as the tread rises off the droop stop, avoiding a force discontinuity.
-  return [
-    left.down ? Math.min(outer * leftSeat + inner * rightSeat, contactStiffness * left.travel) : 0,
-    right.down ? Math.min(inner * leftSeat + outer * rightSeat, contactStiffness * right.travel) : 0,
-  ];
+/** Split applied loads along the wheel guide and transmit its constraints at the hub. */
+export function finishSuspension(
+  car: Car,
+  p: Passport,
+  geometry: SuspensionGeometry,
+  maximum: number,
+  state: ReturnType<typeof prepareSuspension>,
+  dt: number,
+  apply: (point: Вектор, force: Вектор) => void,
+) {
+  const { up, velocity, springForces, corners } = state;
+  const accel = corners.map((corner, i) => (corner.axialForce - springForces[i]) / p.unsprung - 9.80665 * up.y);
+  // A uniform beam has one third of the roll inertia of the same mass at
+  // its ends; the remaining wheel-end masses retain their full roll inertia.
+  const angularRatio = 1 - (2 * geometry.beamMassFraction) / 3;
+  const heave = (accel[2] + accel[3]) / 2,
+    roll = (accel[3] - accel[2]) / (2 * angularRatio);
+  accel[2] = heave - roll;
+  accel[3] = heave + roll;
+  const stopDelta: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const w = car.wheels[i];
+    const trial = velocity[i] + accel[i] * dt;
+    const final = clamp(trial, -w.travel / dt, (maximum - w.travel) / dt);
+    stopDelta[i] = (trial - final) / dt;
+    w.verticalMotion!.rate = final;
+    w.travel = clamp(w.travel + final * dt, 0, maximum);
+  }
+  // Body receives the equal and opposite hard-stop impulse; the coupled
+  // mass matrix includes both ends of a live axle.
+  const stopHeave = (stopDelta[2] + stopDelta[3]) / 2,
+    stopRoll = ((stopDelta[3] - stopDelta[2]) * angularRatio) / 2;
+  stopDelta[2] = stopHeave - stopRoll;
+  stopDelta[3] = stopHeave + stopRoll;
+  for (let i = 0; i < 4; i++) {
+    apply(corners[i].hub, scale(up, springForces[i] + p.unsprung * stopDelta[i] - corners[i].axialForce));
+  }
+  configureWheels(car, p, geometry, state.staticTravel);
 }

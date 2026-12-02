@@ -11,7 +11,7 @@ import { TRAINER, SLIDE_START_KMH, slideExerciseStart, type SlideAssist } from '
 import { demoHint, demoInput, demoTime, degrees, type Exercise, guide, laneDeviation, padGround, rough, sideslip } from './exercises.ts';
 import { drawSuspension } from './suspension-chart.ts';
 import { drawRutSection } from './rut-section.ts';
-import { createMudCar, createMudField, terrainContact, TERRAIN_PRESETS, type TerrainPreset, crossRutInput, MUD_START, MUD_FRESH_Z, MUD_EDGE_Z, MUD_EXIT_X, MUD_GENTLE_GAS, stepMud } from './mud.ts';
+import { createMudCar, createMudField, terrainContact, terrainContacts, TERRAIN_PRESETS, type TerrainPreset, crossRutInput, MUD_START, MUD_FRESH_Z, MUD_EDGE_Z, MUD_EXIT_X, MUD_GENTLE_GAS, stepMud } from './mud.ts';
 import { attachWinch, createWinch, detachWinch, frontHitch, MUD_ANCHOR, stepWinch, type Winch } from './winch.ts';
 
 type Mode = 'stock' | 'balance' | 'assist';
@@ -22,6 +22,7 @@ type Sample = { t: number; x: number; z: number; kmh: number; steer: number; whe
   rutMaxCm?: number; wheelRutCm?: number[]; wheelCamberDeg?: number[]; rearAxleDeg?: number;
   wheelDown?: boolean[];
   wheelTerrain?: ReturnType<typeof terrainContact>[];
+  wheelTerrainPatches?: ReturnType<typeof terrainContacts>[];
   winchN?: number; winchLengthM?: number; winchAttached?: boolean; lowRange?: boolean; direction?: 'forward' | 'reverse'; steeringAssist?: boolean;
 };
 type Run = {
@@ -421,7 +422,7 @@ function hud() {
     }
     if (waterSelected()) {
       const field = mudField;
-      const waterCm = Math.max(...car.wheels.map(w => 100 * (terrainContact(field, car, w)?.waterM ?? 0)));
+      const waterCm = Math.max(...car.wheels.map(w => Math.max(0, ...terrainContacts(field, w).map(p => 100 * p.waterM))));
       soilReading.textContent = 'Глубина у колёс до ' + waterCm.toFixed(1) + ' см';
     }
     winchOff.disabled = !winch?.attached;
@@ -551,9 +552,9 @@ function simulate() {
         ...(rough(exercise) && { lowRange: input.lowRange, direction: input.direction, steeringAssist: input.assist, rearAxleDeg: degrees(car.wheels[2].axleTilt),
           wheelCamberDeg: car.wheels.map(w => -Math.sign(w.right) * degrees(w.axleTilt)) }),
         ...((exercise === 'mud' || exercise === 'offroad') && mudField && {
-          rutMaxCm: 100 * mudField.maxDepth, wheelDown: car.wheels.map(w => w.down), wheelTerrain: car.wheels.map(w => terrainContact(mudField!, car, w)), wheelRutCm: car.wheels.map(w => {
-            return w.down && w.soil ? 100 * mudField!.depthAt(w.soil.x, w.soil.z) : 0;
-          }),
+          rutMaxCm: 100 * mudField.maxDepth, wheelDown: car.wheels.map(w => w.down), wheelTerrain: car.wheels.map(w => terrainContact(mudField!, car, w)),
+          wheelTerrainPatches: car.wheels.map(w => terrainContacts(mudField!, w)),
+          wheelRutCm: car.wheels.map(w => Math.max(0, ...(w.patches ?? []).map(p => 100 * mudField!.depthAt(p.point.x, p.point.z)))),
         }),
         ...(winch && { winchN: winch.tensionN, winchLengthM: winch.lengthM, winchAttached: winch.attached }),
         ...(rig && { tensionN: rig.tensionN, towedX: rig.trailer.x, towedZ: rig.trailer.z }),

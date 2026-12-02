@@ -33,7 +33,7 @@ try {
       let stepMs = 0;
       // Drive from the shared start through the grass verge before restarting.
       // Timings include both cameras and exclude the wait for vsync.
-      while (car.x < 63 && frames.length < 540) {
+      while (car.x < 63 && frames.length < 30 * 30) {
         await new Promise(resolve => requestAnimationFrame(resolve));
         const start = performance.now();
         for (let k = 0; k < 20; k++) stepMud(car, NIVA, field, input, PHYSICS_STEP);

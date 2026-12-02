@@ -57,8 +57,10 @@ export const SETUPS: Record<string, Suspension> = {
 export interface SuspensionGeometry {
   /** Расстояние между нижними чашками пружин жёсткого заднего моста, м. */
   readonly rearSpringTrack: number;
-  /** Вертикальная жёсткость протектора при касании у ограничителя отбоя, Н/м. */
+  /** Радиальная жёсткость шины около рабочей нагрузки, Н/м, оценка. */
   readonly rearContactStiffness: number;
+  /** Доля неподрессоренной массы задней оси, распределённая вдоль балки (оценка). */
+  readonly beamMassFraction: number;
   /** Изменение развала независимого переднего колеса при сжатии, рад/м. */
   readonly frontCamberGain: number;
 }
@@ -94,6 +96,8 @@ export interface Passport {
   readonly driveline: number;
   /** Момент инерции крутящихся частей двигателя, кг·м². ОЦЕНКА */
   readonly engineInertia: number;
+  /** Сухое сцепление и автоматический водитель на пятиступенчатой механике. */
+  readonly clutch?: {capacityNm: number; launchRiseRpm: number; reverseRatio: number};
   /** Вязкостная блокировка дифференциала, Н·м на рад/с разницы. ОЦЕНКА */
   readonly diffLock: number;
 
@@ -330,11 +334,12 @@ export const NIVA: Passport = {
     [4500, 125], [5000, 116.5], [5400, 103], [5800, 83]],
   idleRpm: 800, cutoffRpm: 5800, gears: [3.667, 2.10, 1.361, 1, 0.82],
   finalDrive: 3.90, transferCase: { high: 1.20, low: 2.135 },
+  clutch: {capacityNm: 185, launchRiseRpm: 2100, reverseRatio: 3.53},
   driveline: 0.86, engineInertia: 0.16, diffLock: 0, wheelFront: nivaWheel, wheelRear: nivaWheel,
   brakeFront: 1460, brakeRear: 760, dragArea: 1.12, liftArea: 0, rollingResistance: 0.017,
   steerLock: 0.55, steerRate: 3, unsprung: 34,
   // ОЦЕНКА: чашки внутри колеи, отрицательный развал спереди +3,4° на 100 мм сжатия.
-  suspensionGeometry: { rearSpringTrack: 1.02, rearContactStiffness: 195_000, frontCamberGain: 0.60 },
+  suspensionGeometry: { rearSpringTrack: 1.02, rearContactStiffness: 195_000, beamMassFraction: 0.30, frontCamberGain: 0.60 },
   suspension: { label: 'Нива · грунт', rideFront: 1.28, rideRear: 1.38, dampFront: 0.33,
     dampRear: 0.35, barFront: 6000, barRear: 0, travel: 0.26, ride: 0.76 },
   шина: { gripX: 0.91, gripY: 0.77, loadRef: 3200, loadPower: 0.88,
@@ -344,7 +349,7 @@ export const NIVA: Passport = {
   силуэт: [[0.1, 0.32], [0, 0.57], [0.08, 0.88], [0.91, 0.97], [1.33, 1.57],
     [1.56, 1.64], [3.20, 1.62], [3.55, 1.43], [3.59, 1.03], [3.74, 0.93],
     [3.74, 0.52], [3.47, 0.34], [2.97, 0.24], [0.87, 0.24]],
-  стёкла: { от: 1.47, до: 3.18, низ: 0.97, верх: 1.51 }, глаз: [1.67, 1.38], цвет: 0x899568,
+  стёкла: { от: 1.47, до: 3.18, низ: 0.97, верх: 1.51 }, глаз: [2.14, 1.36], цвет: 0x899568,
 };
 
 /** Диагональный момент инерции кузова в его собственных осях, кг·м². */

@@ -1,8 +1,9 @@
 import { TerrainRaster } from './terrain-raster.ts';
+import { nivaCabinAnchors } from '../car/niva-cabin-anchors.ts';
 import { type Car, углы, точкаКузова, wheelFrame } from '../car/car.ts';
 import { carFaces, visualPose, type Point, type Face, type Inspection } from './view-car.ts';
 import { groundFaces, mudFaces, obstacleSigns, padFaces } from './view-ground.ts';
-import { terrainContact, WATER_BOUNDS, WATER_LEVEL_M, type MudField } from './mud.ts';
+import { terrainContacts, WATER_BOUNDS, WATER_LEVEL_M, type MudField } from './mud.ts';
 import { offroadGround } from './offroad.ts';
 import { type Passport, доНоса } from '../car/passport.ts';
 import { pointAt, trackLength, halfWidth, practiceLaneWidth, laneOffset } from './course.ts';
@@ -204,7 +205,9 @@ export class TrackView {
       muddy(x, z) ? options.mud!.sample(x, z).height : options.offroad ? offroadGround(x, z).height : 0;
     let cam: Point;
     if (this.cockpit) {
-      cam = точкаКузова(pose, доНоса(p) - p.глаз[0], p.глаз[1] - p.cgHeight, -0.196 * p.width);
+      const eye = p.ярлык === 'niva' ? nivaCabinAnchors(p).eye :
+        { x: доНоса(p) - p.глаз[0], y: p.глаз[1] - p.cgHeight, z: -0.196 * p.width };
+      cam = точкаКузова(pose, eye.x, eye.y, eye.z);
     } else if (soilCamera) {
       const { hub, forward, axle } = wheelFrame(car, car.wheels[2]);
       const target = world(hub.x - 0.4 * forward.x, hub.y, hub.z - 0.4 * forward.z);
@@ -570,43 +573,44 @@ export class TrackView {
     if (mud) {
       // Частицы берут материал и скорость из нагруженного контакта.
       car.wheels.forEach((wheel, index) => {
-        const contact = terrainContact(mud, car, wheel);
-        if (!contact) return;
-        const water = contact.waterM > 0.01;
-        const snow = contact.material === 'snow' && mud.preset === 'snow-loose';
-        if (!water && !snow && contact.material !== 'mud') return;
-        const { forward, axle } = wheelFrame(car, wheel);
-        const tread = contact.treadRelativeMps;
-        const slipSpeed = Math.hypot(tread, contact.lateralMps);
-        const movement = water ? contact.hubSpeedMps + slipSpeed * 0.35 : slipSpeed;
-        const power = Math.min(1, (movement - (snow || water ? 0.35 : 0.9)) / 5);
-        if (power <= 0) return;
-        const soilHeight = contact.y + contact.waterM, travel = water ? -1 : -Math.sign(tread);
-        for (let i = 0; i < 5; i++) {
-          const phase = (Math.abs(wheel.spinAngle) * 0.17 + i * 0.618 + index * 0.37) % 1;
-          const t = phase * (0.22 + 0.2 * power);
-          const side = Math.abs(contact.lateralMps) > Math.abs(tread) ? Math.sign(contact.lateralMps) : Math.sign(wheel.right),
-            lateral = side * (0.09 + power * (0.35 + 0.13 * (i % 3)) * t);
-          const along = travel * (0.07 + power * (1.7 + i * 0.24) * t);
-          const x = contact.x + forward.x * along + axle.x * lateral - car.vx * t * 0.45;
-          const z = contact.z + forward.z * along + axle.z * lateral - car.vz * t * 0.45;
-          const y = soilHeight + 0.065 + (1.2 + 1.55 * power) * t - 4.9 * t * t;
-          if (water && y < WATER_LEVEL_M && mud.waterAt(x, z) > 0) continue;
-          if (y < courseHeight(x, z)) continue;
-          const v = cameraPoint(world(x, y, z));
-          if (v.d < 0.35) continue;
-          sorted.push({
-            depth: v.d,
-            draw: () => {
-              const sx = w / 2 + (f * v.x) / v.d,
-                sy = horizon + (f * v.y) / v.d,
-                pixel = Math.max(1, Math.min(6, (f * (0.017 + 0.004 * i)) / v.d));
-              ctx.fillStyle = water ? '#bce6edb8' : snow ? '#ebf5f3' : i % 2 ? '#87522c' : '#a3653e';
-              ctx.beginPath();
-              ctx.ellipse(sx, sy, pixel * 1.45, pixel, phase * 2, 0, Math.PI * 2);
-              ctx.fill();
-            },
-          });
+        for (const contact of terrainContacts(mud, wheel)) {
+          if (!mud.contains(contact.x, contact.z)) continue;
+          const water = contact.waterM > 0.01;
+          const snow = contact.material === 'snow' && mud.preset === 'snow-loose';
+          if (!water && !snow && contact.material !== 'mud') continue;
+          const { forward, right: axle } = contact;
+          const tread = contact.treadRelativeMps;
+          const slipSpeed = Math.hypot(tread, contact.lateralMps);
+          const movement = water ? contact.hubSpeedMps + slipSpeed * 0.35 : slipSpeed;
+          const power = Math.min(1, (movement - (snow || water ? 0.35 : 0.9)) / 5);
+          if (power <= 0) continue;
+          const soilHeight = contact.surfaceY + contact.waterM, travel = water ? -1 : -Math.sign(tread);
+          for (let i = 0; i < 5; i++) {
+            const phase = (Math.abs(wheel.spinAngle) * 0.17 + i * 0.618 + index * 0.37) % 1;
+            const t = phase * (0.22 + 0.2 * power);
+            const side = Math.abs(contact.lateralMps) > Math.abs(tread) ? Math.sign(contact.lateralMps) : Math.sign(wheel.right),
+              lateral = side * (0.09 + power * (0.35 + 0.13 * (i % 3)) * t);
+            const along = travel * (0.07 + power * (1.7 + i * 0.24) * t);
+            const x = contact.x + forward.x * along + axle.x * lateral - car.vx * t * 0.45;
+            const z = contact.z + forward.z * along + axle.z * lateral - car.vz * t * 0.45;
+            const y = soilHeight + 0.065 + (1.2 + 1.55 * power) * t - 4.9 * t * t;
+            if (water && y < WATER_LEVEL_M && mud.waterAt(x, z) > 0) continue;
+            if (y < courseHeight(x, z)) continue;
+            const v = cameraPoint(world(x, y, z));
+            if (v.d < 0.35) continue;
+            sorted.push({
+              depth: v.d,
+              draw: () => {
+                const sx = w / 2 + (f * v.x) / v.d,
+                  sy = horizon + (f * v.y) / v.d,
+                  pixel = Math.max(1, Math.min(6, (f * (0.017 + 0.004 * i)) / v.d));
+                ctx.fillStyle = water ? '#bce6edb8' : snow ? '#ebf5f3' : i % 2 ? '#87522c' : '#a3653e';
+                ctx.beginPath();
+                ctx.ellipse(sx, sy, pixel * 1.45, pixel, phase * 2, 0, Math.PI * 2);
+                ctx.fill();
+              },
+            });
+          }
         }
       });
     }

@@ -26,8 +26,10 @@ function pass(field: ReturnType<typeof createMudField>, z = MUD_START.z, throttl
     for (const w of car.wheels) if (w.down && w.soil) {
       load += w.load;
       slip += Math.abs(w.slip);
-      rut = Math.max(rut, field.depthAt(w.soil.x, w.soil.z));
-      water = Math.max(water, field.waterAt(w.soil.x, w.soil.z));
+      for (const { point } of w.patches ?? []) {
+        rut = Math.max(rut, field.depthAt(point.x, point.z));
+        water = Math.max(water, field.waterAt(point.x, point.z));
+      }
       contacts++;
     }
     ticks++;
@@ -65,8 +67,7 @@ function driveBack() {
   const input = { ...controls };
   const measure = (index: number) => {
     const wheel = car.wheels[index];
-    if (!wheel.down || !wheel.soil || !wheel.terrainMotion) return;
-    return { x: wheel.soil.x, z: wheel.soil.z, y: wheel.terrainMotion.y };
+    return terrainContact(bed, car, wheel) ?? undefined;
   };
   let front: ReturnType<typeof measure>, rear: ReturnType<typeof measure>;
   let awayHeight: number | undefined;
@@ -111,7 +112,8 @@ function footprint(load: number, treadMps: number) {
   for (const other of car.wheels) other.down = false;
   w.down = true; w.load = load; w.spin = treadMps / w.radius;
   w.soil = bed.sample(x, z).soil;
-  w.terrainMotion = { ...w.terrainMotion!, along: 0, across: 0, slipMps: treadMps };
+  w.patches = [{ ...w.patches![0], point: { x, y: bed.sample(x, z).height, z }, soil: w.soil,
+    loadN: load, alongMps: 0, lateralMps: 0, treadRelativeMps: treadMps }];
   for (let i = 0; i < 300; i++) bed.advance(car, NIVA, PHYSICS_STEP);
   return { load, treadMps, rutCm: bed.depthAt(x, z) * 100, grip: bed.sample(x, z).soil!.grip };
 }
@@ -209,7 +211,8 @@ function press(preset: TerrainPreset, x: number, z: number, seconds: number) {
   const w = car.wheels[0];
   for (const other of car.wheels) other.down = false;
   w.soil = bed.sample(x, z).soil;
-  w.terrainMotion = { ...w.terrainMotion!, along: 0, across: 1.5, slipMps: 2 };
+  w.patches = [{ ...w.patches![0], point: { x, y: bed.sample(x, z).height, z }, soil: w.soil,
+    loadN: 3300, alongMps: 0, lateralMps: 1.5, treadRelativeMps: 2 }];
   w.load = 3300; w.down = false;
   bed.advance(car, NIVA, PHYSICS_STEP);
   assert.equal(bed.depthAt(x, z), 0);

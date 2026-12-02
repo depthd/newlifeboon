@@ -1,0 +1,24 @@
+--- a/src/audio/tyres/frame.ts
++++ b/src/audio/tyres/frame.ts
+@@ -1,3 +1,4 @@
++import { wheelSoundContact, primaryPatch } from '../../car/wheel-contact.ts';
+ import { центрКолеса, type Car } from '../../car/car.ts';
+ import { contactMotion } from '../../car/tread-motion.ts';
+ import type { Passport } from '../../car/passport.ts';
+@@ -32,6 +33,16 @@
+ ): VehicleSoundFrame {
+   const wheels = car.wheels.map((w, index) => {
+     const ground = wheelTerrain?.[index];
++    if (w.patches) {
++      const observed = wheelSoundContact(w);
++      if (!observed) return {
++        down: false, load: 0, spin: w.spin, radius: w.radius, material: 'air',
++        soilDepth: 0, use: 0, along: 0, across: 0,
++      };
++      const point = primaryPatch(w.patches)!.point;
++      const sameFace = ground && ground.x === point.x && ground.z === point.z;
++      return sameFace ? { ...observed, soilDepth: ground.rutM, waterDepth: ground.waterM } : observed;
++    }
+     const motion = ground
+       ? { along: w.spin * w.radius - ground.treadRelativeMps, across: ground.lateralMps }
+       : contactMotion(car, w, центрКолеса(car, w, w.travel));
