@@ -27,15 +27,28 @@ export function patchForces(
   w.soil = main?.soil;
   for (const patch of patches) {
     const share = patch.loadN / w.load;
-    const ref = Math.max(1.4, Math.abs(patch.alongMps));
+    const creepMps = 1.4;
+    const ref = Math.max(creepMps, Math.abs(patch.alongMps));
+    const treadSpeed = patch.treadRelativeMps + patch.alongMps;
+    const transport = Math.max(ref, Math.abs(treadSpeed));
+    const slipTarget = patch.treadRelativeMps / ref;
     const response = -Math.expm1((-ref * dt) / tyre.relaxation);
-    patch.slip += response * (patch.treadRelativeMps / ref - patch.slip);
+    // Once the tread slides, excess motion is dissipated at the ground. Only
+    // the adhesion range can remain as a recoverable difference in slip.
+    const lag = Math.max(-tyre.peakSlip, Math.min(tyre.peakSlip, patch.slip - slipTarget));
+    patch.slip = slipTarget + Math.exp(-transport * dt / tyre.relaxation) * lag;
     patch.angle += response * (Math.atan2(patch.lateralMps, ref) - patch.angle);
     const grip = patch.soil?.grip ?? SURFACE_GRIP[patch.material] ?? 1;
     const parked = brakeHold > 0 && w.spin === 0 && Math.hypot(patch.alongMps, patch.lateralMps) < 1.4;
+    // Damping the rate of tread deformation lets a coasting wheel settle at
+    // rolling speed. This term vanishes in steady slip. Its influence fades
+    // as the contact traverses the relaxation length in less than 20 ms.
+    const dampingTime = 0.020;
+    const damping = dampingTime * creepMps / (tyre.relaxation + dampingTime * transport);
+    const effectiveSlip = patch.slip + damping * (slipTarget - patch.slip);
     const friction = parked
       ? { x: 0, y: 0, use: 0 }
-      : tyreForce(tyre, { load: w.load, slip: patch.slip, angle: patch.angle, grip }, axle);
+      : tyreForce(tyre, { load: w.load, slip: effectiveSlip, angle: patch.angle, grip }, axle);
     const traction = friction.x * share,
       lateral = friction.y * share;
     const resistance =
@@ -50,7 +63,6 @@ export function patchForces(
     apply(patch.point, force);
     axialForce += dot(force, up);
     reactionTorque += traction * patch.rollingRadiusM;
-    const treadSpeed = patch.treadRelativeMps + patch.alongMps;
     const overrun = Math.max(0, Math.abs(treadSpeed) - Math.abs(patch.alongMps));
     churnPerMetre +=
       share * Math.sign(w.spin) * 900 * overrun ** 2 * (patch.soil?.depth ?? 0) * patch.rollingRadiusM;
