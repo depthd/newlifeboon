@@ -1,3 +1,4 @@
+import { WALL_ENTRY_THROTTLE, wallInput, wallStrategy, wetWallEntry } from './rut-manoeuvre.ts';
 import { TRAIL_FINISH, TRAIL_SECONDS, TRAIL_THROTTLE, trailInput } from './forest-trail.ts';
 import { type Car, type Controls, createCar, PHYSICS_STEP, step } from '../car/car.ts';
 import { createDriver, type DriveLayout, type KeyboardSteering } from '../car/controls.ts';
@@ -36,6 +37,7 @@ type Run = {
   initialRutMaxCm?: number;
   mudPedal?: string;
   trailStrategy?: string;
+  wallEntry?: ReturnType<typeof wetWallEntry>;
   mudLine?: string;
   terrainPreset?: TerrainPreset;
   fordDepthM?: number;
@@ -115,8 +117,10 @@ const keepRuts = element<HTMLInputElement>('keep-ruts');
 const requestedTerrain = TERRAIN_PRESETS.find(preset => preset === params.get('terrain'));
 terrainPreset.value = requestedTerrain ?? (params.has('line') || params.has('pedal') ? 'clay' : 'forest-trail');
 const trailDrive = element<HTMLSelectElement>('trail-drive');
-if (params.get('strategy') === 'steady') trailDrive.value = 'steady';
+const strategyParam = params.get('strategy');
+if (strategyParam && Array.from(trailDrive.options).some(option => option.value === strategyParam)) trailDrive.value = strategyParam;
 const forestTrail = () => exercise === 'mud' && terrainPreset.value === 'forest-trail';
+const wallTrial = () => forestTrail() && wallStrategy(trailDrive.value);
 const requestedDepth = params.get('depth');
 const depthOption = Array.from(fordDepth.options).find(option => Number(option.value) === Number(requestedDepth));
 if (depthOption) fordDepth.value = depthOption.value;
@@ -286,7 +290,7 @@ function selections() {
       weight: 'Один манёвр в двух видах. Усиление ×2,5 меняет только показ движения кузова.',
       slide: 'Поймать машину — больше помощи при срыве задней оси. Удержать боком — больше свободы для скольжения. «Показать манёвр» повторяет одинаковый вход.',
       offroad: 'У 4×4 пониженная передача. Блокировка связывает переднюю и заднюю оси. Попробуй тот же подъём с ней и без неё.',
-      mud: forestTrail() ? 'Удерживай W для разгона. У лужи возьми правее к светлому краю, затем выровняй руль. «На старт» сохраняет колею.' : '«На старт» сохраняет следы. «Восстановить участок» возвращает исходный профиль. На глине V тянет лебёдку, B отцепляет трос.',
+      mud: wallTrial() ? 'Держи W и руль прямо до нагрузки на мокрую стенку. Для одинакового входа перед каждым показом нажми «Восстановить участок».' : forestTrail() ? 'Удерживай W для разгона. У лужи возьми правее к светлому краю, затем выровняй руль. «На старт» сохраняет колею.' : '«На старт» сохраняет следы. «Восстановить участок» возвращает исходный профиль. На глине V тянет лебёдку, B отцепляет трос.',
       tow: '4×4 тянет Logan гибким тросом. За задней машиной можно следить справа, натяжение показано в салоне.',
     }[exercise];
   }
@@ -350,7 +354,7 @@ function newCar(): Car {
   else c = startRoadCar(startX, showingDemo && exercise === 'weight' ? 0 : Number(speedSelect.value));
   if (exercise === 'slide') driver.gasSetting = 0.8;
   if (rough(exercise)) driver.gasSetting = 0.28;
-  if (exercise === 'mud') driver.gasSetting = forestTrail() ? TRAIL_THROTTLE : crossRut() ? crossRutInput(0).throttle : MUD_GENTLE_GAS;
+  if (exercise === 'mud') driver.gasSetting = wallTrial() ? WALL_ENTRY_THROTTLE : forestTrail() ? TRAIL_THROTTLE : crossRut() ? crossRutInput(0).throttle : MUD_GENTLE_GAS;
   run = {
     model: model.ярлык,
     mode,
@@ -363,7 +367,7 @@ function newCar(): Car {
     start_z: c.z,
     ...((exercise === 'mud' || exercise === 'offroad') && mudField && { initialRutMaxCm: mudField.maxDepth * 100 }),
     ...(exercise === 'mud' && { mudPedal: forestTrail()
-        ? (showingDemo ? (trailDrive.value === 'steady' ? '0.28' : 'variable') : String(TRAIL_THROTTLE))
+        ? (showingDemo ? (trailDrive.value === 'steady' ? '0.28' : trailDrive.value === 'wall-straight' ? '0.85' : 'variable') : String(driver.gasSetting))
         : crossRut() ? '0.42' : mudThrottle.value,
       trailStrategy: forestTrail() && showingDemo ? trailDrive.value : undefined,
       mudLine: forestTrail() ? 'trail-start' : crossRut() ? 'center' : mudLine.value,
@@ -498,6 +502,14 @@ function hud() {
         ? (car.x >= TRAIL_FINISH ? 'Вышла на твёрдый грунт' : 'Осталась в колее') + ' · ' + elapsed.toFixed(1) + ' с · от старта ' + (car.x - run.start_m).toFixed(1) + ' м.'
         : showingDemo ? (trailDrive.value === 'steady' ? 'Прямо, постоянный газ 28%.' : 'Разгон, правый край лужи, затем выезд из колеи.')
         : 'W — газ, A и D — руль. У лужи держись светлой правой кромки.';
+      if (wallTrial() && !showingDemo && !demonstrationDone) {
+        runHint.textContent = run.wallEntry ? 'Колесо нагружено на стенку. A — повернуть в колею, D — выровнять машину.' : 'Удерживай W. Руль прямо до касания мокрой стенки.';
+      }
+      if (showingDemo && wallStrategy(trailDrive.value)) {
+        runHint.textContent = !run.wallEntry ? 'Прямо на 85% газа до нагрузки на мокрую стенку.'
+          : trailDrive.value === 'wall-straight' ? 'Колесо нагружено на стенку. Руль прямо, газ 85%.'
+          : 'Колесо нагружено на стенку. Поворот в колею, затем выравнивание на выходе.';
+      }
     }
   }
   drawMap();
@@ -584,9 +596,20 @@ function takeOver() {
   demo.textContent = '▶ Показать манёвр';
   state.textContent = 'НА ТРАССЕ';
 }
+function runControls(): Controls {
+  if (wallTrial()) run.wallEntry ??= wetWallEntry(car, elapsed);
+  if (!showingDemo) return driver.read(PHYSICS_STEP, Math.hypot(car.vx, car.vz));
+  if (forestTrail()) {
+    if (wallStrategy(trailDrive.value)) {
+      return wallInput(car, trailDrive.value === 'wall-turn', run.wallEntry && elapsed - run.wallEntry.timeS);
+    }
+    return trailInput(car, trailDrive.value === 'steady');
+  }
+  if (crossRut()) return crossRutInput(elapsed);
+  return demoInput(exercise, car, passport, elapsed, slideAid(), offroadStart.value, mudThrottle.value === 'full');
+}
 function simulate() {
-  const control = showingDemo && forestTrail() ? trailInput(car, trailDrive.value === 'steady') : showingDemo && crossRut() ? crossRutInput(elapsed) : showingDemo ? demoInput(exercise, car, passport, elapsed, slideAid(), offroadStart.value, mudThrottle.value === 'full')
-    : driver.read(PHYSICS_STEP, Math.hypot(car.vx, car.vz));
+  const control = runControls();
   const input: Controls = rough(exercise) ? { ...control, diffLock: lock.checked, lowRange: range.value === 'low',
     direction: direction.value === 'reverse' ? 'reverse' : 'forward' }
     : run.slideAid ? { ...control, slideAssist: run.slideAid } : control;

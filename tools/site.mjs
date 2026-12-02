@@ -18,7 +18,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, rmSync, mkdirSync, copyFileSync } from 'node:fs';
 
 const OUT = 'build/мир.html';
-const CITY = 'build/pages/city.html';
+const CITY = 'build/pages/index.html';
 const DIST = 'build/dist';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
@@ -80,27 +80,19 @@ writeFileSync(OUT, page);
 // Тот же файл, но целым документом — для обычного сайта, где никто его
 // ни во что не оборачивает.
 mkdirSync('build/pages', { recursive: true });
-writeFileSync(CITY, html);
-// Обе копии города содержат ссылку на автономный полигон рядом.
+writeFileSync(CITY, html.replace('href="./trial.html"', 'href="./niva-review/"'));
+copyFileSync(CITY, 'build/pages/city.html');
+// The offline city keeps the adjacent standalone trial.html.
 execFileSync(process.execPath, ['tools/build-trial.mjs', 'build/pages/trial.html'], { stdio: 'inherit' });
 copyFileSync('build/pages/trial.html', 'build/trial.html');
 mkdirSync('build/pages/niva-review', { recursive: true });
 const trial = readFileSync('build/trial.html', 'utf8');
-// Preserve bookmarks from when the city occupied the root of Pages.
-const cityBookmarks = `<script>
-  const query = new URLSearchParams(location.search);
-  const city = ['scene', 'view', 'variant', 'bare', 'traffic'].some(key => query.has(key))
-    || [...query.keys()].some(key => /[а-яё]/i.test(key))
-    || ['plateau', 'hills', 'mountain', 'плато', 'холмы', 'горы'].includes(query.get('terrain'));
-  if (city && !query.has('exercise')) location.replace('./city.html' + location.search + location.hash);
-</script>`;
 for (const [path, cityHref] of [
-  ['build/pages/index.html', './city.html'],
-  ['build/pages/trial.html', './city.html'],
-  ['build/pages/niva-review/index.html', '../city.html'],
+  ['build/pages/trial.html', './'],
+  ['build/pages/niva-review/index.html', '../'],
 ]) {
   const withCity = trial.replace('<div class="clock"', '<a style="color:inherit" href="' + cityHref + '">Город</a><div class="clock"');
-  writeFileSync(path, path === 'build/pages/index.html' ? withCity.replace('<head>', '<head>' + cityBookmarks) : withCity);
+  writeFileSync(path, withCity);
 }
 
 rmSync(DIST, { recursive: true, force: true });

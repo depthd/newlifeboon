@@ -106,8 +106,8 @@ async function itDrives(path) {
 }
 
 try {
-  await itDrives('build/pages/city.html');
-  execFileSync(process.execPath, ['tools/forest-trail-browser.mjs', 'build/pages/index.html'], { stdio: 'inherit' });
+  await itDrives('build/pages/index.html');
+  execFileSync(process.execPath, ['tools/forest-trail-browser.mjs', 'build/pages/niva-review/index.html'], { stdio: 'inherit' });
 } catch (error) {
   console.log('НЕ ВЫЛОЖЕНО: в собранном файле не выросла трава или не поехала машина.');
   console.log('  ' + String(error instanceof Error ? error.message : error).split('\n')[0]);
@@ -149,4 +149,4 @@ git('update-ref', `refs/heads/${BRANCH}`, commit);
 execFileSync('git', ['push', 'origin', `${BRANCH}:${BRANCH}`], { encoding: 'utf8', stdio: 'inherit' });
 
 console.log(`выложено в ветку ${BRANCH}: ${message}`);
-console.log('  index.html — лесная колея, city.html — город, report.html — сравнение вариантов');
+console.log('  index.html — город, niva-review/ — лесная колея, report.html — сравнение вариантов');
