@@ -1,3 +1,4 @@
+import { forestWorld, hasForestLayer, hideForestLayer } from './forest-render.ts';
 import { nivaCabinAnchors } from '../car/niva-cabin-anchors.ts';
 import { TerrainRaster } from './terrain-raster.ts';
 import { type Car, углы, точкаКузова, wheelFrame } from '../car/car.ts';
@@ -250,7 +251,11 @@ export class TrackView {
         behind = options.offroad ? 6.5 : 7.1,
         side = options.offroad ? 2.6 : 2.0;
       let y = car.y + 2.35;
-      if (options.mud && muddy(car.x, car.z)) {
+      if (options.mud?.forestGrid) {
+        behind = 6.1;
+        side = 2.45;
+        y = car.y + 2.65;
+      } else if (options.mud && muddy(car.x, car.z)) {
         behind = 4.9;
         side = 4.7;
         y = car.y + 2.75;
@@ -264,7 +269,8 @@ export class TrackView {
       }
       const x = cx - behind * hc + side * hs,
         z = cz - behind * hs - side * hc;
-      if (trailCamera || (options.mud && muddy(car.x, car.z))) yaw = Math.atan2(cz - z, cx - x);
+      if (options.mud?.forestGrid && !trailCamera) yaw = Math.atan2(cz + 1.65 * hs - z, cx + 1.65 * hc - x);
+      else if (trailCamera || (options.mud && muddy(car.x, car.z))) yaw = Math.atan2(cz - z, cx - x);
       // Follow height more slowly than a sprung chassis so heave stays observable.
       this.cameraHeight =
         this.cameraHeight === undefined
@@ -304,55 +310,64 @@ export class TrackView {
           5 + Math.max(w, h) * (Math.abs(Math.sin(roll)) + 1 - Math.cos(roll)),
         )
       : 0;
-    const sky = ctx.createLinearGradient(0, 0, 0, horizon);
-    sky.addColorStop(0, '#709fb5');
-    sky.addColorStop(0.7, '#bed3d2');
-    sky.addColorStop(1, '#f4ddaa');
-    ctx.fillStyle = sky;
-    ctx.fillRect(-margin, -margin - 1, w + 2 * margin, Math.max(0, margin + horizon + 2));
-    for (let i = 0; i < 22; i++) {
-      const a = ((i + 0.36 * Math.cos(i * 5)) * 2 * Math.PI) / 22,
-        relative = Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw));
-      if (Math.abs(relative) > 1.15) continue;
-      const sx = w / 2 + Math.tan(relative) * f,
-        cy = h * (0.085 + 0.105 * (1 + Math.sin(i * 11)) * 0.5);
-      const size = h * (0.024 + 0.016 * (1 + Math.sin(i * 3)) * 0.5);
-      for (let j = 0; j < 5; j++) {
+    const woods = options.mud?.forestGrid ? forestWorld(options.mud, this.canvas) : undefined;
+    if (woods && hasForestLayer(this.canvas)) {
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+      ctx.restore();
+    } else {
+      hideForestLayer(this.canvas);
+      const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+      sky.addColorStop(0, woods ? '#8ea7b0' : '#709fb5');
+      sky.addColorStop(0.7, '#bed3d2');
+      sky.addColorStop(1, woods ? '#e5e2c9' : '#f4ddaa');
+      ctx.fillStyle = sky;
+      ctx.fillRect(-margin, -margin - 1, w + 2 * margin, Math.max(0, margin + horizon + 2));
+      for (let i = 0; !woods && i < 22; i++) {
+        const a = ((i + 0.36 * Math.cos(i * 5)) * 2 * Math.PI) / 22,
+          relative = Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw));
+        if (Math.abs(relative) > 1.15) continue;
+        const sx = w / 2 + Math.tan(relative) * f,
+          cy = h * (0.085 + 0.105 * (1 + Math.sin(i * 11)) * 0.5);
+        const size = h * (0.024 + 0.016 * (1 + Math.sin(i * 3)) * 0.5);
+        for (let j = 0; j < 5; j++) {
+          ctx.beginPath();
+          ctx.ellipse(
+            sx + (j - 2) * size * 0.9,
+            cy + size * 0.22 * Math.sin(i + j),
+            size * (1.5 - Math.abs(j - 2) * 0.18),
+            size * (0.36 + 0.15 * Math.cos(j)),
+            0,
+            0,
+            Math.PI * 2,
+          );
+          ctx.fillStyle = 'rgba(244,239,212,.13)';
+          ctx.fill();
+        }
+      }
+      for (let layer = 0; layer < 3; layer++) {
         ctx.beginPath();
-        ctx.ellipse(
-          sx + (j - 2) * size * 0.9,
-          cy + size * 0.22 * Math.sin(i + j),
-          size * (1.5 - Math.abs(j - 2) * 0.18),
-          size * (0.36 + 0.15 * Math.cos(j)),
-          0,
-          0,
-          Math.PI * 2,
-        );
-        ctx.fillStyle = 'rgba(244,239,212,.13)';
+        ctx.moveTo(-margin, horizon);
+        for (let x = -margin - 4; x <= w + margin + 6; x += 6) {
+          const a = yaw + Math.atan((x - w / 2) / f);
+          const wave =
+            Math.sin(3 * a + layer * 1.5) * 0.3 +
+            Math.sin(7 * a + layer) * 0.19 +
+            Math.sin(19 * a + 0.7 * layer) * 0.07;
+          ctx.lineTo(x, horizon - h * (0.065 - layer * 0.016 + wave * 0.095));
+        }
+        ctx.lineTo(w + margin, horizon);
+        ctx.closePath();
+        ctx.fillStyle = ['#9baea8', '#899d91', '#758c79'][layer];
         ctx.fill();
       }
+      const field = ctx.createLinearGradient(0, horizon, 0, h);
+      field.addColorStop(0, options.skidpad ? '#b4b9ac' : '#98a780');
+      field.addColorStop(1, options.skidpad ? '#545a59' : '#778753');
+      ctx.fillStyle = field;
+      ctx.fillRect(-margin, horizon - 1, w + 2 * margin, h + margin - horizon + 2);
     }
-    for (let layer = 0; layer < 3; layer++) {
-      ctx.beginPath();
-      ctx.moveTo(-margin, horizon);
-      for (let x = -margin - 4; x <= w + margin + 6; x += 6) {
-        const a = yaw + Math.atan((x - w / 2) / f);
-        const wave =
-          Math.sin(3 * a + layer * 1.5) * 0.3 +
-          Math.sin(7 * a + layer) * 0.19 +
-          Math.sin(19 * a + 0.7 * layer) * 0.07;
-        ctx.lineTo(x, horizon - h * (0.065 - layer * 0.016 + wave * 0.095));
-      }
-      ctx.lineTo(w + margin, horizon);
-      ctx.closePath();
-      ctx.fillStyle = ['#9baea8', '#899d91', '#758c79'][layer];
-      ctx.fill();
-    }
-    const field = ctx.createLinearGradient(0, horizon, 0, h);
-    field.addColorStop(0, options.skidpad ? '#b4b9ac' : '#98a780');
-    field.addColorStop(1, options.skidpad ? '#545a59' : '#778753');
-    ctx.fillStyle = field;
-    ctx.fillRect(-margin, horizon - 1, w + 2 * margin, h + margin - horizon + 2);
     const horizonOffset = (cy - horizon) / f;
     const cameraPoint = (v: Point): Projected => {
       const x = v.x - cam.x,
@@ -361,7 +376,7 @@ export class TrackView {
       const side = -si * x + co * z;
       return sight ? sight.groundPoint(side, ahead, down, horizonOffset) : { x: side, y: down, d: ahead };
     };
-    for (let ti = 0; ti < trees.length; ti++) {
+    for (let ti = 0; !woods && ti < trees.length; ti++) {
       const tree = trees[ti];
       if (options.skidpad && tree.x > -120 && tree.x < 170 && tree.z > -100 && tree.z < 215) continue;
       if (options.offroad && tree.x > -25 && tree.x < 110 && Math.abs(tree.z) < 12) continue;
@@ -449,23 +464,27 @@ export class TrackView {
     };
     const paintFace = (face: Face) => drawFace(face.points.map(cameraPoint), face.color, !face.detail);
     if (options.offroad) {
-      for (const [start, end] of [
-        [-1500, -24],
-        [104, 1500],
-      ])
-        paintFace({
-          points: [world(start, 0, -3.5), world(end, 0, -3.5), world(end, 0, 3.5), world(start, 0, 3.5)],
-          color: '#918062',
-        });
-      for (const tile of groundFaces(cam, co, si, (w * 0.5 + margin) / f))
-        for (const face of tile) paintFace(face);
-      if (options.mud) {
-        this.soilLayer ??= new TerrainRaster();
-        const tiles = mudFaces(options.mud, cam, co, si, (w * 0.5 + margin) / f);
-        const pool = options.mud.waterBounds, y = WATER_LEVEL_M;
-        const water = pool && { points: [world(pool.xMin, y, pool.zMin), world(pool.xMax, y, pool.zMin),
-          world(pool.xMax, y, pool.zMax), world(pool.xMin, y, pool.zMax)], color: '#3e95a68f' };
-        this.soilLayer.draw(ctx, tiles, cameraPoint, w, h, f, horizon, this.cockpit ? roll : 0, cabin ? cy : horizon, water);
+      if (woods) {
+        woods.draw(ctx, cam, yaw, cameraPoint, w, h, f, horizon, this.cockpit ? roll : 0, cabin ? cy : horizon);
+      } else {
+        for (const [start, end] of [
+          [-1500, -24],
+          [104, 1500],
+        ])
+          paintFace({
+            points: [world(start, 0, -3.5), world(end, 0, -3.5), world(end, 0, 3.5), world(start, 0, 3.5)],
+            color: '#918062',
+          });
+        for (const tile of groundFaces(cam, co, si, (w * 0.5 + margin) / f))
+          for (const face of tile) paintFace(face);
+        if (options.mud) {
+          this.soilLayer ??= new TerrainRaster();
+          const tiles = mudFaces(options.mud, cam, co, si, (w * 0.5 + margin) / f);
+          const pool = options.mud.waterBounds, y = WATER_LEVEL_M;
+          const water = pool && { points: [world(pool.xMin, y, pool.zMin), world(pool.xMax, y, pool.zMin),
+            world(pool.xMax, y, pool.zMax), world(pool.xMin, y, pool.zMax)], color: '#3e95a68f' };
+          this.soilLayer.draw(ctx, tiles, cameraPoint, w, h, f, horizon, this.cockpit ? roll : 0, cabin ? cy : horizon, water);
+        }
       }
       if (options.mud?.waterBounds) {
         const { xMin, xMax, zMin, zMax } = options.mud.waterBounds;
@@ -491,7 +510,7 @@ export class TrackView {
       const nearest = obstacleSigns
         .filter((s) => cameraPoint(world(s.x, s.height, s.z)).d > 1.5)
         .sort((a, b) => Math.hypot(a.x - cam.x, a.z - cam.z) - Math.hypot(b.x - cam.x, b.z - cam.z))[0];
-      for (const label of nearest && !mode && !muddy(car.x, car.z) ? [nearest] : []) {
+      for (const label of nearest && !woods && !mode && !muddy(car.x, car.z) ? [nearest] : []) {
         const top = cameraPoint(world(label.x, label.height + 0.9, label.z)),
           foot = cameraPoint(world(label.x, label.height, label.z));
         if (top.d < 1.5 || top.d > 60) continue;
@@ -607,14 +626,16 @@ export class TrackView {
           const sx = w / 2 + f * v.x / v.d, sy = horizon + f * v.y / v.d;
           const size = Math.max(0.8, Math.min(12, f * drop.radius / v.d));
           if (drop.material === 'water') {
-            const exposure = Math.min(age, 0.025);
+            const exposure = Math.min(age, woods ? 0.012 : 0.025);
             const tail = cameraPoint(world(x - drop.vx * exposure, y - (drop.vy - 9.81 * age) * exposure, z - drop.vz * exposure));
             if (tail.d > 0.35) {
               ctx.beginPath();
               ctx.moveTo(w / 2 + f * tail.x / tail.d, horizon + f * tail.y / tail.d);
               ctx.lineTo(sx, sy);
-              ctx.strokeStyle = drop.radius > 0.028 ? '#d2edf2b0' : '#a9d8e29e';
-              ctx.lineWidth = size;
+              ctx.strokeStyle = woods
+                ? (drop.radius > 0.028 ? '#d0ccad8a' : '#98a3a879')
+                : (drop.radius > 0.028 ? '#d2edf2b0' : '#a9d8e29e');
+              ctx.lineWidth = woods ? Math.max(0.65, size * 0.63) : size;
               ctx.lineCap = 'round';
               ctx.stroke();
             }
@@ -648,11 +669,11 @@ export class TrackView {
       ctx.restore();
       if (cabin) {
         const ground = options.mud?.sample ?? (options.offroad ? offroadGround : trackSurface);
-        this.nivaCabin.draw(ctx, car, options.wheelAngle ?? 0, look, dt, w, h, cabin, trees, ground, options.mud?.waterAt);
+        this.nivaCabin.draw(ctx, car, options.wheelAngle ?? 0, look, dt, w, h, cabin, woods?.setting.trees ?? trees, ground, options.mud?.waterAt);
       }
       return;
     }
-    const tail = trail.slice(-16).map(({ x, z }) => cameraPoint(world(x, courseHeight(x, z) + 0.025, z)));
+    const tail = (woods ? [] : trail.slice(-16)).map(({ x, z }) => cameraPoint(world(x, courseHeight(x, z) + 0.025, z)));
     ctx.strokeStyle = '#dafe639e';
     ctx.lineWidth = Math.max(2, h * 0.004);
     ctx.beginPath();
@@ -736,7 +757,7 @@ export class TrackView {
                   const shore = world(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
                   return submerged ? [a, shore] : [shore];
                 });
-                if (wet.length >= 3) drawFace(wet.map(cameraPoint), '#3e95a68f', false);
+                if (wet.length >= 3) drawFace(wet.map(cameraPoint), woods ? '#615e4c85' : '#3e95a68f', false);
               }
             }
             ctx.globalAlpha = 1;

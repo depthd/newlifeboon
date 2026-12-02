@@ -1,6 +1,7 @@
 import { forestRoadPoint } from '../src/trial/forest-road.ts';
 import { TRAIL_VERGE } from '../src/trial/forest-trail.ts';
 import assert from 'node:assert/strict';
+import { writeFileSync } from 'node:fs';
 import { PHYSICS_STEP, step, type Controls } from '../src/car/car.ts';
 import { NIVA } from '../src/car/passport.ts';
 import { createMudCar, createMudField, MUD_START, MUD_FRESH_Z, stepMud, terrainContact, type TerrainPreset } from '../src/trial/mud.ts';
@@ -44,10 +45,22 @@ function pass(field: ReturnType<typeof createMudField>, z = MUD_START.z, throttl
     avgLoadN: load / contacts, avgAbsModelSlip: slip / contacts, rutCm: rut * 100,
     stepUs: ms * 1000 / ticks, deformUs: sampleMs * 1000 / ticks };
 }
+// Optional cross-sections use exactly the same runs and sampling coordinates as the checks.
+const profileFile = process.argv.find(arg => arg.startsWith('--profiles='))?.slice('--profiles='.length);
+const sections: string[] = ['pass,x_m,offset_m,displacement_cm'];
+function recordSection(label: string, field: ReturnType<typeof createMudField>, station: number, center: number) {
+  if (!profileFile) return;
+  for (let i = -65; i <= 65; i++) {
+    const offset = i / 50;
+    sections.push([label, station, offset, 100 * field.offsetAt(station, center + offset)].join(','));
+  }
+}
 // Прогрев тех же путей кода до измерений.
 pass(createMudField());
 const field = createMudField();
 const first = pass(field);
+recordSection('clay-first', field, 43, MUD_START.z);
+recordSection('neighbour-before', field, 43, MUD_FRESH_Z);
 const oldFloor = field.sample(43, MUD_START.z + NIVA.trackFront / 2).height;
 assert.ok(oldFloor < -0.003);
 const away = createOffroadCar(NIVA, { x: 70, z: -5.5, yaw: 0 }, field.sample);
@@ -55,8 +68,10 @@ for (let i = 0; i < 600; i++) field.advance(away, NIVA, PHYSICS_STEP);
 assert.equal(field.sample(43, MUD_START.z + NIVA.trackFront / 2).height, oldFloor);
 assert.equal(field.depthAt(43, MUD_FRESH_Z + NIVA.trackFront / 2), 0);
 const second = pass(field);
+recordSection('clay-second', field, 43, MUD_START.z);
 assert.ok(Math.abs(second.pathM - first.pathM) > 0.1);
 const fresh = pass(field, MUD_FRESH_Z);
+recordSection('neighbour-after', field, 43, MUD_FRESH_Z);
 for (const key of ['pathM', 'advanceM', 'rutCm'] as const) assert.ok(Math.abs(first[key] - fresh[key]) < 0.002, key);
 const full = pass(createMudField(), MUD_START.z, 1);
 console.table({ first, second, fresh, full });
@@ -143,6 +158,8 @@ const results = conditions.map(([preset, depth]) => {
   assert.equal(terrainContact(bed, car, { ...car.wheels[0], down: false }), null);
   const originalGrass = preset === 'dirt' ? grassBlades(bed) : [];
   const run = pass(bed);
+  const water = preset.startsWith('water-');
+  recordSection(water ? preset + '-' + depth : preset, bed, water ? 48 : 44, MUD_START.z);
   verifyMesh(bed);
   if (preset === 'dirt') {
     const currentGrass = grassBlades(bed);
@@ -244,3 +261,5 @@ const trailVerge = press('forest-trail', grassX, grassZ, 1);
 assert.equal(trailVerge.sample(grassX, grassZ).material, 'grass');
 assert.ok(trailVerge.compressedAt(grassX, grassZ) > 0.8);
 assert.equal(trailVerge.compressedAt(grassX + 1, grassZ), 0);
+
+if (profileFile) writeFileSync(profileFile, sections.join('\n') + '\n');

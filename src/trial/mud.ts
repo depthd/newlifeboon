@@ -66,7 +66,12 @@ export const WATER_LEVEL_M = 0;
 export const TERRAIN_SPACING = spacing;
 
 export interface Ripple { x: number; z: number; born: number; strength: number }
+export interface ForestGrid {
+  readonly x: number; readonly z: number; readonly columns: number; readonly rows: number;
+  readonly baseline: Float64Array; readonly depth: Float64Array; readonly damage: Float64Array; readonly wetness: Float32Array;
+}
 export interface MudField {
+  readonly forestGrid?: ForestGrid;
   readonly time: number;
   readonly ripples: readonly Ripple[];
   readonly spray: readonly TerrainParticle[];
@@ -337,7 +342,8 @@ export function createMudField(preset: TerrainPreset = 'clay', waterDepthM = 0.1
     }
     if (changed) revision++;
   }
-  return { preset, patches, sample, advance, softnessAt: trail ? trailSoftness : softnessAt, waterBounds, ripples, spray: spray.particles, get time() { return time; },
+  const forestGrid = trail ? { x: xMin, z: zMin, columns: cols, rows, baseline, depth, damage, wetness: layer } : undefined;
+  return { forestGrid, preset, patches, sample, advance, softnessAt: trail ? trailSoftness : softnessAt, waterBounds, ripples, spray: spray.particles, get time() { return time; },
     contains: (x, z) => findPatch(x, z) !== undefined,
     waterAt,
     depthAt: (x, z) => findPatch(x, z) ? Math.max(0, at(x, z).d) : 0,
