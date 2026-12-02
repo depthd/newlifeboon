@@ -7,7 +7,7 @@ import { TrialMix } from '../../src/audio/tyres/mix.js';
 import { mudSliding } from '../../src/car/tread-motion.ts';
 import { NIVA } from '../../src/car/passport.ts';
 import { createMudCar, createMudField, terrainContact, stepMud } from '../../src/trial/mud.ts';
-import { PHYSICS_STEP } from '../../src/car/car.ts';
+import { PHYSICS_STEP, step } from '../../src/car/car.ts';
 import { vehicleSoundFrame } from '../../src/audio/tyres/frame.ts';
 import { maneuver } from './maneuver.mjs';
 
@@ -100,8 +100,24 @@ assert.equal(dry.engine, undefined);
 assert.equal(dry.wheels[0].load, car.wheels[0].load);
 const asphaltAt = (use) => level(four.map((w) => ({ ...w, use })));
 assert(asphaltAt(0.2) < asphaltAt(0.78) && asphaltAt(0.78) < asphaltAt(1.25));
+// Take the support away under one wheel and replay the real contact frames.
+// The flat-road handbrake turn can unload a tyre while it still touches the road.
+const rest = { throttle: 0, steer: 0, handbrake: false, brake: 0, assist: false };
+const { x: centerX, z: centerZ } = car;
+const gap = (x, z) => {
+  const spot = bed.sample(x, z);
+  return x < centerX && z > centerZ ? { ...spot, present: false } : spot;
+};
+assert(live.wheels.every(w => w.down));
+for (let i = 0; i < 60; i++) step(car, NIVA, NIVA.шина, gap, rest, PHYSICS_STEP);
+const lifted = vehicleSoundFrame(car, NIVA, true, true).wheels;
+assert.deepEqual(lifted.map(w => w.down), [true, true, true, false]);
+assert.equal(lifted[3].load, 0);
+assert.equal(level([lifted[3]]), 0);
+for (let i = 0; i < 600; i++) step(car, NIVA, NIVA.шина, bed.sample, rest, PHYSICS_STEP);
+assert(vehicleSoundFrame(car, NIVA, true, true).wheels.every(w => w.down && w.load > 0));
 const trace = maneuver();
-assert(trace.some((f) => f.wheels.some((w) => !w.down)));
+assert(trace.some((f) => f.wheels.some((w) => w.load < 0.05 * f.staticLoad)));
 assert(trace.at(-1).wheels.every((w) => w.use < 0.15));
 console.log(
   'Four-wheel contact, lift, split surface, cabin, stationary wheelspin, reverse and grip recovery OK.',

@@ -128,10 +128,12 @@ async function panelHash(page, selector) {
 
 try {
   const page = await open({ width: 1366, height: 850 });
-  await checkGeometry(page, 'desktop');
   assert.deepEqual(await page.locator('#exercise option').evaluateAll(nodes => nodes.map(n => n.value).sort()),
-    ['offroad', 'road', 'slide', 'tow', 'weight']);
-  assert.equal(await page.locator('#exercise').inputValue(), 'road');
+    ['mud', 'offroad', 'road', 'slide', 'tow', 'weight']);
+  assert.equal(await page.locator('#exercise').inputValue(), 'mud');
+  assert.equal(await page.locator('#terrain-preset').inputValue(), 'forest-trail');
+  await page.locator('#exercise').selectOption('road');
+  await checkGeometry(page, 'desktop');
   await screenshot(page, 'desktop-road');
 
   const lap = await demo(page, 'road', {}, 60000, 'road-lap');

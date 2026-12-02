@@ -3,7 +3,8 @@ import { TerrainRaster } from './terrain-raster.ts';
 import { type Car, углы, точкаКузова, wheelFrame } from '../car/car.ts';
 import { carFaces, visualPose, type Point, type Face, type Inspection } from './view-car.ts';
 import { groundFaces, mudFaces, obstacleSigns, padFaces } from './view-ground.ts';
-import { terrainContacts, WATER_BOUNDS, WATER_LEVEL_M, type MudField } from './mud.ts';
+import { SPRAY_LIFETIME } from './terrain-spray.ts';
+import { WATER_LEVEL_M, type MudField } from './mud.ts';
 import { offroadGround } from './offroad.ts';
 import { type Passport, доНоса } from '../car/passport.ts';
 import { pointAt, trackLength, halfWidth, practiceLaneWidth, laneOffset, trackSurface } from './course.ts';
@@ -461,13 +462,14 @@ export class TrackView {
       if (options.mud) {
         this.soilLayer ??= new TerrainRaster();
         const tiles = mudFaces(options.mud, cam, co, si, (w * 0.5 + margin) / f);
-        this.soilLayer.draw(ctx, tiles, cameraPoint, w, h, f, horizon, this.cockpit ? -poseAngles.roll : 0);
+        const pool = options.mud.waterBounds, y = WATER_LEVEL_M;
+        const water = pool && { points: [world(pool.xMin, y, pool.zMin), world(pool.xMax, y, pool.zMin),
+          world(pool.xMax, y, pool.zMax), world(pool.xMin, y, pool.zMax)], color: '#3e95a68f' };
+        this.soilLayer.draw(ctx, tiles, cameraPoint, w, h, f, horizon, this.cockpit ? roll : 0, cabin ? cy : horizon, water);
       }
-      if (options.mud?.preset.startsWith('water-')) {
-        const { xMin, xMax, zMin, zMax } = WATER_BOUNDS;
+      if (options.mud?.waterBounds) {
+        const { xMin, xMax, zMin, zMax } = options.mud.waterBounds;
         const y = WATER_LEVEL_M;
-        paintFace({ points: [world(xMin, y, zMin), world(xMax, y, zMin),
-          world(xMax, y, zMax), world(xMin, y, zMax)], color: '#3e95a68f', detail: true });
         for (const ring of options.mud.ripples) {
           const age = options.mud.time - ring.born;
           if (age > 0.9) continue;
@@ -478,7 +480,7 @@ export class TrackView {
             const angle = j * Math.PI / 7;
             const x = ring.x + radius * Math.cos(angle), z = ring.z + radius * Math.sin(angle);
             const p = cameraPoint(world(x, y + 0.002, z));
-            if (p.d <= 0.35 || x <= xMin || x >= xMax || z <= zMin || z >= zMax) { started = false; continue; }
+            if (p.d <= 0.35 || x <= xMin || x >= xMax || z <= zMin || z >= zMax || options.mud.waterAt(x, z) <= 0) { started = false; continue; }
             ctx[started ? 'lineTo' : 'moveTo'](w / 2 + f * p.x / p.d, horizon + f * p.y / p.d);
             started = true;
           }
@@ -593,48 +595,37 @@ export class TrackView {
     }
     const mud = options.mud;
     if (mud) {
-      // Частицы берут материал и скорость из нагруженного контакта.
-      car.wheels.forEach((wheel, index) => {
-        for (const contact of terrainContacts(mud, wheel)) {
-          if (!mud.contains(contact.x, contact.z)) continue;
-          const water = contact.waterM > 0.01;
-          const snow = contact.material === 'snow' && mud.preset === 'snow-loose';
-          if (!water && !snow && contact.material !== 'mud') continue;
-          const { forward, right: axle } = contact;
-          const tread = contact.treadRelativeMps;
-          const slipSpeed = Math.hypot(tread, contact.lateralMps);
-          const movement = water ? contact.hubSpeedMps + slipSpeed * 0.35 : slipSpeed;
-          const power = Math.min(1, (movement - (snow || water ? 0.35 : 0.9)) / 5);
-          if (power <= 0) continue;
-          const soilHeight = contact.surfaceY + contact.waterM, travel = water ? -1 : -Math.sign(tread);
-          for (let i = 0; i < 5; i++) {
-            const phase = (Math.abs(wheel.spinAngle) * 0.17 + i * 0.618 + index * 0.37) % 1;
-            const t = phase * (0.22 + 0.2 * power);
-            const side = Math.abs(contact.lateralMps) > Math.abs(tread) ? Math.sign(contact.lateralMps) : Math.sign(wheel.right),
-              lateral = side * (0.09 + power * (0.35 + 0.13 * (i % 3)) * t);
-            const along = travel * (0.07 + power * (1.7 + i * 0.24) * t);
-            const x = contact.x + forward.x * along + axle.x * lateral - car.vx * t * 0.45;
-            const z = contact.z + forward.z * along + axle.z * lateral - car.vz * t * 0.45;
-            const y = soilHeight + 0.065 + (1.2 + 1.55 * power) * t - 4.9 * t * t;
-            if (water && y < WATER_LEVEL_M && mud.waterAt(x, z) > 0) continue;
-            if (y < courseHeight(x, z)) continue;
-            const v = cameraPoint(world(x, y, z));
-            if (v.d < 0.35) continue;
-            sorted.push({
-              depth: v.d,
-              draw: () => {
-                const sx = w / 2 + (f * v.x) / v.d,
-                  sy = horizon + (f * v.y) / v.d,
-                  pixel = Math.max(1, Math.min(6, (f * (0.017 + 0.004 * i)) / v.d));
-                ctx.fillStyle = water ? '#bce6edb8' : snow ? '#ebf5f3' : i % 2 ? '#87522c' : '#a3653e';
-                ctx.beginPath();
-                ctx.ellipse(sx, sy, pixel * 1.45, pixel, phase * 2, 0, Math.PI * 2);
-                ctx.fill();
-              },
-            });
+      for (const drop of mud.spray) {
+        const age = mud.time - drop.born;
+        if (age >= SPRAY_LIFETIME) continue;
+        const x = drop.x + drop.vx * age, z = drop.z + drop.vz * age;
+        const y = drop.y + (drop.vy - 4.905 * age) * age;
+        if (y <= courseHeight(x, z) || (y < WATER_LEVEL_M && mud.waterAt(x, z) > 0)) continue;
+        const v = cameraPoint(world(x, y, z));
+        if (v.d < 0.35) continue;
+        sorted.push({ depth: v.d, draw: () => {
+          const sx = w / 2 + f * v.x / v.d, sy = horizon + f * v.y / v.d;
+          const size = Math.max(0.8, Math.min(12, f * drop.radius / v.d));
+          if (drop.material === 'water') {
+            const exposure = Math.min(age, 0.025);
+            const tail = cameraPoint(world(x - drop.vx * exposure, y - (drop.vy - 9.81 * age) * exposure, z - drop.vz * exposure));
+            if (tail.d > 0.35) {
+              ctx.beginPath();
+              ctx.moveTo(w / 2 + f * tail.x / tail.d, horizon + f * tail.y / tail.d);
+              ctx.lineTo(sx, sy);
+              ctx.strokeStyle = drop.radius > 0.028 ? '#d2edf2b0' : '#a9d8e29e';
+              ctx.lineWidth = size;
+              ctx.lineCap = 'round';
+              ctx.stroke();
+            }
+            return;
           }
-        }
-      });
+          ctx.fillStyle = drop.material === 'snow' ? '#ebf5f3' : drop.radius > 0.05 ? '#64351e' : '#9a6037';
+          ctx.beginPath();
+          ctx.ellipse(sx, sy, size * 1.35, size, age * 5 + drop.wheel, 0, Math.PI * 2);
+          ctx.fill();
+        } });
+      }
     }
     if (this.cockpit) {
       sorted.sort((a, b) => b.depth - a.depth);
@@ -735,7 +726,7 @@ export class TrackView {
               }
             } else {
               drawFace(points, face.color);
-              if (mud?.preset.startsWith('water-') && face.part === 'wheel') {
+              if (mud?.waterBounds && face.part === 'wheel') {
                 const wet = polygon.flatMap((a, i) => {
                   const b = polygon[(i + 1) % polygon.length];
                   const cut = (p: Point) => Math.min(WATER_LEVEL_M - p.y, mud.waterAt(p.x, p.z) - 1e-6);
