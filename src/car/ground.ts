@@ -22,7 +22,7 @@ export interface Spot {
   readonly ny: number;
   readonly nz: number;
   /** Из чего сделано место: асфальт, трава, бордюр... */
-  readonly material: Material | 'dirt' | 'gravel' | 'mud' | 'rock';
+  readonly material: Material | 'dirt' | 'gravel' | 'mud' | 'rock' | 'snow';
   /** Локальное сцепление и удельное сопротивление смятию грунта под пятном. */
   readonly soil?: { x: number; z: number; grip: number; resistance: number; depth: number };
 }
