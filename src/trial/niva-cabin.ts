@@ -1,10 +1,10 @@
 import type { Car } from '../car/car.ts';
 import type { Point } from './view-car.ts';
 
-import { CabinShell, instrumentX, dialAngle, gauges } from './niva-dash.ts';
+import { CabinShell, instrumentX, dialY, displayY, dialAngle, gauges } from './niva-dash.ts';
 import { CabinMirror } from './niva-mirror.ts';
 import { gripStamp, WheelGripPose } from './niva-wheel.ts';
-import { armPose, mirror, wheel, wheelPoint, palmFrame, type CabinCamera } from './niva-layout.ts';
+import { armPose, columnMountDepth, mirror, wheel, wheelPoint, palmFrame, type CabinCamera } from './niva-layout.ts';
 import { RimImage } from './niva-rim-image.ts';
 
 export class NivaCabin {
@@ -33,6 +33,7 @@ export class NivaCabin {
     h: number,
     camera: CabinCamera,
     trees: readonly Point[],
+    mudAt: (x: number, z: number) => boolean | undefined,
   ) {
     this.camera = camera;
     const { screen } = camera;
@@ -59,12 +60,12 @@ export class NivaCabin {
     ]) {
       const a = dialAngle(value, max);
       stroke(
-        [p(instrumentX, 0.508, z), p(instrumentX, 0.508 - 0.047 * Math.sin(a), z + 0.047 * Math.cos(a))],
+        [p(instrumentX, dialY, z), p(instrumentX, dialY - 0.047 * Math.sin(a), z + 0.047 * Math.cos(a))],
         0.0042,
         '#f4ebdf',
       );
     }
-    const display = screen(p(instrumentX, 0.548, wheel.z));
+    const display = screen(p(instrumentX, displayY, wheel.z));
     if (display.d > 0.1 && w >= 285) {
       const size = Math.max(9, Math.min(16, display.scale * 0.025));
       ctx.textAlign = 'center';
@@ -100,13 +101,13 @@ export class NivaCabin {
       ctx.beginPath();
       ctx.roundRect(0, 0, 176, 48, 7);
       ctx.clip();
-      ctx.drawImage(this.mirror.draw(car, trees, dt), 0, 0);
+      ctx.drawImage(this.mirror.draw(car, trees, dt, mudAt), 0, 0);
       ctx.restore();
     }
 
     // Shroud exits the vertical apron along the steering column.
     const column = wheelPoint(0, 0, -0.103);
-    stroke([wheelPoint(0, 0, -0.025), wheelPoint(0, 0, -0.123)], 0.066, '#2b3234');
+    stroke([wheelPoint(0, 0, -0.025), wheelPoint(0, 0, -columnMountDepth)], 0.066, '#2b3234');
     for (const [z, rise] of [
       [-0.155, 0.041],
       [0.151, 0.019],

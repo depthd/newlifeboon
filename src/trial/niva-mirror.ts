@@ -1,6 +1,6 @@
+import { NIVA } from '../car/passport.ts';
 import type { Car } from '../car/car.ts';
 import { offroadGround } from './offroad.ts';
-import { isMudPatch } from './view-ground.ts';
 import type { Point } from './view-car.ts';
 
 // Small rear sightline through the hatch. Sample broad soil patches and the
@@ -13,7 +13,7 @@ export class CabinMirror {
     this.image.height = 48;
   }
 
-  draw(car: Car, trees: readonly Point[], dt: number) {
+  draw(car: Car, trees: readonly Point[], dt: number, mudAt: (x: number, z: number) => boolean | undefined) {
     this.age += dt;
     if (this.age < 0.125) return this.image;
     this.age = 0;
@@ -43,7 +43,7 @@ export class CabinMirror {
       const d = -co * dx - si * dz;
       if (d < 9 || d > 220) continue;
       const sx = w / 2 + (f * (-si * dx + co * dz)) / d,
-        sy = horizon + (f * 1.38) / d;
+        sy = horizon + (f * NIVA.глаз[1]) / d;
       if (sx < -12 || sx > w + 12) continue;
       const size = Math.min(34, (f * tree.y) / d);
       c.fillStyle = d > 80 ? '#778e84' : '#597368';
@@ -55,12 +55,12 @@ export class CabinMirror {
     }
     const soil: Record<string, string> = { gravel: '#979781', mud: '#846d54', rock: '#94968b', dirt: '#99896d' };
     for (let y = Math.max(0, Math.floor(horizon) + 2); y < h + 12; y += 3) {
-      const d = (f * 1.38) / (y + 1.5 - horizon);
+      const d = (f * NIVA.глаз[1]) / (y + 1.5 - horizon);
       for (let x = -12; x < w + 12; x += 5) {
         const lateral = ((x + 2.5 - w / 2) * d) / f;
         const wx = car.x - d * co - lateral * si,
           wz = car.z - d * si + lateral * co;
-        const color = isMudPatch(wx, wz) ? soil.mud : soil[offroadGround(wx, wz).material];
+        const color = mudAt(wx, wz) ? soil.mud : soil[offroadGround(wx, wz).material];
         if (color) {
           c.fillStyle = color;
           c.fillRect(x, y, 5, 3);

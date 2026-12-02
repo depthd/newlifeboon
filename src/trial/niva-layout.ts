@@ -1,26 +1,30 @@
 import { NIVA, доНоса } from '../car/passport.ts';
-import { повернуть, type Кватернион } from '../car/contact-math.ts';
+import { nivaCabinAnchors, nivaRimHit } from '../car/niva-cabin-anchors.ts';
+import { cross, повернуть, type Кватернион } from '../car/contact-math.ts';
 import type { Point } from './view-car.ts';
 
 // Metres from the sprung body's centre of mass: forward, up, right.
 const nose = доНоса(NIVA);
-export const nivaEye = { x: nose - NIVA.глаз[0], y: NIVA.глаз[1] - NIVA.cgHeight, z: -0.196 * NIVA.width };
+const cabin = nivaCabinAnchors(NIVA);
+export const { eye: nivaEye, hub: wheel, rimRadiusM: rimRadius, rimUp, rimRight } = cabin;
+export const rimNormal = cross(rimRight, rimUp);
 const seam = ([back, height]: readonly number[]) => ({ x: nose - back, y: height - NIVA.cgHeight });
 export const windshield = {
   lower: seam(NIVA.силуэт[3]),
   upper: seam(NIVA.силуэт[4]),
   halfWidth: 0.48 * NIVA.width,
 };
-export const wheel = { x: 0.46, y: 0.439, z: nivaEye.z };
-export const rimRadius = 0.193;
 export const rimTube = 0.0155;
-export const columnTilt = (18 * Math.PI) / 180;
-const tiltSin = Math.sin(columnTilt),
-  tiltCos = Math.cos(columnTilt);
+export const apronX = wheel.x + 0.19;
+export const columnMountDepth = (apronX - wheel.x) / -rimNormal.x;
 
 // u is right, v is down the face, lift brings the hand towards the driver.
 export function wheelPoint(u: number, v: number, lift = 0): Point {
-  return { x: wheel.x - v * tiltSin - lift * tiltCos, y: wheel.y - v * tiltCos + lift * tiltSin, z: wheel.z + u };
+  return {
+    x: wheel.x + u * rimRight.x - v * rimUp.x + lift * rimNormal.x,
+    y: wheel.y + u * rimRight.y - v * rimUp.y + lift * rimNormal.y,
+    z: wheel.z + u * rimRight.z - v * rimUp.z + lift * rimNormal.z,
+  };
 }
 export const mirror = {
   left: { x: 0.373, y: 0.85, z: -0.138 },
@@ -61,14 +65,9 @@ export function cabinCamera(w: number, h: number, look: number) {
     const dx = forward.x + sx * right.x + sy * up.x;
     const dy = forward.y + sy * up.y;
     const dz = forward.z + sx * right.z + sy * up.z;
-    const incidence = dx * tiltCos - dy * tiltSin;
-    if (incidence <= 0.001) return null;
-    const depth = ((wheel.x - nivaEye.x) * tiltCos - (wheel.y - nivaEye.y) * tiltSin) / incidence;
-    const u = nivaEye.z + depth * dz - wheel.z;
-    const v = (wheel.x - nivaEye.x - depth * dx) * tiltSin + (wheel.y - nivaEye.y - depth * dy) * tiltCos;
-    const r = Math.hypot(u, v);
-    if (holding ? r < rimRadius * 0.28 : Math.abs(r - rimRadius) > 0.034) return null;
-    return Math.atan2(v, u);
+    const hit = nivaRimHit(cabin, nivaEye, { x: dx, y: dy, z: dz });
+    if (!hit || (holding ? hit.radiusM < rimRadius * 0.28 : Math.abs(hit.radiusM - rimRadius) > 0.034)) return null;
+    return hit.angle;
   };
   return { forward, right, up, f, cx, cy, project, screen, pointerAngle };
 }
@@ -105,7 +104,14 @@ export function palmFrame(contact: number, side: number, lift: number) {
 // Elbow on the outward/downward side of the shoulder–wrist line. Solving
 // the two links keeps the cuff attached during a transfer or a sideways look.
 export function armPose(wrist: Point, side: number) {
-  const shoulder = { x: -0.012, y: 0.515, z: wheel.z + side * 0.185 };
+  const upper = 0.315,
+    fore = 0.28;
+  const shoulder = { x: nivaEye.x - 0.054, y: nivaEye.y - 0.225, z: nivaEye.z + side * 0.185 };
+  // Allow the seated shoulder to follow a distant grip before the elbow locks.
+  const forwardReach = Math.sqrt(
+    Math.max(0, (upper + fore - 0.008) ** 2 - (wrist.y - shoulder.y) ** 2 - (wrist.z - shoulder.z) ** 2),
+  );
+  shoulder.x = Math.max(shoulder.x, wrist.x - forwardReach);
   const dx = wrist.x - shoulder.x,
     dy = wrist.y - shoulder.y,
     dz = wrist.z - shoulder.z;
@@ -113,8 +119,6 @@ export function armPose(wrist: Point, side: number) {
   const ax = dx / length,
     ay = dy / length,
     az = dz / length;
-  const upper = 0.315,
-    fore = 0.28;
   const along = Math.min(upper, (upper ** 2 - fore ** 2 + length ** 2) / (2 * length));
   const across = Math.sqrt(Math.max(0, upper ** 2 - along ** 2));
   const dot = -ay + side * 0.48 * az;

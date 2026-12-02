@@ -1,3 +1,4 @@
+import { nivaCabinAnchors } from '../car/niva-cabin-anchors.ts';
 import { type Car, углы, точкаКузова, wheelFrame } from '../car/car.ts';
 import { carFaces, visualPose, type Point, type Face, type Inspection } from './view-car.ts';
 import { groundFaces, mudFaces, isMudPatch, obstacleSigns, padFaces } from './view-ground.ts';
@@ -7,7 +8,7 @@ import { type Passport, доНоса } from '../car/passport.ts';
 import { pointAt, trackLength, halfWidth, practiceLaneWidth, laneOffset } from './course.ts';
 
 import { NivaCabin } from './niva-cabin.ts';
-import { cabinCamera, nivaEye, worldSight } from './niva-layout.ts';
+import { cabinCamera, worldSight } from './niva-layout.ts';
 
 export interface ViewOptions {
   nivaLook?: number;
@@ -215,8 +216,9 @@ export class TrackView {
       muddy(x, z) ? options.mud!.sample(x, z).height : options.offroad ? offroadGround(x, z).height : 0;
     let cam: Point;
     if (this.cockpit) {
-      cam = niva ? точкаКузова(pose, nivaEye.x, nivaEye.y, nivaEye.z)
-        : точкаКузова(pose, доНоса(p) - p.глаз[0], p.глаз[1] - p.cgHeight, -0.196 * p.width);
+      const eye = p.ярлык === 'niva' ? nivaCabinAnchors(p).eye :
+        { x: доНоса(p) - p.глаз[0], y: p.глаз[1] - p.cgHeight, z: -0.196 * p.width };
+      cam = точкаКузова(pose, eye.x, eye.y, eye.z);
     } else if (soilCamera) {
       const { hub, forward, axle } = wheelFrame(car, car.wheels[2]);
       const target = world(hub.x - 0.4 * forward.x, hub.y, hub.z - 0.4 * forward.z);
@@ -621,7 +623,7 @@ export class TrackView {
         ],
       });
       ctx.restore();
-      if (cabin) this.nivaCabin.draw(ctx, car, options.wheelAngle ?? 0, look, dt, w, h, cabin, trees);
+      if (cabin) this.nivaCabin.draw(ctx, car, options.wheelAngle ?? 0, look, dt, w, h, cabin, trees, muddy);
       return;
     }
     const tail = trail.slice(-16).map(({ x, z }) => cameraPoint(world(x, courseHeight(x, z) + 0.025, z)));

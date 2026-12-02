@@ -1,5 +1,14 @@
 import { hornPadStamp } from './niva-wheel.ts';
-import { columnTilt, nivaEye, rimRadius, rimTube, wheelPoint, type CabinCamera } from './niva-layout.ts';
+import {
+  rimUp,
+  rimRight,
+  rimNormal,
+  nivaEye,
+  rimRadius,
+  rimTube,
+  wheelPoint,
+  type CabinCamera,
+} from './niva-layout.ts';
 
 // For each cross-section of the torus, find its two tangent rays from
 // the eye. The intervening circular arc is the visible rubber surface.
@@ -14,8 +23,9 @@ const torus = Array.from({ length: courses + 1 }, (_, band) =>
     const dx = nivaEye.x - p.x,
       dy = nivaEye.y - p.y,
       dz = nivaEye.z - p.z;
-    const radial = u * dz - v * (dx * Math.sin(columnTilt) + dy * Math.cos(columnTilt));
-    const axial = -dx * Math.cos(columnTilt) + dy * Math.sin(columnTilt);
+    const radial =
+      u * (dx * rimRight.x + dy * rimRight.y + dz * rimRight.z) - v * (dx * rimUp.x + dy * rimUp.y + dz * rimUp.z);
+    const axial = dx * rimNormal.x + dy * rimNormal.y + dz * rimNormal.z;
     const half = Math.acos(rimTube / Math.hypot(radial, axial));
     const phi = Math.atan2(axial, radial) + half * ((2 * band) / courses - 1);
     const r = rimRadius + rimTube * Math.cos(phi);

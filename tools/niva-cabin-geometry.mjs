@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { createCar, изУглов, повернуть } from '../src/car/car.ts';
-import { NIVA } from '../src/car/passport.ts';
+import { NIVA, frontArm } from '../src/car/passport.ts';
+import { nivaCabinAnchors, nivaRimPoint, nivaRimHit } from '../src/car/niva-cabin-anchors.ts';
 import {
   armPose,
   cabinCamera,
-  columnTilt,
+  apronX,
+  columnMountDepth,
   mirror,
   nivaEye,
   palmFrame,
@@ -15,7 +17,7 @@ import {
   windshield,
   worldSight,
 } from '../src/trial/niva-layout.ts';
-import { dashboardFaces, gauges, instrumentX } from '../src/trial/niva-dash.ts';
+import { dashboardFaces, gauges, dialY, displayY, instrumentX } from '../src/trial/niva-dash.ts';
 import { WheelGripPose } from '../src/trial/niva-wheel.ts';
 import { bindRim } from '../src/trial/rim.ts';
 import { carFaces } from '../src/trial/view-car.ts';
@@ -40,7 +42,27 @@ const dash = dashboardFaces.flatMap((f) => f.points);
 const dashGap = Math.min(...dash.map(clearance));
 assert.ok(dashGap > 0.004);
 assert.ok(Object.values(mirror).every((p) => clearance(p) > 0.006));
-near(clearance(wheel), 0.21767, 0.00001);
+const physics = nivaCabinAnchors(NIVA);
+near(distance(nivaEye, physics.eye), 0);
+near(distance(wheel, physics.hub), 0);
+near(frontArm(NIVA) - wheel.x, 0.9);
+near(wheel.y + NIVA.cgHeight, 1.04);
+near(wheel.z, -0.332);
+near(wheel.x - nivaEye.x, 0.54);
+near(nivaEye.y - wheel.y, 0.32);
+const columnMount = wheelPoint(0, 0, -columnMountDepth);
+near(columnMount.x, apronX);
+assert.ok(
+  dashboardFaces.some(
+    (face) =>
+      face.points.every((p) => Math.abs(p.x - columnMount.x) < 1e-8) &&
+      Math.min(...face.points.map((p) => p.y)) < columnMount.y &&
+      Math.max(...face.points.map((p) => p.y)) > columnMount.y &&
+      Math.min(...face.points.map((p) => p.z)) < columnMount.z &&
+      Math.max(...face.points.map((p) => p.z)) > columnMount.z,
+  ),
+  'column reaches the rendered apron',
+);
 let rubberGap = Infinity,
   frontX = -Infinity;
 for (let i = 0; i < 360; i++)
@@ -52,7 +74,7 @@ for (let i = 0; i < 360; i++)
     rubberGap = Math.min(rubberGap, clearance(point));
     frontX = Math.max(frontX, point.x);
   }
-assert.ok(rubberGap > 0.048);
+assert.ok(rubberGap > 0.33);
 assert.ok(Math.min(...dash.map((p) => p.x)) - frontX > 0.01, 'tube is clear of the whole dashboard');
 
 let hits = 0,
@@ -67,12 +89,8 @@ for (const [w, h] of [
     const cam = cabinCamera(w, h, look);
     for (let degree = 0; degree < 360; degree++) {
       const a = (degree * Math.PI) / 180;
-      // Construct the tilted rim independently in body coordinates.
-      const point = {
-        x: wheel.x - rimRadius * Math.sin(a) * Math.sin(columnTilt),
-        y: wheel.y - rimRadius * Math.sin(a) * Math.cos(columnTilt),
-        z: wheel.z + rimRadius * Math.cos(a),
-      };
+      const point = nivaRimPoint(physics, a);
+      near(distance(point, wheelPoint(rimRadius * Math.cos(a), rimRadius * Math.sin(a))), 0);
       const s = cam.screen(point);
       const hit = cam.pointerAngle(s.x, s.y, false);
       assert.notEqual(hit, null);
@@ -83,8 +101,29 @@ for (const [w, h] of [
     const hub = cam.screen(wheel);
     assert.equal(cam.pointerAngle(hub.x, hub.y, false), null);
     for (const gauge of Object.values(gauges)) {
-      const dial = cam.screen({ x: instrumentX, y: 0.508, z: gauge.z });
+      const dial = cam.screen({ x: instrumentX, y: dialY, z: gauge.z });
       if (look === 0) assert.equal(cam.pointerAngle(dial.x, dial.y, false), null, 'gauge axis clear of rubber');
+    }
+    if (look === 0 && w >= 285) {
+      // The leading numerals of a three-digit speed must fit below the rubber;
+      // the last line must remain above the neutral horn pad even in a short pane.
+      const display = cam.screen({ x: instrumentX, y: displayY, z: wheel.z });
+      const font = Math.max(9, Math.min(16, display.scale * 0.025));
+      for (const dx of [-2.1 * font, 0, 2.1 * font])
+        for (const dy of [-1.12 * font, 1.8 * font]) {
+          const sx = (display.x + dx - cam.cx) / cam.f,
+            sy = (cam.cy - display.y - dy) / cam.f;
+          const ray = {
+            x: cam.forward.x + sx * cam.right.x + sy * cam.up.x,
+            y: cam.forward.y + sy * cam.up.y,
+            z: cam.forward.z + sx * cam.right.z + sy * cam.up.z,
+          };
+          const hit = nivaRimHit(physics, nivaEye, ray);
+          assert.ok(
+            hit && hit.radiusM < rimRadius - rimTube && hit.radiusM * Math.sin(hit.angle) < -0.06,
+            'cluster readout lies inside the neutral wheel opening',
+          );
+        }
     }
     for (const [yaw, pitch, roll] of [
       [0, 0, 0],

@@ -38,3 +38,6 @@ export const scale = (v: Вектор, factor: number): Вектор => ({
   y: v.y * factor,
   z: v.z * factor,
 });
+
+export const add = (a: Вектор, b: Вектор): Вектор => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
+export const subtract = (a: Вектор, b: Вектор): Вектор => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
