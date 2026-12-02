@@ -1,3 +1,5 @@
+import { createTrialVehicleAudio } from '../audio/tyres/player.ts';
+import { vehicleSoundFrame } from '../audio/tyres/frame.ts';
 import { type Car, type Controls, createCar, PHYSICS_STEP, step, центрКолеса } from '../car/car.ts';
 import { createDriver, type DriveLayout, type KeyboardSteering } from '../car/controls.ts';
 import { LOGAN, NIVA, VIPER, type Passport } from '../car/passport.ts';
@@ -135,6 +137,21 @@ let running = false,
   elapsed = 0,
   residual = 0,
   ticks = 0;
+const vehicleAudio=createTrialVehicleAudio();
+const soundButton=element<HTMLButtonElement>('trial-sound');
+let soundEnabled=true;
+function startSound() {
+  if(soundEnabled) void vehicleAudio.activate().catch(()=>{
+    if(!soundEnabled)return;
+    soundEnabled=false; soundButton.textContent='Включить звук'; soundButton.setAttribute('aria-pressed','false');
+  });
+}
+soundButton.onclick=()=>{
+  soundEnabled=!soundEnabled;
+  soundButton.setAttribute('aria-pressed',String(soundEnabled));
+  soundButton.textContent=soundEnabled?'Звук включён':'Включить звук';
+  if(!soundEnabled)vehicleAudio.stop();else if(running)startSound();
+};
 let lapMeters = 0,
   previousProgress = 0,
   lastLine = 0,
@@ -407,6 +424,7 @@ function showSteering() {
   steeringEl.textContent = Math.abs(degrees) < 0.2 ? '0°' : `${Math.abs(degrees).toFixed(1)}° ${degrees < 0 ? '←' : '→'}`;
 }
 function refreshRun(asDemo = false) {
+  vehicleAudio.stop();
   showingDemo = asDemo;
   displayedSteer = 0;
   demonstrationDone = false;
@@ -450,12 +468,14 @@ function play() {
     demo.textContent = '▶ Показать манёвр';
   } else if (demonstrationDone) refreshRun();
   running = true;
+  startSound();
   go.hidden = true;
   state.textContent = showingDemo ? 'ПОКАЗ МАНЁВРА' : 'НА ТРАССЕ';
   scene.focus({ preventScroll: true });
 }
 function pause() {
   if (!running) return;
+  vehicleAudio.stop();
   winchInputs.clear();
   running = false;
   residual = 0;
@@ -769,6 +789,7 @@ function frame(now: number) {
     }
     residual = Math.max(0, residual - count * PHYSICS_STEP);
   }
+  if (running && soundEnabled) vehicleAudio.setState(vehicleSoundFrame(car,passport,layout === 'cockpit',model === NIVA));
   drawViews(dt);
   if (now >= nextHud) {
     hud();

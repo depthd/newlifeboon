@@ -1,0 +1,28 @@
+{
+  "telemetrySHA256": "94ae07551dfcac4f11d6b17a02e22aa4c4a6740fc90bb1b96e46200e3c0ceba5",
+  "sampleRate": 48000,
+  "frames": 360,
+  "surfaces": {
+    "asphalt": {
+      "cabinEngineLUFS": -21.92,
+      "cabinTyresLUFS": -30.88,
+      "cabinMixTruePeakDb": -10.12,
+      "exteriorTyresLUFS": -24.67,
+      "matchedMp3LUFS": -21.91
+    },
+    "gravel": {
+      "cabinEngineLUFS": -21.92,
+      "cabinTyresLUFS": -35.27,
+      "cabinMixTruePeakDb": -10.18,
+      "exteriorTyresLUFS": -26.51,
+      "matchedMp3LUFS": -22.09
+    },
+    "mud": {
+      "cabinEngineLUFS": -21.92,
+      "cabinTyresLUFS": -29.36,
+      "cabinMixTruePeakDb": -7.55,
+      "exteriorTyresLUFS": -27,
+      "matchedMp3LUFS": -21.99
+    }
+  }
+}

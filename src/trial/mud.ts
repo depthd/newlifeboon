@@ -1,3 +1,4 @@
+import { contactMotion, mudSliding } from '../car/tread-motion.ts';
 import { step, центрКолеса, type Car, type Controls } from '../car/car.ts';
 import type { Spot } from '../car/ground.ts';
 import { NIVA, type Passport } from '../car/passport.ts';
@@ -105,13 +106,8 @@ export function createMudField(): MudField {
       const center = центрКолеса(car, w, w.travel);
       const x = w.soil?.x ?? center.x, z = w.soil?.z ?? center.z;
       if (!patchAt(x, z)) continue;
-      const heading = car.yaw + w.steer, f = Math.cos(heading), h = Math.sin(heading);
-      const ry = center.y - w.radius - car.y, rx = x - car.x, rz = z - car.z;
-      const vx = car.vx + car.вращение.y * rz - car.вращение.z * ry;
-      const vz = car.vz + car.вращение.x * ry - car.вращение.y * rx;
-      const along = vx * f + vz * h, across = -vx * h + vz * f;
-      // Упругая деформация протектора при качении не вырезает дорожку.
-      const sliding = Math.max(0, Math.hypot(w.spin * w.radius - along, across) - 0.15 * Math.abs(along) - 0.14);
+      const {along, across, f, h} = contactMotion(car,w,center);
+      const sliding = mudSliding(w.spin, w.radius, along, across);
       const width = (k < 2 ? passport.wheelFront : passport.wheelRear).width;
       const pressure = w.load / (72000 * width * 0.24);
       const compactionDepth = 0.030 * Math.min(2, pressure) ** 0.55;
