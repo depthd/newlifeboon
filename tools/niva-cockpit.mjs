@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
+import { cabinCamera, rimRadius, wheelPoint } from '../src/trial/niva-layout.ts';
 import { chromium } from 'playwright';
 
 const url = process.argv[2] ?? 'http://127.0.0.1:5199/trial.html?drive=cockpit&exercise=mud&line=edge';
@@ -35,11 +36,11 @@ try {
   const rim = page.locator('#rim');
   const box = await rim.boundingBox();
   assert.ok(box);
-  const focalLength = Math.min(box.width * 0.82, box.height * 0.69);
-  const centerX = box.x + box.width / 2;
-  const centerY = box.y + box.height * 0.38 + focalLength * 0.33 / 0.86;
-  const radius = focalLength * 0.193 / 0.86;
-  const move = angle => page.mouse.move(centerX + radius * Math.cos(angle), centerY + radius * Math.sin(angle));
+  const camera = cabinCamera(box.width, box.height, 0);
+  const move = angle => {
+    const p = camera.screen(wheelPoint(rimRadius * Math.cos(angle), rimRadius * Math.sin(angle)));
+    return page.mouse.move(box.x + p.x, box.y + p.y);
+  };
   async function turn(start, step, count) {
     await move(start);
     await page.mouse.down();

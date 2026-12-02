@@ -60,6 +60,7 @@ const go = element<HTMLButtonElement>('start'),
   exportButton = element<HTMLButtonElement>('export');
 const speedEl = element('speed'),
   gearEl = element('gear'),
+  cabRpm = element('cab-rpm'),
   clockEl = element('simclock'),
   lapEl = element('lap'),
   steeringEl = element('steering-angle');
@@ -362,6 +363,7 @@ function drawMap() {
 
 function hud() {
   speedEl.textContent = Math.round(3.6 * Math.hypot(car.vx, car.vz)).toString();
+  if (model === NIVA && layout === 'cockpit') cabRpm.textContent = String(Math.round(car.rpm));
   gearEl.textContent = car.reverse ? 'R' : String(car.gear + 1);
   clockEl.textContent = timeText(elapsed);
   lapEl.textContent = run.laps.length

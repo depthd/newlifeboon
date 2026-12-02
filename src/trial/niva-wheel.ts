@@ -54,18 +54,22 @@ export class WheelGripPose {
           this.lift[i] = 0;
           continue;
         }
-        let target = baseGrips[i];
-        if (contact !== null && travel !== 0) {
-          const ahead = contact + Math.sign(travel) * 0.75;
-          const side = i === 0 ? -1 : 1;
-          if (side * Math.cos(ahead) > 0) target = ahead;
+        if (contact === null) {
+          this.angles[i] = wrap(this.angles[i] + wrap(baseGrips[i] - this.angles[i]) * follow);
+          this.lift[i] *= 1 - follow;
+          continue;
         }
-        const delta = wrap(target - this.angles[i]);
-        this.angles[i] = wrap(this.angles[i] + delta * follow);
-        // When their angular positions meet, the unloaded, open hand passes
-        // on the driver's side of the loaded grip.
-        const clearance = contact === null ? 0 : Math.max(0, 1 - Math.abs(wrap(this.angles[i] - contact)) / 0.48);
-        this.lift[i] = Math.min(0.035, Math.max(Math.abs(delta) * 0.037, clearance * 0.035));
+        // Approach twelve or six along this hand's own half of the rim.
+        // Match the contact throughout the changeover zone, independent of
+        // frame rate, speed and direction. The hands approach from opposite sides.
+        const side = i === 0 ? -1 : 1, centre = i === 0 ? Math.PI : 0;
+        const lateral = side * Math.cos(contact);
+        const t = Math.max(0, Math.min(1, (lateral + 0.94) / 0.80));
+        const approach = t * t * (3 - 2 * t);
+        const rest = wrap(baseGrips[i] - centre), reach = wrap(contact - centre);
+        this.angles[i] = wrap(centre + rest + (reach - rest) * approach);
+        // Open and raise the palm in transit, settle it before taking load.
+        this.lift[i] = 0.035 * 4 * approach * (1 - approach);
       }
     }
     this.lastAngle = angle;
@@ -107,24 +111,8 @@ function line(ctx: CanvasRenderingContext2D, path: string, color: string, width:
   ctx.stroke(new Path2D(path));
 }
 
-export const wheelStamp = () =>
+export const hornPadStamp = () =>
   stamp(640, 430, (ctx) => {
-    const ring = ctx.createRadialGradient(0, 0, 175, 0, 0, 211);
-    for (const [stop, color] of [
-      [0, '#11171a'],
-      [0.18, '#24292c'],
-      [0.4, '#454a4a'],
-      [0.55, '#555959'],
-      [0.7, '#33393b'],
-      [0.94, '#161b1e'],
-      [1, '#101417'],
-    ] as const)
-      ring.addColorStop(stop, color);
-    ctx.strokeStyle = ring;
-    ctx.lineWidth = 31;
-    ctx.beginPath();
-    ctx.arc(0, 0, 193, 0, 2 * Math.PI);
-    ctx.stroke();
     const pad = ctx.createLinearGradient(0, -55, 0, 140);
     pad.addColorStop(0, '#4b5051');
     pad.addColorStop(0.38, '#373d40');
@@ -140,14 +128,9 @@ export const wheelStamp = () =>
     ctx.strokeStyle = '#5b6060';
     ctx.lineWidth = 2;
     ctx.stroke();
-    // Subtle moulded stipple on rubber and pad.
+    // Stipple on the moulded pad.
     ctx.save();
-    const material = new Path2D(outline);
-    material.moveTo(208, 0);
-    material.arc(0, 0, 208, 0, 2 * Math.PI);
-    material.moveTo(177, 0);
-    material.arc(0, 0, 177, 0, 2 * Math.PI, true);
-    ctx.clip(material);
+    ctx.clip(new Path2D(outline));
     let seed = 43;
     const random = () => (seed = (Math.imul(1664525, seed) + 1013904223) >>> 0) / 4294967296;
     ctx.fillStyle = 'rgba(255,255,255,.09)';

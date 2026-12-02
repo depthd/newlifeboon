@@ -6,7 +6,8 @@ import { offroadGround } from './offroad.ts';
 import { type Passport, доНоса } from '../car/passport.ts';
 import { pointAt, trackLength, halfWidth, practiceLaneWidth, laneOffset } from './course.ts';
 
-import { NivaCabin, nivaEye } from './niva-cabin.ts';
+import { NivaCabin } from './niva-cabin.ts';
+import { cabinCamera, nivaEye, worldSight } from './niva-layout.ts';
 
 export interface ViewOptions {
   nivaLook?: number;
@@ -200,12 +201,13 @@ export class TrackView {
     const mode = !this.cockpit ? options.inspection : undefined;
     const soilCamera = mode === 'soil';
     const inspection = mode === 'rear' || mode === 'front' ? mode : undefined;
-    const scale = inspection ? 1 : (options.poseScale ?? 1);
+    const niva = this.cockpit && p.ярлык === 'niva';
+    const axleView = options.inspection === 'front' || options.inspection === 'rear';
+    const scale = inspection || (niva && axleView) ? 1 : (options.poseScale ?? 1);
     const pose = visualPose(car, scale),
       poseAngles = углы(pose.q);
     const rig = options.tow,
       trailCamera = !!rig && !this.cockpit;
-    const niva = this.cockpit && p.ярлык === 'niva';
     const look = niva ? options.nivaLook ?? 0 : 0;
     let yaw = this.cockpit ? nose + look : this.heading + 0.24;
     const muddy = (x: number, z: number) => options.mud && isMudPatch(x, z);
@@ -265,13 +267,16 @@ export class TrackView {
           : this.cameraHeight + (y - this.cameraHeight) * (1 - Math.exp(-3.5 * dt));
       cam = world(x, Math.max(this.cameraHeight, courseHeight(x, z) + 1.4), z);
     }
+    const cabin = niva ? cabinCamera(w, h, look) : undefined;
+    const sight = cabin && worldSight(cabin, pose.q);
+    if (sight) yaw = sight.yaw;
+    const pitch = sight?.pitch ?? poseAngles.pitch, roll = sight?.roll ?? -poseAngles.roll;
     const co = Math.cos(yaw),
       si = Math.sin(yaw);
-    const f = niva ? Math.min(w * 0.82, h * 0.69) : Math.min(w * 0.88, h * 0.95);
-    const pitch = poseAngles.pitch * Math.cos(look) - poseAngles.roll * Math.sin(look);
-    const roll = poseAngles.roll * Math.cos(look) + poseAngles.pitch * Math.sin(look);
+    const f = cabin?.f ?? Math.min(w * 0.88, h * 0.95);
+    const cy = cabin?.cy ?? h * 0.38;
     const horizon = this.cockpit
-      ? Math.max(-h * 0.25, Math.min(h * 1.25, h * 0.38 + Math.tan(pitch) * f))
+      ? Math.max(-h * 0.25, Math.min(h * 1.25, cy + Math.tan(pitch) * f))
       : inspection
         ? h * 0.48
         : soilCamera
@@ -283,9 +288,10 @@ export class TrackView {
     // to the body, so a rightward body roll tilts the external horizon left.
     ctx.save();
     if (this.cockpit) {
-      ctx.translate(w / 2, horizon);
-      ctx.rotate(-roll);
-      ctx.translate(-w / 2, -horizon);
+      const pivotY = cabin ? cy : horizon;
+      ctx.translate(w / 2, pivotY);
+      ctx.rotate(roll);
+      ctx.translate(-w / 2, -pivotY);
     }
     const margin = this.cockpit
       ? Math.min(
@@ -342,10 +348,13 @@ export class TrackView {
     field.addColorStop(1, options.skidpad ? '#545a59' : '#778753');
     ctx.fillStyle = field;
     ctx.fillRect(-margin, horizon - 1, w + 2 * margin, h + margin - horizon + 2);
+    const horizonOffset = (cy - horizon) / f;
     const cameraPoint = (v: Point): Projected => {
       const x = v.x - cam.x,
         z = v.z - cam.z;
-      return { x: -si * x + co * z, y: cam.y - v.y, d: co * x + si * z };
+      const ahead = co * x + si * z, down = cam.y - v.y;
+      const side = -si * x + co * z;
+      return sight ? sight.groundPoint(side, ahead, down, horizonOffset) : { x: side, y: down, d: ahead };
     };
     for (let ti = 0; ti < trees.length; ti++) {
       const tree = trees[ti];
@@ -612,7 +621,7 @@ export class TrackView {
         ],
       });
       ctx.restore();
-      if (niva) this.nivaCabin.draw(ctx, car, options.wheelAngle ?? 0, look, dt, w, h, f, trees);
+      if (cabin) this.nivaCabin.draw(ctx, car, options.wheelAngle ?? 0, look, dt, w, h, cabin, trees);
       return;
     }
     const tail = trail.slice(-16).map(({ x, z }) => cameraPoint(world(x, courseHeight(x, z) + 0.025, z)));
