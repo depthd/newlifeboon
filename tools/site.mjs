@@ -18,7 +18,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, rmSync, mkdirSync, copyFileSync } from 'node:fs';
 
 const OUT = 'build/мир.html';
-const PAGES = 'build/pages/index.html';
+const CITY = 'build/pages/city.html';
 const DIST = 'build/dist';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
@@ -80,12 +80,30 @@ writeFileSync(OUT, page);
 // Тот же файл, но целым документом — для обычного сайта, где никто его
 // ни во что не оборачивает.
 mkdirSync('build/pages', { recursive: true });
-writeFileSync(PAGES, html);
+writeFileSync(CITY, html);
 // Обе копии города содержат ссылку на автономный полигон рядом.
 execFileSync(process.execPath, ['tools/build-trial.mjs', 'build/pages/trial.html'], { stdio: 'inherit' });
 copyFileSync('build/pages/trial.html', 'build/trial.html');
+mkdirSync('build/pages/niva-review', { recursive: true });
+const trial = readFileSync('build/trial.html', 'utf8');
+// Preserve bookmarks from when the city occupied the root of Pages.
+const cityBookmarks = `<script>
+  const query = new URLSearchParams(location.search);
+  const city = ['scene', 'view', 'variant', 'bare', 'traffic'].some(key => query.has(key))
+    || [...query.keys()].some(key => /[а-яё]/i.test(key))
+    || ['plateau', 'hills', 'mountain', 'плато', 'холмы', 'горы'].includes(query.get('terrain'));
+  if (city && !query.has('exercise')) location.replace('./city.html' + location.search + location.hash);
+</script>`;
+for (const [path, cityHref] of [
+  ['build/pages/index.html', './city.html'],
+  ['build/pages/trial.html', './city.html'],
+  ['build/pages/niva-review/index.html', '../city.html'],
+]) {
+  const withCity = trial.replace('<div class="clock"', '<a style="color:inherit" href="' + cityHref + '">Город</a><div class="clock"');
+  writeFileSync(path, path === 'build/pages/index.html' ? withCity.replace('<head>', '<head>' + cityBookmarks) : withCity);
+}
 
 rmSync(DIST, { recursive: true, force: true });
 console.log(`мир одним файлом: ${OUT}, ${(page.length / 1024 / 1024).toFixed(2)} МБ`);
-console.log(`он же для сайта:  ${PAGES}`);
+console.log(`город для сайта:  ${CITY}`);
 console.log(`отметка: ${stamp}`);

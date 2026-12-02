@@ -26,7 +26,7 @@ export class TerrainRaster {
   private depth = new Float32Array(1);
 
   draw(ctx: CanvasRenderingContext2D, tiles: Face[][], camera: (p: Point) => Vertex,
-    w: number, h: number, f: number, horizon: number, roll: number) {
+    w: number, h: number, f: number, horizon: number, roll: number, pivotY = horizon, water?: Face) {
     if (this.image.width !== w || this.image.height !== h) {
       this.layer.width = w; this.layer.height = h;
       this.image = new ImageData(w, h);
@@ -36,11 +36,15 @@ export class TerrainRaster {
       this.pixels.fill(0); this.depth.fill(0);
     }
     const cos = Math.cos(roll), sin = Math.sin(roll), near = 0.35;
-    const project = (v: Vertex) => {
+    const dy = horizon - pivotY;
+    const project = (v: Vertex, surfaceBias: number) => {
       const q = 1 / v.d;
-      return { x: w / 2 + f * q * (cos * v.x - sin * v.y),
-        y: horizon + f * q * (sin * v.x + cos * v.y), d: q };
+      return { x: w / 2 - sin * dy + f * q * (cos * v.x - sin * v.y),
+        y: pivotY + cos * dy + f * q * (sin * v.x + cos * v.y), d: q * surfaceBias };
     };
+    // Paint the free surface last against the depth of the visible bed and banks.
+    // The tiny depth bias keeps a dry, coplanar point out of the water layer.
+    if (water) tiles = [...tiles, [water]];
     for (const tile of tiles) for (const face of tile) {
       const points = face.points.map(camera);
       if (points.every(v => v.d < near)) continue;
@@ -56,11 +60,12 @@ export class TerrainRaster {
           }
         }
       }
-      const first = project(polygon[0]);
-      let prev = project(polygon[1]);
+      const bias = face === water ? 1 - 1e-6 : 1;
+      const first = project(polygon[0], bias);
+      let prev = project(polygon[1], bias);
       const color = rgba(face);
       for (let i = 2; i < polygon.length; i++) {
-        const next = project(polygon[i]);
+        const next = project(polygon[i], bias);
         this.triangle(first, prev, next, color, w, h);
         prev = next;
       }

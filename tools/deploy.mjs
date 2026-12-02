@@ -1,6 +1,6 @@
 /**
  * Выкладывает собранные страницы в ветку gh-pages — ту, из которой GitHub
- * делает обычный сайт по адресу depth4.github.io/lifeboonremake.
+ * делает сайт проекта.
  *
  * Рабочее дерево при этом не трогается вообще: ветка собирается из готовых
  * файлов напрямую, минуя переключение веток. Поэтому выкладка не может
@@ -14,13 +14,17 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { chromium } from 'playwright';
 
 const BRANCH = 'gh-pages';
 const FILES = [
   ['build/pages/index.html', 'index.html'],
   ['build/pages/trial.html', 'trial.html'],
+  ['build/pages/city.html', 'city.html'],
+  ['build/pages/niva-review/index.html', 'niva-review/index.html'],
   ['build/pages/report.html', 'report.html'],
 ];
 
@@ -102,7 +106,8 @@ async function itDrives(path) {
 }
 
 try {
-  await itDrives('build/pages/index.html');
+  await itDrives('build/pages/city.html');
+  execFileSync(process.execPath, ['tools/forest-trail-browser.mjs', 'build/pages/index.html'], { stdio: 'inherit' });
 } catch (error) {
   console.log('НЕ ВЫЛОЖЕНО: в собранном файле не выросла трава или не поехала машина.');
   console.log('  ' + String(error instanceof Error ? error.message : error).split('\n')[0]);
@@ -117,18 +122,22 @@ if (git('ls-remote', '--heads', 'origin', 'refs/heads/' + BRANCH)) {
   git('fetch', 'origin', 'refs/heads/' + BRANCH);
   parent = git('rev-parse', 'FETCH_HEAD');
 }
-const replaced = new Set(['.nojekyll', ...FILES.map(([, to]) => to)]);
-const entries = parent
-  ? execFileSync('git', ['ls-tree', '-z', parent], { encoding: 'utf8' }).split('\0')
-      .filter((entry) => entry && !replaced.has(entry.slice(entry.indexOf('\t') + 1)))
-  : [];
-
-// .nojekyll выключает сборщик блогов, который GitHub иначе прогоняет по файлам
-const empty = execFileSync('git', ['hash-object', '-w', '--stdin'], { input: '', encoding: 'utf8' }).trim();
-entries.push(`100644 blob ${empty}\t.nojekyll`);
-for (const [from, to] of FILES) entries.push(`100644 blob ${git('hash-object', '-w', from)}\t${to}`);
-
-const tree = execFileSync('git', ['mktree', '-z'], { input: entries.join('\0') + '\0', encoding: 'utf8' }).trim();
+// A separate index preserves all other paths, including files beside niva-review/index.html.
+const temporary = mkdtempSync(join(tmpdir(), 'lifeboon-pages-'));
+const env = { ...process.env, GIT_INDEX_FILE: join(temporary, 'index') };
+const stage = (...args) => execFileSync('git', args, { env, encoding: 'utf8' }).trim();
+let tree;
+try {
+  stage('read-tree', parent ?? '--empty');
+  const empty = execFileSync('git', ['hash-object', '-w', '--stdin'], { input: '', encoding: 'utf8' }).trim();
+  stage('update-index', '--add', '--cacheinfo', '100644', empty, '.nojekyll');
+  for (const [from, to] of FILES) {
+    stage('update-index', '--add', '--cacheinfo', '100644', git('hash-object', '-w', from), to);
+  }
+  tree = stage('write-tree');
+} finally {
+  rmSync(temporary, { recursive: true, force: true });
+}
 
 const stamp = new Date().toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 const message = `Сайт: сборка ${stamp} из ${git('rev-parse', '--short', 'HEAD')}`;
@@ -140,5 +149,4 @@ git('update-ref', `refs/heads/${BRANCH}`, commit);
 execFileSync('git', ['push', 'origin', `${BRANCH}:${BRANCH}`], { encoding: 'utf8', stdio: 'inherit' });
 
 console.log(`выложено в ветку ${BRANCH}: ${message}`);
-console.log('  https://depth4.github.io/lifeboonremake/            — живой мир');
-console.log('  https://depth4.github.io/lifeboonremake/report.html — сравнение вариантов');
+console.log('  index.html — лесная колея, city.html — город, report.html — сравнение вариантов');

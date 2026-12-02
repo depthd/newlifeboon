@@ -45,9 +45,13 @@
     </section>
     <section id="mud-tools" class="mud-tools" aria-label="Опыт в грязи" hidden>
       <label>Покрытие <select id="terrain-preset">
+        <option value="forest-trail">Лесная колея · лужа и глинистый подъём</option>
         <option value="clay">Мокрая глина</option><option value="clay-ruts">Глина · поперёк колеи под тягой</option><option value="dirt">Плотный грунт</option>
         <option value="snow-loose">Рыхлый снег · 14 см</option><option value="snow-packed">Укатанный снег</option>
         <option value="water-rock">Вода · каменное дно</option><option value="water-clay">Вода · глинистое дно</option>
+      </select></label>
+      <label id="trail-drive-label" hidden>Проезд в показе <select id="trail-drive">
+        <option value="momentum">С хода по правому краю</option><option value="steady">Прямо на 28% газа</option>
       </select></label>
       <label id="ford-depth-label" hidden>Глубина на ровном дне <select id="ford-depth">
         <option value="0.05">5 см</option><option value="0.10">10 см</option><option value="0.18" selected>18 см</option><option value="0.20">20 см</option>

@@ -173,7 +173,7 @@ function rebuildMudTile(tile: MudTile, field: MudField) {
     const wet = field.softnessAt(x, z);
     const variation = 4 * Math.sin(x * 1.36 + z * 0.63) + 3 * Math.sin(x * 4.1 - z * 2.2);
     const spot = field.sample(x, z);
-    const source = spot.material === 'grass' ? soil.grass : (field.preset === 'clay' || field.preset === 'clay-ruts') ? [174 - 38 * wet, 120 - 44 * wet, 76 - 31 * wet]
+    const source = spot.material === 'grass' ? soil.grass : (spot.material === 'mud' && (field.preset === 'forest-trail' || field.preset === 'clay' || field.preset === 'clay-ruts')) ? [174 - 38 * wet, 120 - 44 * wet, 76 - 31 * wet]
       : spot.material === 'snow' ? (field.preset === 'snow-packed' ? [196, 212, 222] : [234, 240, 244]) : soil[spot.material] ?? soil.dirt;
     const base = soil[offroadGround(x, z).material] ?? soil.dirt;
     const feather = (field.preset === 'clay' || field.preset === 'clay-ruts') ? Math.min(1, wet * 4) : 1;

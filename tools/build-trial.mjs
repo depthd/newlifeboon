@@ -30,7 +30,7 @@ for (const asset of outputBundle.output) {
   code = code.replaceAll(url, JSON.stringify('data:text/javascript;base64,' + bytes.toString('base64')));
 }
 if (values['niva-review']) {
-  const start = '?car=niva&drive=driver&exercise=mud&terrain=clay&line=edge&pedal=gentle';
+  const start = '?car=niva&drive=cockpit&exercise=mud&terrain=forest-trail';
   code = 'if (!location.search) { location.search = ' + JSON.stringify(start) + '; } else {\n' + code + '\n}';
 }
 const [html, css] = await Promise.all([
