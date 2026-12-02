@@ -130,7 +130,7 @@ try {
   const page = await open({ width: 1366, height: 850 });
   await checkGeometry(page, 'desktop');
   assert.deepEqual(await page.locator('#exercise option').evaluateAll(nodes => nodes.map(n => n.value).sort()),
-    ['mud', 'offroad', 'road', 'slide', 'tow', 'weight']);
+    ['offroad', 'road', 'slide', 'tow', 'weight']);
   assert.equal(await page.locator('#exercise').inputValue(), 'road');
   await screenshot(page, 'desktop-road');
 

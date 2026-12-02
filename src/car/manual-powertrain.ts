@@ -12,20 +12,13 @@ export function engineStep(car: Car, p: Passport, input: Controls, pedal: number
   const ratioForGear = () => (car.reverse ? -box.reverseRatio : p.gears[car.gear]) * p.finalDrive * transfer;
   let ratio = ratioForGear();
   const shaftRpm = carrier * ratio / radiansPerRpm;
-  const forwardSpeed = car.vx * Math.cos(car.yaw) + car.vz * Math.sin(car.yaw);
-  const meanRadius = (p.wheelFront.radius + p.wheelRear.radius) / 2;
-  const roadWheelRpm = forwardSpeed / meanRadius / radiansPerRpm;
   car.shiftLeft = Math.max(0, car.shiftLeft - dt);
   if (!input.neutral && !car.reverse && !car.shiftLeft) {
     // At small pedal openings a driver shifts earlier. Fixed-gear benches can
     // disable this driver by setting the upper/lower shift thresholds to ∞/0.
     const up = p.переключение.вверх * (0.44 + 0.56 * pedal);
     const down = p.переключение.вниз * (0.63 + 0.37 * pedal);
-    // A spinning wheel can reach shift rpm while the chassis is stationary.
-    // The automatic driver accepts the next ratio only if ground speed would
-    // keep that gear above its downshift threshold once the tyres catch.
-    const nextGear = p.gears[car.gear + 1];
-    if (shaftRpm > up && nextGear && roadWheelRpm * nextGear * p.finalDrive * transfer > down) {
+    if (shaftRpm > up && car.gear + 1 < p.gears.length) {
       car.gear++;
       car.shiftLeft = .25;
     } else if (shaftRpm < down && car.gear > 0) {
@@ -56,12 +49,8 @@ export function engineStep(car: Car, p: Passport, input: Controls, pedal: number
   // the pedal as the gearbox input catches the crankshaft. Closing at a finite
   // rate avoids an instantaneous rpm jump when the next ratio is selected.
   const launch = p.idleRpm + box.launchRiseRpm * pedal;
-  // With the pedal released the driver declutches near a stop, even if a
-  // wheel is spinning in a hole. Otherwise the idle governor keeps digging.
-  const rollingRpm = Math.min(shaftRpm, roadWheelRpm * ratio);
-  const takeoff = unit(pedal / .08);
-  const rolling = unit((rollingRpm - launch + 180 * takeoff) / 400);
-  const slipping = unit((car.rpm - launch + 320) / 600) * takeoff;
+  const rolling = unit((shaftRpm - launch + 180) / 400);
+  const slipping = unit((car.rpm - launch + 320) / 600) * unit(pedal / .08);
   const target = Math.max(rolling,slipping);
   car.clutchEngagement = input.neutral || car.shiftLeft > 0 ? 0
     : Math.min(target,car.clutchEngagement + dt * 5);
