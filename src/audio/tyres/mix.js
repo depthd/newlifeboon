@@ -17,7 +17,7 @@ export class TrialMix {
   }
   setState(s) {
     this.engine.setState(s.engine ?? { rpm: 0, running: false });
-    if (s.engine?.running) this.engineOn = true;
+    if (s.engine && s.engine.running !== false) this.engineOn = true;
     this.tyres.setState(s.wheels, s.staticLoad);
     this.targetCabin = s.cabin ? 1 : 0;
   }

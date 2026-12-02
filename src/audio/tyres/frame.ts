@@ -1,6 +1,7 @@
 import { центрКолеса, type Car } from '../../car/car.ts';
 import { contactMotion } from '../../car/tread-motion.ts';
 import type { Passport } from '../../car/passport.ts';
+import type { terrainContact } from '../../trial/mud.ts';
 import type { Niva17State } from '../niva17/player.ts';
 
 export interface TyreContact {
@@ -10,6 +11,7 @@ export interface TyreContact {
   radius: number;
   material: string;
   soilDepth: number;
+  waterDepth?: number;
   use: number;
   along: number;
   across: number;
@@ -20,18 +22,29 @@ export interface VehicleSoundFrame {
   wheels: TyreContact[];
   engine?: Niva17State;
 }
-export function vehicleSoundFrame(car: Car, p: Passport, cabin: boolean, niva: boolean): VehicleSoundFrame {
-  const wheels = car.wheels.map((w) => {
-    const motion = contactMotion(car, w, центрКолеса(car, w, w.travel));
+// Pass the current wheelTerrain snapshot in wheel order. Plain road has no soil record.
+export function vehicleSoundFrame(
+  car: Car,
+  p: Passport,
+  cabin: boolean,
+  niva: boolean,
+  wheelTerrain?: readonly ReturnType<typeof terrainContact>[],
+): VehicleSoundFrame {
+  const wheels = car.wheels.map((w, index) => {
+    const ground = wheelTerrain?.[index];
+    const motion = ground
+      ? { along: w.spin * w.radius - ground.treadRelativeMps, across: ground.lateralMps }
+      : contactMotion(car, w, центрКолеса(car, w, w.travel));
     // use is the combined relaxed slip and slip angle divided by their tyre-specific peaks.
     return {
       down: w.down,
-      load: w.load,
+      load: ground?.loadN ?? w.load,
       use: w.use,
       spin: w.spin,
       radius: w.radius,
-      material: w.material,
-      soilDepth: w.soil?.depth ?? 0,
+      material: ground?.material ?? w.material,
+      soilDepth: ground?.rutM ?? w.soil?.depth ?? 0,
+      ...(ground && { waterDepth: ground.waterM }),
       along: motion.along,
       across: motion.across,
     };

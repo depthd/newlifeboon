@@ -5,6 +5,10 @@ import { performance } from 'node:perf_hooks';
 import { TyreVoice } from '../../src/audio/tyres/voice.js';
 import { TrialMix } from '../../src/audio/tyres/mix.js';
 import { mudSliding } from '../../src/car/tread-motion.ts';
+import { NIVA } from '../../src/car/passport.ts';
+import { createMudCar, createMudField, terrainContact, stepMud } from '../../src/trial/mud.ts';
+import { PHYSICS_STEP } from '../../src/car/car.ts';
+import { vehicleSoundFrame } from '../../src/audio/tyres/frame.ts';
 import { maneuver } from './maneuver.mjs';
 
 const rate = 48000,
@@ -71,6 +75,31 @@ const mud = four.map((w) => ({ ...w, material: 'mud', spin: 10 / 0.35, along: 10
 assert(level(mud.map((w) => ({ ...w, spin: w.spin * 2 }))) > level(mud) * 1.8);
 const split = four.map((w, i) => ({ ...w, down: i === 1, material: i === 1 ? 'gravel' : 'mud' }));
 assert.equal(level(split), level(split.map((w) => ({ ...w, material: 'gravel' }))));
+// A real ford contact, including the terrain producer's units and a missing soil record on dry road.
+const bed = createMudField('water-rock', 0.18);
+const car = createMudCar(NIVA, bed);
+car.x = 48;
+for (let i = 0; i < 600; i++)
+  stepMud(car, NIVA, bed, { throttle: 0, steer: 0, handbrake: false, brake: 0, assist: false }, PHYSICS_STEP);
+const contacts = car.wheels.map((w) => terrainContact(bed, car, w));
+assert(contacts.some((w) => w?.waterM > 0.1));
+const live = vehicleSoundFrame(car, NIVA, true, true, contacts);
+for (const [i, w] of live.wheels.entries()) {
+  const ground = contacts[i];
+  if (!ground) continue;
+  assert.equal(w.material, ground.material);
+  assert.equal(w.load, ground.loadN);
+  assert.equal(w.waterDepth, ground.waterM);
+  assert.equal(w.soilDepth, ground.rutM);
+  assert(Math.abs(w.spin * w.radius - w.along - ground.treadRelativeMps) < 1e-8);
+}
+const rocks = four.map((w) => ({ ...w, material: 'rock', waterDepth: 0 }));
+assert(level(rocks.map((w) => ({ ...w, waterDepth: 0.18 }))) > level(rocks));
+const dry = vehicleSoundFrame(car, NIVA, false, false, [null, null, null, null]);
+assert.equal(dry.engine, undefined);
+assert.equal(dry.wheels[0].load, car.wheels[0].load);
+const asphaltAt = (use) => level(four.map((w) => ({ ...w, use })));
+assert(asphaltAt(0.2) < asphaltAt(0.78) && asphaltAt(0.78) < asphaltAt(1.25));
 const trace = maneuver();
 assert(trace.some((f) => f.wheels.some((w) => !w.down)));
 assert(trace.at(-1).wheels.every((w) => w.use < 0.15));

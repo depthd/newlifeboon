@@ -24,7 +24,13 @@ function stateAt(t) {
   };
 }
 const voice = new Niva17Voice(rate, stateAt(0));
+const cabinMix = mode === 'cabin' ? new (await import('../../src/audio/tyres/mix.js')).TrialMix(rate) : null;
 function render(out, state) {
+  if (cabinMix) {
+    cabinMix.setState({engine: state, wheels: [], cabin: true});
+    cabinMix.render(out);
+    return;
+  }
   if (mode === 'profile') {
     voice.setState(state);
     voice.render(out);

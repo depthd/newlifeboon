@@ -150,20 +150,21 @@ let running = false,
   elapsed = 0,
   residual = 0,
   ticks = 0;
-const vehicleAudio=createTrialVehicleAudio();
-const soundButton=element<HTMLButtonElement>('trial-sound');
-let soundEnabled=true;
-function startSound() {
-  if(soundEnabled) void vehicleAudio.activate().catch(()=>{
-    if(!soundEnabled)return;
-    soundEnabled=false; soundButton.textContent='Включить звук'; soundButton.setAttribute('aria-pressed','false');
-  });
+const vehicleAudio = createTrialVehicleAudio();
+const soundButton = element<HTMLButtonElement>('trial-sound');
+let soundEnabled = true;
+function setSoundButton(on: boolean) {
+  soundEnabled = on;
+  soundButton.setAttribute('aria-pressed', String(on));
+  soundButton.textContent = on ? 'Звук включён' : 'Включить звук';
 }
-soundButton.onclick=()=>{
-  soundEnabled=!soundEnabled;
-  soundButton.setAttribute('aria-pressed',String(soundEnabled));
-  soundButton.textContent=soundEnabled?'Звук включён':'Включить звук';
-  if(!soundEnabled)vehicleAudio.stop();else if(running)startSound();
+function startSound() {
+  if (soundEnabled) void vehicleAudio.activate().catch(() => setSoundButton(false));
+}
+soundButton.onclick = () => {
+  setSoundButton(!soundEnabled);
+  if (!soundEnabled) vehicleAudio.stop();
+  else if (running) startSound();
 };
 let lapMeters = 0,
   previousProgress = 0,
@@ -820,7 +821,11 @@ function frame(now: number) {
     }
     residual = Math.max(0, residual - count * PHYSICS_STEP);
   }
-  if (running && soundEnabled) vehicleAudio.setState(vehicleSoundFrame(car,passport,layout === 'cockpit',model === NIVA));
+  if (running && soundEnabled) {
+    const field = (exercise === 'mud' || exercise === 'offroad') ? mudField : undefined;
+    const contacts = field && car.wheels.map(w => terrainContact(field, car, w));
+    vehicleAudio.setState(vehicleSoundFrame(car, passport, layout === 'cockpit', model === NIVA, contacts));
+  }
   drawViews(dt);
   if (now >= nextHud) {
     hud();

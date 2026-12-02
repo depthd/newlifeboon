@@ -14,6 +14,7 @@ export function createTrialVehicleAudio(shared?: AudioContext, destination?: Aud
   function publish() {
     node?.port.postMessage(active && !document.hidden && frame ? frame : silent);
   }
+  document.addEventListener('visibilitychange', publish);
   function stop() {
     ++epoch;
     active = false;
@@ -73,6 +74,9 @@ export function createTrialVehicleAudio(shared?: AudioContext, destination?: Aud
     dispose() {
       stop();
       disposed = true;
+      document.removeEventListener('visibilitychange', publish);
+      node?.port.postMessage(null);
+      node?.port.close();
       node?.disconnect();
       if (!shared && context) void context.close().catch(() => {});
     },

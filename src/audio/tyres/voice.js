@@ -18,6 +18,7 @@ const surfaces = {
   dirt: [0, 0.48, 0.12],
   grass: [0, 0.12, 0.19],
   mud: [0, 0, 1],
+  snow: [0, 0.16, 0],
 };
 
 function resonator(rate, hz, q) {
@@ -88,10 +89,14 @@ export class TyreVoice {
       const scrub = smooth(0.42, 1.48, use) * bounded((rel + roll * Math.min(1, use) * 0.12) / 1.45);
       const churn = mudSliding(finite(w.spin), finite(w.radius), along, across);
       const depth = clamp(finite(w.soilDepth), 0, 0.22);
+      const water = smooth(0, 0.2, finite(w.waterDepth));
       p.target[0] = weights[0] * load * motion * 0.044; // ordinary rolling noise
       p.target[1] = weights[0] * load * scrub * 0.3;
       p.target[2] = weights[1] * load * (motion * 0.27 + bounded(rel / 4) * 0.31);
-      p.target[3] = weights[2] * load * (motion * 0.056 + bounded(churn / 4) * (0.21 + depth * 0.45));
+      p.target[3] =
+        load *
+        (weights[2] * (motion * 0.056 + bounded(churn / 4) * (0.21 + depth * 0.45)) +
+          water * (0.17 * motion + 0.12 * bounded(rel / 4)));
       p.gravelRate = (12 + 3.1 * roll + 4 * Math.min(rel, 20)) / this.rate;
       p.mudRate = (5 + 1.4 * roll + 3.3 * Math.min(churn, 25)) / this.rate;
       p.slide = scrub;

@@ -1,0 +1,91 @@
+{
+  "reference": "https://vimeo.com/563330194",
+  "sample_rate": 16000,
+  "scenes": {
+    "idle": {
+      "seconds": [
+        76.6,
+        77.8
+      ],
+      "recording": {
+        "crest_db": 9.56,
+        "rms100_p90_minus_p10_db": 1.95,
+        "windows": 12
+      },
+      "dry_engine": {
+        "crest_db": 9.15,
+        "rms100_p90_minus_p10_db": 0.6,
+        "windows": 12
+      },
+      "cabin_engine": {
+        "crest_db": 8.83,
+        "rms100_p90_minus_p10_db": 0.67,
+        "windows": 12
+      }
+    },
+    "rev": {
+      "seconds": [
+        129.2,
+        135.2
+      ],
+      "recording": {
+        "crest_db": 9.04,
+        "rms100_p90_minus_p10_db": 5.74,
+        "windows": 60
+      },
+      "dry_engine": {
+        "crest_db": 10.72,
+        "rms100_p90_minus_p10_db": 0.79,
+        "windows": 60
+      },
+      "cabin_engine": {
+        "crest_db": 10.42,
+        "rms100_p90_minus_p10_db": 0.86,
+        "windows": 60
+      },
+      "middle_130.4_to_133.4": {
+        "recording": {
+          "crest_db": 8.84,
+          "rms100_p90_minus_p10_db": 4.65,
+          "windows": 30
+        },
+        "dry_engine": {
+          "crest_db": 8.15,
+          "rms100_p90_minus_p10_db": 0.69,
+          "windows": 30
+        },
+        "cabin_engine": {
+          "crest_db": 7.68,
+          "rms100_p90_minus_p10_db": 0.83,
+          "windows": 30
+        }
+      }
+    }
+  },
+  "published_reserve_mp3": {
+    "steady": {
+      "original": {
+        "crest_db": 11.85,
+        "rms100_p90_minus_p10_db": 2.21,
+        "windows": 30
+      },
+      "synth": {
+        "crest_db": 8.9,
+        "rms100_p90_minus_p10_db": 0.81,
+        "windows": 30
+      }
+    },
+    "depart": {
+      "original": {
+        "crest_db": 15.04,
+        "rms100_p90_minus_p10_db": 3.71,
+        "windows": 29
+      },
+      "synth": {
+        "crest_db": 9.86,
+        "rms100_p90_minus_p10_db": 3.38,
+        "windows": 29
+      }
+    }
+  }
+}
