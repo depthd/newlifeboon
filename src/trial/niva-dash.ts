@@ -3,6 +3,14 @@ import type { Point } from './view-car.ts';
 type Face = { points: Point[]; lit: string; shade: string };
 export type CameraPoint = { x: number; y: number; d: number };
 export const instrumentX = 0.755;
+// Niva Legend analogue cluster. Positive angles sweep clockwise on the dial.
+// Both the printed marks and the live needles use this calibration.
+export const dialAngle = (value: number, max: number) =>
+  ((150 + 240 * Math.max(0, Math.min(1, value / max))) * Math.PI) / 180;
+export const gauges = {
+  rpm: { z: -0.432, max: 6.5, step: 0.5, numbers: [0, 2, 4, 6] },
+  speed: { z: -0.226, max: 180, step: 10, numbers: [0, 60, 120, 180] },
+};
 const surfaces: Face[] = [];
 const p = (x: number, y: number, z: number) => ({ x, y, z });
 const face = (points: Point[], lit: string, shade = lit) => surfaces.push({ points, lit, shade });
@@ -170,7 +178,8 @@ face(brow, '#333a3c', '#222729');
 face(lens, '#2d3436', '#171d20');
 for (let i = 0; i < brow.length - 1; i++)
   strip([brow[i], brow[i + 1]], [lens[i], lens[i + 1]], '#474e4e', '#121719');
-for (const z of [-0.432, -0.226]) {
+for (const gauge of Object.values(gauges)) {
+  const z = gauge.z;
   const at = (a: number, r: number) => p(instrumentX - 0.002, 0.508 + r * Math.sin(a), z + r * Math.cos(a));
   for (const [r, lit, shade] of [
     [0.067, '#858983', '#282e30'],
@@ -181,16 +190,21 @@ for (const z of [-0.432, -0.226]) {
       lit,
       shade,
     );
-  for (let i = 0; i <= 24; i++) {
-    const a = -(0.75 + (1.5 * i) / 24) * Math.PI;
-    const r = i % 3 === 0 ? 0.049 : 0.054;
+  for (let value = 0; value < gauge.max; value += gauge.step) {
+    const start = -dialAngle(value, gauge.max);
+    const end = -dialAngle(value + gauge.step, gauge.max);
     face(
-      [at(a - 0.014, r), at(a - 0.014, 0.059), at(a + 0.014, 0.059), at(a + 0.014, r)],
-      i >= 21 ? '#ce8653' : '#cbd1c7',
+      [at(start, 0.057), at(end, 0.057), at(end, 0.054), at(start, 0.054)],
+      gauge === gauges.rpm && value >= 6 ? '#b54b3a' : '#cb8b4e',
     );
   }
+  for (let value = 0; value <= gauge.max; value += gauge.step) {
+    const a = -dialAngle(value, gauge.max);
+    const r = (value / gauge.step) % 2 === 0 ? 0.047 : 0.052;
+    face([at(a - 0.014, r), at(a - 0.014, 0.06), at(a + 0.014, 0.06), at(a + 0.014, r)], '#e1e3d8');
+  }
 }
-front(instrumentX - 0.002, 0.563, 0.505, -0.374, -0.285, '#21282a', '#293133');
+front(instrumentX - 0.002, 0.583, 0.501, -0.383, -0.275, '#21282a', '#293133');
 
 // Only the large moulded pieces receive grain. The tile and its composited
 // surfaces are reused while the eye is still.
@@ -283,6 +297,18 @@ export class CabinShell {
         ) {
           c.fillStyle = this.grain;
           c.fill();
+        }
+      }
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.fillStyle = '#ecebdf';
+      for (const { z, max, numbers } of Object.values(gauges)) {
+        for (const value of numbers) {
+          const a = dialAngle(value, max);
+          const v = project(p(instrumentX - 0.003, 0.508 - 0.036 * Math.sin(a), z + 0.036 * Math.cos(a)));
+          if (v.d <= 0.06) continue;
+          c.font = `600 ${Math.max(6, Math.min(12, (f / v.d) * 0.016))}px sans-serif`;
+          c.fillText(String(value), w / 2 + (f * v.x) / v.d, h * 0.38 + (f * v.y) / v.d);
         }
       }
     }

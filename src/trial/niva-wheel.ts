@@ -1,3 +1,77 @@
+const baseGrips = [-2.77, -0.37];
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+export class WheelGripPose {
+  private grip: { angle: number; wheelAngle: number } | null = null;
+  private lastAngle = 0;
+  private wheelDriven = false;
+  angles = [...baseGrips];
+  lift = [0, 0];
+  active = -1;
+
+  reset() {
+    this.grip = null;
+    this.lastAngle = 0;
+    this.wheelDriven = false;
+    this.lift = [0, 0];
+    this.active = -1;
+    this.angles = [...baseGrips];
+  }
+
+  hold(angle: number | null, wheelAngle: number) {
+    this.active = angle === null ? -1 : Number(Math.cos(angle) >= 0);
+    this.lastAngle = wheelAngle;
+    this.wheelDriven = false;
+    this.grip = angle === null ? null : { angle, wheelAngle };
+  }
+
+  step(angle: number, dt: number) {
+    const travel = angle - this.lastAngle;
+    // A keyboard/demo turn also moves the grips. On mouse release the hands
+    // slide home while the rim self-centres.
+    if (!this.grip && (Math.abs(angle) > Math.abs(this.lastAngle) + 1e-5 || angle * this.lastAngle < 0))
+      this.wheelDriven = true;
+    if (Math.abs(angle) < 0.001) this.wheelDriven = false;
+    const steps = Math.max(1, Math.ceil(Math.abs(travel) / 0.14));
+    const follow = 1 - Math.exp((-18 * dt) / steps);
+    for (let step = 1; step <= steps; step++) {
+      const current = this.lastAngle + (travel * step) / steps;
+      const contact = this.grip
+        ? wrap(this.grip.angle + current - this.grip.wheelAngle)
+        : this.wheelDriven
+          ? wrap(baseGrips[current >= 0 ? 0 : 1] + current)
+          : null;
+      if (contact === null) this.active = -1;
+      else {
+        const lateral = Math.cos(contact);
+        // Hysteresis at twelve and six. Enforce the reach limit even if the
+        // receiver was still moving when the next pointer sample arrived.
+        if (this.active < 0 || Math.abs(lateral) > 0.12) this.active = Number(lateral >= 0);
+      }
+      for (let i = 0; i < 2; i++) {
+        if (i === this.active && contact !== null) {
+          this.angles[i] = contact;
+          this.lift[i] = 0;
+          continue;
+        }
+        let target = baseGrips[i];
+        if (contact !== null && travel !== 0) {
+          const ahead = contact + Math.sign(travel) * 0.75;
+          const side = i === 0 ? -1 : 1;
+          if (side * Math.cos(ahead) > 0) target = ahead;
+        }
+        const delta = wrap(target - this.angles[i]);
+        this.angles[i] = wrap(this.angles[i] + delta * follow);
+        // When their angular positions meet, the unloaded, open hand passes
+        // on the driver's side of the loaded grip.
+        const clearance = contact === null ? 0 : Math.max(0, 1 - Math.abs(wrap(this.angles[i] - contact)) / 0.48);
+        this.lift[i] = Math.min(0.035, Math.max(Math.abs(delta) * 0.037, clearance * 0.035));
+      }
+    }
+    this.lastAngle = angle;
+  }
+}
+
 // Original painted materials, in wheel-plane millimetres. Rasterise once so
 // steering only changes the projection of the two grips and the horn pad.
 function stamp(size: number, mm: number, paint: (ctx: CanvasRenderingContext2D) => void) {

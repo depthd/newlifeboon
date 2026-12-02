@@ -156,7 +156,7 @@ const releaseRim = bindRim(rim, (held, angle) => {
   if (held) takeOver();
   if (held && !running) play();
   driver.gripRim(held);
-  if (model === NIVA) insideView.nivaCabin.hold(held ? angle ?? null : null, wheelAngle());
+  if (model === NIVA) insideView.nivaCabin.grips.hold(held ? angle ?? null : null, wheelAngle());
 }, (radians) => driver.turnRim(radians / (passport.steerLock * passport.рулевое)), (event, holding) => {
   if (model !== NIVA) return undefined;
   const box = rim.getBoundingClientRect();

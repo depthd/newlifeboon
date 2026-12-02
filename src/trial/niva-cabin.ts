@@ -1,42 +1,29 @@
 import type { Car } from '../car/car.ts';
 import type { Point } from './view-car.ts';
 
-import { CabinShell, instrumentX } from './niva-dash.ts';
+import { CabinShell, instrumentX, dialAngle, gauges } from './niva-dash.ts';
 import { CabinMirror } from './niva-mirror.ts';
-import { gripStamp, wheelStamp } from './niva-wheel.ts';
+import { gripStamp, wheelStamp, WheelGripPose } from './niva-wheel.ts';
 
 export const nivaEye = { x: 0.042, y: 0.74, z: -0.32928 };
 const wheel = { x: 0.902, y: 0.41, z: nivaEye.z };
 const radius = 0.193;
-const baseGrips = [-2.77, -0.37];
 type Projection = (point: Point) => { x: number; y: number; d: number };
-const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 function pointOnWheel(angle: number, r = radius, x = wheel.x): Point {
   return { x, y: wheel.y - r * Math.sin(angle), z: wheel.z + r * Math.cos(angle) };
 }
 
 export class NivaCabin {
-  private grip: { angle: number; wheelAngle: number } | null = null;
-  private hands = [...baseGrips];
+  readonly grips = new WheelGripPose();
   private readonly shell = new CabinShell();
   private readonly mirror = new CabinMirror();
   private readonly wheelImage = wheelStamp();
   private readonly handImages = [0, 0.5, 1].map(gripStamp);
-  private lastAngle = 0;
-  private active = -1;
   private camera = { co: 1, si: 0, f: 1, cx: 0, cy: 0 };
 
   reset() {
-    this.grip = null;
-    this.active = -1;
-    this.hands = [...baseGrips];
-  }
-
-  hold(angle: number | null, wheelAngle: number) {
-    this.active = angle === null ? -1 : Number(Math.cos(angle) >= 0);
-    this.lastAngle = wheelAngle;
-    this.grip = angle === null ? null : { angle, wheelAngle };
+    this.grips.reset();
   }
 
   pointerAngle(x: number, y: number, holding: boolean) {
@@ -95,18 +82,18 @@ export class NivaCabin {
     const p = (x: number, y: number, z: number) => ({ x, y, z });
     this.shell.draw(ctx, project, w, h, f, look);
     const speed = 3.6 * Math.hypot(car.vx, car.vz);
-    for (const [z, fraction] of [
-      [-0.432, car.rpm / 6000],
-      [-0.226, speed / 160],
+    for (const [z, value, max] of [
+      [gauges.rpm.z, car.rpm / 1000, gauges.rpm.max],
+      [gauges.speed.z, speed, gauges.speed.max],
     ]) {
-      const a = (0.75 + 1.5 * Math.min(1, fraction)) * Math.PI;
+      const a = dialAngle(value, max);
       stroke(
         [p(instrumentX, 0.508, z), p(instrumentX, 0.508 - 0.047 * Math.sin(a), z + 0.047 * Math.cos(a))],
         0.0042,
-        '#ee9863',
+        '#f4ebdf',
       );
     }
-    const display = screen(p(instrumentX, 0.535, wheel.z));
+    const display = screen(p(instrumentX, 0.559, wheel.z));
     if (display.d > 0.1) {
       const size = Math.max(9, Math.min(16, display.scale * 0.025));
       ctx.textAlign = 'center';
@@ -115,11 +102,8 @@ export class NivaCabin {
       ctx.font = `600 ${size}px monospace`;
       ctx.fillText(`${Math.round(speed)} км/ч`, display.x, display.y - size * 0.57);
       ctx.font = `500 ${size * 0.78}px monospace`;
-      ctx.fillText(
-        `${Math.round(car.rpm)} · ${car.reverse ? 'R' : car.gear + 1}`,
-        display.x,
-        display.y + size * 0.54,
-      );
+      ctx.fillText(`${Math.round(car.rpm)} rpm`, display.x, display.y + size * 0.48);
+      ctx.fillText(`Пер. ${car.reverse ? 'R' : car.gear + 1}`, display.x, display.y + size * 1.38);
     }
 
     // Rear-view mirror housing sits slightly inboard, canted toward the eye.
@@ -209,30 +193,12 @@ export class NivaCabin {
       }
     }
 
-    const contact = this.grip && wrap(this.grip.angle + angle - this.grip.wheelAngle);
-    const direction = Math.sign(angle - this.lastAngle);
-    this.lastAngle = angle;
-    if (contact !== null) {
-      // A little overlap prevents the lead hand alternating at twelve or six.
-      const lateral = Math.cos(contact);
-      const receiving = Number(lateral > 0);
-      if (Math.abs(lateral) > 0.12 && Math.abs(wrap(this.hands[receiving] - contact)) < 0.55)
-        this.active = receiving;
-    }
+    this.grips.step(angle, dt);
     // Draw the loaded hand last, over the one reaching for the next grip.
-    for (const i of this.active === 0 ? [1, 0] : [0, 1]) {
+    for (const i of this.grips.active === 0 ? [1, 0] : [0, 1]) {
       const side = i === 0 ? -1 : 1;
-      let target = baseGrips[i];
-      if (contact !== null && i === this.active) target = contact;
-      else if (contact !== null && direction !== 0) {
-        const ahead = contact + direction * 0.6;
-        if (side * Math.cos(contact) > 0.12) target = contact;
-        else if (side * Math.cos(ahead) > 0) target = ahead;
-      }
-      const delta = wrap(target - this.hands[i]);
-      this.hands[i] += i === this.active ? delta : delta * (1 - Math.exp(-16 * dt));
-      const hand = this.hands[i];
-      const lift = i === this.active ? 0 : Math.min(0.035, Math.abs(delta) * 0.037);
+      const hand = this.grips.angles[i];
+      const lift = this.grips.lift[i];
       const touch = pointOnWheel(hand, radius + lift, wheel.x - 0.005 - lift);
       // Hand-local axes: inward across the rim and down the fingers.
       const inwardZ = -Math.cos(hand),
@@ -312,7 +278,7 @@ export class NivaCabin {
           origin.x,
           origin.y,
         );
-        ctx.drawImage(this.handImages[Math.round(2 * lift / 0.035)], -0.092, -0.092, 0.184, 0.184);
+        ctx.drawImage(this.handImages[Math.round((2 * lift) / 0.035)], -0.092, -0.092, 0.184, 0.184);
         ctx.restore();
       }
     }
