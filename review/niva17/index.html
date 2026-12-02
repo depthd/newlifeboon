@@ -13,17 +13,27 @@ button{color:inherit;background:#26362d;border:1px solid #617365;border-radius:.
 .row{display:flex;flex-wrap:wrap;gap:.45rem;margin:.5rem 0;align-items:center}
 label{display:block}figure{margin:.8rem 0}figcaption{margin-bottom:.3rem}footer{color:#c4cfc5}
 </style></head>
-<body><main><h1>Выхлоп «Нивы» 1.7</h1><p>Проверка тембра для трёхдверной Niva Legend с атмосферным мотором. Начни с другой записи «Нивы»: в каждой паре первым звучит оригинал, вторым — синтез.</p>
-<section><h2>Проверка на отдельной записи</h2>
+<body><main><h1>Выхлоп «Нивы» 1.7</h1>
+<section><h2>Переходы до и после изменения</h2>
+<p>В обеих парах сначала звучит версия 265897e, затем новая. Громкость согласована по фрагменту целиком.</p>
+<figure><figcaption>Холостой ход, тяга, сброс и возврат на холостой ход. Новая версия с 8,95 с.</figcaption><audio controls preload="none" src="transitions/pedal-before-after.mp3"></audio></figure>
+<figure><figcaption>Перегазовка по тахометру британской 1.7. Новая версия с 9,25 с.</figcaption><audio controls preload="none" src="transitions/uk-before-after.mp3"></audio></figure>
+<p><a href="https://vimeo.com/563330194#t=2m08s">Исходная запись из салона</a> · <a href="transitions/README.md">Результаты по режимам</a></p></section>
+<section><h2>Архив проверки 265897e</h2><p>В этих двух парах сначала звучит запись, затем прежний синтез.</p>
 <figure><figcaption>Ровный ход, около 870 об/мин по звуку</figcaption><audio controls preload="none" src="audio/reserve-steady-ab.mp3"></audio></figure>
 <figure><figcaption>Трогание, примерно от 900 до 1900 об/мин</figcaption><audio controls preload="none" src="audio/reserve-depart-ab.mp3"></audio></figure>
 <p>Автор указал «Нива». Год, объём мотора и выпуск этой машины неизвестны. <a href="https://freesound.org/people/dobrymolodec/sounds/187029/">Исходная запись</a></p></section>
 <section><h2>Нагрузка на одних оборотах</h2>
 <label for="rpm">Обороты двигателя · <output id="reading" for="rpm">2400</output> об/мин</label>
 <input id="rpm" type="range" min="800" max="5500" step="50" value="2400">
+<label for="throttle">Газ · <output id="pedal-value" for="throttle">24%</output></label>
+<input id="throttle" type="range" min="0" max="100" step="1" value="24">
+<label for="torque">Нагрузка · <output id="load-value" for="torque">22%</output></label>
+<input id="torque" type="range" min="-100" max="100" step="1" value="22">
+<label><input id="cut" type="checkbox"> Подача топлива отключена</label>
 <div class="row"><button id="on">Запустить</button><button data-mode="light" aria-pressed="true">Лёгкий газ</button><button data-mode="pull" aria-pressed="false">Тяга</button><button data-mode="lift" aria-pressed="false">Сброс</button></div><div id="state" role="status">Остановлен</div>
-<figure><figcaption>Те же три нагрузки при 2400 об/мин, громкость выровнена</figcaption><audio controls preload="none" src="audio/equal-rpm.mp3"></audio></figure></section>
-<section><h2>Разгон и переключение</h2><p>0–2 с — холостой ход, 2–4,4 с — разгон, затем вторая передача. С 5,4 с — лёгкий газ, с 7,6 с — тяга на тех же оборотах, с 9,9 с — сброс.</p>
+<figure><figcaption>Архив 265897e. Три нагрузки при 2400 об/мин, громкость выровнена</figcaption><audio controls preload="none" src="audio/equal-rpm.mp3"></audio></figure></section>
+<section><h2>Архив 265897e · разгон и переключение</h2><p>0–2 с — холостой ход, 2–4,4 с — разгон, затем вторая передача. С 5,4 с — лёгкий газ, с 7,6 с — тяга на тех же оборотах, с 9,9 с — сброс.</p>
 <audio controls preload="none" src="audio/drive.mp3"></audio></section>
 <footer>Режимы нагрузки, сброс и смена передачи смоделированы. <a href="README.md">Раздельные записи, измерения и источники</a> · <a href="https://depthd.github.io/newlifeboon/engine-audio/16v/granta/">Тест 16V «Гранты»</a></footer>
 </main><script type="module" src="listen.js"></script></body></html>

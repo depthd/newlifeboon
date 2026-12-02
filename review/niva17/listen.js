@@ -8,13 +8,22 @@ const modes = {
   pull: { throttle: 0.82, load: 0.9 },
   lift: { throttle: 0, load: -0.6, fuelCut: true },
 };
-let mode = 'light',
-  session,
+const throttle = document.querySelector('#throttle'),
+  torque = document.querySelector('#torque'),
+  cut = document.querySelector('#cut');
+let session,
   node,
   ticket = 0,
   playing = false;
 function point() {
-  return { rpm: Number(rpm.value), gear: 2, ...modes[mode], running: playing };
+  return {
+    rpm: Number(rpm.value),
+    throttle: Number(throttle.value) / 100,
+    load: Number(torque.value) / 100,
+    fuelCut: cut.checked,
+    gear: 2,
+    running: playing,
+  };
 }
 function stop() {
   ticket++;
@@ -28,8 +37,18 @@ function stop() {
 }
 function update() {
   document.querySelector('#reading').value = rpm.value;
-  for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.mode === mode));
-  node?.port.postMessage(point());
+  document.querySelector('#pedal-value').value = throttle.value + '%';
+  document.querySelector('#load-value').value = torque.value + '%';
+  const state = point();
+  for (const button of buttons) {
+    const preset = modes[button.dataset.mode];
+    const selected =
+      preset.throttle === state.throttle &&
+      preset.load === state.load &&
+      Boolean(preset.fuelCut) === state.fuelCut;
+    button.setAttribute('aria-pressed', String(selected));
+  }
+  node?.port.postMessage(state);
 }
 async function start() {
   const turn = ++ticket;
@@ -64,10 +83,13 @@ async function start() {
   }
 }
 power.onclick = () => (playing ? stop() : start());
-rpm.oninput = update;
+for (const input of [rpm, throttle, torque, cut]) input.oninput = update;
 for (const b of buttons)
   b.onclick = () => {
-    mode = b.dataset.mode;
+    const preset = modes[b.dataset.mode];
+    throttle.value = String(Math.round(100 * preset.throttle));
+    torque.value = String(Math.round(100 * preset.load));
+    cut.checked = Boolean(preset.fuelCut);
     update();
     if (!playing) start();
   };

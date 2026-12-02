@@ -13,7 +13,7 @@ HOP = 0.02
 KNOTS = np.array([45, 54, 64, 75, 86])
 ORDERS = np.arange(1, 49) / 2
 EDGES = np.geomspace(40, 7400, 15)
-# These are the only observations allowed to affect the synthesizer.
+# These are the only observations used to fit the harmonic and noise profile.
 FIT = [(0.48, 1.28), (1.60, 2.25), (4.72, 5.57), (11.24, 12.26), (14.0, 15.18)]
 ROOT = Path(__file__).resolve().parents[2]
 
