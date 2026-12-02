@@ -67,6 +67,8 @@ interface Support {
   readonly desiredTravel: number;
 }
 
+const treadArc = [-0.8, -0.4, 0, 0.4, 0.8].map(angle => [Math.sin(angle), Math.cos(angle)]);
+
 function supportAt(car: Car, w: Wheel, crown: number, sample: Sampler, bodyUp: Вектор): Support {
   const hub = suspensionHub(car, w, w.travel);
   const axle = wheelAxle(car, w);
@@ -80,13 +82,29 @@ function supportAt(car: Car, w: Wheel, crown: number, sample: Sampler, bodyUp: �
     return { spot, offset, desiredTravel: w.travel + lift };
   };
   const bottom = at(treadOffset(axle, vertical, w.radius, crown));
-  if (bottom.spot.present === false || Math.abs(bottom.spot.nx) + Math.abs(bottom.spot.nz) < 1e-7)
-    return bottom;
-  // On a convex mound the tangency estimated at the first point may fall beyond
-  // its crest. Keep the candidate that actually requires the greater hub lift.
-  const n = { x: bottom.spot.nx, y: bottom.spot.ny, z: bottom.spot.nz };
+  if (bottom.spot.present === false) return bottom;
+  let best = bottom;
+  if (bottom.spot.soil) {
+    // At a lip the plane under the centre can be flat or already below the
+    // wheel while the leading/trailing edge is still supported. Probe the
+    // rounded underside; every candidate is tested against its actual facet.
+    const forward = повернуть(car.q, { x: Math.cos(w.steer), y: 0, z: Math.sin(w.steer) });
+    const up = cross(axle, forward);
+    for (const [sin, cos] of treadArc) for (const side of [-0.75, 0, 0.75]) {
+      const r = w.radius - crown + crown * Math.sqrt(1 - side * side);
+      const lateral = crown * side;
+      const probe = at({
+        x: r * (forward.x * sin - up.x * cos) + axle.x * lateral,
+        y: r * (forward.y * sin - up.y * cos) + axle.y * lateral,
+        z: r * (forward.z * sin - up.z * cos) + axle.z * lateral,
+      });
+      if (probe.desiredTravel > best.desiredTravel) best = probe;
+    }
+  }
+  if (Math.abs(best.spot.nx) + Math.abs(best.spot.nz) < 1e-7) return best;
+  const n = { x: best.spot.nx, y: best.spot.ny, z: best.spot.nz };
   const tangent = at(treadOffset(axle, n, w.radius, crown));
-  return tangent.desiredTravel > bottom.desiredTravel ? tangent : bottom;
+  return tangent.desiredTravel > best.desiredTravel ? tangent : best;
 }
 
 /** Quasi-static road contact; wheel travel, projected track, and tangency are mutually dependent. */

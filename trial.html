@@ -44,14 +44,14 @@
     </section>
     <section id="mud-tools" class="mud-tools" aria-label="Опыт в грязи" hidden>
       <label>Покрытие <select id="terrain-preset">
-        <option value="clay">Мокрая глина</option><option value="dirt">Плотный грунт</option>
+        <option value="clay">Мокрая глина</option><option value="clay-ruts">Глина · поперёк колеи под тягой</option><option value="dirt">Плотный грунт</option>
         <option value="snow-loose">Рыхлый снег · 14 см</option><option value="snow-packed">Укатанный снег</option>
         <option value="water-rock">Вода · каменное дно</option><option value="water-clay">Вода · глинистое дно</option>
       </select></label>
       <label id="ford-depth-label" hidden>Глубина на ровном дне <select id="ford-depth">
         <option value="0.05">5 см</option><option value="0.10">10 см</option><option value="0.18" selected>18 см</option><option value="0.20">20 см</option>
       </select></label>
-      <label><input id="keep-ruts" type="checkbox"> Сохранить следы для показа</label>
+      <label><input id="keep-ruts" type="checkbox" checked> Сохранить следы для показа</label>
       <label>Газ в показе <select id="mud-throttle"><option value="full">В пол</option><option value="gentle">Малый газ</option></select></label>
       <label>Линия старта <select id="mud-line"><option value="center">Основная полоса</option><option value="edge">Плотный край</option><option value="fresh">Соседняя полоса</option></select></label>
       <div id="soil-reading"></div>
@@ -61,7 +61,7 @@
       <button data-key="KeyA" aria-label="Руль влево">◀</button><button data-key="KeyD" aria-label="Руль вправо">▶</button>
       <button data-key="ShiftLeft" class="trim-touch" hidden>Газ +</button><button data-key="KeyS" class="trim-touch" hidden>Газ −</button><button data-key="Space">Тормоз</button><button data-key="KeyW">Газ</button>
     </div>
-    <div class="under-view"><p id="run-hint"></p><div class="actions"><button id="restart">↺ На старт</button><button id="reset-soil" hidden>Разровнять грунт</button><button id="export" disabled>Скачать заезды</button></div></div>
+    <div class="under-view"><p id="run-hint"></p><div class="actions"><button id="restart">↺ На старт</button><button id="reset-soil" hidden>Восстановить участок</button><button id="export" disabled>Скачать заезды</button></div></div>
     <div class="panels">
       <section><h2>За рулём</h2>
         <fieldset><legend>Управление и вид</legend><div class="switch" id="layouts"><button data-layout="classic">Обычный</button><button data-layout="cockpit">Салон + вид сзади</button></div></fieldset>

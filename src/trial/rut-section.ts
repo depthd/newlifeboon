@@ -13,7 +13,7 @@ export function drawRutSection(canvas: HTMLCanvasElement, car: Car, p: Passport,
   const span = Math.hypot(right.x - left.x, right.z - left.z);
   if (span < 0.05) return;
   const dx = (right.x - left.x) / span, dz = (right.z - left.z) / span;
-  const original = field.sample(cx, cz).height + field.depthAt(cx, cz);
+  const original = field.sample(cx, cz).height - field.offsetAt(cx, cz);
   const scale = Math.min(w / 2.8, h / 1.20);
   const screenY = (height: number) => h * 0.7 - (height - original) * scale;
   ctx.clearRect(0, 0, w, h);
@@ -26,7 +26,7 @@ export function drawRutSection(canvas: HTMLCanvasElement, car: Car, p: Passport,
     const depth = field.waterAt(x, z);
     water.push({ x: px, top: screenY(height + depth), bottom: screenY(height) });
     surface[i ? 'lineTo' : 'moveTo'](px, screenY(height));
-    fresh[i ? 'lineTo' : 'moveTo'](px, screenY(height + field.depthAt(x, z)));
+    fresh[i ? 'lineTo' : 'moveTo'](px, screenY(height - field.offsetAt(x, z)));
   }
   const ground = new Path2D(surface);
   ground.lineTo(w, h); ground.lineTo(0, h); ground.closePath();

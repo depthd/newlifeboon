@@ -95,6 +95,9 @@ export interface Wheel {
   крепление: number;
   material: string;
   soil?: Spot['soil'];
+  /** Loaded solver sample, before integration and plastic deformation. */
+  terrainMotion?: { y: number; along: number; across: number; slipMps: number;
+    normalX: number; normalZ: number; tyreFxN: number; tyreFyN: number; wallXN: number; wallZN: number };
 }
 
 const ВПЕРЁД: Вектор = { x: 1, y: 0, z: 0 };
@@ -491,6 +494,10 @@ export function step(
   const предел = p.suspension.travel + ОТБОЙНИК;
   const geometry = p.suspensionGeometry;
   for (let i = 0; i < 4; i++) car.wheels[i].steer = i < 2 ? car.steer : 0;
+  // The tread solver moves the contact across the width of a cambered tyre.
+  // Keep the previous compression before its iterative geometry update.
+  const previousTravel = geometry ? car.wheels.map(w => w.travel) : undefined;
+  const soilPlanes: (Spot | undefined)[] = [];
   const supports = geometry ? solveSuspensionGeometry(
     car, p, geometry, sample, предел, springs[0].mass * G / springs[0].k,
   ) : undefined;
@@ -507,7 +514,9 @@ export function step(
       w.travel = 0; w.down = false;
       continue;
     }
-    nx += spot.nx / 4; ny += spot.ny / 4; nz += spot.nz / 4;
+    if (spot.soil) soilPlanes[i] = spot;
+    else { nx += spot.nx / 4; nz += spot.nz / 4; }
+    ny += spot.ny / 4;
 
     // сжатие — вдоль оси подвески: насколько колесо надо поднять по ней,
     // чтобы оно встало на землю. Колесо, смотрящее вбок или вверх (машина
@@ -524,7 +533,9 @@ export function step(
     const attachRate = car.vy + ω.z * a.x - ω.x * a.z;
     const roadRate = clamp((spot.height - w.groundPrev) / dt, -12, 12);
     w.groundPrev = spot.height;
-    const squeezeRate = w.down && w.travel < предел ? (roadRate - attachRate) / s : 0;
+    const travelRate = spot.soil && previousTravel
+      ? clamp((w.travel - previousTravel[i]) / dt, -12, 12) : (roadRate - attachRate) / s;
+    const squeezeRate = w.down && w.travel < предел ? travelRate : 0;
 
     if (rearRates && i >= 2) rearRates[i - 2] = squeezeRate;
 
@@ -633,10 +644,19 @@ export function step(
     const fx = force.x - soilDrag * alongWheel, fy = force.y - soilDrag * acrossWheel;
     const fLong = fx * cs - fy * sn;
     const fLat = fx * sn + fy * cs;
+    // ground[i] is the vertical component already supplied by the suspension.
+    // On the soil mesh its horizontal reaction acts at this loaded contact.
+    const plane = soilPlanes[i];
+    const normalScale = plane && w.down && plane.ny > 0 ? ground[i] / plane.ny : 0;
+    w.terrainMotion = plane && w.down && w.load > 0 ? {
+      y: plane.height, along: alongWheel, across: acrossWheel, slipMps: w.spin * w.radius - alongWheel,
+      normalX: plane.nx, normalZ: plane.nz, tyreFxN: force.x, tyreFyN: force.y,
+      wallXN: plane.nx * normalScale, wallZN: plane.nz * normalScale,
+    } : undefined;
     приложить(пятно, {
-      x: fLong * fh.x + fLat * rh.x,
+      x: (plane?.nx ?? 0) * normalScale + fLong * fh.x + fLat * rh.x,
       y: ground[i],
-      z: fLong * fh.z + fLat * rh.z,
+      z: (plane?.nz ?? 0) * normalScale + fLong * fh.z + fLat * rh.z,
     });
 
     // раскрутка колеса

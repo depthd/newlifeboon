@@ -168,14 +168,15 @@ function rebuildMudTile(tile: MudTile, field: MudField) {
     const x = (a.x + c.x) / 2,
       z = (a.z + c.z) / 2;
     const depth = 0.25 * (depths[z0][x0] + depths[z0][x1] + depths[z1][x1] + depths[z1][x0]);
-    const churn = Math.min(1, Math.sqrt(Math.max(0, depth) / 0.18));
+    const pressed = field.compressedAt(x, z);
+    const churn = Math.min(1, Math.sqrt(Math.max(0, depth) / 0.18) + 0.28 * pressed);
     const wet = field.softnessAt(x, z);
     const variation = 4 * Math.sin(x * 1.36 + z * 0.63) + 3 * Math.sin(x * 4.1 - z * 2.2);
     const spot = field.sample(x, z);
-    const source = field.preset === 'clay' ? [174 - 38 * wet, 120 - 44 * wet, 76 - 31 * wet]
-      : spot.material === 'snow' ? [227, 236, 240] : soil[spot.material] ?? soil.dirt;
+    const source = spot.material === 'grass' ? soil.grass : (field.preset === 'clay' || field.preset === 'clay-ruts') ? [174 - 38 * wet, 120 - 44 * wet, 76 - 31 * wet]
+      : spot.material === 'snow' ? (field.preset === 'snow-packed' ? [196, 212, 222] : [234, 240, 244]) : soil[spot.material] ?? soil.dirt;
     const base = soil[offroadGround(x, z).material] ?? soil.dirt;
-    const feather = field.preset === 'clay' ? Math.min(1, wet * 4) : 1;
+    const feather = (field.preset === 'clay' || field.preset === 'clay-ruts') ? Math.min(1, wet * 4) : 1;
     const mx = source.map((v, k) => base[k] + (v - base[k]) * feather);
     const color = (slopeX: number, slopeZ: number) => {
       // Side lighting makes the sunward wall and the far lip distinct; the
@@ -184,7 +185,7 @@ function rebuildMudTile(tile: MudTile, field: MudField) {
         0.48,
         Math.min(1.35, 0.98 + (0.6 * slopeZ + 0.32 * slopeX) / Math.hypot(1, slopeX, slopeZ)),
       );
-      const wetFloor = spot.material === 'snow' ? [151, 175, 188] : [77, 44, 30];
+      const wetFloor = spot.material === 'snow' ? [151, 175, 188] : spot.material === 'grass' ? [81, 91, 48] : [77, 44, 30];
       const rgb = mx.map((channel, k) =>
         Math.round((channel + (wetFloor[k] - channel) * churn + variation) * light),
       );
@@ -205,7 +206,7 @@ function rebuildMudTile(tile: MudTile, field: MudField) {
   // the current terrain; a deep cut darkens the smear and removes its sheen.
   const seed = Math.sin(tile.x * 71.4 + tile.z * 216.8) * 43758.5453;
   const frac = (v: number) => v - Math.floor(v);
-  for (let k = 0; field.preset === 'clay' && k < 4; k++) {
+  for (let k = 0; (field.preset === 'clay' || field.preset === 'clay-ruts') && k < 4; k++) {
     const x = startX + (endX - startX) * (0.17 + 0.65 * frac(seed * (0.71 + k * 0.21)));
     const z = startZ + (endZ - startZ) * (0.14 + 0.68 * frac(seed * (0.47 + k * 0.43)));
     const wet = field.softnessAt(x, z),
@@ -224,6 +225,16 @@ function rebuildMudTile(tile: MudTile, field: MudField) {
       color: bright ? '#dcc5a051' : '#512e201f',
       detail: true,
     });
+  }
+  if (field.sample((startX + endX) / 2, (startZ + endZ) / 2).material === 'grass') {
+    for (let k = 0; k < 15; k++) {
+      const x = startX + (0.03 + 0.93 * frac(seed + k * 0.618)) * (endX - startX);
+      const z = startZ + (0.04 + 0.92 * frac(seed * 0.39 + k * 0.373)) * (endZ - startZ);
+      const y = field.sample(x, z).height, bent = field.compressedAt(x, z);
+      faces.push({ points: [{ x: x - 0.02, y, z }, { x: x + 0.02, y, z },
+        { x: x + 0.02 + 0.10 * bent, y: y + 0.12 * (1 - 0.94 * bent), z: z + 0.016 }],
+        color: bent > 0.4 ? '#797c43' : '#697c42', detail: true });
+    }
   }
   tile.faces = faces;
 }
