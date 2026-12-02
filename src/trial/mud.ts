@@ -4,7 +4,8 @@ import { NIVA, type Passport } from '../car/passport.ts';
 import { createOffroadCar, offroadGround } from './offroad.ts';
 
 export const MUD_START = { x: 42.5, z: -5.5, yaw: 0 };
-export const MUD_BOUNDS = { xMin: 40, xMax: 57, zMin: -8.5, zMax: -2.5 };
+export const MUD_FRESH_Z = -9.5;
+export const MUD_BOUNDS = { xMin: 40, xMax: 57, zMin: -12, zMax: -2.5 };
 export const MUD_PATCHES = [MUD_BOUNDS,
   { xMin: 44, xMax: 47, zMin: -3.5, zMax: 3.5 },
   { xMin: 49, xMax: 52, zMin: -3.5, zMax: 3.5 },
@@ -29,7 +30,7 @@ function patchAt(x: number, z: number): typeof MUD_BOUNDS | undefined {
 function softnessAt(x: number, z: number, patch = patchAt(x, z)): number {
   if (!patch) return 0;
   const margin = Math.min(x - patch.xMin, patch.xMax - x, z - patch.zMin, patch.zMax - z);
-  const central = 1 - smooth((Math.abs(z - MUD_START.z) - 0.85) / 0.80);
+  const central = 1 - smooth((Math.min(Math.abs(z - MUD_START.z), Math.abs(z - MUD_FRESH_Z)) - 0.85) / 0.80);
   // Две неглубокие исходные лужи на основной трассе имеют более близкое дно.
   const thickness = patch === MUD_BOUNDS ? 0.24 + 0.76 * central : 0.40;
   return smooth(margin / 0.40) * thickness;
@@ -38,7 +39,27 @@ const softness = new Float32Array(cols * rows);
 for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++)
   softness[j * cols + i] = softnessAt(xMin + spacing * i, zMin + spacing * j);
 
+// На обеих контрольных полосах исходная опора горизонтальна.
+function baseHeight(x: number, z: number): number {
+  const edge = Math.min(x - xMin, xMax - x, -4.25 - z);
+  return offroadGround(x, z).height * (1 - smooth(edge / 0.4));
+}
+const baseHeights = Float64Array.from(softness, (_, i) =>
+  baseHeight(xMin + (i % cols) * spacing, zMin + Math.floor(i / cols) * spacing));
+
+export const TERRAIN_PRESETS = ['clay', 'dirt', 'snow-loose', 'snow-packed', 'water-rock', 'water-clay'] as const;
+export type TerrainPreset = typeof TERRAIN_PRESETS[number];
+const coverAt = (x: number, z: number) => bounded(Math.min(
+  x - xMin, xMax - x, z - MUD_BOUNDS.zMin, MUD_BOUNDS.zMax - z) / 0.8);
+export const WATER_BOUNDS = { xMin: 44, xMax: 54, zMin: -11, zMax: -3.5 };
+export const WATER_LEVEL_M = 0;
+export const TERRAIN_SPACING = spacing;
+
 export interface MudField {
+  readonly preset: TerrainPreset;
+  readonly patches: readonly typeof MUD_BOUNDS[];
+  contains(x: number, z: number): boolean;
+  waterAt(x: number, z: number): number;
   sample(x: number, z: number): Spot;
   depthAt(x: number, z: number): number;
   softnessAt(x: number, z: number): number;
@@ -49,11 +70,26 @@ export interface MudField {
 }
 
 /** Одна карта хранит два независимых состояния: необратимую осадку (м)
- * и долю разрушенной структуры глины. Ни газ, ни выбранный опыт ей не известны.
+ * и степень нарушения структуры покрытия. Грунт обновляется от нагрузки
+ * и движения протектора.
  * Монотонное пластическое уплотнение и осадка при сдвиге — упрощённая
  * модель; коэффициенты относятся к этому синтетическому участку.
  * Сравнение с экспериментом на одной шине: doi:10.1016/j.jterra.2014.09.003. */
-export function createMudField(): MudField {
+export function createMudField(preset: TerrainPreset = 'clay', waterDepthM = 0.18): MudField {
+  const clay = preset === 'clay', loose = preset === 'snow-loose', packed = preset === 'snow-packed';
+  const flooded = preset === 'water-rock' || preset === 'water-clay';
+  const patches = clay ? MUD_PATCHES : [MUD_BOUNDS];
+  const findPatch = clay ? patchAt : (x: number, z: number) => inside(MUD_BOUNDS, x, z) ? MUD_BOUNDS : undefined;
+  const waterDepth = Number.isFinite(waterDepthM) ? Math.min(0.20, Math.max(0.05, waterDepthM)) : 0.18;
+  // Границы и переломы откоса лежат на узлах той же сетки.
+  const baseline = clay ? baseHeights : Float64Array.from(baseHeights, (_, i) => {
+    const x = xMin + (i % cols) * spacing, z = zMin + Math.floor(i / cols) * spacing;
+    const cover = coverAt(x, z);
+    const underlying = offroadGround(x, z).height * (1 - cover);
+    if (!flooded) return underlying + (loose ? 0.14 : packed ? 0.035 : 0) * cover;
+    const bank = Math.min(x - WATER_BOUNDS.xMin, WATER_BOUNDS.xMax - x, z - WATER_BOUNDS.zMin, WATER_BOUNDS.zMax - z);
+    return underlying - waterDepth * bounded(bank / 1.2);
+  });
   const depth = new Float64Array(cols * rows), damage = new Float64Array(cols * rows);
   let revision = 0, maxDepth = 0;
   const tileX = Math.floor(xMin) - 1, tileZ = Math.floor(zMin) - 1;
@@ -73,15 +109,29 @@ export function createMudField(): MudField {
     const b = u >= v ? a + 1 : a + cols, c = a + cols + 1;
     const w1 = Math.abs(u - v), w2 = Math.min(u, v), w0 = 1 - w1 - w2;
     const d0 = depth[a], d1 = depth[b], d2 = depth[c];
+    const y0 = baseline[a] - d0, y1 = baseline[b] - d1, y2 = baseline[c] - d2;
     return { d: w0 * d0 + w1 * d1 + w2 * d2, broken: w0 * damage[a] + w1 * damage[b] + w2 * damage[c],
-      dx: (u >= v ? d1 - d0 : d2 - d1) / spacing, dz: (u >= v ? d2 - d1 : d1 - d0) / spacing };
+      height: w0 * y0 + w1 * y1 + w2 * y2,
+      dx: (u >= v ? y0 - y1 : y1 - y2) / spacing, dz: (u >= v ? y1 - y2 : y0 - y1) / spacing };
+  }
+  function waterAt(x: number, z: number, bedHeight?: number): number {
+    return flooded && inside(WATER_BOUNDS, x, z)
+      ? Math.max(0, WATER_LEVEL_M - (bedHeight ?? at(x, z).height)) : 0;
   }
   function sample(x: number, z: number): Spot {
-    const base = offroadGround(x, z);
-    const patch = patchAt(x, z);
-    if (!patch) return base;
+    const patch = findPatch(x, z);
+    if (!patch) return offroadGround(x, z);
     const s = softnessAt(x, z, patch), a = at(x, z);
-    const nx = base.nx / base.ny + a.dx, nz = base.nz / base.ny + a.dz, len = Math.hypot(nx, 1, nz);
+    const nx = a.dx, nz = a.dz, len = Math.hypot(nx, 1, nz);
+    if (!clay) {
+      const water = waterAt(x, z, a.height);
+      const material = loose || packed ? 'snow' : water > 0 ? (preset === 'water-rock' ? 'rock' : 'mud') : 'dirt';
+      const grip = loose ? 0.48 - 0.12 * a.broken : packed ? 0.34 : water > 0 ? (preset === 'water-rock' ? 0.68 : 0.29) : 0.74;
+      const resistance = loose ? Math.max(0.04, 0.105 - 0.56 * a.d) : packed ? 0.028 :
+        water > 0 ? (preset === 'water-rock' ? 0.035 : 0.125) + 0.38 * water : 0.020;
+      return { height: a.height, nx: nx / len, ny: 1 / len, nz: nz / len, material,
+        soil: { x, z, grip, resistance, depth: 0 } };
+    }
     // Сдвиг разрушает сцепление структуры. Для сопротивления качению
     // важна глубина, на которую колесо врезалось в мягкий грунт.
     // В мокром центре свежая глина даёт 0.37 от сухого покрытия;
@@ -90,12 +140,12 @@ export function createMudField(): MudField {
     const residual = patch === MUD_BOUNDS ? 0.71 - 0.58 * s : 0.46 - 0.58 * s;
     const grip = virgin + (residual - virgin) * a.broken;
     const resistance = 0.026 + 0.041 * s + 1.30 * a.d + 0.11 * s * a.broken;
-    return { height: base.height - a.d, nx: nx / len, ny: 1 / len, nz: nz / len,
+    return { height: a.height, nx: nx / len, ny: 1 / len, nz: nz / len,
       material: 'mud', soil: { x, z, grip, resistance, depth: a.d } };
   }
 
   function advance(car: Car, passport: Passport, dt: number): void {
-    if (dt <= 0) return;
+    if ((!clay && !loose) || dt <= 0) return;
     if (car.x + passport.length < xMin || car.x - passport.length > xMax
       || car.z + passport.length < zMin || car.z - passport.length > zMax) return;
     let changed = false;
@@ -104,7 +154,7 @@ export function createMudField(): MudField {
       if (!w.down || w.load <= 0) continue;
       const center = центрКолеса(car, w, w.travel);
       const x = w.soil?.x ?? center.x, z = w.soil?.z ?? center.z;
-      if (!patchAt(x, z)) continue;
+      if (!findPatch(x, z)) continue;
       const heading = car.yaw + w.steer, f = Math.cos(heading), h = Math.sin(heading);
       const ry = center.y - w.radius - car.y, rx = x - car.x, rz = z - car.z;
       const vx = car.vx + car.вращение.y * rz - car.вращение.z * ry;
@@ -127,11 +177,11 @@ export function createMudField(): MudField {
         const u = (dx * f + dz * h) / length, v = (-dx * h + dz * f) / side;
         const radius2 = u * u + v * v;
         if (radius2 >= 1) continue;
-        const a = j * cols + i, s = softness[a];
+        const a = j * cols + i, s = clay ? softness[a] : coverAt(xMin + i * spacing, zMin + j * spacing);
         if (s === 0) continue;
         const time = dt * pressure * (1 - radius2) ** 2;
-        const compact = compactionDepth * s;
-        const limit = 0.255 * s;
+        const compact = (loose ? 2.4 : 1) * compactionDepth * s;
+        const limit = (loose ? 0.105 : 0.255) * s;
         const shear = Math.min(1, time * sliding / 0.55);
         const d = Math.min(limit, depth[a] + Math.max(0, compact - depth[a]) * Math.min(1, 3.5 * time)
           + (limit - depth[a]) * shear);
@@ -153,8 +203,10 @@ export function createMudField(): MudField {
     }
     if (changed) revision++;
   }
-  return { sample, advance, softnessAt,
-    depthAt: (x, z) => patchAt(x, z) ? at(x, z).d : 0,
+  return { preset, patches, sample, advance, softnessAt,
+    contains: (x, z) => findPatch(x, z) !== undefined,
+    waterAt,
+    depthAt: (x, z) => findPatch(x, z) ? at(x, z).d : 0,
     revisionAt: (x, z) => tiles[tileIndex(x, z)] ?? 0,
     get maxDepth() { return maxDepth; }, get revision() { return revision; } };
 }
@@ -165,4 +217,18 @@ export function createMudCar(passport: Passport = NIVA, field = createMudField()
 export function stepMud(car: Car, passport: Passport, field: MudField, controls: Controls, dt: number): void {
   step(car, passport, passport.шина, field.sample, controls, dt);
   field.advance(car, passport, dt);
+}
+
+export function terrainContact(field: MudField, car: Car, wheel: Car['wheels'][number]) {
+  if (!wheel.down || wheel.load <= 0 || !wheel.soil) return null;
+  const { x, z } = wheel.soil;
+  const hub = центрКолеса(car, wheel, wheel.travel);
+  const rx = hub.x - car.x, ry = hub.y - car.y, rz = hub.z - car.z;
+  const vx = car.vx + car.вращение.y * rz - car.вращение.z * ry;
+  const vz = car.vz + car.вращение.x * ry - car.вращение.y * rx;
+  const yaw = car.yaw + wheel.steer, co = Math.cos(yaw), si = Math.sin(yaw);
+  return { material: wheel.material, x, z, y: field.sample(x, z).height,
+    loadN: wheel.load, treadRelativeMps: wheel.spin * wheel.radius - (vx * co + vz * si),
+    lateralMps: -vx * si + vz * co, hubSpeedMps: Math.hypot(vx, vz),
+    rutM: field.depthAt(x, z), waterM: field.waterAt(x, z) };
 }

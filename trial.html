@@ -18,7 +18,7 @@
         <select id="exercise">
           <option value="road">Полоса и круг</option><option value="weight">Газ, тормоз и перекладка</option>
           <option value="slide">Управляемый занос</option><option value="offroad">Ход подвески и блокировка</option>
-          <option value="mud">Грязь, колея и лебёдка</option>
+          <option value="mud">Грунт, снег и брод</option>
           <option value="tow">Буксировка на тросе</option>
         </select>
       </label>
@@ -43,8 +43,17 @@
       </div>
     </section>
     <section id="mud-tools" class="mud-tools" aria-label="Опыт в грязи" hidden>
+      <label>Покрытие <select id="terrain-preset">
+        <option value="clay">Мокрая глина</option><option value="dirt">Плотный грунт</option>
+        <option value="snow-loose">Рыхлый снег · 14 см</option><option value="snow-packed">Укатанный снег</option>
+        <option value="water-rock">Вода · каменное дно</option><option value="water-clay">Вода · глинистое дно</option>
+      </select></label>
+      <label id="ford-depth-label" hidden>Глубина на ровном дне <select id="ford-depth">
+        <option value="0.05">5 см</option><option value="0.10">10 см</option><option value="0.18" selected>18 см</option><option value="0.20">20 см</option>
+      </select></label>
+      <label><input id="keep-ruts" type="checkbox"> Сохранить следы для показа</label>
       <label>Газ в показе <select id="mud-throttle"><option value="full">В пол</option><option value="gentle">Малый газ</option></select></label>
-      <label>Линия старта <select id="mud-line"><option value="center">Середина лужи</option><option value="edge">Плотный край</option></select></label>
+      <label>Линия старта <select id="mud-line"><option value="center">Основная полоса</option><option value="edge">Плотный край</option><option value="fresh">Соседняя полоса</option></select></label>
       <div id="soil-reading"></div>
       <div class="mud-actions"><button type="button" id="winch-in" title="Удерживать или нажать V">Тянуть лебёдкой · V</button><button type="button" id="winch-off" disabled>Отцепить · B</button></div>
     </section>
