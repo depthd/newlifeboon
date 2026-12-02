@@ -20,7 +20,7 @@ import { bands } from '../world/road.ts';
 import { КВАРТАЛ } from './norms.ts';
 import { type Signal, buildSignals, junctionReach, lightFor, stopLine } from './signals.ts';
 import { type Lanes, buildLanes, laneAcross, laneAt, laneCount } from './lanes.ts';
-import { type Маршрут, дальше } from './путь.ts';
+import { type Маршрут, type ОчередиДорог, дальше, наблюдатьОчереди } from './путь.ts';
 import { type Signs, buildSigns, priorityOf } from './signs.ts';
 import { ОТСКОК } from './твердь.ts';
 
@@ -244,6 +244,7 @@ export interface Bay {
 const промах = (bay: Bay): number => Math.max(0.05, bay.ширина / 2 - WIDE);
 
 export interface Network {
+  readonly очереди: ОчередиДорог;
   readonly length: number[];
   readonly atJunction: Link[][];
   readonly nodes: { s: number; junction: number }[][];
@@ -374,7 +375,8 @@ export function buildNetwork(
     (si) => Math.max(lanes[si].forward.length, lanes[si].backward.length),
     как.старшинство === undefined ? {} : { старшинство: как.старшинство });
 
-  return { length, atJunction, nodes, signals, ends, bays, lanes, signs, reach };
+  return { length, atJunction, nodes, signals, ends, bays, lanes, signs, reach,
+    очереди: { время: -Infinity, позиции: new Map() } };
 }
 
 /**
@@ -1431,6 +1433,7 @@ export function moveTraffic(
     чужоеМесто?: boolean;
   } = {},
 ): void {
+  наблюдатьОчереди(net, movers, time);
   const чужоеМесто = options.чужоеМесто === true;
   const headway = options.headway ?? true;
   const rules = options.rules ?? true;
