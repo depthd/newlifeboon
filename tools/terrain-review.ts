@@ -58,6 +58,9 @@ function footprint(load: number, treadMps: number) {
   for (const other of car.wheels) other.down = false;
   w.down = true; w.load = load; w.spin = treadMps / w.radius;
   w.soil = bed.sample(x, z).soil;
+  // Prescribe the observed contact on this material-only rig. No dynamics step follows.
+  w.patches = [{ ...w.patches![0], point: { x, y: bed.sample(x,z).height, z }, soil: w.soil,
+    loadN: load, alongMps: 0, lateralMps: 0, treadRelativeMps: treadMps }];
   for (let i = 0; i < 300; i++) bed.advance(car, NIVA, PHYSICS_STEP);
   return { load, treadMps, rutCm: bed.depthAt(x, z) * 100, grip: bed.sample(x, z).soil!.grip };
 }

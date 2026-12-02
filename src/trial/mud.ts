@@ -151,54 +151,50 @@ export function createMudField(preset: TerrainPreset = 'clay', waterDepthM = 0.1
     let changed = false;
     for (let k = 0; k < 4; k++) {
       const w = car.wheels[k];
-      if (!w.down || w.load <= 0) continue;
-      const center = центрКолеса(car, w, w.travel);
-      const x = w.soil?.x ?? center.x, z = w.soil?.z ?? center.z;
-      if (!findPatch(x, z)) continue;
-      const heading = car.yaw + w.steer, f = Math.cos(heading), h = Math.sin(heading);
-      const ry = center.y - w.radius - car.y, rx = x - car.x, rz = z - car.z;
-      const vx = car.vx + car.вращение.y * rz - car.вращение.z * ry;
-      const vz = car.vz + car.вращение.x * ry - car.вращение.y * rx;
-      const along = vx * f + vz * h, across = -vx * h + vz * f;
-      // Упругая деформация протектора при качении не вырезает дорожку.
-      const sliding = Math.max(0, Math.hypot(w.spin * w.radius - along, across) - 0.15 * Math.abs(along) - 0.14);
-      const width = (k < 2 ? passport.wheelFront : passport.wheelRear).width;
-      const pressure = w.load / (72000 * width * 0.24);
-      const compactionDepth = 0.030 * Math.min(2, pressure) ** 0.55;
-      const length = 0.34, side = width / 2 + 0.13;
-      const xExtent = Math.hypot(length * f, side * h), zExtent = Math.hypot(length * h, side * f);
-      const left = Math.max(0, Math.ceil((x - xExtent - xMin) / spacing));
-      const right = Math.min(cols - 1, Math.floor((x + xExtent - xMin) / spacing));
-      const back = Math.max(0, Math.ceil((z - zExtent - zMin) / spacing));
-      const front = Math.min(rows - 1, Math.floor((z + zExtent - zMin) / spacing));
-      let moved = false;
-      for (let j = back; j <= front; j++) for (let i = left; i <= right; i++) {
-        const dx = xMin + i * spacing - x, dz = zMin + j * spacing - z;
-        const u = (dx * f + dz * h) / length, v = (-dx * h + dz * f) / side;
-        const radius2 = u * u + v * v;
-        if (radius2 >= 1) continue;
-        const a = j * cols + i, s = clay ? softness[a] : coverAt(xMin + i * spacing, zMin + j * spacing);
-        if (s === 0) continue;
-        const time = dt * pressure * (1 - radius2) ** 2;
-        const compact = (loose ? 2.4 : 1) * compactionDepth * s;
-        const limit = (loose ? 0.105 : 0.255) * s;
-        const shear = Math.min(1, time * sliding / 0.55);
-        const d = Math.min(limit, depth[a] + Math.max(0, compact - depth[a]) * Math.min(1, 3.5 * time)
-          + (limit - depth[a]) * shear);
-        const disturbed = damage[a] + (1 - damage[a]) * shear;
-        if (d - depth[a] < 1e-9 && disturbed - damage[a] < 1e-9) continue;
-        depth[a] = d; damage[a] = disturbed;
-        maxDepth = Math.max(maxDepth, d);
-        moved = true;
-      }
-      if (moved) {
-        changed = true;
-        // Соседняя плитка может читать изменившуюся граничную вершину.
-        for (let j = Math.floor(z - zExtent - spacing); j <= Math.floor(z + zExtent + spacing); j++)
-          for (let i = Math.floor(x - xExtent - spacing); i <= Math.floor(x + xExtent + spacing); i++) {
-            const tile = tileIndex(i, j);
-            if (tile >= 0) tiles[tile] = revision + 1;
-          }
+      for (const contact of terrainPatches(car,w)) {
+        const {x,z} = contact.point;
+        if (!contact.soil || !findPatch(x,z)) continue;
+        const heading = Math.atan2(contact.forward.z,contact.forward.x), f = Math.cos(heading), h = Math.sin(heading);
+        // Упругая деформация протектора при качении не вырезает дорожку.
+        const sliding = Math.max(0, Math.hypot(contact.treadRelativeMps, contact.lateralMps) - 0.15 * Math.abs(contact.alongMps) - 0.14);
+        const width = (k < 2 ? passport.wheelFront : passport.wheelRear).width;
+        const pressure = contact.loadN / (72000 * width * 0.24);
+        const compactionDepth = 0.030 * Math.min(2, pressure) ** 0.55;
+        const length = 0.34, side = width / 2 + 0.13;
+        const xExtent = Math.hypot(length * f, side * h), zExtent = Math.hypot(length * h, side * f);
+        const left = Math.max(0, Math.ceil((x - xExtent - xMin) / spacing));
+        const right = Math.min(cols - 1, Math.floor((x + xExtent - xMin) / spacing));
+        const back = Math.max(0, Math.ceil((z - zExtent - zMin) / spacing));
+        const front = Math.min(rows - 1, Math.floor((z + zExtent - zMin) / spacing));
+        let moved = false;
+        for (let j = back; j <= front; j++) for (let i = left; i <= right; i++) {
+          const dx = xMin + i * spacing - x, dz = zMin + j * spacing - z;
+          const u = (dx * f + dz * h) / length, v = (-dx * h + dz * f) / side;
+          const radius2 = u * u + v * v;
+          if (radius2 >= 1) continue;
+          const a = j * cols + i, s = clay ? softness[a] : coverAt(xMin + i * spacing, zMin + j * spacing);
+          if (s === 0) continue;
+          const time = dt * pressure * (1 - radius2) ** 2;
+          const compact = (loose ? 2.4 : 1) * compactionDepth * s;
+          const limit = (loose ? 0.105 : 0.255) * s;
+          const shear = Math.min(1, time * sliding / 0.55);
+          const d = Math.min(limit, depth[a] + Math.max(0, compact - depth[a]) * Math.min(1, 3.5 * time)
+            + (limit - depth[a]) * shear);
+          const disturbed = damage[a] + (1 - damage[a]) * shear;
+          if (d - depth[a] < 1e-9 && disturbed - damage[a] < 1e-9) continue;
+          depth[a] = d; damage[a] = disturbed;
+          maxDepth = Math.max(maxDepth, d);
+          moved = true;
+        }
+        if (moved) {
+          changed = true;
+          // Соседняя плитка может читать изменившуюся граничную вершину.
+          for (let j = Math.floor(z - zExtent - spacing); j <= Math.floor(z + zExtent + spacing); j++)
+            for (let i = Math.floor(x - xExtent - spacing); i <= Math.floor(x + xExtent + spacing); i++) {
+              const tile = tileIndex(i, j);
+              if (tile >= 0) tiles[tile] = revision + 1;
+            }
+        }
       }
     }
     if (changed) revision++;
@@ -219,16 +215,29 @@ export function stepMud(car: Car, passport: Passport, field: MudField, controls:
   field.advance(car, passport, dt);
 }
 
+// Legacy cars still have one planar contact. Niva supplies the points from its force calculation.
+function terrainPatches(car: Car, w: Car['wheels'][number]) {
+  if (!w.down || w.load <= 1) return [];
+  if (w.patches) return w.patches;
+  if (!w.soil) return [];
+  const center = центрКолеса(car,w,w.travel);
+  const {x,z} = w.soil, y = center.y-w.radius;
+  const ry=y-car.y, rx=x-car.x, rz=z-car.z, omega=car.вращение;
+  const vx=car.vx+omega.y*rz-omega.z*ry, vz=car.vz+omega.x*ry-omega.y*rx;
+  const yaw=car.yaw+w.steer, f=Math.cos(yaw), h=Math.sin(yaw);
+  const alongMps=vx*f+vz*h;
+  return [{point:{x,y,z},forward:{x:f,y:0,z:h},soil:w.soil,material:w.material,loadN:w.load,hubSpeedMps:Math.hypot(vx,vz),
+    treadRelativeMps:w.spin*w.radius-alongMps,alongMps,lateralMps:-vx*h+vz*f}];
+}
+
 export function terrainContact(field: MudField, car: Car, wheel: Car['wheels'][number]) {
-  if (!wheel.down || wheel.load <= 0 || !wheel.soil) return null;
-  const { x, z } = wheel.soil;
-  const hub = центрКолеса(car, wheel, wheel.travel);
-  const rx = hub.x - car.x, ry = hub.y - car.y, rz = hub.z - car.z;
-  const vx = car.vx + car.вращение.y * rz - car.вращение.z * ry;
-  const vz = car.vz + car.вращение.x * ry - car.вращение.y * rx;
-  const yaw = car.yaw + wheel.steer, co = Math.cos(yaw), si = Math.sin(yaw);
-  return { material: wheel.material, x, z, y: field.sample(x, z).height,
-    loadN: wheel.load, treadRelativeMps: wheel.spin * wheel.radius - (vx * co + vz * si),
-    lateralMps: -vx * si + vz * co, hubSpeedMps: Math.hypot(vx, vz),
-    rutM: field.depthAt(x, z), waterM: field.waterAt(x, z) };
+  const patches = terrainPatches(car,wheel);
+  const patch = patches.reduce<(typeof patches)[number] | undefined>(
+    (best,p) => p.soil && (!best || p.loadN > best.loadN) ? p : best, undefined);
+  if (!patch) return null;
+  const {x,y,z}=patch.point;
+  return { material:patch.material,x,y,z,loadN:patch.loadN,alongMps:patch.alongMps,
+    treadRelativeMps:patch.treadRelativeMps,lateralMps:patch.lateralMps,
+    hubSpeedMps:patch.hubSpeedMps,
+    rutM:field.depthAt(x,z),waterM:field.waterAt(x,z) };
 }

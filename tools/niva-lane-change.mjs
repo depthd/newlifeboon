@@ -1,7 +1,7 @@
 // Node 24. Example: node tools/niva-lane-change.mjs --root . --out build/niva-lane-change/current
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -13,7 +13,6 @@ mkdirSync(output, {recursive:true});
 const load = file => import(pathToFileURL(join(root, 'src/car', file)));
 const { createCar, step, точкаКузова, PHYSICS_STEP: dt } = await load('car.ts');
 const { NIVA: p, доНоса } = await load('passport.ts');
-const { createDriver } = await load('controls.ts');
 const G = 9.80665, deg = 180/Math.PI, coneR = .12, coneH = .5;
 const nose = доНоса(p), tail = nose - p.length;
 const flat = {height:0, nx:0, ny:1, nz:0, material:'asphalt'};
@@ -125,7 +124,7 @@ function demand(c,side,control) {
   const speed=Math.hypot(c.vx,c.vz), ahead=clamp(2.2+.22*speed,3.8,7.0);
   const x=c.x+ahead;
   const far=middle+(control==='clip'?.82:0);
-  const wanted=side*(far*blend(x,10,26)+(end-far)*blend(x,35,50));
+  const wanted=side*(far*blend(x,segments[0].end,26)+(end-far)*blend(x,35,50));
   const dz=wanted-c.z;
   const lateral=-Math.sin(c.yaw)*ahead+Math.cos(c.yaw)*dz;
   return clamp(Math.atan2(2*p.wheelbase*lateral,ahead*ahead+dz*dz)/p.steerLock,-1,1);
@@ -173,3 +172,22 @@ function test(kmh,side,control='driver') {
   r.passed=r.completed && !r.firstBoundary && !r.firstCone && !r.bodyAboveConeHeight;
   return r;
 }
+
+const runs = [];
+for (const kmh of [30, 40, 50, 60]) {
+  const pair = [-1, 1].map(side => test(kmh, side));
+  assert.equal(pair[0].passed, pair[1].passed, 'mirror corridor result');
+  for (const key of ['peakRollDeg', 'peakLateralG', 'minCorridorM'])
+    assert.ok(Math.abs(pair[0][key] - pair[1][key]) < 0.02, 'mirror ' + key);
+  runs.push(...pair);
+}
+assert.ok(runs.some(r => r.passed), 'at least one offset traversal must clear the gates');
+const straight = test(40, 1, 'straight');
+assert.ok(straight.firstBoundary && !straight.passed, 'straight trajectory must leave offset lane');
+runs.push(straight);
+writeFileSync(join(output,'traces.csv'), trace.join('\n')+'\n');
+writeFileSync(join(output,'summary.json'), JSON.stringify({
+  head: execFileSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8'}).trim(),
+  dt, segments, runs,
+},null,2)+'\n');
+console.table(runs.map(r => ({run:r.id,passed:r.passed,marginM:r.minCorridorM,rollDeg:r.peakRollDeg,peakG:r.peakLateralG})));

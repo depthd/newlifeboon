@@ -13,6 +13,8 @@ import type { Material, Surface } from '../surface/index.ts';
 import { SEALED } from '../surface/index.ts';
 
 export interface Spot {
+  /** World velocity of a moving support, m/s. A stationary height field omits it. */
+  readonly velocity?: { x: number; y: number; z: number };
   /** false — поверхности нет; height в таком ответе не является опорой. */
   readonly present?: boolean;
   /** Высота поверхности в этой точке, м. */
