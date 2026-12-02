@@ -27,11 +27,18 @@ try {
   await page.locator('#start').click();
   await page.keyboard.down('KeyW');
   await page.keyboard.down('ShiftLeft');
-  await page.waitForTimeout(1350);
+  // The clay can stop the car during the two steering sweeps. Measure braking
+  // on the straight approach while the car still has a measured entry speed.
+  await page.waitForFunction(() => Number(document.querySelector('#speed').textContent) >= 6);
+  const beforeBrake = await readSpeed();
   await page.keyboard.up('ShiftLeft');
-  await page.waitForTimeout(1550);
-  const accelerated = await readSpeed();
-  assert.ok(accelerated > 3, 'Niva accelerates under throttle');
+  await page.keyboard.up('KeyW');
+  await page.keyboard.down('Space');
+  await page.waitForFunction(speed => Number(document.querySelector('#speed').textContent) < speed - 1, beforeBrake);
+  const braked = await readSpeed();
+  assert.ok(braked < beforeBrake);
+  await page.keyboard.up('Space');
+  await page.keyboard.down('KeyW');
 
   const rim = page.locator('#rim');
   const box = await rim.boundingBox();
@@ -61,13 +68,8 @@ try {
   const opposite = await turn(-0.37, -0.14, 30);
   assert.ok(opposite.rimRadians < -0.5, 'Opposite grip reverses the cabin rim');
 
-  const beforeBrake = await readSpeed();
   await page.keyboard.up('KeyW');
   await page.keyboard.down('Space');
-  await page.waitForTimeout(2400);
-  const braked = await readSpeed();
-  assert.ok(braked < beforeBrake, 'Niva slows from ' + beforeBrake + ' km/h under braking, observed ' + braked);
-
   const canvas = page.locator('#windshield');
   const image = () => canvas.evaluate(element => element.toDataURL());
   for (const [key, name] of [['KeyJ', 'look-left'], ['KeyL', 'look-right']]) {
@@ -85,7 +87,7 @@ try {
     return Math.abs(Number.parseFloat(transform.slice('rotate('.length))) < 0.02;
   });
   assert.deepEqual(errors, []);
-  console.log({ accelerated, first, opposite, beforeBrake, braked });
+  console.log({ first, opposite, beforeBrake, braked });
 } finally {
   await browser.close();
 }
