@@ -214,6 +214,37 @@ for (const row of report)
   close(row.shoulderN, report[0].shoulderN, 0.05, 'wall at matched poses across frequencies');
 
 // One wheel rolls at 4 m/s up an analytic plane. Feed the exact force-step patch into clay and audio.
+// A narrow symmetric groove can support both sides at once. The resultant has no side bias.
+{
+  const w = createCar(p, 0, 0, 0).wheels[3],
+    hub = { x: 0, y: 0.33, z: 0 };
+  const frame = { hub, forward: { x: 1, y: 0, z: 0 }, axle: { x: 0, y: 0, z: 1 } };
+  for (const side of ['z', 'x']) {
+    const grade = side === 'z' ? Math.sqrt(3) : 1,
+      gap = side === 'z' ? 0.048 : 0.09;
+    const terrain = (x, z) => {
+      const u = side === 'z' ? z : x,
+        h = (Math.abs(u) - gap) * grade;
+      const slope = h > 0 && h < 0.3 ? grade * Math.sign(u) : 0;
+      const d = Math.hypot(1, slope);
+      return {
+        height: Math.min(0.3, Math.max(0, h)),
+        ny: 1 / d,
+        material: 'rock',
+        nz: side === 'z' ? -slope / d : 0,
+        nx: side === 'x' ? -slope / d : 0,
+      };
+    };
+    const patches = wheelPatches(w, frame, 0.345, 0.0925, terrain, zero, zero, 195000, 34);
+    assert.ok(patches.some((q) => q.normal[side] > 0.5) && patches.some((q) => q.normal[side] < -0.5));
+    close(
+      patches.reduce((v, q) => v + q.normal[side] * q.loadN, 0),
+      0,
+      0.01,
+      'symmetric narrow groove',
+    );
+  }
+}
 const pureRoll = [];
 for (const degrees of [0, 40]) {
   const field = createMudField(),
