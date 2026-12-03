@@ -49,7 +49,7 @@ export interface Controls {
   readonly handbrake: boolean;
   /** Помощь рулю: предел по сцеплению и контрруль. См. `steerHelp`. */
   readonly assist: boolean;
-  /** Дополнительная цель для руля учебного купе. */
+  /** Режим помощи рулём в упражнении на занос. */
   readonly slideAssist?: SlideAssist;
 }
 

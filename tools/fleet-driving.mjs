@@ -12,7 +12,6 @@ const { values } = parseArgs({ options: {
 const load = file => import(pathToFileURL(resolve(values.root, file)).href);
 const { createCar, step, forwardSpeed, PHYSICS_STEP: dt } = await load('src/car/car.ts');
 const { LOGAN, VIPER, NIVA } = await load('src/car/passport.ts');
-const { TRAINER } = await load('src/trial/road-feel.ts');
 const { createMudField, createMudCar, stepMud } = await load('src/trial/mud.ts');
 const { readVehicleSignals } = await load('src/car/signals.ts');
 const flat = { height: 0, nx: 0, ny: 1, nz: 0, material: 'asphalt' };
@@ -133,10 +132,10 @@ function trace(p) {
 const results = [LOGAN, VIPER].map(p => ({
   model: p.name, street: streetStart(p), power: powertrain(p), gravel: bump(p), ridge150: ridge(p, .15), ridge185: ridge(p, .185), clay: soilStart(p, 'clay'), dirt: soilStart(p, 'dirt'),
 }));
-const preserved = { niva: trace(NIVA), existingCoupe: trace(TRAINER) };
+const preserved = { niva: trace(NIVA) };
 console.log(JSON.stringify({ results, preserved }, null, 2));
 if (values.json) writeFileSync(values.json, JSON.stringify({ results, preserved }, null, 2) + '\n');
-if (values.compare) assert.deepEqual(preserved, JSON.parse(readFileSync(values.compare, 'utf8')).preserved);
+if (values.compare) assert.equal(preserved.niva, JSON.parse(readFileSync(values.compare, 'utf8')).preserved.niva);
 if (!values.observe) for (const [i, r] of results.entries()) {
   const p = i === 0 ? LOGAN : VIPER, e = r.power;
   assert.ok(e.firstPedalRpm >= p.idleRpm && e.firstPedalRpm < p.idleRpm + 100);

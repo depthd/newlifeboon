@@ -55,6 +55,7 @@ fieldset legend { margin-bottom: 4px; }
 #speed { font:bold clamp(32px,9cqw,66px)/.85 system-ui,sans-serif; letter-spacing:-.05em; }
 .readout { padding-left:10px; border-left:1px solid #ffffff72; }.readout strong { font-size:24px; }
 #simclock { bottom:12px; right:14px; font:clamp(12px,3cqw,22px) ui-monospace,monospace; color:white; }
+#cab #simclock { top:10px; bottom:auto; }
 #start { top:49%; left:50%; transform:translate(-50%,-50%); background:var(--acid); color:#19251b; border:0; font-weight:700; white-space:nowrap; padding:12px 17px; }
 .under-view { gap:12px; justify-content:space-between; margin:12px 0 20px; }
 #run-hint { font-size:15px; font-weight:570; }

@@ -14,7 +14,12 @@ export function createTrialVehicleAudio(shared?: AudioContext, destination?: Aud
   function publish() {
     node?.port.postMessage(active && !document.hidden && frame ? frame : silent);
   }
-  document.addEventListener('visibilitychange', publish);
+  function visibilityChanged() {
+    // A model or scene can change while animation frames are suspended.
+    if (document.hidden) frame = undefined;
+    publish();
+  }
+  document.addEventListener('visibilitychange', visibilityChanged);
   function stop() {
     ++epoch;
     active = false;
@@ -65,7 +70,7 @@ export function createTrialVehicleAudio(shared?: AudioContext, destination?: Aud
       }
     },
     setState(next: VehicleSoundFrame) {
-      if (active) {
+      if (active && !document.hidden) {
         frame = next;
         publish();
       }
@@ -74,7 +79,7 @@ export function createTrialVehicleAudio(shared?: AudioContext, destination?: Aud
     dispose() {
       stop();
       disposed = true;
-      document.removeEventListener('visibilitychange', publish);
+      document.removeEventListener('visibilitychange', visibilityChanged);
       node?.port.postMessage(null);
       node?.port.close();
       node?.disconnect();

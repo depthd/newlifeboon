@@ -206,14 +206,13 @@ export class TrackView {
     const mode = !this.cockpit ? options.inspection : undefined;
     const soilCamera = mode === 'soil';
     const inspection = mode === 'rear' || mode === 'front' ? mode : undefined;
-    const niva = this.cockpit && p.ярлык === 'niva';
     const axleView = options.inspection === 'front' || options.inspection === 'rear';
-    const scale = inspection || (niva && axleView) ? 1 : (options.poseScale ?? 1);
+    const scale = inspection || (this.cockpit && axleView) ? 1 : (options.poseScale ?? 1);
     const pose = visualPose(car, scale),
       poseAngles = углы(pose.q);
     const rig = options.tow,
       trailCamera = !!rig && !this.cockpit;
-    const look = niva ? options.nivaLook ?? 0 : 0;
+    const look = this.cockpit ? options.nivaLook ?? 0 : 0;
     let yaw = this.cockpit ? nose + look : this.heading + 0.24;
     const muddy = (x: number, z: number) => options.mud?.contains(x, z);
     const courseHeight = (x: number, z: number) =>
@@ -278,7 +277,7 @@ export class TrackView {
           : this.cameraHeight + (y - this.cameraHeight) * (1 - Math.exp(-3.5 * dt));
       cam = world(x, Math.max(this.cameraHeight, courseHeight(x, z) + 1.4), z);
     }
-    const cabin = niva ? cabinCamera(w, h, look) : undefined;
+    const cabin = this.cockpit ? cabinCamera(w, h, look) : undefined;
     const sight = cabin && worldSight(cabin, pose.q);
     if (sight) yaw = sight.yaw;
     const pitch = sight?.pitch ?? poseAngles.pitch, roll = sight?.roll ?? -poseAngles.roll;
@@ -651,25 +650,10 @@ export class TrackView {
     if (this.cockpit) {
       sorted.sort((a, b) => b.depth - a.depth);
       for (const item of sorted) item.draw();
-      // Two real corners of the bonnet provide a cue for pitch against the road.
-      const nose = доНоса(p);
-      const top = p.силуэт
-        .filter(([back]) => back > 0 && back < 1.1)
-        .reduce((v, [, height]) => Math.max(v, height), 0.45);
-      const near = Math.min(p.стёкла.от - 0.05, 1.8);
-      if (!niva) paintFace({
-        color: '#788b90',
-        points: [
-          точкаКузова(pose, nose - near, top + 0.08 - p.cgHeight, -p.width * 0.42),
-          точкаКузова(pose, nose - 0.12, top - 0.035 - p.cgHeight, -p.width * 0.4),
-          точкаКузова(pose, nose - 0.12, top - 0.035 - p.cgHeight, p.width * 0.4),
-          точкаКузова(pose, nose - near, top + 0.08 - p.cgHeight, p.width * 0.42),
-        ],
-      });
       ctx.restore();
       if (cabin) {
         const ground = options.mud?.sample ?? (options.offroad ? offroadGround : trackSurface);
-        this.nivaCabin.draw(ctx, car, options.wheelAngle ?? 0, look, dt, w, h, cabin, woods?.setting.trees ?? trees, ground, options.mud?.waterAt);
+        this.nivaCabin.draw(ctx, car, p.глаз[1], options.wheelAngle ?? 0, look, dt, w, h, cabin, woods?.setting.trees ?? trees, ground, options.mud?.waterAt);
       }
       return;
     }

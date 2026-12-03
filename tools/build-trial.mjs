@@ -1,11 +1,11 @@
-/** node tools/build-trial.mjs [файл.html] [--niva-review] — автономная копия той же страницы. */
+/** node tools/build-trial.mjs [файл.html] [--niva-review | --fleet-review] — автономная копия той же страницы. */
 import { build } from 'vite';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 const root = fileURLToPath(new URL('../', import.meta.url));
-const { values, positionals } = parseArgs({ options: { 'niva-review': { type: 'boolean' } }, allowPositionals: true });
+const { values, positionals } = parseArgs({ options: { 'niva-review': { type: 'boolean' }, 'fleet-review': { type: 'boolean' } }, allowPositionals: true });
 const output = resolve(positionals[0] ?? resolve(root, 'dist', 'trial-offline.html'));
 const bundled = await build({
   root,
@@ -29,8 +29,8 @@ for (const asset of outputBundle.output) {
   const bytes = Buffer.from(asset.source);
   code = code.replaceAll(url, JSON.stringify('data:text/javascript;base64,' + bytes.toString('base64')));
 }
-if (values['niva-review']) {
-  const start = '?car=niva&drive=driver&exercise=mud&terrain=forest-trail';
+if (values['niva-review'] || values['fleet-review']) {
+  const start = values['fleet-review'] ? '?car=logan&drive=driver&exercise=road' : '?car=niva&drive=driver&exercise=mud&terrain=forest-trail';
   code = 'if (!location.search) { location.search = ' + JSON.stringify(start) + '; } else {\n' + code + '\n}';
 }
 const [html, css] = await Promise.all([

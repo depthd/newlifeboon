@@ -2,10 +2,13 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
+import { cabinCamera, rimRadius, wheelPoint } from '../src/trial/niva-layout.ts';
 import { LOGAN, VIPER } from '../src/car/passport.ts';
 
 const url = new URL(process.argv[2] ?? 'http://localhost:5199/trial.html');
 url.searchParams.set('drive', 'cockpit');
+if (!url.searchParams.has('car')) url.searchParams.set('car', 'logan');
+if (!url.searchParams.has('exercise')) url.searchParams.set('exercise', 'road');
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, headless: true });
 try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 } });
@@ -51,10 +54,11 @@ try {
   await page.clock.runFor(300);
   assert.ok(Math.abs(await number('pedal') - low) <= 4);
   const box = await el('rim').boundingBox();
-  const cx = box.x + box.width / 2, cy = box.y + box.height / 2;
+  const camera = cabinCamera(box.width, box.height, 0);
   const hand = async degrees => {
-    const a = degrees * Math.PI / 180, r = box.width * 0.44;
-    await page.mouse.move(cx + r * Math.sin(a), cy - r * Math.cos(a), { steps: 4 });
+    const a = degrees * Math.PI / 180;
+    const point = camera.screen(wheelPoint(rimRadius * Math.sin(a), -rimRadius * Math.cos(a)));
+    await page.mouse.move(box.x + point.x, box.y + point.y, { steps: 4 });
   };
   await hand(0);
   await page.mouse.down();

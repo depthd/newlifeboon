@@ -179,12 +179,16 @@ try {
 
   const caught = await demo(page, 'slide', { 'slide-aid': 'catch' }, 7500, 'slide-catch');
   const held = await demo(page, 'slide', { 'slide-aid': 'hold' }, 7500, 'slide-hold');
-  assert.equal(caught.model, 'coupe');
+  assert.equal(caught.model, 'viper');
   assert.equal(caught.slideAid, 'catch');
   assert.equal(held.slideAid, 'hold');
   assert.ok(held.samples.some(s => Math.abs(s.slipDeg) > 4), 'slide exercise produces a measurable body slip angle');
   assert.ok(held.samples.some((s, i) => Math.abs(s.slipDeg - caught.samples[i].slipDeg) > 1), 'slide modes lead to different yaw responses');
 
+  await page.locator('#exercise').selectOption('offroad');
+  assert.equal(await page.locator('[data-car="viper"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.locator('#diff-lock').isVisible(), false);
+  await page.locator('[data-car="niva"]').click();
   const crossing = await demo(page, 'offroad', { 'offroad-start': 'articulation', 'diff-lock': false }, 8200, 'offroad-ridges');
   const maxTravelSpread = Math.max(...crossing.samples.map(s => Math.max(...s.travelMm) - Math.min(...s.travelMm)));
   assert.ok(maxTravelSpread > 40, 'crossing the diagonal ridges articulates the four wheels');
@@ -196,7 +200,11 @@ try {
   assert.equal(locked.model, 'niva');
   verifyHill(openDiff, false, 'offroad-open');
   verifyHill(locked, true, 'offroad-locked');
-  assert.ok(locked.samples.at(-1).x > openDiff.samples.at(-1).x + 1, 'locking the centre improves progress on the split-grip climb');
+  // At the 1045ecc review baseline the Niva rolled back 63 cm open and 7 cm locked.
+  // Compare signed travel at the same four-second endpoint as verifyHill.
+  for (const [run, baseline] of [[openDiff, -0.63], [locked, -0.07]]) {
+    assert.ok(Math.abs(run.samples.at(-1).x - run.start_m - baseline) < 0.1, 'split-grip climb matches the published Niva');
+  }
 
   const tow = await demo(page, 'tow', { 'diff-lock': true }, 8500, 'tow');
   assert.ok(tow.samples.every(s => [s.tensionN, s.towedX, s.towedZ].every(Number.isFinite)));

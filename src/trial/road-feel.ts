@@ -1,86 +1,8 @@
 import { createCar, PHYSICS_STEP, step, type Car, type Controls, type SlideAssist } from '../car/car.ts';
 import type { Spot } from '../car/ground.ts';
-import { SETUPS, type Passport } from '../car/passport.ts';
+import type { Passport } from '../car/passport.ts';
 
 export type { SlideAssist };
-
-const massKg = 1230;
-const wheelbaseM = 2.55;
-const frontShare = 0.53;
-const tyre = { radius: 0.312, inertia: 1.15, width: 0.215 };
-
-/** Fictional learning coupe: design targets, with a driver aboard. */
-export const TRAINER: Passport = {
-  name: 'Учебное купе 2.0T',
-  ярлык: 'coupe',
-  mass: massKg,
-  frontShare,
-  wheelbase: wheelbaseM,
-  trackFront: 1.52,
-  trackRear: 1.52,
-  cgHeight: 0.48,
-  yawInertia: massKg * wheelbaseM ** 2 * frontShare * (1 - frontShare),
-  length: 4.24,
-  width: 1.78,
-  height: 1.32,
-  torqueCurve: [
-    [800, 110],
-    [1500, 160],
-    [2500, 265],
-    [3500, 310],
-    [4500, 306],
-    [5500, 277],
-    [6200, 245],
-    [6700, 205],
-  ],
-  idleRpm: 850,
-  cutoffRpm: 6800,
-  gears: [3.33, 2.16, 1.54, 1.18, 1.0, 0.82],
-  finalDrive: 4.1,
-  driveline: 0.9,
-  engineInertia: 0.14,
-  diffLock: 95,
-  wheelFront: tyre,
-  wheelRear: tyre,
-  brakeFront: 1850,
-  brakeRear: 950,
-  dragArea: 0.64,
-  liftArea: 0,
-  rollingResistance: 0.012,
-  steerLock: (38 * Math.PI) / 180,
-  steerRate: 1.8,
-  unsprung: 25,
-  suspension: SETUPS.дорога,
-  шина: {
-    gripX: 1.01,
-    gripY: 0.98,
-    loadRef: 3000,
-    loadPower: 0.86,
-    peakSlip: 0.11,
-    peakAngle: (7 * Math.PI) / 180,
-    relaxation: 0.48,
-  },
-  привод: 'зад',
-  переключение: { вверх: 6550, вниз: 2150 },
-  abs: true,
-  рулевое: 15.2,
-  свесПеред: 0.82,
-  силуэт: [
-    [0, 0.22],
-    [0.14, 0.56],
-    [1.2, 0.68],
-    [1.83, 1.24],
-    [2.62, 1.28],
-    [3.36, 0.8],
-    [4.19, 0.65],
-    [4.24, 0.25],
-    [3.94, 0.16],
-    [0.17, 0.16],
-  ],
-  стёкла: { от: 1.55, до: 3.28, низ: 0.77, верх: 1.22 },
-  глаз: [2.1, 1.08],
-  цвет: 0x24717b,
-};
 
 export const SLIDE_START_KMH = 50;
 export const SLIDE_DURATION = 8;

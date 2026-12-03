@@ -23,13 +23,13 @@
         </select>
       </label>
       <fieldset class="car-choice"><legend>Машина</legend><div class="switch" id="cars">
-        <button data-car="logan">Logan</button><button data-car="coupe">Учебное купе</button><button data-car="viper">Viper</button><button data-car="niva" hidden>Нива 1.7 · 4×4</button>
+        <button data-car="logan">Logan</button><button data-car="viper">Viper</button><button data-car="niva" hidden>Нива 1.7 · 4×4</button>
       </div></fieldset>
       <button id="demo" type="button">▶ Показать манёвр</button>
-      <button id="niva-audio" type="button" aria-pressed="false" hidden>Включить звук</button>
+      <button id="niva-audio" type="button" aria-pressed="false">Включить звук</button>
     </div>
     <section class="view" id="viewport" aria-label="Окна вождения">
-      <div id="cab" hidden>
+      <div id="cab" class="niva-cab" hidden>
         <canvas id="windshield" tabindex="0" aria-label="Дорога с места водителя"></canvas>
         <div class="dash"></div><div class="view-label">Из салона <span class="look-hint">· J / L взгляд</span></div>
         <div id="rim" role="img" aria-label="Руль. Зажми обод мышью и веди по кругу. Также работают A и D."><div class="rim-face"><i></i><i></i><i></i><b></b></div></div>
@@ -81,8 +81,8 @@
       <section><h2>Условия заезда</h2>
         <div class="drive-settings">
           <label for="body-view">Видимый крен и кивок</label><select id="body-view"><option value="natural">Натуральный</option><option value="amplified">Усиленный ×2,5</option></select>
-          <label for="offroad-start" hidden>Старт внедорожника</label><select id="offroad-start" hidden><option value="articulation">У диагональных гребней</option><option value="lock">На скользком подъёме</option><option value="full">Вся грунтовая трасса</option></select>
-          <label for="inspection" hidden>Камера снаружи</label><select id="inspection" hidden><option value="chase">За машиной</option><option value="soil">Грунт у колеса</option><option value="rear">Задний мост вблизи</option><option value="front">Передние колёса вблизи</option></select>
+          <label for="offroad-start" hidden>Старт на грунте</label><select id="offroad-start" hidden><option value="articulation">У диагональных гребней</option><option value="lock">На скользком подъёме</option><option value="full">Вся грунтовая трасса</option></select>
+          <label for="inspection" hidden>Камера снаружи</label><select id="inspection" hidden><option value="chase">За машиной</option><option value="soil">Грунт у колеса</option><option value="rear">Задние колёса вблизи</option><option value="front">Передние колёса вблизи</option></select>
           <label for="range" hidden>Ряд раздатки</label><select id="range" hidden><option value="low">Пониженный</option><option value="high">Повышенный</option></select>
           <label for="direction" hidden>Направление · Q</label><select id="direction" hidden><option value="forward">Вперёд</option><option value="reverse">Назад</option></select>
           <label for="slide-aid" hidden>Помощь в заносе</label><select id="slide-aid" hidden><option value="catch">Поймать машину</option><option value="hold">Удержать боком</option></select>
@@ -95,7 +95,7 @@
       <section><div class="maphead"><h2 id="chart-title">Траектория</h2><div id="lap"></div></div>
         <canvas id="map" aria-label="Показания заезда"></canvas><div class="key" id="legend"></div>
         <p class="live-readings"><span id="body-reading"></span><span id="grip-reading"></span><span id="axle-reading" hidden></span></p>
-        <a href="https://depthd.github.io/newlifeboon/driving-report.html">Что проверено и почему так сделано ↗</a>
+        <a href="https://github.com/depthd/newlifeboon/blob/integration/fleet-driving-review/docs/fleet-driving.md">Проверки Logan и Viper ↗</a>
       </section>
     </div>
   </main>

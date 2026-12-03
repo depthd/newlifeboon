@@ -26,6 +26,7 @@ export class NivaCabin {
   draw(
     ctx: CanvasRenderingContext2D,
     car: Car,
+    eyeHeight: number,
     angle: number,
     look: number,
     dt: number,
@@ -102,7 +103,7 @@ export class NivaCabin {
       ctx.beginPath();
       ctx.roundRect(0, 0, 176, 48, 7);
       ctx.clip();
-      ctx.drawImage(this.mirror.draw(car, trees, dt, ground, waterAt), 0, 0);
+      ctx.drawImage(this.mirror.draw(car, eyeHeight, trees, dt, ground, waterAt), 0, 0);
       ctx.restore();
     }
 

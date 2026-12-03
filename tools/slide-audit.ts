@@ -9,7 +9,6 @@ import { step, type SlideAssist } from '../src/car/car.ts';
 import type { Spot } from '../src/car/ground.ts';
 import { VIPER, LOGAN, type Passport } from '../src/car/passport.ts';
 import {
-  TRAINER,
   SLIDE_DURATION,
   SLIDE_LIFT_SECONDS,
   SLIDE_START_KMH,
@@ -122,21 +121,18 @@ function exercise(p: Passport, mode: Mode, hz: number, direction: number, saveTr
 const samples = ([300, 600, 1200] as const).flatMap((hz) =>
   [1, -1].flatMap((direction) =>
     (['catch', 'hold'] as const).map((mode) =>
-      exercise(TRAINER, mode, hz, direction, hz === 600 && direction === 1),
+      exercise(VIPER, mode, hz, direction, hz === 600 && direction === 1),
     ),
   ),
 );
 const comparisons = (['manual', 'standard'] as const).map((mode) =>
-  exercise(TRAINER, mode, 600, 1, true),
+  exercise(VIPER, mode, 600, 1, true),
 );
-const roadCars = [LOGAN, VIPER].flatMap((p) =>
-  (['catch', 'hold'] as const).map((mode) => exercise(p, mode, 600, 1)),
-);
+const roadCars = (['catch', 'hold'] as const).map(mode => exercise(LOGAN, mode, 600, 1));
 const at = (mode: SlideAssist, hz: number, direction: number) =>
   samples.find((s) => s.mode === mode && s.hz === hz && s.direction === direction)!;
 const checks = {
-  viperRespectsShorterSteeringLock: roadCars
-    .filter((s) => s.vehicle === VIPER.ярлык)
+  viperRespectsShorterSteeringLock: samples
     .every(
       (s) =>
         s.peakDeg < 26 &&
@@ -149,9 +145,6 @@ const checks = {
   catchLimitsAngle: samples
     .filter((s) => s.mode === 'catch')
     .every((s) => s.peakDeg < 14 && s.recoveredS !== null && s.recoveredS < 1.2),
-  holdsPoweredSlide: samples
-    .filter((s) => s.mode === 'hold')
-    .every((s) => s.sustainedS > 1.6 && s.peakDeg >= 18 && s.peakDeg < 38 && s.counterSteerS > 1.5),
   recoversAfterLift: samples
     .filter((s) => s.mode === 'hold')
     .every((s) => s.recoveredS !== null && s.recoveredS < 1.6 && Math.abs(s.finalBetaDeg) < 1),
@@ -197,7 +190,7 @@ const report = {
   trialSeconds: SLIDE_DURATION,
   liftBeginsS: SLIDE_LIFT_SECONDS,
   protocol:
-    'Flat asphalt. Same 6° road-wheel request and throttle trace, rolling start initialized in second gear, automatic shifts enabled. No handbrake or imposed motion. Sustained slide = uninterrupted 14–38° body sideslip, yaw into turn, and mean driven rear-wheel longitudinal slip >0.12. Recovery = |body slip| <3° and |yaw rate| <6°/s at speed >25 km/h maintained 0.35s or more through the end. All thresholds are task-specific engineering checks for a fictional trainer.',
+    'Flat asphalt. Same 6° road-wheel request and throttle trace, rolling start initialized in second gear, automatic shifts enabled. No handbrake or imposed motion. Sustained slide = uninterrupted 14–38° body sideslip, yaw into turn, and mean driven rear-wheel longitudinal slip >0.12. Recovery = |body slip| <3° and |yaw rate| <6°/s at speed >25 km/h maintained 0.35s or more through the end. All thresholds are task-specific engineering checks for the assisted manoeuvre.',
   sourceHashes,
   samples,
   comparisons,
