@@ -3,7 +3,6 @@ import { contactMotion } from '../../car/tread-motion.ts';
 import { центрКолеса, type Car } from '../../car/car.ts';
 import type { Passport } from '../../car/passport.ts';
 import type { terrainContact } from '../../trial/mud.ts';
-import type { Niva17State } from '../niva17/player.ts';
 
 export interface TyreContact {
   down: boolean;
@@ -21,14 +20,23 @@ export interface VehicleSoundFrame {
   cabin: boolean;
   staticLoad: number;
   wheels: TyreContact[];
-  engine?: Niva17State;
+  model?: string; // passport.ярлык; older single-engine frames default to Niva
+  engine?: {
+    rpm: number;
+    throttle: number;
+    load?: number; // signed net torque relative to available torque
+    gear: number; // -1 reverse, 0 neutral, 1..N in gear
+    shifting?: boolean;
+    fuelCut?: boolean;
+    running?: boolean;
+  };
 }
 // Pass the current wheelTerrain snapshot in wheel order. Plain road has no soil record.
 export function vehicleSoundFrame(
   car: Car,
   p: Passport,
   cabin: boolean,
-  niva: boolean,
+  engineEnabled: boolean,
   wheelTerrain?: readonly ReturnType<typeof terrainContact>[],
 ): VehicleSoundFrame {
   const wheels = car.wheels.map((w, index) => {
@@ -63,12 +71,14 @@ export function vehicleSoundFrame(
     wheels,
     cabin,
     staticLoad: (p.mass * 9.81) / 4,
-    engine: niva
+    model: p.ярлык,
+    engine: engineEnabled
       ? {
           rpm: car.rpm,
           throttle: car.engineThrottle,
           load: car.netEngineLoad,
           gear: car.transmissionNeutral ? 0 : car.reverse ? -1 : car.gear + 1,
+          shifting: car.shiftLeft > 0,
           running: true,
           fuelCut: car.limiterActive,
         }
