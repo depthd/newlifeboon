@@ -402,6 +402,7 @@ export function hullContacts(
   sample: Sampler,
   contact: Contact,
   wheelSupport: number,
+  probeFloor = false,
 ): void {
   const samples = points.map((p) => sample(p.x, p.z));
   let maxGround = -Infinity,
@@ -412,6 +413,20 @@ export function hullContacts(
   }
   if (bottom > maxGround) {
     if (wheelSupport === 0) bellyContacts(points, sample, contact);
+    else if (probeFloor && wheelSupport >= 0.75) {
+      // A crowned track can touch the tunnel while all wheels still carry load.
+      // Probe the lower face in body coordinates; use the local terrain normal.
+      for (const fraction of [0.15, 0.5, 0.85]) {
+        const left = between(points[0], points[2], fraction);
+        const right = between(points[1], points[3], fraction);
+        for (const across of [0.25, 0.5, 0.75]) {
+          const point = between(left, right, across);
+          const ground = sample(point.x, point.z);
+          if (ground.present !== false && ground.height > point.y)
+            contact(point, normal(ground), (ground.height - point.y) * ground.ny);
+        }
+      }
+    }
     return;
   }
   const ledge = ledgeContacts(points, samples, sample, contact);

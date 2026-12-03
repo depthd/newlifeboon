@@ -65,6 +65,17 @@ export interface SuspensionGeometry {
   readonly frontCamberGain: number;
 }
 
+/** Independent wheel guides. On a twist-beam rear axle the torsional spring is
+ * included in barRear; both hubs can still move through different heights. */
+export interface RoadWheelGeometry {
+  readonly frontCamberGain: number;
+  readonly rearCamberGain: number;
+  readonly radialStiffness: readonly [number, number]; // front / rear, N/m
+}
+
+// Shared timing for the automatic driver of the two road manuals (estimates).
+const ROAD_DRIVER = { releasePerSecond: 4, demandRiseS: 0.08, demandFallS: 0.8 };
+
 export interface Passport {
   readonly name: string;
   /** Коротко — для кнопки и адреса (`?машина=логан`). */
@@ -96,8 +107,11 @@ export interface Passport {
   readonly driveline: number;
   /** Момент инерции крутящихся частей двигателя, кг·м². ОЦЕНКА */
   readonly engineInertia: number;
-  /** Сухое сцепление и автоматический водитель на пятиступенчатой механике. */
-  readonly clutch?: {capacityNm: number; launchRiseRpm: number; reverseRatio: number};
+  /** Сухое сцепление и автоматический водитель на механической коробке. */
+  readonly clutch?: {
+    capacityNm: number; launchRiseRpm: number; reverseRatio: number;
+    dragScale?: number; driver?: typeof ROAD_DRIVER;
+  };
   /** Вязкостная блокировка дифференциала, Н·м на рад/с разницы. ОЦЕНКА */
   readonly diffLock: number;
 
@@ -123,7 +137,8 @@ export interface Passport {
   readonly unsprung: number;
   /** Настройка подвески. Меняется на ходу. */
   suspension: Suspension;
-  readonly suspensionGeometry?: SuspensionGeometry;
+  readonly suspensionGeometry?: SuspensionGeometry; // live rear axle
+  readonly roadWheelGeometry?: RoadWheelGeometry;
 
   /** Шина, на которой машина стоит с завода. */
   readonly шина: Tyre;
@@ -194,7 +209,7 @@ export const VIPER: Passport = {
   wheelbase: 2.51,
   trackFront: 1.598,
   trackRear: 1.55,
-  cgHeight: 0.46,
+  cgHeight: 0.46, clearance: 0.127,
   yawInertia: (1530.4 + 75) * 1.265 * 1.245,
   length: 4.463,
   width: 1.941,
@@ -210,14 +225,15 @@ export const VIPER: Passport = {
   finalDrive: 3.55,
   driveline: 0.807,
   engineInertia: 0.25,
+  clutch: { capacityNm: 1150, launchRiseRpm: 650, reverseRatio: 2.90, dragScale: 3.2, driver: ROAD_DRIVER },
   diffLock: 90,
 
   wheelFront: { radius: radiusFromRevs(SPEC.tyreFront), inertia: 1.36, width: SPEC.tyreFront.width },
   wheelRear: { radius: radiusFromRevs(SPEC.tyreRear), inertia: 2.02, width: SPEC.tyreRear.width },
 
-  // хватает, чтобы заблокировать колёса: предел даёт резина, а не тормоз
-  brakeFront: 2400,
-  brakeRear: 1300,
+  // Effective pressure × piston area × pad friction × disc radius. Estimated from 60/70 mph stops.
+  brakeFront: 2040,
+  brakeRear: 1105,
 
   dragArea: 0.369 * 2.06,
   liftArea: 0,
@@ -228,6 +244,7 @@ export const VIPER: Passport = {
 
   unsprung: 27,
   suspension: SETUPS.спорт,
+  roadWheelGeometry: { frontCamberGain: 0.78, rearCamberGain: 0.66, radialStiffness: [275_000, 320_000] },
 
   шина: P_ZERO,
   привод: 'зад',
@@ -248,7 +265,7 @@ export const VIPER: Passport = {
 
 /**
  * Renault Logan II (2014–2022), 1.6 8V (K7M), 82 л. с., механика JH3.
- * Источники (сводки поиска: сами сайты из контейнера закрыты): каталог
+ * Исходная версия 2014 года; измерения и источники — docs/fleet-driving.md. Каталог
  * drom.ru — 60 кВт при 5000, 134 Н·м при 2800, передачи 3.727 / 2.048 /
  * 1.393 / 1.029 / 0.756, главная пара 4.5, база 2634, колея 1497 / 1486,
  * шины 185/65 R15, снаряжённая масса 1106–1127 кг, 0–100 за 11.9 с,
@@ -263,7 +280,7 @@ export const LOGAN: Passport = {
   wheelbase: 2.634,
   trackFront: 1.497,
   trackRear: 1.486,
-  cgHeight: 0.56, // ОЦЕНКА: седан выше и мягче спорткара
+  cgHeight: 0.56, clearance: 0.17, // ОЦЕНКА: седан выше и мягче спорткара
   yawInertia: 1181 * (2.634 * 0.39) * (2.634 * 0.61),
   length: 4.346,
   width: 1.733,
@@ -280,6 +297,7 @@ export const LOGAN: Passport = {
   finalDrive: 4.5,
   driveline: 0.93, // ВЫВЕДЕНО из максималки 172 км/ч (npm run drive)
   engineInertia: 0.12, // ОЦЕНКА: 8-клапанный 1.6 с маховиком
+  clutch: { capacityNm: 195, launchRiseRpm: 1600, reverseRatio: 3.545, driver: ROAD_DRIVER },
   diffLock: 0, // открытый дифференциал
 
   // радиус качения — 0.97 от радиуса по маркировке (шина под весом приседает). ОЦЕНКА
@@ -299,7 +317,8 @@ export const LOGAN: Passport = {
   steerRate: 3.4,
 
   unsprung: 25,
-  suspension: SETUPS.комфорт,
+  suspension: { ...SETUPS.комфорт, travel: 0.245 },
+  roadWheelGeometry: { frontCamberGain: 0.32, rearCamberGain: 0, radialStiffness: [175_000, 175_000] },
 
   шина: ЭКОНОМ,
   привод: 'перед',

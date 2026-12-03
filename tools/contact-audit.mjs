@@ -118,8 +118,17 @@ function edge(p, hz, side, angle = 0) {
 
 function flight(passport, hz) {
   const p = { ...passport, liftArea: 0, dragArea: 0, rollingResistance: 0 };
-  const car = atRest(p, hz);
+  // Ballistic/yaw oracle starts with relaxed suspension. The separate drop
+  // and support-removal runs exercise the release of stored spring energy.
+  const car = createCar(p, 0, 0, 0);
+  for (let i = 0; i < 4 * hz; i++) step(car, p, p.шина, () => noRoad, idle, 1 / hz);
   Object.assign(car, { y: 100, vx: .1, vy: 0, vz: 0, q: изУглов(0), вращение: { x: 0, y: 1, z: 0 } });
+  // Previous-tick guide velocity in the reset frame. Under gravity it was
+  // g*dt higher than the initial vertical chassis velocity.
+  for (const w of car.wheels) if (w.verticalMotion) {
+    w.verticalMotion.rate = 0;
+    w.verticalMotion.carrierSpeed = g / hz;
+  }
   const energy = () => p.mass*g*car.y + .5*p.mass*(car.vx**2+car.vy**2+car.vz**2) + .5*p.yawInertia*car.вращение.y**2;
   const e0 = energy(), tolerance = .5*g*2/hz + .001;
   let eError = 0, maxLoad = 0;

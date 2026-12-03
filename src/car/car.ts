@@ -11,7 +11,7 @@
 import { type Passport, bodyInertia, cornerSpring, доНоса, engineTorque, frontArm, rearArm, sprungMass } from './passport.ts';
 import { bodyPoint, suspensionHub as центрКолеса, prepareSuspension, finishSuspension } from './suspension-geometry.ts';
 export { wheelFrame, suspensionHub as центрКолеса } from './suspension-geometry.ts';
-import { engineStep, applyClutch } from './manual-powertrain.ts';
+import { engineStep, applyClutch, matchRollingStart } from './manual-powertrain.ts';
 import { coupleAwd } from './awd.ts';
 import { type Tyre, SURFACE_GRIP, tyreForce, peakForce } from './tyre.ts';
 import type { Spot } from './ground.ts';
@@ -204,6 +204,8 @@ export interface Car extends ПозаКузова {
   limiterActive: boolean;
   /** Эффективный газ, включая задний ход. */
   engineThrottle: number;
+  /** Smoothed accelerator request used by the automatic clutch and gear selection. */
+  driverPedal: number;
   shiftLeft: number;
   stopHold: number;
   /** Поставлена ли машина на землю. */
@@ -243,7 +245,7 @@ export function createCar(p: Passport, x: number, z: number, yaw: number): Car {
       wheel(-b, -p.trackRear / 2, false),
       wheel(-b, p.trackRear / 2, false),
     ],
-    gear: 0, reverse: false, rpm: p.idleRpm, shiftLeft: 0, stopHold: 0,
+    gear: 0, reverse: false, rpm: p.idleRpm, driverPedal: 0, shiftLeft: 0, stopHold: 0,
     placed: false, neutral: 0, helped: 0, engineTorqueNm: 0, engineLoad: 0, netEngineLoad: 0, limiterActive: false, engineThrottle: 0, clutchTorqueNm: 0, clutchEngagement: 0,
   };
 }
@@ -451,6 +453,7 @@ export function step(
   const springs = [cornerSpring(p, true), cornerSpring(p, true), cornerSpring(p, false), cornerSpring(p, false)];
   const sprung = sprungMass(p);
   if (!car.placed) {
+    if (p.roadWheelGeometry && p.clutch) matchRollingStart(car, p, controls);
     подвесить(car, p);
     const initial = sample(car.x, car.z);
     const under = initial.present === false ? car.y - p.cgHeight : initial.height;
@@ -467,7 +470,7 @@ export function step(
   let spinAvg = (car.wheels[левое].spin + car.wheels[правое].spin) / 2;
   if (awd) spinAvg = (spinAvg + (car.wheels[0].spin + car.wheels[1].spin) / 2) / 2;
   let manualRatio = 0, axleTorque = 0;
-  if (p.clutch && awd) manualRatio = engineStep(car, p, controls, throttle, transfer, spinAvg, dt);
+  if (p.clutch) manualRatio = engineStep(car, p, controls, throttle, transfer, spinAvg, dt);
   else {
     const fromWheels = (Math.abs(spinAvg) * ratio * 60) / (2 * Math.PI);
     // сцепление буксует на старте — иначе мотор глохнет на нулевой скорости
@@ -504,7 +507,8 @@ export function step(
   // вязкостная блокировка: колёса тянут друг друга, разница скоростей давит
   const lock = clamp((car.wheels[левое].spin - car.wheels[правое].spin) * p.diffLock, -2500, 2500);
   const frontLock = awd ? clamp((car.wheels[0].spin - car.wheels[1].spin) * p.diffLock, -2500, 2500) : lock;
-  const changes = awd ? [0, 0, 0, 0] : null, stops = awd ? [0, 0, 0, 0] : null;
+  const coupled = awd || !!p.clutch;
+  const changes = coupled ? [0, 0, 0, 0] : null, stops = coupled ? [0, 0, 0, 0] : null;
 
   // ── ПРОХОД ПЕРВЫЙ: где колёса, что под ними и с какой силой давит подвеска
   const along = [0, 0, 0, 0];       // сила пружины вдоль оси подвески
@@ -514,7 +518,7 @@ export function step(
   // насколько ось кузова «вверх» смотрит вверх в мире: 1 — стоит ровно
   const s = повернуть(car.q, ВВЕРХ).y;
   const предел = p.suspension.travel + ОТБОЙНИК;
-  const geometry = p.suspensionGeometry;
+  const geometry = p.suspensionGeometry ?? p.roadWheelGeometry;
   for (let i = 0; i < 4; i++) car.wheels[i].steer = i < 2 ? car.steer : 0;
   const supports = geometry ? prepareSuspension(car, p, geometry, sample, предел, springs, (car.steer-priorSteer)/dt) : undefined;
 
@@ -682,7 +686,7 @@ export function step(
       : braking;
     const brakeMax = (front ? p.brakeFront : p.brakeRear) * w.brakePressure
       + (handbrake ? p.brakeRear * 1.4 : 0);
-    const inertia = w.inertia + (w.driven && !awd ? (p.engineInertia * ratio * ratio) / 2 : 0);
+    const inertia = w.inertia + (w.driven && !coupled ? (p.engineInertia * ratio * ratio) / 2 : 0);
     let spin = w.spin + (wheelTorque / inertia) * dt;
     // тормоз не может раскрутить колесо назад — он только гасит вращение
     const stop = (brakeMax / inertia) * dt;
@@ -697,7 +701,11 @@ export function step(
   if (supports && geometry) finishSuspension(car,p,geometry,предел,supports,dt,приложить);
   if (changes && stops) {
     if (p.clutch) applyClutch(car, p, manualRatio, changes, stops, dt);
-    coupleAwd(car.wheels, changes, stops, p.clutch ? 0 : p.engineInertia * ratio * ratio, controls.diffLock === true);
+    if (awd) coupleAwd(car.wheels, changes, stops, p.clutch ? 0 : p.engineInertia * ratio * ratio, controls.diffLock === true);
+    else for (const [i, wheel] of car.wheels.entries()) {
+      const spin = wheel.spin + changes[i];
+      wheel.spin = Math.sign(spin) * Math.max(0, Math.abs(spin) - stops[i]);
+    }
   }
   for (const w of car.wheels) w.spinAngle = (w.spinAngle + w.spin * dt) % (2 * Math.PI);
 
@@ -708,7 +716,7 @@ export function step(
   const corners = углыКузова(p).map(([x, y, z]) => точкаКузова(car, x, y, z));
   hullContacts(corners, sample, (point, normal, depth) => {
     contacts.push({ point, normal, depth, friction: ТРЕНИЕ_КУЗОВА });
-  }, опора);
+  }, опора, !!p.roadWheelGeometry);
 
   // ── сопротивление: воздух — в центре масс, качение — у земли, пока колёса на ней
   const air = 0.5 * AIR * p.dragArea * u * Math.abs(u);

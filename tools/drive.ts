@@ -15,7 +15,7 @@ import { дорогиСцены } from '../src/scenes.ts';
 import { buildWorld } from '../src/world/world.ts';
 import { buildSurface } from '../src/surface/index.ts';
 import { GroundIndex, type Spot, крайМира } from '../src/car/ground.ts';
-import { LOGAN, type Passport, VIPER } from '../src/car/passport.ts';
+import { LOGAN, type Passport, sprungMass, VIPER } from '../src/car/passport.ts';
 import { P_ZERO } from '../src/car/tyre.ts';
 import * as THREE from 'three';
 import { type Car, type Controls, createCar, forwardSpeed, PHYSICS_STEP, step, подкрутить, точкаКузова, углыКузова, центрКолеса } from '../src/car/car.ts';
@@ -504,9 +504,20 @@ for (const p of [VIPER, LOGAN]) {
   step(air, p, p.шина, FLAT, drive(0), DT);
   air.y = 100; air.vy = 0; air.vx = 0.1;
   const voidGround = (): Spot => ({ ...FLAT(), present: false });
+  // The chassis can recoil when its springs extend. Gravity sets the motion
+  // of the complete vehicle, including the four independently moving hubs.
+  const systemHeight = () => (sprungMass(p) * air.y + p.unsprung * air.wheels.reduce(
+    (sum, w) => sum + центрКолеса(air, w, w.travel).y, 0)) / p.mass;
+  const startHeight = systemHeight();
+  let previousHeight = startHeight;
+  let firstVy = 0, lastVy = 0;
   let finite = true, unloaded = true, attached = true;
   for (let i = 0; i < 5 / DT; i++) {
     step(air, p, p.шина, voidGround, drive(0), DT);
+    const height = systemHeight();
+    lastVy = (height - previousHeight) / DT;
+    if (i === 0) firstVy = lastVy;
+    previousHeight = height;
     finite &&= [air.x, air.y, air.z, air.vx, air.vy, air.vz, ...Object.values(air.q), ...Object.values(air.вращение)].every(Number.isFinite);
     for (const w of air.wheels) {
       unloaded &&= !w.down && w.load === 0;
@@ -515,9 +526,12 @@ for (const p of [VIPER, LOGAN]) {
       attached &&= Math.hypot(center.x - mount.x, center.y - mount.y, center.z - mount.z) <= w.rest + 1e-8;
     }
   }
-  // 5 с без контакта: аналитический свободный полёт, погрешность по y от шага Эйлера < 5 см.
-  property(`${p.ярлык}: свободное падение 5 с`, finite && unloaded && attached && Math.abs(air.vy + 9.80665 * 5) < 1e-7 && Math.abs(air.y - (100 - 9.80665 * 25 / 2)) < 0.05 && air.vx > 0.099,
-    `y=${air.y.toFixed(3)} м, vy=${air.vy.toFixed(3)} м/с, vx=${air.vx.toFixed(5)} м/с`);
+  const flightTime = 5, g = 9.80665;
+  const expectedDrop = firstVy * flightTime - g * flightTime * (flightTime - DT) / 2;
+  property(`${p.ярлык}: свободное падение 5 с`, finite && unloaded && attached
+    && Math.abs(lastVy - firstVy + g * (flightTime - DT)) < 0.01
+    && Math.abs(previousHeight - startHeight - expectedDrop) < 0.05 && air.vx > 0.099,
+    `центр масс: Δy=${(previousHeight - startHeight).toFixed(3)} м, vy=${lastVy.toFixed(3)} м/с`);
 
   const partial = createCar(p, 0, 0, 0);
   step(partial, p, p.шина, FLAT, drive(0), DT);
@@ -538,12 +552,18 @@ for (const p of [VIPER, LOGAN]) {
     `тангаж ${(maxPitch * 180 / Math.PI).toFixed(2)}°, разность ходов ${(travelRange * 1000).toFixed(1)} мм`);
 }
 // Прижим проверяем отдельно: серийные паспорта имеют liftArea=0 и не ловили ошибку знака.
-const aeroP = { ...VIPER, liftArea: 1 };
-const aero = createCar(aeroP, 0, 0, 0);
-step(aero, aeroP, aeroP.шина, FLAT, drive(0), DT);
-aero.y = 100; aero.vx = 50; aero.vy = 0;
-step(aero, aeroP, aeroP.шина, FLAT, drive(0), DT);
-property('положительный прижим ускоряет вниз', aero.vy / DT < -9.80665, `${(aero.vy / DT).toFixed(3)} м/с²`);
+function airborneChassisAcceleration(liftArea: number) {
+  const p = { ...VIPER, liftArea };
+  const car = createCar(p, 0, 0, 0);
+  step(car, p, p.шина, FLAT, drive(0), DT);
+  car.y = 100; car.vx = 50; car.vy = 0;
+  step(car, p, p.шина, FLAT, drive(0), DT);
+  return car.vy / DT;
+}
+const aeroChange = airborneChassisAcceleration(1) - airborneChassisAcceleration(0);
+const expectedAero = -0.5 * 1.225 * 50 ** 2 / sprungMass(VIPER);
+property('положительный прижим ускоряет кузов вниз', Math.abs(aeroChange - expectedAero) < 0.001,
+  `Δa=${aeroChange.toFixed(3)} м/с², расчёт ${expectedAero.toFixed(3)} м/с²`);
 
 // Только физика с аналитической плоскостью; город и рендер в замер не входят.
 const bench = createCar(VIPER, 0, 0, 0);

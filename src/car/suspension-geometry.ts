@@ -1,10 +1,11 @@
 import type { Car, ПозаКузова, Sampler, Wheel } from './car.ts';
 import { add, scale, subtract, cross, повернуть, type Вектор } from './contact-math.ts';
 import { bottomTravel, wheelPatches } from './wheel-contact.ts';
-import type { Passport, SuspensionGeometry } from './passport.ts';
+import type { Passport, RoadWheelGeometry, SuspensionGeometry } from './passport.ts';
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const vertical = { x: 0, y: 1, z: 0 };
+type Geometry = SuspensionGeometry | RoadWheelGeometry;
 
 export function bodyPoint(pose: ПозаКузова, x: number, y: number, z: number): Вектор {
   const offset = повернуть(pose.q, { x, y, z });
@@ -31,11 +32,16 @@ export function wheelFrame(pose: ПозаКузова, w: Wheel) {
   return { hub: suspensionHub(pose, w, w.travel), forward, up: cross(axle, forward), axle };
 }
 
-function configureWheels(car: Car, p: Passport, geometry: SuspensionGeometry, staticTravel: number) {
+function configureWheels(car: Car, p: Passport, geometry: Geometry, staticTravel: readonly number[]) {
   const [fl, fr, rl, rr] = car.wheels;
   for (const w of [fl, fr]) {
     // Equal compression gives inward camber on both sides; positive axle angle means right end up.
-    w.axleTilt = Math.sign(w.right) * clamp((w.travel - staticTravel) * geometry.frontCamberGain, -0.14, 0.14);
+    w.axleTilt = Math.sign(w.right) * clamp((w.travel - staticTravel[0]) * geometry.frontCamberGain, -0.14, 0.14);
+  }
+  if ('rearCamberGain' in geometry) {
+    for (const w of [rl, rr])
+      w.axleTilt = Math.sign(w.right) * clamp((w.travel - staticTravel[1]) * geometry.rearCamberGain, -0.14, 0.14);
+    return;
   }
   // The two independent coordinates are the height of the beam centre and axle roll.
   // Spring travel specifies the vertical projection of the beam; its true length is fixed.
@@ -54,7 +60,7 @@ type CornerSpring = { k: number; c: number; mass: number };
 export function prepareSuspension(
   car: Car,
   p: Passport,
-  geometry: SuspensionGeometry,
+  geometry: Geometry,
   sample: Sampler,
   maximum: number,
   springs: readonly CornerSpring[],
@@ -62,7 +68,7 @@ export function prepareSuspension(
 ) {
   const gravity = 9.80665;
   const up = повернуть(car.q, vertical);
-  const staticTravel = (springs[0].mass * gravity) / springs[0].k;
+  const staticTravel = [0, 2].map(i => (springs[i].mass * gravity) / springs[i].k);
   const frameSpeed = (w: Wheel) => {
     const hub = suspensionHub(car, w, w.travel);
     const rotation = cross(car.вращение, { x: hub.x - car.x, y: hub.y - car.y, z: hub.z - car.z });
@@ -98,7 +104,8 @@ export function prepareSuspension(
     // Oil damper offers more resistance on extension than on compression.
     return k * travel + c * (rate < 0 ? 1.18 : 0.82) * rate;
   };
-  const beamRatio = geometry.rearSpringTrack / p.trackRear;
+  const beam = 'rearSpringTrack' in geometry;
+  const beamRatio = beam ? geometry.rearSpringTrack / p.trackRear : 1;
   const outer = (1 + beamRatio) / 2,
     inner = 1 - outer;
   const left = car.wheels[2].travel,
@@ -134,21 +141,22 @@ export function prepareSuspension(
   const rearTiltRate = (velocity[3] - velocity[2]) / (p.trackRear * Math.max(0.1, Math.cos(rearTilt)));
   const corners = car.wheels.map((w, i) => {
     const frame = wheelFrame(car, w);
-    const shiftRate = i < 2 ? 0 : (-Math.sign(w.right) * p.trackRear * Math.sin(rearTilt) * rearTiltRate) / 2;
+    const shiftRate = i < 2 || !beam ? 0 : (-Math.sign(w.right) * p.trackRear * Math.sin(rearTilt) * rearTiltRate) / 2;
     const relative = повернуть(car.q, { x: 0, y: velocity[i], z: shiftRate });
     const translation = { x: car.vx, y: car.vy, z: car.vz };
     const hubVelocity = add(add(translation, cross(car.вращение, subtract(frame.hub, car))), relative);
+    const camberGain = i < 2 || beam ? geometry.frontCamberGain : geometry.rearCamberGain;
     const tiltRate =
-      i >= 2
+      i >= 2 && beam
         ? rearTiltRate
         : Math.abs(w.axleTilt) < 0.14
-          ? Math.sign(w.right) * geometry.frontCamberGain * velocity[i]
+          ? Math.sign(w.right) * camberGain * velocity[i]
           : 0;
     const carrierOmega = add(
       add(car.вращение, scale(frame.forward, -tiltRate)),
       scale(up, i < 2 ? -steerRate : 0),
     );
-    const stiffness = geometry.rearContactStiffness;
+    const stiffness = beam ? geometry.rearContactStiffness : geometry.radialStiffness[i < 2 ? 0 : 1];
     w.freeRadius = w.radius + ((springs[i].mass + p.unsprung) * gravity) / stiffness;
     const patches = wheelPatches(
       w,
@@ -160,6 +168,7 @@ export function prepareSuspension(
       carrierOmega,
       stiffness,
       p.unsprung,
+      !beam,
     );
     w.patches = patches;
     w.load = patches.reduce((sum, patch) => sum + patch.loadN, 0);
@@ -174,7 +183,7 @@ export function prepareSuspension(
 export function finishSuspension(
   car: Car,
   p: Passport,
-  geometry: SuspensionGeometry,
+  geometry: Geometry,
   maximum: number,
   state: ReturnType<typeof prepareSuspension>,
   dt: number,
@@ -184,7 +193,7 @@ export function finishSuspension(
   const accel = corners.map((corner, i) => (corner.axialForce - springForces[i]) / p.unsprung - 9.80665 * up.y);
   // A uniform beam has one third of the roll inertia of the same mass at
   // its ends; the remaining wheel-end masses retain their full roll inertia.
-  const angularRatio = 1 - (2 * geometry.beamMassFraction) / 3;
+  const angularRatio = 'beamMassFraction' in geometry ? 1 - (2 * geometry.beamMassFraction) / 3 : 1;
   const heave = (accel[2] + accel[3]) / 2,
     roll = (accel[3] - accel[2]) / (2 * angularRatio);
   accel[2] = heave - roll;

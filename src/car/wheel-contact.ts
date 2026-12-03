@@ -65,6 +65,7 @@ export function wheelPatches(
   carrierOmega: Вектор,
   stiffness: number,
   unsprungMass: number,
+  oneSided = false,
 ): WheelPatch[] {
   const { hub, axle } = frame;
   const patches: WheelPatch[] = [];
@@ -79,7 +80,9 @@ export function wheelPatches(
     }
     const { normal, compression } = candidate;
     let { point, spot } = candidate;
-    if (compression <= 0) return;
+    // A height field exposes the top face of a ledge even when sampled from
+    // underneath. A tyre below that face cannot push the vehicle up through it.
+    if (compression <= 0 || (oneSided && dot(subtract(hub, point), normal) <= 0)) return;
     // Project the compressed rubber back along the face normal. Vertical sampling
     // alone shifts the footprint uphill by compression * sin(slope).
     if (Math.abs(normal.x) + Math.abs(normal.z) > 1e-7) {

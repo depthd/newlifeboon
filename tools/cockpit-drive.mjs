@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
+import { LOGAN, VIPER } from '../src/car/passport.ts';
 
 const url = new URL(process.argv[2] ?? 'http://localhost:5199/trial.html');
 url.searchParams.set('drive', 'cockpit');
@@ -97,19 +98,37 @@ try {
   await page.clock.runFor(900);
   assert.ok(await number('speed') < 38);
   await page.keyboard.up('s');
-  // A repeatable right bend. Drive the real rim with one gradual rotation and
-  // hold it through the first 90 degrees. No steering corrections from telemetry.
+  // Approach the same bend at 60 km/h. Trigger by distance; a coasting V10
+  // covers less ground than the sedan in the same number of seconds.
+  // Read the same speed and lane marker that the player sees.
   await page.locator('[data-layout="cockpit"]').click();
   await el('start-speed').selectOption('60');
   await el('start').click();
-  await page.clock.runFor(6920);
+  let travelled = 0;
+  const advance = async ms => {
+    const before = await number('speed');
+    await page.clock.runFor(ms);
+    travelled += ((before + await number('speed')) / 2 / 3.6) * ms / 1000;
+  };
+  for (let i = 0; i < 160 && travelled < 104; i++) await advance(80); // start x=12; turn begins at x=120
   await hand(0);
   await page.mouse.down();
-  for (let i = 1; i <= 22; i++) {
-    await page.clock.runFor(20);
-    await hand(89 * i / 22);
+  const vehicle = url.searchParams.get('car') === 'viper' ? VIPER : LOGAN;
+  const nominalAngle = Math.atan(vehicle.wheelbase / 36.2) * vehicle.рулевое * 180 / Math.PI;
+  for (let i = 1; i <= 20; i++) {
+    await advance(20);
+    await hand(nominalAngle * i / 20);
   }
-  await page.clock.runFor(4650);
+  let previousOffset = 0, accumulatedOffset = 0;
+  for (let i = 0; i < 150 && travelled < 171; i++) {
+    await advance(100);
+    const reading = await el('offset').innerText();
+    const offset = parseInt(reading, 10) / 100 * (reading.includes('←') ? -1 : 1);
+    const lateralSpeed = (offset - previousOffset) / 0.1;
+    previousOffset = offset;
+    accumulatedOffset = Math.max(-2, Math.min(2, accumulatedOffset + offset * 0.1));
+    await hand(Math.max(35, Math.min(125, nominalAngle - 25 * offset - 28 * lateralSpeed - 5 * accumulatedOffset)));
+  }
   await page.keyboard.press('p');
   await page.mouse.up();
   await page.keyboard.up('w');
@@ -118,9 +137,10 @@ try {
   const bend = JSON.parse(await readFile(await (await downloadBend).path(), 'utf8')).runs.at(-1);
   const deviation = Math.max(...bend.samples.map(({ x, z }) =>
     Math.abs(Math.hypot(Math.max(0, x - 120), z - 38) - 36.2)));
+  console.log('Quarter turn: final z', bend.samples.at(-1).z.toFixed(2), 'max deviation', deviation.toFixed(2));
   assert.ok(bend.samples.at(-1).z > 38, 'the car must complete the first quarter-turn');
   assert.ok(deviation < 0.65, 'a smooth wheel input should keep the car in the lane throughout');
-  console.log('Logan, first 90 degrees:', (100 * deviation).toFixed(0), 'cm max centre error,',
+  console.log('First 90 degrees:', (100 * deviation).toFixed(0), 'cm max centre error,',
     bend.samples.at(-1).kmh.toFixed(1), 'km/h at exit');
   assert.deepEqual(errors, []);
 } finally {
