@@ -143,8 +143,9 @@
       .views button:hover, .views a:hover { color: var(--text); }
       .views button[aria-pressed='true'] { background: var(--mark); color: #14181a; }
       .views button:focus-visible, .views a:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
-      .views button.plain { color: var(--muted); border: 1px dashed var(--edge); }
-      .views button.plain:hover { color: var(--text); }
+      .views button.plain { border: 1px dashed var(--edge); }
+      .views button.plain:not([aria-pressed='true']) { color: var(--muted); }
+      .views button.plain:not([aria-pressed='true']):hover { color: var(--text); }
 
       .group {
         display: flex;
@@ -273,6 +274,7 @@
       .trim:empty { display: none; }
       body.режим-водителя .dash {
         position: fixed; inset: 0; display: block; padding: 0;
+        align-self: stretch; justify-self: stretch;
         background: none; border: 0; backdrop-filter: none;
         text-shadow: 0 1px 5px #0f1418, 0 0 12px #0f1418;
         --показания-слева: clamp(12px, 2vw, 26px);
@@ -284,7 +286,7 @@
       body.режим-водителя .dash #d-pdd:not(.warn),
       body.салон .dash > :is(.speedo, .stack) { display: none; }
       body.режим-водителя .dash > :is(.speedo, .stack, .trim) {
-        position: absolute; bottom: clamp(12px, 2vw, 26px); width: auto;
+        position: absolute; bottom: clamp(12px, 2vw, 26px); width: max-content;
       }
       body.режим-водителя .dash .speedo { left: var(--показания-слева); bottom: clamp(28px, 5vw, 52px); }
       body.режим-водителя .dash .speedo b { min-width: 0; }
