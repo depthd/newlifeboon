@@ -794,7 +794,6 @@ viewer.свет(часЖизни());
 let car: Car | null = null;
 /** Машина остаётся в мире, когда из неё вышли: просто перестаёт считаться. */
 let driving = false;
-const spinAngle = [0, 0, 0, 0];
 /**
  * Мышь одна на всех: и руль, и взгляд спрашивают один и тот же захват.
  * Два захвата на одном холсте передрались бы за указатель.
@@ -802,6 +801,8 @@ const spinAngle = [0, 0, 0, 0];
 const aim = createAim(canvas ?? document.body);
 const driver = createDriver(canvas ?? document.body, aim, cockpitControls ? 'cockpit' : 'classic');
 let direction: NonNullable<Controls['direction']> = 'forward';
+let lowRange = false;
+let diffLock = false;
 function inCabin() { return cockpitControls && driving && eye === 'из салона'; }
 const cabinLook = createCabinLook(inCabin);
 const cabCanvas = document.createElement('canvas');
@@ -824,6 +825,7 @@ function updateCabinVisibility(): void {
 }
 
 function sampleRoad(x: number, z: number) { return ground.sample(x, z); }
+const cityRoadCamera = { groundHeight: (x: number, z: number) => sampleRoad(x, z).height };
 
 function placePlayerCar(x: number, z: number, yaw: number): Car {
   const next = createCar(МАШИНА, x, z, yaw);
@@ -1002,11 +1004,11 @@ function сменитьМашину(): void {
     driver.gasSetting = DEFAULT_COCKPIT_GAS;
     driver.anchor();
     direction = 'forward';
+    lowRange = diffLock = false;
     cabin?.reset();
   }
   if (car !== null) {
     car = placePlayerCar(car.x, car.z, car.yaw);
-    spinAngle.fill(0);
     позаДо = null;
   }
   drivePanel();
@@ -1026,12 +1028,11 @@ function spawnCar(): Car {
    * по ходу. Право по ходу — это (−fz, fx).
    */
   const lane = laneAcross(network.lanes, 0, 1, 0);
-  spinAngle.fill(0);
   return placePlayerCar(st[i].x - fz * lane, st[i].z + fx * lane, Math.atan2(fz, fx));
 }
 
 function seat(on: boolean): void {
-  if (on && car === null) { car = spawnCar(); direction = 'forward'; }
+  if (on && car === null) { car = spawnCar(); direction = 'forward'; lowRange = diffLock = false; }
   if (on) { driver.anchor(); viewer.setEye(eye); } // руль в ноль: садимся с прямыми колёсами
   else {
     releaseCabinRim();
@@ -1074,6 +1075,9 @@ function drivePanel(): void {
     `<button type="button" class="plain" data-drive="traffic" aria-pressed="${городЖив}">трафик</button>` +
     `<button type="button" class="plain" data-drive="eye">вид: ${eye}</button>` +
     (cockpitControls && driving ? `<button type="button" class="plain" data-drive="direction" title="Смени направление после остановки · Q">${direction === 'forward' ? 'вперёд' : 'назад'} · Q</button>` : '') +
+    (cockpitControls && driving && МАШИНА.transferCase ?
+      `<button type="button" class="plain" data-drive="range" aria-pressed="${lowRange}">пониженная</button>` +
+      `<button type="button" class="plain" data-drive="diff" aria-pressed="${diffLock}">блокировка</button>` : '') +
     `<button type="button" class="plain" data-drive="audio" aria-pressed="${audioEnabled}" ${audioStarting ? 'disabled' : ''}>` +
     (audioFailed ? 'повторить запуск звука' : audioEnabled ? 'выключить звук' : 'включить звук') +
     '</button>' +
@@ -1123,6 +1127,8 @@ el('drive')?.addEventListener('click', (event) => {
   else if (what === 'park') { car = null; viewer.setCar(null); seat(false); }
   else if (what === 'audio') void toggleVehicleAudio();
   else if (what === 'direction') changeDirection();
+  else if (what === 'range' && МАШИНА.transferCase) { lowRange = !lowRange; drivePanel(); }
+  else if (what === 'diff' && МАШИНА.transferCase) { diffLock = !diffLock; drivePanel(); }
   else if (what === 'assist') {
     driver.assist = !driver.assist;
     drivePanel();
@@ -1420,14 +1426,13 @@ viewer.onFrame((dt) => {
   const slideAssist = driver.assist && МАШИНА.привод === 'зад' ? 'catch' : undefined;
   for (let tick = 0; tick < stepsThisFrame; tick++) {
     controls = driver.read(PHYSICS_STEP, Math.hypot(car.vx, car.vz));
-    if (cockpitControls) controls = { ...controls, direction, slideAssist };
+    if (cockpitControls) controls = { ...controls, direction, slideAssist, lowRange, diffLock };
     lastControls = controls;
     // перед последним шагом этого кадра — запомнить, откуда он шагнул
     if (tick === stepsThisFrame - 1) позаДо = позаМашины(car);
     step(car, МАШИНА, МАШИНА.шина, sampleRoad, controls, PHYSICS_STEP);
     // твердь — на КАЖДОМ шаге физики: раз в кадр машина успевала зайти в стену на 14 см
     упереть(твердь, car, { длина: МАШИНА.length, ширина: МАШИНА.width }, МАШИНА.mass, МАШИНА.yawInertia);
-    car.wheels.forEach((w, i) => { spinAngle[i] += w.spin * PHYSICS_STEP; });
     bank = Math.max(0, bank - PHYSICS_STEP);
     simTime += PHYSICS_STEP;
   }
@@ -1460,12 +1465,12 @@ viewer.onFrame((dt) => {
   const шины = car.wheels;
   const видно = позаДо === null || ПОСЛЕДНИЙ_ШАГ ? сейчас : между(позаДо, сейчас, bank / PHYSICS_STEP);
   viewer.setCar({
-    x: видно.x, y: видно.y, z: видно.z, q: видно.q, низ: МАШИНА.cgHeight, паспорт: МАШИНА,
-    yaw: car.yaw, speed,
-    wheels: видно.колёса.map((w, i) => ({
-      ...центрКолеса(видно, шины[i], w.travel), steer: w.steer, spin: spinAngle[i],
-      radius: шины[i].radius, width: i < 2 ? МАШИНА.wheelFront.width : МАШИНА.wheelRear.width,
-    })),
+    car: {
+      ...car, ...видно,
+      wheels: видно.колёса.map((w, i) => ({ ...шины[i], travel: w.travel, steer: w.steer })),
+    },
+    паспорт: МАШИНА, speed,
+    roadCamera: cockpitControls ? cityRoadCamera : undefined,
   });
   if (inCabin() && !cabCanvas.hidden) {
     const { ctx, w, h } = resizeCanvas(cabCanvas);
@@ -1619,6 +1624,7 @@ viewer.onFrame((dt) => {
     throttle: Number(lastControls.throttle.toFixed(3)), brake: lastControls.brake,
     controlLayout: cockpitControls ? 'cockpit' : 'classic', gasSetting: driver.gasSetting,
     direction: lastControls.direction, slideAssist: lastControls.slideAssist,
+    lowRange: lastControls.lowRange, diffLock: lastControls.diffLock,
     gearShown: c.gear,
     lost: c.y < -100,
     gasFrom, hundredAt,

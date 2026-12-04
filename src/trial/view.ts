@@ -12,6 +12,7 @@ import { pointAt, trackLength, halfWidth, practiceLaneWidth, laneOffset, trackSu
 
 import { NivaCabin } from './niva-cabin.ts';
 import { cabinCamera, driverEye, worldSight } from './niva-layout.ts';
+import { chaseHeight, chasePosition, followRoadHeading, rearView } from './chase.ts';
 
 export { resizeCanvas } from '../canvas.ts';
 
@@ -29,7 +30,6 @@ export interface ViewOptions {
 type RoadFace = Face & { practiceOnly?: boolean };
 const pad = padFaces();
 type Projected = { x: number; y: number; d: number };
-const angleDelta = (to: number, from: number) => Math.atan2(Math.sin(to - from), Math.cos(to - from));
 const world = (x: number, y: number, z: number): Point => ({ x, y, z });
 const roadPoint = (s: number, offset: number, y = 0): Point => {
   const p = pointAt(s);
@@ -185,13 +185,9 @@ export class TrackView {
   ) {
     const { ctx, w, h } = resizeCanvas(this.canvas);
     if (w <= 0 || h <= 0) return;
-    const speed = Math.hypot(car.vx, car.vz);
     // Камера держится за траекторию. Когда нос уходит вбок, это видно на фоне дороги.
     const nose = car.yaw;
-    const slip = angleDelta(Math.atan2(car.vz, car.vx), nose);
-    const followsCourse = Math.min(0.75, Math.max(0, (speed - 2) / 8)) * Math.max(0, Math.cos(slip));
-    const heading = nose + slip * followsCourse;
-    this.heading += angleDelta(heading, this.heading) * (1 - Math.exp(-12 * dt));
+    this.heading = followRoadHeading(this.heading, car, dt);
     const mode = !this.cockpit ? options.inspection : undefined;
     const soilCamera = mode === 'soil';
     const inspection = mode === 'rear' || mode === 'front' ? mode : undefined;
@@ -202,7 +198,7 @@ export class TrackView {
     const rig = options.tow,
       trailCamera = !!rig && !this.cockpit;
     const look = this.cockpit ? options.nivaLook ?? 0 : 0;
-    let yaw = this.cockpit ? nose + look : this.heading + 0.24;
+    let yaw = this.cockpit ? nose + look : this.heading + rearView.yawOffset;
     const muddy = (x: number, z: number) => options.mud?.contains(x, z);
     const courseHeight = (x: number, z: number) =>
       muddy(x, z) ? options.mud!.sample(x, z).height : options.offroad ? offroadGround(x, z).height : 0;
@@ -235,9 +231,9 @@ export class TrackView {
         hs = Math.sin(this.heading);
       let cx = car.x,
         cz = car.z,
-        behind = options.offroad ? 6.5 : 7.1,
-        side = options.offroad ? 2.6 : 2.0;
-      let y = car.y + 2.35;
+        behind = options.offroad ? 6.5 : rearView.behind,
+        side = options.offroad ? 2.6 : rearView.side;
+      let y = car.y + rearView.height;
       if (options.mud?.forestGrid) {
         behind = 6.1;
         side = 2.45;
@@ -254,15 +250,11 @@ export class TrackView {
         side = 11;
         y = Math.max(car.y, rig.car.y) + 4;
       }
-      const x = cx - behind * hc + side * hs,
-        z = cz - behind * hs - side * hc;
+      const { x, z } = chasePosition(cx, cz, this.heading, behind, side);
       if (options.mud?.forestGrid && !trailCamera) yaw = Math.atan2(cz + 1.65 * hs - z, cx + 1.65 * hc - x);
       else if (trailCamera || (options.mud && muddy(car.x, car.z))) yaw = Math.atan2(cz - z, cx - x);
       // Follow height more slowly than a sprung chassis so heave stays observable.
-      this.cameraHeight =
-        this.cameraHeight === undefined
-          ? y
-          : this.cameraHeight + (y - this.cameraHeight) * (1 - Math.exp(-3.5 * dt));
+      this.cameraHeight = chaseHeight(this.cameraHeight, y, dt);
       cam = world(x, Math.max(this.cameraHeight, courseHeight(x, z) + 1.4), z);
     }
     const cabin = this.cockpit ? cabinCamera(w, h, look) : undefined;
@@ -271,7 +263,7 @@ export class TrackView {
     const pitch = sight?.pitch ?? poseAngles.pitch, roll = sight?.roll ?? -poseAngles.roll;
     const co = Math.cos(yaw),
       si = Math.sin(yaw);
-    const f = cabin?.f ?? Math.min(w * 0.88, h * 0.95);
+    const f = cabin?.f ?? rearView.focalLength(w, h);
     const cy = cabin?.cy ?? h * 0.38;
     const horizon = this.cockpit
       ? Math.max(-h * 0.25, Math.min(h * 1.25, cy + Math.tan(pitch) * f))
@@ -281,7 +273,7 @@ export class TrackView {
           ? h * 0.31
           : muddy(car.x, car.z)
             ? h * 0.235
-            : h * 0.36;
+            : rearView.horizonY(h);
     // Rotate the whole exterior, including distant cues. The dashboard is attached
     // to the body, so a rightward body roll tilts the external horizon left.
     ctx.save();

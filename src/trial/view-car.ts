@@ -1,4 +1,4 @@
-import { type Car, type ПозаКузова, углы, точкаКузова, wheelFrame } from '../car/car.ts';
+import { type Car, type Wheel, type ПозаКузова, углы, точкаКузова, wheelFrame } from '../car/car.ts';
 import { type Passport, доНоса } from '../car/passport.ts';
 
 export type Point = { x: number; y: number; z: number };
@@ -73,7 +73,7 @@ export function visualPose(car: Car, scale: number): ПозаКузова {
   };
 }
 
-export function carFaces(car: Car, p: Passport, pose: ПозаКузова, inspection?: Inspection): Face[] {
+export function bodyFaces(p: Passport, wheels: readonly Pick<Wheel, 'ahead' | 'right' | 'radius'>[], pose: ПозаКузова): Face[] {
   const mesh: Face[] = [];
   const add = (color: string, ...points: Point[]) => mesh.push({ color, points });
   const body = (x: number, y: number, z: number) => точкаКузова(pose, x, y - p.cgHeight, z);
@@ -98,7 +98,7 @@ export function carFaces(car: Car, p: Passport, pose: ПозаКузова, insp
   }
   for (const side of [-1, 1]) {
     const z = side * half * 0.96;
-    const onSide = car.wheels.filter((w) => Math.sign(w.right) === side).sort((a, b) => a.ahead - b.ahead);
+    const onSide = wheels.filter((w) => Math.sign(w.right) === side).sort((a, b) => a.ahead - b.ahead);
     const rearArchBack = nose - onSide[0].ahead + onSide[0].radius + 0.075;
     // Some passports explicitly close the floor at the front. Include the top and
     // bumpers, then replace that straight lower edge with both wheel openings.
@@ -180,8 +180,13 @@ export function carFaces(car: Car, p: Passport, pose: ПозаКузова, insp
   for (let i = rearFacesStart; i < mesh.length; i++) mesh[i].anchor = anchor;
 
   for (const face of mesh) face.part = 'shell';
+  return mesh;
+}
 
-  const shellEnd = mesh.length;
+export function runningGearFaces(car: Car, p: Passport, pose: ПозаКузова, inspection?: Inspection): Face[] {
+  const mesh: Face[] = [];
+  const add = (color: string, ...points: Point[]) => mesh.push({ color, points });
+  const body = (x: number, y: number, z: number) => точкаКузова(pose, x, y - p.cgHeight, z);
   const frames = car.wheels.map((w) => wheelFrame(car, w));
   if (p.suspensionGeometry) {
     const coil = (a: Point, b: Point, forward: Point, axle: Point) => {
@@ -241,7 +246,7 @@ export function carFaces(car: Car, p: Passport, pose: ПозаКузова, insp
         }
       }
   }
-  for (let i = shellEnd; i < mesh.length; i++) mesh[i].part = 'suspension';
+  for (const face of mesh) face.part = 'suspension';
   for (let wi = 0; wi < car.wheels.length; wi++) {
     if ((inspection === 'front' && wi >= 2) || (inspection === 'rear' && wi < 2)) continue;
     const wheel = car.wheels[wi],
@@ -341,4 +346,8 @@ export function carFaces(car: Car, p: Passport, pose: ПозаКузова, insp
     }
   }
   return mesh;
+}
+
+export function carFaces(car: Car, p: Passport, pose: ПозаКузова, inspection?: Inspection): Face[] {
+  return [...bodyFaces(p, car.wheels, pose), ...runningGearFaces(car, p, pose, inspection)];
 }

@@ -18,7 +18,11 @@ import { type Трава, ГАЗОН, создатьТраву } from './рас�
 import { модельВещи } from './модели.ts';
 import { крайМира } from './car/ground.ts';
 import { type Passport, доНоса } from './car/passport.ts';
+import type { Car, ПозаКузова } from './car/car.ts';
 import type { CabinCamera } from './trial/niva-layout.ts';
+import { bodyFaces, runningGearFaces } from './trial/view-car.ts';
+import { CarFaceMesh } from './car-face-mesh.ts';
+import { chaseHeight, chasePosition, followRoadHeading, rearView } from './trial/chase.ts';
 import { type Деревья, РАСТВОРИТЬ, РАСТВОРИТЬ_ТОЧКУ, создатьДеревья } from './растения/деревья.ts';
 
 const COLORS: Record<Material, number> = {
@@ -83,51 +87,14 @@ function shade(surface: Surface, normals: Float32Array): Float32Array {
   return colors;
 }
 
-/** Что показу нужно знать о машине. Ни грамма физики — только поза. */
 export interface CarView {
-  /** Центр масс: вокруг него кузов и вертится — как в физике. */
-  readonly x: number;
-  readonly y: number;
-  readonly z: number;
-  /** Поворот кузова в мире (кватернион) — весь, с курсом, креном и тангажом. */
-  readonly q: { readonly w: number; readonly x: number; readonly y: number; readonly z: number };
-  /** На сколько «земля» кузова (его низ в покое) ниже центра масс, м. */
-  readonly низ: number;
-  /** Курс — камере за машиной. */
-  readonly yaw: number;
-  /** Какая машина: по паспорту собираются кузов, стёкла, салон, руль. */
+  readonly car: Car;
   readonly паспорт: Passport;
-  /** Скорость вдоль носа, м/с — камере, чтобы отъезжать на быстром ходу. */
   readonly speed: number;
-  readonly wheels: readonly {
-    readonly x: number; readonly y: number; readonly z: number;
-    readonly steer: number; readonly spin: number;
-    readonly radius: number; readonly width: number;
-  }[];
+  readonly roadCamera?: { groundHeight(x: number, z: number): number };
 }
 
-/**
- * Кузов: боковой силуэт из паспорта, выдавленный на ширину машины. Так
- * низкая длинная машина читается с любого ракурса, а коробка — нет.
- * Нос — там, где его ставит паспорт (`доНоса` от центра масс): иначе
- * колёса не попадают в арки у машины, чей центр масс не посередине.
- */
-function buildBody(p: Passport): THREE.BufferGeometry {
-  const нос = доНоса(p);
-  const side = new THREE.Shape();
-  p.силуэт.forEach(([назад, над], i) => (i === 0 ? side.moveTo(нос - назад, над) : side.lineTo(нос - назад, над)));
-  side.closePath();
-
-  // Кузов рисуется чуть уже настоящего: иначе колёса тонут в нём, а колея —
-  // величина физическая, её подгонять под картинку нельзя.
-  const depth = p.width - 0.24;
-  const geometry = new THREE.ExtrudeGeometry(side, {
-    depth, bevelEnabled: true, bevelSize: 0.08, bevelThickness: 0.07, bevelSegments: 2,
-  });
-  geometry.translate(0, 0, -depth / 2);
-  geometry.computeVertexNormals();
-  return geometry;
-}
+const localCarPose: ПозаКузова = { x: 0, y: 0, z: 0, q: { w: 1, x: 0, y: 0, z: 0 } };
 
 /** Простой силуэт городской машины — не Viper: трафик должен отличаться. */
 function buildSedan(length: number, width: number): THREE.BufferGeometry {
@@ -775,18 +742,11 @@ export function show(
   // ── машина: собирается один раз, дальше только двигается
   const carGroup = new THREE.Group();
   carGroup.visible = false;
-  const body = new THREE.Mesh(
-    new THREE.BufferGeometry(),
-    new THREE.MeshStandardMaterial({ color: 0xb3121d, roughness: 0.35, metalness: 0.25 }),
-  );
-  body.castShadow = true;
-  carGroup.add(body);
-  // остекление: тёмная лента чуть шире кузова на высоте кабины
-  const glass = new THREE.Mesh(
-    new THREE.BoxGeometry(1, 1, 1),
-    new THREE.MeshStandardMaterial({ color: 0x1b2226, roughness: 0.16, metalness: 0.35 }),
-  );
-  body.add(glass);
+  const body = new CarFaceMesh();
+  carGroup.add(body.mesh);
+  const gear = new CarFaceMesh(true);
+  gear.mesh.visible = false;
+  scene.add(gear.mesh);
   /**
    * Салон: торпедо и руль. Нужны не для красоты — без них вид «из салона»
    * читается как летящая камера, и по рулю не видно, что делают колёса.
@@ -817,38 +777,21 @@ export function show(
   steering.add(rim, spoke);
   steering.rotation.set(0, Math.PI / 2, -Math.PI / 9);
   interior.add(steering);
-  body.add(interior);
+  carGroup.add(interior);
   /** Голова водителя в осях кузова: из паспорта; торпедо, руль, капот — от неё. */
   const голова = new THREE.Vector3();
-  /**
-   * Собрать машину по паспорту: кузов, цвет, стёкла, салон. Места салона
-   * отсчитаны от головы водителя — у Viper они те же, что были до 28.09.
-   */
-  const собратьКузов = (p: Passport): void => {
-    body.geometry.dispose();
-    body.geometry = buildBody(p);
-    (body.material as THREE.MeshStandardMaterial).color.setHex(p.цвет);
+  const собратьКузов = (p: Passport, car: Car): void => {
+    body.draw(bodyFaces(p, car.wheels, localCarPose));
     (hoodTop.material as THREE.MeshStandardMaterial).color.setHex(p.цвет).multiplyScalar(0.8);
-    const нос = доНоса(p), с = p.стёкла;
-    // стекло чуть шире кузова вместе с его скруглёнными кромками (ширина − 0.24 + 2 × 0.07),
-    // иначе оно внутри и окон не видно (снято: Логан сбоку был глухим)
-    glass.scale.set(с.до - с.от, с.верх - с.низ, p.width - 0.07);
-    glass.position.set(нос - (с.от + с.до) / 2, (с.низ + с.верх) / 2, 0);
-    голова.set(нос - p.глаз[0], p.глаз[1], -0.196 * p.width);
+    interior.position.y = -p.cgHeight;
+    голова.set(доНоса(p) - p.глаз[0], p.глаз[1], -0.196 * p.width);
     dash.position.set(голова.x + 1.3, голова.y - 0.36, 0);
     hoodTop.position.set(голова.x + 2.12, голова.y - 0.42, 0);
     steering.position.set(голова.x + 0.86, голова.y - 0.33, голова.z);
   };
-
-  const wheelParts: { hub: THREE.Group; tyre: THREE.Mesh }[] = [];
-  const руль = new THREE.Quaternion();
-  const ВВЕРХ_КУЗОВА = new THREE.Vector3(0, 1, 0);
   scene.add(carGroup);
-  /** Для какой машины собраны кузов и колёса: другая машина — собрать заново. */
   let собранДля: Passport | null = null;
-
-  const wheelMaterial = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.85 });
-  const rimMaterial = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.35, metalness: 0.7 });
+  let playerView: CarView | null = null;
 
   // ── трафик: все чужие машины одной пачкой, иначе на тридцати штуках
   // видеокарта задыхается от отдельных вызовов
@@ -863,6 +806,7 @@ export function show(
    * и каждое пересоздание — новые буферы на видеокарте.
    */
   type Машина = Parameters<Viewer['setTraffic']>[0][number];
+  const wheelMaterial = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.85 });
   const партияМашин = (): ((cars: readonly Машина[]) => void) => {
     let body: THREE.InstancedMesh | null = null;
     let wheels: THREE.InstancedMesh | null = null;
@@ -1144,7 +1088,19 @@ export function show(
   let chase = false;
   let eye: 'сзади' | 'из салона' = 'сзади';
   let driverCamera: DriverCamera | null = null;
-  let outsideFov = camera.fov;
+  let originalFov: number | undefined;
+  let rearHeading: number | undefined;
+  let rearHeight: number | undefined;
+  function drivingLens(width: number, height: number, f: number, cy: number) {
+    originalFov ??= camera.fov;
+    const fov = THREE.MathUtils.radToDeg(2 * Math.atan(height / (2 * f)));
+    const offsetY = height / 2 - cy;
+    const view = camera.view;
+    if (!view?.enabled || view.fullWidth !== width || view.fullHeight !== height || view.offsetY !== offsetY || camera.fov !== fov) {
+      camera.fov = fov;
+      camera.setViewOffset(width, height, 0, offsetY, width, height);
+    }
+  }
   const cabUp = new THREE.Vector3();
   const cabAim = new THREE.Vector3();
   /** Глаза пешехода. Пока они есть, камера — это они, и больше ничего. */
@@ -1229,11 +1185,7 @@ export function show(
     if (chase && carGroup.visible && eye === 'из салона') {
       if (driverCamera) {
         const { width, height, f, cy, head, up, forward } = driverCamera;
-        const fov = THREE.MathUtils.radToDeg(2 * Math.atan(height / (2 * f)));
-        if (!camera.view?.enabled || camera.view.fullWidth !== width || camera.view.fullHeight !== height || camera.fov !== fov) {
-          camera.fov = fov;
-          camera.setViewOffset(width, height, 0, height / 2 - cy, width, height);
-        }
+        drivingLens(width, height, f, cy);
         camera.position.set(head.x, head.y, head.z).applyQuaternion(carGroup.quaternion).add(carGroup.position);
         camera.up.copy(cabUp.set(up.x, up.y, up.z).applyQuaternion(carGroup.quaternion));
         camera.lookAt(cabAim.set(forward.x, forward.y, forward.z).applyQuaternion(carGroup.quaternion).add(camera.position));
@@ -1246,11 +1198,25 @@ export function show(
        * без единого отдельного коэффициента «тряски».
        */
       carGroup.updateMatrixWorld(true);
-      const head = body.localToWorld(голова.clone());
-      const look = body.localToWorld(new THREE.Vector3(24, голова.y - 0.1, голова.z));
+      const head = interior.localToWorld(голова.clone());
+      const look = interior.localToWorld(new THREE.Vector3(24, голова.y - 0.1, голова.z));
       camera.position.copy(head);
-      camera.up.copy(body.localToWorld(голова.clone().setY(голова.y + 1)).sub(head).normalize());
+      camera.up.copy(interior.localToWorld(голова.clone().setY(голова.y + 1)).sub(head).normalize());
       camera.lookAt(look);
+      рисовать();
+      return;
+    }
+    if (chase && playerView?.roadCamera) {
+      const { car, roadCamera } = playerView;
+      const { x, y, z } = car;
+      rearHeading = followRoadHeading(rearHeading ?? car.yaw, car, dt);
+      rearHeight = chaseHeight(rearHeight, y + rearView.height, dt);
+      const point = chasePosition(x, z, rearHeading, rearView.behind, rearView.side);
+      const yaw = rearHeading + rearView.yawOffset;
+      camera.position.set(point.x, Math.max(rearHeight, roadCamera.groundHeight(point.x, point.z) + 1.4), point.z);
+      camera.up.set(0, 1, 0);
+      camera.lookAt(cabAim.set(Math.cos(yaw), 0, Math.sin(yaw)).add(camera.position));
+      drivingLens(innerWidth, innerHeight, rearView.focalLength(innerWidth, innerHeight), rearView.horizonY(innerHeight));
       рисовать();
       return;
     }
@@ -1352,48 +1318,22 @@ export function show(
       }
     },
     setCar(view) {
-      if (view === null) { carGroup.visible = false; return; }
-      if (собранДля !== view.паспорт) {
-        собратьКузов(view.паспорт);
-        for (const { hub, tyre } of wheelParts.splice(0)) {
-          scene.remove(hub);
-          tyre.geometry.dispose();
-          for (const c of tyre.children) (c as THREE.Mesh).geometry.dispose();
-        }
-        for (const w of view.wheels) {
-          const hub = new THREE.Group();
-          const tyreGeometry = new THREE.CylinderGeometry(w.radius, w.radius, w.width, 22);
-          tyreGeometry.rotateX(Math.PI / 2);
-          const tyre = new THREE.Mesh(tyreGeometry, wheelMaterial);
-          tyre.castShadow = true;
-          const rimGeometry = new THREE.CylinderGeometry(w.radius * 0.62, w.radius * 0.62, w.width * 1.02, 16);
-          rimGeometry.rotateX(Math.PI / 2);
-          tyre.add(new THREE.Mesh(rimGeometry, rimMaterial));
-          hub.add(tyre);
-          scene.add(hub);
-          wheelParts.push({ hub, tyre });
-        }
-        собранДля = view.паспорт;
+      playerView = view;
+      carGroup.visible = view !== null;
+      gear.mesh.visible = view !== null && body.mesh.visible;
+      if (!view) return;
+      const { car, паспорт } = view;
+      if (собранДля !== паспорт) {
+        собратьКузов(паспорт, car);
+        собранДля = паспорт;
       }
-      carGroup.visible = true;
-      // кузов вертится вокруг центра масс: так же, как его вертит физика
-      carGroup.position.set(view.x, view.y, view.z);
-      carGroup.quaternion.set(view.q.x, view.q.y, view.q.z, view.q.w);
-      body.position.y = -view.низ;
-      carGroup.userData.низ = view.низ;
-      carGroup.userData.yaw = view.yaw;
+      carGroup.position.set(car.x, car.y, car.z);
+      carGroup.quaternion.set(car.q.x, car.q.y, car.q.z, car.q.w);
+      carGroup.userData.низ = паспорт.cgHeight;
+      carGroup.userData.yaw = car.yaw;
       carGroup.userData.speed = view.speed;
-      // руль в салоне крутится на настоящий угол колёс × передаточное рулевой
-      steering.rotation.z = -Math.PI / 9 - (view.wheels[0]?.steer ?? 0) * view.паспорт.рулевое;
-      view.wheels.forEach((w, i) => {
-        const part = wheelParts[i];
-        if (!part) return;
-        part.hub.visible = true;
-        part.hub.position.set(w.x, w.y, w.z);
-        // колесо повёрнуто вместе с кузовом, и ещё рулём — вокруг оси кузова «вверх»
-        part.hub.quaternion.set(view.q.x, view.q.y, view.q.z, view.q.w).multiply(руль.setFromAxisAngle(ВВЕРХ_КУЗОВА, -w.steer));
-        part.tyre.rotation.z = -w.spin;
-      });
+      steering.rotation.z = -Math.PI / 9 - car.wheels[0].steer * паспорт.рулевое;
+      if (gear.mesh.visible) gear.draw(runningGearFaces(car, паспорт, car));
     },
     setTraffic(cars) { едущие(cars); },
     setСтоянка(cars) { стоящие(cars); },
@@ -1872,19 +1812,13 @@ export function show(
     setEye(from) {
       eye = from;
       // изнутри кузов не рисуем: иначе видно его изнанку. Салон — наоборот.
-      body.visible = true;
-      (body.material as THREE.Material).visible = from === 'сзади';
-      glass.visible = from === 'сзади';
+      body.mesh.visible = from === 'сзади';
+      rearHeading = rearHeight = undefined;
       interior.visible = from === 'из салона' && driverCamera === null;
       chaseEye.сброс(); chaseAim.сброс();
       camera.up.set(0, 1, 0);
     },
     setCabinView(view) {
-      if (view && !driverCamera) outsideFov = camera.fov;
-      if (!view && driverCamera) {
-        camera.fov = outsideFov;
-        camera.clearViewOffset();
-      }
       driverCamera = view;
       interior.visible = chase && eye === 'из салона' && view === null;
     },
@@ -1893,8 +1827,13 @@ export function show(
       chaseEye.сброс(); chaseAim.сброс();
       controls.enabled = !on;
       if (!on) {
-        (body.material as THREE.Material).visible = true;
-        glass.visible = true;
+        if (originalFov !== undefined) {
+          camera.fov = originalFov;
+          originalFov = undefined;
+          camera.clearViewOffset();
+        }
+        rearHeading = rearHeight = undefined;
+        body.mesh.visible = true;
         interior.visible = false;
         camera.up.set(0, 1, 0);
       }
