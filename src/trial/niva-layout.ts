@@ -1,4 +1,4 @@
-import { NIVA, доНоса } from '../car/passport.ts';
+import { NIVA, доНоса, type Passport } from '../car/passport.ts';
 import { nivaCabinAnchors, nivaRimHit } from '../car/niva-cabin-anchors.ts';
 import { cross, повернуть, type Кватернион } from '../car/contact-math.ts';
 import type { Point } from './view-car.ts';
@@ -7,6 +7,10 @@ import type { Point } from './view-car.ts';
 const nose = доНоса(NIVA);
 const cabin = nivaCabinAnchors(NIVA);
 export const { eye: nivaEye, hub: wheel, rimRadiusM: rimRadius, rimUp, rimRight } = cabin;
+export function driverEye(p: Passport) {
+  return p.ярлык === 'niva' ? nivaEye :
+    { x: доНоса(p) - p.глаз[0], y: p.глаз[1] - p.cgHeight, z: -0.196 * p.width };
+}
 export const rimNormal = cross(rimRight, rimUp);
 const seam = ([back, height]: readonly number[]) => ({ x: nose - back, y: height - NIVA.cgHeight });
 export const windshield = {
@@ -72,6 +76,27 @@ export function cabinCamera(w: number, h: number, look: number) {
   return { forward, right, up, f, cx, cy, project, screen, pointerAngle };
 }
 export type CabinCamera = ReturnType<typeof cabinCamera>;
+
+export function createCabinLook(active: () => boolean) {
+  const keys = new Set<string>();
+  let look = 0;
+  addEventListener('keydown', (event) => {
+    if (!active() || (event.code !== 'KeyJ' && event.code !== 'KeyL') ||
+      (event.target as HTMLElement | null)?.closest?.('select, input, textarea, [contenteditable]')) return;
+    event.preventDefault();
+    keys.add(event.code);
+  });
+  addEventListener('keyup', (event) => keys.delete(event.code));
+  addEventListener('blur', () => keys.clear());
+  return {
+    reset() { look = 0; keys.clear(); },
+    read(dt: number) {
+      const target = 0.65 * (Number(keys.has('KeyL')) - Number(keys.has('KeyJ')));
+      look += (target - look) * (1 - Math.exp(-12 * dt));
+      return look;
+    },
+  };
+}
 
 // The trial paints distant scenery in an unrolled frame, then rolls the
 // canvas about its principal point. Terrain and body use the same eye.

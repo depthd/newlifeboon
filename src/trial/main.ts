@@ -1,11 +1,12 @@
 import { TRAIL_SECONDS, TRAIL_THROTTLE, trailFinished, createTrailDriver } from './forest-trail.ts';
-import { type Car, type Controls, createCar, PHYSICS_STEP, step } from '../car/car.ts';
+import { type Car, type Controls, createCar, PHYSICS_STEP, settleOnGround, step } from '../car/car.ts';
 import { createDriver, type DriveLayout, type KeyboardSteering } from '../car/controls.ts';
 import { LOGAN, NIVA, VIPER, type Passport } from '../car/passport.ts';
 import { halfWidth, laneOffset, practiceLaneCenter, pointAt, progressAt, trackLength, trackSurface } from './course.ts';
 import { type Balance, trialPassport } from './profiles.ts';
 import { TrackView, resizeCanvas } from './view.ts';
-import { bindRim } from './rim.ts';
+import { bindCabinRim, wheelLock } from './rim.ts';
+import { createCabinLook } from './niva-layout.ts';
 
 import { createOffroadCar, createTowRig, LOCK_START, OFFROAD_START, stepTowRig, towEndpoints } from './offroad.ts';
 import { SLIDE_START_KMH, slideExerciseStart, type SlideAssist } from './road-feel.ts';
@@ -99,7 +100,6 @@ function blindOrder(): { balance: boolean; assist: boolean } {
 }
 const order = blindOrder();
 const choices: Record<string, Letter> = {};
-const neutral: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: false, assist: false };
 const params = new URLSearchParams(location.search);
 let driverOnly = params.get('drive') === 'driver';
 let layout: DriveLayout = params.get('drive') === 'classic' ? 'classic' : 'cockpit';
@@ -203,26 +203,11 @@ let lapMeters = 0,
   lastLine = 0,
   validLap = true;
 
-let look = 0;
-const lookKeys = new Set<string>();
-const lookDirections = new Map([['KeyJ', -1], ['KeyL', 1]]);
-addEventListener('keydown', (event) => {
-  if (layout !== 'cockpit' || !lookDirections.has(event.code) ||
-      event.target instanceof HTMLSelectElement || event.target instanceof HTMLInputElement) return;
-  event.preventDefault();
-  lookKeys.add(event.code);
-});
-addEventListener('keyup', (event) => { lookKeys.delete(event.code); });
-addEventListener('blur', () => { lookKeys.clear(); });
-const wheelAngle = () => displayedSteer * passport.steerLock * passport.рулевое;
-const releaseRim = bindRim(rim, (held, angle) => {
-  if (held) takeOver();
-  if (held && !running) play();
-  driver.gripRim(held);
-  insideView.nivaCabin.grips.hold(held ? angle ?? null : null, wheelAngle());
-}, (radians) => driver.turnRim(radians / (passport.steerLock * passport.рулевое)), (event, holding) => {
-  const box = rim.getBoundingClientRect();
-  return insideView.nivaCabin.pointerAngle(event.clientX - box.left, event.clientY - box.top, holding);
+const cabinLook = createCabinLook(() => layout === 'cockpit');
+const wheelAngle = () => displayedSteer * wheelLock(passport);
+const releaseRim = bindCabinRim(rim, () => ({ cabin: insideView.nivaCabin, driver, passport }), wheelAngle, () => {
+  takeOver();
+  if (!running) play();
 });
 
 function underlying(): 'a' | 'b' {
@@ -320,9 +305,7 @@ function selections() {
 }
 
 function startRoadCar(startX: number, startKmh: number): Car {
-  const c = createCar(passport, startX, layout === 'cockpit' ? -practiceLaneCenter : 0, 0);
-  for (let i = 0; i < Math.round(1 / PHYSICS_STEP); i++)
-    step(c, passport, passport.шина, trackSurface, neutral, PHYSICS_STEP);
+  const c = settleOnGround(createCar(passport, startX, layout === 'cockpit' ? -practiceLaneCenter : 0, 0), passport, trackSurface);
   c.vx = startKmh / 3.6;
   for (const wheel of c.wheels) wheel.spin = c.vx / wheel.radius;
   const wheel = c.wheels.find((w) => w.driven)!;
@@ -528,8 +511,7 @@ function showSteering() {
 function refreshRun(asDemo = false) {
   showingDemo = asDemo;
   displayedSteer = 0;
-  look = 0;
-  lookKeys.clear();
+  cabinLook.reset();
   demonstrationDone = false;
   demo.textContent = asDemo ? 'Взять управление' : '▶ Показать манёвр';
   if (run && run.samples.length) {
@@ -875,9 +857,7 @@ function drawViews(dt: number) {
   };
   if (!driverOnly) view.draw(car, passport, dt, run.samples, split, options);
   if (split) {
-    const target = 0.65 * (Number(lookKeys.has('KeyL')) - Number(lookKeys.has('KeyJ')));
-    look += (target - look) * (1 - Math.exp(-12 * dt));
-    insideView.draw(car, passport, dt, [], true, { ...options, nivaLook: look, wheelAngle: wheelAngle() });
+    insideView.draw(car, passport, dt, [], true, { ...options, nivaLook: cabinLook.read(dt), wheelAngle: wheelAngle() });
   }
 }
 function demoFinished(): boolean {

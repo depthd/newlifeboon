@@ -1,3 +1,31 @@
+import type { Driver } from '../car/controls.ts';
+import type { Passport } from '../car/passport.ts';
+import type { NivaCabin } from './niva-cabin.ts';
+
+export const wheelLock = (p: Passport) => p.steerLock * p.рулевое;
+
+/** Both driving modes use the same projected rim, hand placement and ratio. */
+export function bindCabinRim(
+  rim: HTMLElement,
+  active: () => { cabin: NivaCabin; driver: Driver; passport: Passport } | undefined,
+  wheelAngle: () => number,
+  onGrab?: () => void,
+): () => void {
+  return bindRim(rim, (held, angle) => {
+    if (held) onGrab?.();
+    const state = active();
+    if (!state) return;
+    state.driver.gripRim(held);
+    state.cabin.grips.hold(held ? angle ?? null : null, wheelAngle());
+  }, radians => {
+    const state = active();
+    if (state) state.driver.turnRim(radians / wheelLock(state.passport));
+  }, (event, holding) => {
+    const box = rim.getBoundingClientRect();
+    return active()?.cabin.pointerAngle(event.clientX - box.left, event.clientY - box.top, holding) ?? null;
+  });
+}
+
 // Angle increments let the driver pick up any part of the rim without a steering jump.
 export function bindRim(
   rim: HTMLElement, grip: (held: boolean, angle?: number) => void, rotate: (radians: number) => void,

@@ -35,10 +35,13 @@
       }
 
       canvas { display: block; touch-action: none; }
+      #city-cab { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
+      #city-cab[hidden] { display: none; }
 
       .layer {
         position: fixed;
         inset: 0;
+        z-index: 2;
         display: grid;
         grid-template-rows: auto 1fr auto;
         padding: clamp(14px, 2.4vw, 26px);
@@ -261,6 +264,14 @@
       .grips { display: grid; grid-template-columns: 12px 12px; gap: 4px; }
       .grips i { width: 12px; height: 16px; background: rgba(233, 236, 233, 0.16); display: block; }
       .dash .tip { margin: 0; max-width: 240px; font-size: 11px; line-height: 1.45; color: var(--muted); }
+      .trim { font: 12px var(--mono); white-space: nowrap; }
+      .trim:empty { display: none; }
+      body.салон .dash {
+        justify-self: end; flex-direction: column; align-items: flex-end; gap: 5px;
+        padding: 8px 10px; text-align: right;
+      }
+      body.салон .dash > :is(.speedo, .stack, .pedals, .tiller, .grips) { display: none; }
+      @media (max-width: 620px) { body.салон .dash .tip { display: none; } }
       /**
        * Веки. Моргание — самое дешёвое присутствие: две тёмные полосы
        * на четверть секунды. Без него взгляд стеклянный, и это замечают все,
@@ -379,6 +390,7 @@
           <div class="rail"><i id="d-hand"></i></div>
         </div>
         <div class="grips" id="d-grips"></div>
+        <div class="trim" id="d-trim"></div>
         <p class="tip" id="d-tip"></p>
       </div>
       <div class="bottom">

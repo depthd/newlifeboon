@@ -18,6 +18,7 @@ import { type Трава, ГАЗОН, создатьТраву } from './рас�
 import { модельВещи } from './модели.ts';
 import { крайМира } from './car/ground.ts';
 import { type Passport, доНоса } from './car/passport.ts';
+import type { CabinCamera } from './trial/niva-layout.ts';
 import { type Деревья, РАСТВОРИТЬ, РАСТВОРИТЬ_ТОЧКУ, создатьДеревья } from './растения/деревья.ts';
 
 const COLORS: Record<Material, number> = {
@@ -183,6 +184,12 @@ export const VIEWS: Record<string, View> = {
   node: { label: 'перекрёсток', from: [14, 46, -76], at: [50, 0, -40], fog: 260 },
 };
 
+type DriverCamera = Pick<CabinCamera, 'forward' | 'up' | 'f' | 'cy'> & {
+  width: number;
+  height: number;
+  head: { x: number; y: number; z: number };
+};
+
 export interface Viewer {
   setView(name: string): void;
   /** Все ракурсы, какие есть у этого мира. Кнопки строятся отсюда и больше ниоткуда. */
@@ -206,6 +213,7 @@ export interface Viewer {
   setChase(on: boolean): void;
   /** Откуда смотреть за рулём: сзади или с места водителя. */
   setEye(from: 'сзади' | 'из салона'): void;
+  setCabinView(view: DriverCamera | null): void;
   /**
    * Пешком: камера становится ГЛАЗАМИ, положение и поворот которых уже
    * посчитал человек. Здесь ничего не додумывается — ни тряски, ни поворота:
@@ -1135,6 +1143,10 @@ export function show(
   let onFrameCb: ((dt: number) => void) | null = null;
   let chase = false;
   let eye: 'сзади' | 'из салона' = 'сзади';
+  let driverCamera: DriverCamera | null = null;
+  let outsideFov = camera.fov;
+  const cabUp = new THREE.Vector3();
+  const cabAim = new THREE.Vector3();
   /** Глаза пешехода. Пока они есть, камера — это они, и больше ничего. */
   let walkEye:
     { x: number; y: number; z: number; yaw: number; pitch: number; roll: number; headRate: number }
@@ -1215,6 +1227,19 @@ export function show(
       return;
     }
     if (chase && carGroup.visible && eye === 'из салона') {
+      if (driverCamera) {
+        const { width, height, f, cy, head, up, forward } = driverCamera;
+        const fov = THREE.MathUtils.radToDeg(2 * Math.atan(height / (2 * f)));
+        if (!camera.view?.enabled || camera.view.fullWidth !== width || camera.view.fullHeight !== height || camera.fov !== fov) {
+          camera.fov = fov;
+          camera.setViewOffset(width, height, 0, height / 2 - cy, width, height);
+        }
+        camera.position.set(head.x, head.y, head.z).applyQuaternion(carGroup.quaternion).add(carGroup.position);
+        camera.up.copy(cabUp.set(up.x, up.y, up.z).applyQuaternion(carGroup.quaternion));
+        camera.lookAt(cabAim.set(forward.x, forward.y, forward.z).applyQuaternion(carGroup.quaternion).add(camera.position));
+        рисовать();
+        return;
+      }
       /**
        * Из салона. Точка взгляда берётся ИЗ САМОГО КУЗОВА: он уже наклонён
        * подвеской, значит голова водителя качается вместе с машиной сама,
@@ -1850,9 +1875,18 @@ export function show(
       body.visible = true;
       (body.material as THREE.Material).visible = from === 'сзади';
       glass.visible = from === 'сзади';
-      interior.visible = from === 'из салона';
+      interior.visible = from === 'из салона' && driverCamera === null;
       chaseEye.сброс(); chaseAim.сброс();
       camera.up.set(0, 1, 0);
+    },
+    setCabinView(view) {
+      if (view && !driverCamera) outsideFov = camera.fov;
+      if (!view && driverCamera) {
+        camera.fov = outsideFov;
+        camera.clearViewOffset();
+      }
+      driverCamera = view;
+      interior.visible = chase && eye === 'из салона' && view === null;
     },
     setChase(on) {
       chase = on;

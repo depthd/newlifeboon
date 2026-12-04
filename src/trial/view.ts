@@ -1,5 +1,5 @@
 import { forestWorld, hasForestLayer, hideForestLayer } from './forest-render.ts';
-import { nivaCabinAnchors } from '../car/niva-cabin-anchors.ts';
+import { resizeCanvas } from '../canvas.ts';
 import { TerrainRaster } from './terrain-raster.ts';
 import { type Car, углы, точкаКузова, wheelFrame } from '../car/car.ts';
 import { carFaces, visualPose, type Point, type Face, type Inspection } from './view-car.ts';
@@ -7,11 +7,13 @@ import { groundFaces, mudFaces, obstacleSigns, padFaces } from './view-ground.ts
 import { SPRAY_LIFETIME } from './terrain-spray.ts';
 import { WATER_LEVEL_M, type MudField } from './mud.ts';
 import { offroadGround } from './offroad.ts';
-import { type Passport, доНоса } from '../car/passport.ts';
+import type { Passport } from '../car/passport.ts';
 import { pointAt, trackLength, halfWidth, practiceLaneWidth, laneOffset, trackSurface } from './course.ts';
 
 import { NivaCabin } from './niva-cabin.ts';
-import { cabinCamera, worldSight } from './niva-layout.ts';
+import { cabinCamera, driverEye, worldSight } from './niva-layout.ts';
+
+export { resizeCanvas } from '../canvas.ts';
 
 export interface ViewOptions {
   nivaLook?: number;
@@ -138,19 +140,6 @@ for (const [start, end] of [
 }
 for (const s of [110, 113, 116, 176, 180, 235, 238, 351, 354]) cone(s, s === 176 || s === 180 ? -6.35 : 6.35);
 
-export function resizeCanvas(canvas: HTMLCanvasElement) {
-  const w = Math.round(canvas.clientWidth),
-    h = Math.round(canvas.clientHeight);
-  const scale = Math.min(1.65, window.devicePixelRatio || 1);
-  if (canvas.width !== Math.round(w * scale) || canvas.height !== Math.round(h * scale)) {
-    canvas.width = Math.round(w * scale);
-    canvas.height = Math.round(h * scale);
-  }
-  const ctx = canvas.getContext('2d')!;
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  return { w, h, ctx };
-}
-
 const signTextures = new Map<string, HTMLCanvasElement>();
 function signTexture(label: string) {
   let image = signTextures.get(label);
@@ -219,8 +208,7 @@ export class TrackView {
       muddy(x, z) ? options.mud!.sample(x, z).height : options.offroad ? offroadGround(x, z).height : 0;
     let cam: Point;
     if (this.cockpit) {
-      const eye = p.ярлык === 'niva' ? nivaCabinAnchors(p).eye :
-        { x: доНоса(p) - p.глаз[0], y: p.глаз[1] - p.cgHeight, z: -0.196 * p.width };
+      const eye = driverEye(p);
       cam = точкаКузова(pose, eye.x, eye.y, eye.z);
     } else if (soilCamera) {
       const { hub, forward, axle } = wheelFrame(car, car.wheels[2]);

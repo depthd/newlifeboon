@@ -320,6 +320,15 @@ export const forwardSpeed = (car: Car): number => {
 
 export type Sampler = (x: number, z: number) => Spot;
 
+/** Start a standing road car on loaded suspension, as on the driving course. */
+export function settleOnGround(car: Car, p: Passport, sample: Sampler): Car {
+  const idle: Controls = { steer: 0, throttle: 0, brake: 0, handbrake: false, assist: false };
+  for (let i = 0; i < Math.round(1 / PHYSICS_STEP); i++) {
+    step(car, p, p.шина, sample, idle, PHYSICS_STEP);
+  }
+  return car;
+}
+
 /**
  * Помощь рулю — ровно то, что делают BeamNG и Assetto Corsa, и по той же
  * причине: у человека с мышью нет обратной связи, и он не чувствует, что

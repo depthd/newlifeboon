@@ -34,6 +34,7 @@ const KEY_STEER_RESPONSE = 20; // 1/с, около 0,12 с от нуля до 90
 export type KeyboardSteering = 'responsive' | 'legacy';
 
 export type DriveLayout = 'classic' | 'cockpit';
+export const DEFAULT_COCKPIT_GAS = 0.35;
 
 export interface Driver {
   gasSetting: number;
@@ -114,7 +115,7 @@ export function createDriver(surface: HTMLElement, shared?: Aim, layout: DriveLa
   // теперь невыразимо.
 
   const driver: Driver = {
-    gasSetting: 0.35,
+    gasSetting: DEFAULT_COCKPIT_GAS,
     gripRim(held) {
       gripping = held;
       if (held) {
