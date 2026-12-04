@@ -37,6 +37,11 @@
       canvas { display: block; touch-action: none; }
       #city-cab { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
       #city-cab[hidden] { display: none; }
+      body.двойной-вид #city-cab { width: calc((100% - 3px) / 2); }
+      body.двойной-вид::after {
+        content: ''; position: fixed; left: 50%; top: 0; height: 100%; width: 3px;
+        transform: translateX(-50%); background: var(--ink); pointer-events: none; z-index: 1;
+      }
 
       .layer {
         position: fixed;
@@ -266,12 +271,27 @@
       .dash .tip { margin: 0; max-width: 240px; font-size: 11px; line-height: 1.45; color: var(--muted); }
       .trim { font: 12px var(--mono); white-space: nowrap; }
       .trim:empty { display: none; }
-      body.салон .dash {
-        justify-self: end; flex-direction: column; align-items: flex-end; gap: 5px;
-        padding: 8px 10px; text-align: right;
+      body.режим-водителя .dash {
+        position: fixed; inset: 0; display: block; padding: 0;
+        background: none; border: 0; backdrop-filter: none;
+        text-shadow: 0 1px 5px #0f1418, 0 0 12px #0f1418;
+        --показания-слева: clamp(12px, 2vw, 26px);
       }
-      body.салон .dash > :is(.speedo, .stack, .pedals, .tiller, .grips) { display: none; }
-      @media (max-width: 620px) { body.салон .dash .tip { display: none; } }
+      body.двойной-вид .dash { --показания-слева: calc(50% + 14px); }
+      body.режим-водителя .dash > :is(.pedals, .tiller, .grips, .tip),
+      body.режим-водителя .dash .rev,
+      body.режим-водителя .dash .strip > :not(#d-gear):not(#d-pdd),
+      body.режим-водителя .dash #d-pdd:not(.warn),
+      body.салон .dash > :is(.speedo, .stack) { display: none; }
+      body.режим-водителя .dash > :is(.speedo, .stack, .trim) {
+        position: absolute; bottom: clamp(12px, 2vw, 26px); width: auto;
+      }
+      body.режим-водителя .dash .speedo { left: var(--показания-слева); bottom: clamp(28px, 5vw, 52px); }
+      body.режим-водителя .dash .speedo b { min-width: 0; }
+      body.режим-водителя .dash .stack { left: var(--показания-слева); }
+      body.режим-водителя .dash #d-gear::before { content: 'Передача '; }
+      body.режим-водителя .dash .trim { right: clamp(12px, 2vw, 26px); }
+      body.двойной-вид .dash .trim { left: clamp(12px, 2vw, 26px); right: auto; }
       /**
        * Веки. Моргание — самое дешёвое присутствие: две тёмные полосы
        * на четверть секунды. Без него взгляд стеклянный, и это замечают все,

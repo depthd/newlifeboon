@@ -132,8 +132,13 @@ export function createDriver(surface: HTMLElement, shared?: Aim, layout: DriveLa
     command: 0,
     held(): boolean { return aim.held(); },
     anchor(): void {
+      keys.clear();
       wheel = 0;
       keySteer = 0;
+      throttle = 0;
+      brake = 0;
+      gripping = false;
+      driver.command = 0;
       steeringOwner = 'keyboard';
       if (layout === 'classic') surface.addEventListener('mousedown', grab);
     },

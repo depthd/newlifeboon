@@ -30,7 +30,9 @@ function outlinePlane(points: readonly Point[]): THREE.Vector2[] {
 export class CarFaceMesh {
   readonly mesh = new THREE.Mesh(
     new THREE.BufferGeometry(),
-    new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }),
+    // The stand paints already shaded faces in sRGB. City lighting and tone mapping
+    // would shade those colors a second time.
+    new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, toneMapped: false }),
   );
   private positions = new Float32Array(0);
   private colors = new Float32Array(0);

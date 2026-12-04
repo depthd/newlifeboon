@@ -10,6 +10,7 @@ export function bindCabinRim(
   active: () => { cabin: NivaCabin; driver: Driver; passport: Passport } | undefined,
   wheelAngle: () => number,
   onGrab?: () => void,
+  panel: HTMLElement = rim,
 ): () => void {
   return bindRim(rim, (held, angle) => {
     if (held) onGrab?.();
@@ -21,7 +22,8 @@ export function bindCabinRim(
     const state = active();
     if (state) state.driver.turnRim(radians / wheelLock(state.passport));
   }, (event, holding) => {
-    const box = rim.getBoundingClientRect();
+    const box = panel.getBoundingClientRect();
+    if (!holding && (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom)) return null;
     return active()?.cabin.pointerAngle(event.clientX - box.left, event.clientY - box.top, holding) ?? null;
   });
 }

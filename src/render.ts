@@ -151,6 +151,8 @@ export const VIEWS: Record<string, View> = {
   node: { label: 'перекрёсток', from: [14, 46, -76], at: [50, 0, -40], fog: 260 },
 };
 
+export type DrivingView = 'сзади' | 'из салона' | 'двойной';
+
 type DriverCamera = Pick<CabinCamera, 'forward' | 'up' | 'f' | 'cy'> & {
   width: number;
   height: number;
@@ -179,7 +181,7 @@ export interface Viewer {
   /** Камера за машиной вместо облёта. */
   setChase(on: boolean): void;
   /** Откуда смотреть за рулём: сзади или с места водителя. */
-  setEye(from: 'сзади' | 'из салона'): void;
+  setEye(from: DrivingView): void;
   setCabinView(view: DriverCamera | null): void;
   /**
    * Пешком: камера становится ГЛАЗАМИ, положение и поворот которых уже
@@ -1086,7 +1088,7 @@ export function show(
 
   let onFrameCb: ((dt: number, elapsed: number) => void) | null = null;
   let chase = false;
-  let eye: 'сзади' | 'из салона' = 'сзади';
+  let eye: DrivingView = 'сзади';
   let driverCamera: DriverCamera | null = null;
   let originalFov: number | undefined;
   let rearHeading: number | undefined;
@@ -1103,6 +1105,53 @@ export function show(
   }
   const cabUp = new THREE.Vector3();
   const cabAim = new THREE.Vector3();
+  function lookFromCab(view: DriverCamera): void {
+    const { width, height, f, cy, head, up, forward } = view;
+    drivingLens(width, height, f, cy);
+    camera.position.set(head.x, head.y, head.z).applyQuaternion(carGroup.quaternion).add(carGroup.position);
+    camera.up.copy(cabUp.set(up.x, up.y, up.z).applyQuaternion(carGroup.quaternion));
+    camera.lookAt(cabAim.set(forward.x, forward.y, forward.z).applyQuaternion(carGroup.quaternion).add(camera.position));
+  }
+  function lookFromRoad(
+    car: Car,
+    roadCamera: NonNullable<CarView['roadCamera']>,
+    dt: number,
+    width: number,
+    height: number,
+  ): void {
+    const { x, y, z } = car;
+    rearHeading = followRoadHeading(rearHeading ?? car.yaw, car, dt);
+    rearHeight = chaseHeight(rearHeight, y + rearView.height, dt);
+    const point = chasePosition(x, z, rearHeading, rearView.behind, rearView.side);
+    const yaw = rearHeading + rearView.yawOffset;
+    camera.position.set(point.x, Math.max(rearHeight, roadCamera.groundHeight(point.x, point.z) + 1.4), point.z);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(cabAim.set(Math.cos(yaw), 0, Math.sin(yaw)).add(camera.position));
+    drivingLens(width, height, rearView.focalLength(width, height), rearView.horizonY(height));
+  }
+  function drawSplit(view: DriverCamera, car: Car, road: NonNullable<CarView['roadCamera']>, dt: number): void {
+    const { width, height } = view;
+    const rightX = width + 3;
+    const rightWidth = innerWidth - rightX;
+    if (rightWidth <= 0) return;
+    renderer.setScissorTest(true);
+    try {
+      body.mesh.visible = gear.mesh.visible = false;
+      renderer.setViewport(0, 0, width, height);
+      renderer.setScissor(0, 0, width, height);
+      lookFromCab(view);
+      рисовать();
+      body.mesh.visible = gear.mesh.visible = true;
+      renderer.setViewport(rightX, 0, rightWidth, height);
+      renderer.setScissor(rightX, 0, rightWidth, height);
+      lookFromRoad(car, road, dt, rightWidth, height);
+      рисовать();
+    } finally {
+      body.mesh.visible = gear.mesh.visible = true;
+      renderer.setScissorTest(false);
+      renderer.setViewport(0, 0, innerWidth, innerHeight);
+    }
+  }
   /** Глаза пешехода. Пока они есть, камера — это они, и больше ничего. */
   let walkEye:
     { x: number; y: number; z: number; yaw: number; pitch: number; roll: number; headRate: number }
@@ -1182,13 +1231,13 @@ export function show(
       else рисовать();
       return;
     }
-    if (chase && carGroup.visible && eye === 'из салона') {
+    if (chase && eye === 'двойной' && driverCamera && playerView?.roadCamera) {
+      drawSplit(driverCamera, playerView.car, playerView.roadCamera, dt);
+      return;
+    }
+    if (chase && carGroup.visible && (eye === 'из салона' || eye === 'двойной')) {
       if (driverCamera) {
-        const { width, height, f, cy, head, up, forward } = driverCamera;
-        drivingLens(width, height, f, cy);
-        camera.position.set(head.x, head.y, head.z).applyQuaternion(carGroup.quaternion).add(carGroup.position);
-        camera.up.copy(cabUp.set(up.x, up.y, up.z).applyQuaternion(carGroup.quaternion));
-        camera.lookAt(cabAim.set(forward.x, forward.y, forward.z).applyQuaternion(carGroup.quaternion).add(camera.position));
+        lookFromCab(driverCamera);
         рисовать();
         return;
       }
@@ -1207,16 +1256,7 @@ export function show(
       return;
     }
     if (chase && playerView?.roadCamera) {
-      const { car, roadCamera } = playerView;
-      const { x, y, z } = car;
-      rearHeading = followRoadHeading(rearHeading ?? car.yaw, car, dt);
-      rearHeight = chaseHeight(rearHeight, y + rearView.height, dt);
-      const point = chasePosition(x, z, rearHeading, rearView.behind, rearView.side);
-      const yaw = rearHeading + rearView.yawOffset;
-      camera.position.set(point.x, Math.max(rearHeight, roadCamera.groundHeight(point.x, point.z) + 1.4), point.z);
-      camera.up.set(0, 1, 0);
-      camera.lookAt(cabAim.set(Math.cos(yaw), 0, Math.sin(yaw)).add(camera.position));
-      drivingLens(innerWidth, innerHeight, rearView.focalLength(innerWidth, innerHeight), rearView.horizonY(innerHeight));
+      lookFromRoad(playerView.car, playerView.roadCamera, dt, innerWidth, innerHeight);
       рисовать();
       return;
     }
@@ -1812,7 +1852,7 @@ export function show(
     setEye(from) {
       eye = from;
       // изнутри кузов не рисуем: иначе видно его изнанку. Салон — наоборот.
-      body.mesh.visible = from === 'сзади';
+      body.mesh.visible = from !== 'из салона';
       rearHeading = rearHeight = undefined;
       interior.visible = from === 'из салона' && driverCamera === null;
       chaseEye.сброс(); chaseAim.сброс();
@@ -1829,6 +1869,7 @@ export function show(
       if (!on) {
         if (originalFov !== undefined) {
           camera.fov = originalFov;
+          camera.aspect = innerWidth / innerHeight;
           originalFov = undefined;
           camera.clearViewOffset();
         }
