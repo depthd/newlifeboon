@@ -15,7 +15,7 @@
 
 import { build } from 'vite';
 import { execFileSync } from 'node:child_process';
-import { readFileSync, writeFileSync, rmSync, mkdirSync, copyFileSync } from 'node:fs';
+import { readFileSync, readdirSync, writeFileSync, rmSync, mkdirSync, copyFileSync } from 'node:fs';
 
 const OUT = 'build/мир.html';
 const PAGES = 'build/pages/index.html';
@@ -68,6 +68,14 @@ const inline = (pattern, wrap) => {
 inline(/<script type="module"[^>]*src="([^"]+)"[^>]*><\/script>/g, (js) => `<script type="module">\n${js}\n</script>`);
 inline(/<link rel="stylesheet"[^>]*href="(\.\/assets[^"]+)"[^>]*>/g, (css) => `<style>\n${css}\n</style>`);
 
+// Vite оставляет звуковой worklet отдельным файлом даже при inlineDynamicImports.
+for (const name of readdirSync(`${DIST}/assets`).filter((file) => file.startsWith('trial-worklet-') && file.endsWith('.js'))) {
+  const assetUrl = `new URL(${JSON.stringify(name)},import.meta.url).href`;
+  if (!html.includes(assetUrl)) throw Error('Не найдена ссылка на worklet: ' + name);
+  const sound = readFileSync(`${DIST}/assets/${name}`).toString('base64');
+  html = html.replaceAll(assetUrl, JSON.stringify('data:text/javascript;base64,' + sound));
+}
+
 // Артефакт сам оборачивает страницу в скелет, поэтому отдаём только начинку.
 // Указание кодировки оставляем: без него файл, открытый просто с диска,
 // покажет кракозябры и обвалится на первой же русской строке в коде.
@@ -82,7 +90,7 @@ writeFileSync(OUT, page);
 mkdirSync('build/pages', { recursive: true });
 writeFileSync(PAGES, html);
 // Обе копии города содержат ссылку на автономный полигон рядом.
-execFileSync(process.execPath, ['tools/build-trial.mjs', 'build/pages/trial.html'], { stdio: 'inherit' });
+execFileSync(process.execPath, ['tools/build-trial.mjs', 'build/pages/trial.html', '--fleet-review'], { stdio: 'inherit' });
 copyFileSync('build/pages/trial.html', 'build/trial.html');
 
 rmSync(DIST, { recursive: true, force: true });

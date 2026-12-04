@@ -1,6 +1,6 @@
 /**
  * Выкладывает собранные страницы в ветку gh-pages — ту, из которой GitHub
- * делает обычный сайт по адресу depth4.github.io/lifeboonremake.
+ * делает обычный сайт проекта.
  *
  * Рабочее дерево при этом не трогается вообще: ветка собирается из готовых
  * файлов напрямую, минуя переключение веток. Поэтому выкладка не может
@@ -10,7 +10,7 @@
  * в нём заводится машина, разгоняется и тормозит. Не «не забыть проверить»,
  * а нельзя выложить непроверенное: сломанная сборка сюда просто не пройдёт.
  *
- * Запуск: npm run deploy (мир собирает сам; страницу сравнения — `npm run page`)
+ * Запуск: npm run deploy (собирает город и полигон)
  */
 
 import { execFileSync } from 'node:child_process';
@@ -21,7 +21,6 @@ const BRANCH = 'gh-pages';
 const FILES = [
   ['build/pages/index.html', 'index.html'],
   ['build/pages/trial.html', 'trial.html'],
-  ['build/pages/report.html', 'report.html'],
 ];
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
@@ -140,5 +139,3 @@ git('update-ref', `refs/heads/${BRANCH}`, commit);
 execFileSync('git', ['push', 'origin', `${BRANCH}:${BRANCH}`], { encoding: 'utf8', stdio: 'inherit' });
 
 console.log(`выложено в ветку ${BRANCH}: ${message}`);
-console.log('  https://depth4.github.io/lifeboonremake/            — живой мир');
-console.log('  https://depth4.github.io/lifeboonremake/report.html — сравнение вариантов');

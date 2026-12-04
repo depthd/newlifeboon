@@ -118,7 +118,7 @@
         backdrop-filter: blur(8px);
       }
 
-      .views button {
+      .views button, .views a {
         appearance: none;
         border: 0;
         background: transparent;
@@ -126,14 +126,15 @@
         font: 600 12px/1 var(--sans);
         letter-spacing: 0.1em;
         text-transform: uppercase;
+        text-decoration: none;
         padding: 8px 12px;
         border-radius: 2px;
         cursor: pointer;
         transition: color 0.15s, background 0.15s;
       }
-      .views button:hover { color: var(--text); }
+      .views button:hover, .views a:hover { color: var(--text); }
       .views button[aria-pressed='true'] { background: var(--mark); color: #14181a; }
-      .views button:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
+      .views button:focus-visible, .views a:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
       .views button.plain { color: var(--muted); border: 1px dashed var(--edge); }
       .views button.plain:hover { color: var(--text); }
 
@@ -344,9 +345,14 @@
         <div class="group всегда"><span class="tag">машина</span>
           <div class="views" id="drive" role="group" aria-label="Машина"></div>
         </div>
+        <nav class="group всегда" aria-label="Маршруты для вождения">
+          <div class="views">
+            <a href="./trial.html?car=logan&amp;exercise=road&amp;drive=driver">Полигон</a>
+            <a href="./trial.html?car=niva&amp;exercise=mud&amp;terrain=forest-trail&amp;drive=driver">Бездорожье</a>
+          </div>
+        </nav>
       </div>
       <div class="news" id="news">
-        <a href="./trial.html" style="color:var(--mark)">Полигон управляемости · сравнить машины</a>
         <h2 id="news-when">что нового</h2>
         <ol id="news-list"></ol>
         <button type="button" id="news-close">скрыть</button>

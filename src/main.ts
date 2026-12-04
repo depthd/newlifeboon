@@ -24,6 +24,8 @@ import { type Плита, крыльцо, площадкаПодСледом } f
 import { МАШИНЫ, type Passport, SETUPS } from './car/passport.ts';
 import { type Car, type Кватернион, type ПозаКузова, createCar, forwardSpeed, step, PHYSICS_STEP, подвесить, подкрутить, центрКолеса } from './car/car.ts';
 import { createDriver } from './car/controls.ts';
+import { createTrialVehicleAudio } from './audio/tyres/player.ts';
+import { vehicleSoundFrame } from './audio/tyres/frame.ts';
 import { createAim } from './aim.ts';
 import {
   type Person, ПЛЕЧИ, createPerson, eyes as eyesOf, look, step as stepPerson,
@@ -945,6 +947,10 @@ function afoot(on: boolean, где: { x: number; z: number; курс: number } |
   drivePanel();
 }
 const dash = document.getElementById('dash');
+let vehicleAudio: ReturnType<typeof createTrialVehicleAudio> | undefined;
+let audioEnabled = false;
+let audioStarting = false;
+let audioFailed = false;
 /** Веки. Моргание — две тёмные полосы, дешевле присутствия не бывает. */
 const lidsTop = document.getElementById('lids');
 
@@ -984,7 +990,10 @@ function spawnCar(): Car {
 function seat(on: boolean): void {
   if (on && car === null) car = spawnCar();
   if (on) { driver.anchor(); viewer.setEye(eye); } // руль в ноль: садимся с прямыми колёсами
-  else driver.release(); // вышел — мышь снова твоя, иначе по кнопкам не попасть
+  else {
+    driver.release();
+    vehicleAudio?.setState({ cabin: false, staticLoad: 0, wheels: [] });
+  }
   driving = on;
   viewer.setChase(on);
   if (dash) dash.hidden = !on;
@@ -1005,6 +1014,9 @@ function drivePanel(): void {
     `<button type="button" class="plain" data-drive="setup">подвеска: ${МАШИНА.suspension.label}</button>` +
     `<button type="button" class="plain" data-drive="traffic" aria-pressed="${городЖив}">трафик</button>` +
     `<button type="button" class="plain" data-drive="eye">вид: ${eye}</button>` +
+    `<button type="button" class="plain" data-drive="audio" aria-pressed="${audioEnabled}" ${audioStarting ? 'disabled' : ''}>` +
+    (audioFailed ? 'повторить запуск звука' : audioEnabled ? 'выключить звук' : 'включить звук') +
+    '</button>' +
     (car === null ? '' : '<button type="button" class="plain" data-drive="park">убрать машину</button>');
   const tip = el('d-tip');
   if (tip) {
@@ -1016,6 +1028,29 @@ function drivePanel(): void {
   }
 }
 
+async function toggleVehicleAudio(): Promise<void> {
+  if (audioStarting) return;
+  audioFailed = false;
+  if (audioEnabled) {
+    vehicleAudio?.stop();
+    audioEnabled = false;
+    drivePanel();
+    return;
+  }
+  audioStarting = true;
+  drivePanel();
+  try {
+    vehicleAudio ??= createTrialVehicleAudio();
+    await vehicleAudio.activate();
+    audioEnabled = true;
+  } catch {
+    audioFailed = true;
+  } finally {
+    audioStarting = false;
+    drivePanel();
+  }
+}
+
 el('drive')?.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-drive]');
   if (!button) return;
@@ -1023,7 +1058,8 @@ el('drive')?.addEventListener('click', (event) => {
   if (what === 'seat') seat(!driving);
   else if (what === 'afoot') afoot(walker === null);
   else if (what === 'sight') { viewer.setSight(!viewer.sight()); drivePanel(); }
-  else if (what === 'park') { car = null; driving = false; viewer.setCar(null); viewer.setChase(false); if (dash) dash.hidden = true; drivePanel(); }
+  else if (what === 'park') { car = null; viewer.setCar(null); seat(false); }
+  else if (what === 'audio') void toggleVehicleAudio();
   else if (what === 'assist') {
     driver.assist = !driver.assist;
     drivePanel();
@@ -1331,6 +1367,9 @@ viewer.onFrame((dt) => {
     car.wheels.forEach((w, i) => { spinAngle[i] += w.spin * PHYSICS_STEP; });
     bank = Math.max(0, bank - PHYSICS_STEP);
     simTime += PHYSICS_STEP;
+  }
+  if (driving && audioEnabled) {
+    vehicleAudio?.setState(vehicleSoundFrame(car, МАШИНА, eye === 'из салона', true));
   }
   if (gasFrom === null && controls.throttle > 0.05) gasFrom = simTime;
   if (gasFrom !== null && hundredAt === null && Math.abs(speed) >= 27.78) hundredAt = simTime;
