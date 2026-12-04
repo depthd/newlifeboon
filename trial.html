@@ -26,6 +26,8 @@ a { color: var(--acid); text-underline-offset: 3px; font-size: 13px; }
 header { border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 13px clamp(12px,3vw,48px); gap: 8px; }
 .brand, .clock, .toolbar, .actions, .feedback, .switch, .key, .maphead, .shortcuts, .under-view { display: flex; align-items: center; }
 .brand { gap: 12px; }
+.brand a { display: flex; align-items: center; gap: 8px; color: var(--ink); text-decoration: none; }
+.brand a:hover { color: var(--acid); }
 .brand b { font-size: 15px; letter-spacing: .08em; }
 .brand i { height: 20px; border-left: 1px solid var(--line); }
 h1 { color: var(--soft); font-size: 15px; font-weight: 500; }
@@ -164,7 +166,7 @@ input[type='checkbox'] { accent-color:var(--acid); }
 </head>
 <body>
   <header>
-    <div class="brand"><span class="symbol" aria-hidden="true">≋</span><b>LIFEBOON</b><i></i><h1>Испытательный полигон</h1></div>
+    <div class="brand"><a href="./index.html" aria-label="Lifeboon — в город"><span class="symbol" aria-hidden="true">≋</span><b>LIFEBOON</b></a><i></i><h1>Испытательный полигон</h1></div>
     <div class="clock" id="state">ГОТОВ К СТАРТУ</div>
   </header>
   <main>
