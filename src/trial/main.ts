@@ -1,5 +1,5 @@
 import { TRAIL_SECONDS, TRAIL_THROTTLE, trailFinished, createTrailDriver } from './forest-trail.ts';
-import { type Car, type Controls, createCar, PHYSICS_STEP, settleOnGround, step } from '../car/car.ts';
+import { type Car, type Controls, createCar, driveFrameTime, PHYSICS_STEP, settleOnGround, step } from '../car/car.ts';
 import { createDriver, type DriveLayout, type KeyboardSteering } from '../car/controls.ts';
 import { LOGAN, NIVA, VIPER, type Passport } from '../car/passport.ts';
 import { halfWidth, laneOffset, practiceLaneCenter, pointAt, progressAt, trackLength, trackSurface } from './course.ts';
@@ -871,7 +871,7 @@ function demoFinished(): boolean {
   return elapsed >= demoTime[exercise] || run.laps.length > 0;
 }
 function frame(now: number) {
-  const dt = Math.max(0, Math.min(0.15, (now - previous) / 1000));
+  const dt = driveFrameTime((now - previous) / 1000);
   previous = now;
   if (running) {
     residual += dt;

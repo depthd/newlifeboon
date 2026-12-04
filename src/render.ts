@@ -220,7 +220,7 @@ export interface Viewer {
   /** Белые линии разметки на асфальте: середина, куда вытянута, длина, высота полотна. */
   setРазметка(линии: readonly { x: number; z: number; курс: number; длина: number; y: number }[]): void;
   /** Позвать это каждый кадр: сюда main двигает физику. */
-  onFrame(cb: (dt: number) => void): void;
+  onFrame(cb: (dt: number, elapsed: number) => void): void;
   /**
    * Слежка за жителем: камера идёт за ним сзади-сверху, как оператор.
    * `yaw` null — он в здании или во дворе: камера смотрит на вход с того
@@ -1084,7 +1084,7 @@ export function show(
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
 
-  let onFrameCb: ((dt: number) => void) | null = null;
+  let onFrameCb: ((dt: number, elapsed: number) => void) | null = null;
   let chase = false;
   let eye: 'сзади' | 'из салона' = 'сзади';
   let driverCamera: DriverCamera | null = null;
@@ -1148,15 +1148,15 @@ export function show(
     if (рвано > 0 && ++показов % рвано === 0) return;
     const dt = поЧасам ? clock.getDelta() : прошлыйПоказ === null ? 0 : (когда - прошлыйПоказ) / 1000;
     прошлыйПоказ = когда;
-    кадр(Math.min(0.1, dt));
+    кадр(Math.min(0.1, dt), dt);
     следКадров?.push([когда, camera.position.x, camera.position.y, camera.position.z,
       carGroup.position.x, carGroup.position.y, carGroup.position.z]);
   });
-  const кадр = (dt: number): void => {
+  const кадр = (dt: number, elapsed: number): void => {
     if (!времяЗадано) времяТравы += dt;
     // земля за краем видна всем, кто на земле: пешком, за рулём, следом за жителем
     horizon.visible = walkEye !== null || (chase && carGroup.visible) || слежка !== null;
-    if (onFrameCb) onFrameCb(dt);
+    if (onFrameCb) onFrameCb(dt, elapsed);
     if (слежка) {
       if (слежка.yaw !== null) слежкаСзади = new THREE.Vector3(-Math.cos(слежка.yaw), 0, -Math.sin(слежка.yaw));
       const глаз = new THREE.Vector3(слежка.x, слежка.y + 2.6, слежка.z).addScaledVector(слежкаСзади, 6.5);

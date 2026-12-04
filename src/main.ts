@@ -22,7 +22,7 @@ import { createBuilder } from './build.ts';
 import { GroundIndex } from './car/ground.ts';
 import { type Плита, крыльцо, площадкаПодСледом } from './city/площадка.ts';
 import { МАШИНЫ, type Passport, SETUPS } from './car/passport.ts';
-import { type Car, type Controls, type Кватернион, type ПозаКузова, createCar, forwardSpeed, settleOnGround, step, PHYSICS_STEP, подвесить, подкрутить, центрКолеса } from './car/car.ts';
+import { type Car, type Controls, type Кватернион, type ПозаКузова, createCar, driveFrameTime, forwardSpeed, settleOnGround, step, PHYSICS_STEP, подвесить, подкрутить, центрКолеса } from './car/car.ts';
 import { createDriver, DEFAULT_COCKPIT_GAS } from './car/controls.ts';
 import { resizeCanvas } from './canvas.ts';
 import { NivaCabin } from './trial/niva-cabin.ts';
@@ -1275,7 +1275,7 @@ let hundredAt: number | null = null;
 /** Где были ноги и колёса на прошлом кадре: трава мнётся ОТРЕЗКОМ, а не точкой. */
 let следНог: { x: number; z: number } | null = null;
 let следКолёс: ({ x: number; z: number } | null)[] = [];
-viewer.onFrame((dt) => {
+viewer.onFrame((dt, elapsed) => {
   // свет — по тем же часам, по которым живёт город: в 3:00 ночь, в 21:00 сумерки
   viewer.свет(часЖизни());
   // здесь только мнём; распрямляется трава сама, по своим часам (растения/показ.ts)
@@ -1418,7 +1418,8 @@ viewer.onFrame((dt) => {
   const speed = forwardSpeed(car);
   let controls = lastControls;
 
-  bank = driving ? Math.min(bank + dt, 0.3) : 0;
+  const vehicleDt = cockpitControls ? driveFrameTime(elapsed) : dt;
+  bank = driving ? Math.min(bank + vehicleDt, 0.3) : 0;
   if (!driving) позаДо = null;
   // Сумма дробных длительностей кадров может недобрать шаг на ~1e-14 с.
   // Округляем только эту погрешность, иначе смена клавиши попадает на другой шаг.
@@ -1475,12 +1476,12 @@ viewer.onFrame((dt) => {
   if (inCabin() && !cabCanvas.hidden) {
     const { ctx, w, h } = resizeCanvas(cabCanvas);
     if (w > 0 && h > 0) {
-      const look = cabinLook.read(dt);
+      const look = cabinLook.read(vehicleDt);
       const optics = cabinCamera(w, h, look);
       viewer.setCabinView({ ...optics, width: w, height: h, head: driverEye(МАШИНА) });
       ctx.clearRect(0, 0, w, h);
       cabin ??= new NivaCabin();
-      cabin.draw(ctx, car, МАШИНА.глаз[1], driver.command * wheelLock(МАШИНА), look, dt, w, h, optics, mirrorTrees, sampleRoad);
+      cabin.draw(ctx, car, МАШИНА.глаз[1], driver.command * wheelLock(МАШИНА), look, vehicleDt, w, h, optics, mirrorTrees, sampleRoad);
     }
   }
   // колесо на земле кладёт траву по ходу — полосой шириной с шину

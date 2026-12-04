@@ -25,6 +25,7 @@ import { brakePressure } from './brakes.ts';
 
 /** Общий шаг приложения и проверок: жёсткие контакты рассчитаны на 600 Гц. */
 export const PHYSICS_STEP = 1 / 600;
+export const driveFrameTime = (seconds: number) => Math.max(0, Math.min(0.15, seconds));
 
 const G = 9.80665;
 const AIR = 1.225;
