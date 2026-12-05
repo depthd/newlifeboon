@@ -351,9 +351,11 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
     cycling.paths.filter(p => p.blockId === i && (p.kind === 'track' || p.kind === 'crossing')),
     transit.portals.filter(p => p.blockId === i), seed,
   ));
-  const pavedPlots = blocks.map((block, i) => blockPaving(block, fabric[i].buildings,
-    parcels[i].yards, access[i], courts[i], frontages[i], seed));
   const { buildings, venues } = assignRetail(plan.buildings, blocks, streets, plan.links, transit.portals, traffic.junctions, seed);
+  const buildingsByBlock = blocks.map(() => [] as typeof buildings);
+  for (const building of buildings) buildingsByBlock[building.blockId].push(building);
+  const pavedPlots = blocks.map((block, i) => blockPaving(block, buildingsByBlock[i],
+    parcels[i].yards, access[i], courts[i], frontages[i], seed));
   const addresses = assignAddresses(streets, buildings, seed);
   const destinations = destinationSigns(streets, buildings, plan.parking, links, transit.portals);
   const signalPoles = control.signals.flatMap(junction => [...junction.approaches, ...junction.crossings]
