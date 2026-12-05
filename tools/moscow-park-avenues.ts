@@ -80,7 +80,7 @@ for (const [mode, seed] of fixtures) {
     const tracks = plan.cycling.paths.filter(p => p.blockId === park.blockId || p.blockId === null);
     const detail = compare(park, tracks, (p) => elevation(plan.site, p.x, p.z));
     assert.ok(detail.beds.some(d => d.path.role === 'avenue') && detail.restBays.some(d => d.path.role === 'avenue'));
-    if (seed === 2354163086 && park.blockId === 29) {
+    if (seed === 2354163086 && park.blockId === 26) {
       const at = detail.restBays.find(d => d.path.role === 'avenue')!.bench.at;
       const crossing = {
         a: { x: at.x - 7, z: at.z }, b: { x: at.x + 7, z: at.z }, widthM: 2.5, lengthM: 14,

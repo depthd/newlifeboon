@@ -11,7 +11,7 @@ const fixtures = [
     approach: { x: 1834.0118985397953, z: 148.81632632078487 }, heading: -2.2394578971346375,
   },
   {
-    seed: 616422570, place: 'yard/37/228', index: 228, main: 'toddler-house',
+    seed: 616422570, place: 'yard/37/235', index: 235, main: 'toddler-house',
     approach: { x: 103.83224430097087, z: 1433.9595091153844 }, heading: 0,
   },
 ] as const;

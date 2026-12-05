@@ -1,14 +1,29 @@
 import * as THREE from 'three';
 import type { Material } from '../../surface/index.ts';
 import type { District } from './district.ts';
-import { dist, mix, inset, project, sidewalkWidth, type P } from './geometry.ts';
+import { dist, mix, project, sidewalkWidth, type P } from './geometry.ts';
 import { elevation, groundFacets, TERRAIN_STEP } from './terrain.ts';
 import { Instances, Surfaces } from './scene-geometry.ts';
+import { sportsFenceMesh } from './sports-fences.ts';
 import { drawSign, priorityPlate } from './sign-face.ts';
 
 export function urbanScene(plan: District, surfaces: Surfaces, props: Instances) {
   const base = (p: P) => elevation(plan.site, p.x, p.z);
   const surface = (offset: number) => (p: P) => base(p) + offset;
+  // Clip pavements to the survey planes. A long chord can bury the pavement
+  // on a crest or leave a raised edge across a hollow.
+  function gradedPolygon(poly: P[], rise: number, color: string, material?: Material, bearing = 0) {
+    const height = surface(rise);
+    for (const cell of groundFacets(poly)) surfaces.polygon(cell, height, color, material, material, bearing);
+  }
+  function gradedStrip(a: P, b: P, width: number, rise: number, color: string, material?: Material) {
+    const length = dist(a, b);
+    if (length < 0.01) return;
+    const nx = (a.z - b.z) * width / (2 * length), nz = (b.x - a.x) * width / (2 * length);
+    const poly = [{ x: a.x + nx, z: a.z + nz }, { x: b.x + nx, z: b.z + nz },
+      { x: b.x - nx, z: b.z - nz }, { x: a.x - nx, z: a.z - nz }];
+    gradedPolygon(poly, rise, color, material, Math.atan2(b.z - a.z, b.x - a.x));
+  }
   // Surrounding open land gives the finite playable district a visible horizon.
   const extent = plan.bounds,
     pad = 3900,
@@ -65,34 +80,31 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
       surfaces.triangle(points[0], points[1], points[2], shade, 'grass');
       surfaces.triangle(points[0], points[2], points[3], shade, 'grass');
     }
-  // Pave the actual frontage between a historic facade and its sidewalk.
-  // The unbuilt interior can carry planting, service drives and footpaths independently.
-  const sidewalkBacks = plan.blocks.map(b => inset(b.poly, b.widths.map(w => w + sidewalkWidth(w))));
   for (const house of plan.buildings) {
-    const back = sidewalkBacks[house.blockId];
-    for (let i = 0; i < house.poly.length; i++) {
-      const a = house.poly[i], b = house.poly[(i + 1) % house.poly.length];
-      surfaces.ribbon(a, b, 1.35, surface(0.015), '#777a6e', 'sidewalk');
-      if (house.housingType !== 'historic') continue;
-      for (let j = 0; j < back.length; j++) {
-        const c = back[j], d = back[(j + 1) % back.length];
-        const e = project(a, c, d), f = project(b, c, d);
-        if (Math.max(dist(a, e), dist(b, f)) > 5 || dist(e, f) < dist(a, b) * 0.96) continue;
-        for (const cell of groundFacets([a, b, f, e]))
-          surfaces.polygon(cell, surface(0.019), '#a8a397', 'sidewalk');
+    for (let i = 0; i < house.poly.length; i++)
+      gradedStrip(house.poly[i], house.poly[(i + 1) % house.poly.length], 1.35, 0.015, '#777a6e', 'sidewalk');
+  }
+  for (const frontage of plan.frontages) {
+    for (const bed of frontage.gardens) {
+      for (const cell of groundFacets(bed.poly))
+        surfaces.polygon(cell, surface(-0.025), '#75634d', undefined, 'sidewalk');
+      if (bed.fabric === 'estate') bed.poly.forEach((v, i) =>
+        surfaces.ribbon(v, bed.poly[(i + 1) % bed.poly.length], 0.095, surface(0.024), '#8e8978', undefined, 2, 'sidewalk'));
+      if (!bed.rail) continue;
+      const {a,b} = bed.rail, length = dist(a,b), bays = Math.ceil(length / 1.85);
+      const yaw = -Math.atan2(b.z-a.z, b.x-a.x);
+      for (let j = 0; j <= bays; j++) {
+        const post = mix(a,b,j/bays);
+        props.add('box', {...post, y: base(post) + 0.245}, {x: 0.05, y: 0.49, z: 0.05}, '#49564e', yaw);
+        if (j === bays) break;
+        const mid = mix(a,b,(j+0.5)/bays);
+        const slope = (base(mix(a,b,(j+1)/bays)) - base(post)) / (length/bays);
+        for (const h of [0.19,0.42]) {
+          const rail = props.add('box', {...mid, y: base(mid)+h}, {x: length/bays, y: 0.036, z: 0.035}, '#53665a', yaw);
+          rail.elements[1] = length / bays * slope;
+        }
       }
     }
-  }
-  // Every corner and stripe follows the same terrain triangles. Wide asphalt
-  // strips approximated by a chord can otherwise swallow a crossing on a crest.
-  function gradedStrip(a: P, b: P, width: number, rise: number, color: string, material?: Material) {
-    const length = dist(a, b);
-    if (length < 0.01) return;
-    const nx = (a.z - b.z) * width / (2 * length), nz = (b.x - a.x) * width / (2 * length);
-    const poly = [{ x: a.x + nx, z: a.z + nz }, { x: b.x + nx, z: b.z + nz },
-      { x: b.x - nx, z: b.z - nz }, { x: a.x - nx, z: a.z - nz }];
-    const bearing = Math.atan2(b.z - a.z, b.x - a.x);
-    for (const cell of groundFacets(poly)) surfaces.polygon(cell, surface(rise), color, material, material, bearing);
   }
   for (const s of plan.streets) {
     gradedStrip(s.a, s.b, s.width + (s.width > 20 ? 6.4 : 4.8), 0.012, '#777970', 'asphalt');
@@ -192,8 +204,35 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
     surfaces.triangle(pts[0], pts[1], pts[2], '#b4b1a3', 'sidewalk');
     surfaces.triangle(pts[0], pts[2], pts[3], '#b4b1a3', 'sidewalk');
   }
+  // Meet the built back of the sidewalk at its actual elevation, including at a
+  // lowered driveway. Sampling after the curb pass avoids a second 18 cm step.
+  for (const frontage of plan.frontages) for (const p of frontage.pavements) {
+    const [a,b,c,d] = p.poly, rise = p.kind === 'landing' ? 0.035 : 0.022;
+    const finish = (poly: P[], height: (pt: P) => number) => {
+      for (const cell of groundFacets(poly))
+        surfaces.polygon(cell, height, '#ada89a', 'sidewalk', 'sidewalk', p.bearing);
+    };
+    if (!p.joinsSidewalk) {
+      finish(p.poly, surface(rise));
+      continue;
+    }
+    const slopeStart = (inner: P, edge: P) => mix(edge, inner, Math.min(1, 1.5 / Math.max(0.01, dist(inner,edge))));
+    const u = slopeStart(a,d), v = slopeStart(b,c);
+    finish([a,b,v,u],surface(rise));
+    const sidewalkRise = (inner: P, edge: P) => {
+      const probe = mix(edge, inner, -0.07/Math.max(0.01,dist(edge,inner)));
+      return Math.max(rise, surfaces.sample(probe.x,probe.z,base(probe)).height-base(probe));
+    };
+    const h0 = sidewalkRise(a,d), h1 = sidewalkRise(b,c), span = dist(d,c);
+    finish([u,v,c,d], pt => {
+      const edge = project(pt,d,c), t = dist(edge,d)/Math.max(span,0.001);
+      const width = dist(mix(u,v,t),edge);
+      const amount = Math.max(0,1-dist(pt,edge)/Math.max(0.001,width));
+      return base(pt) + rise + amount * (h0*(1-t)+h1*t-rise);
+    });
+  }
   for (const l of plan.medians)
-    surfaces.ribbon(l.a, l.b, l.widthM, surface(0.046 + l.heightM), '#a2a38d', 'curb', 6);
+    gradedStrip(l.a, l.b, l.widthM, 0.046 + l.heightM, '#a2a38d', 'curb');
   for (const s of plan.laneLines) {
     const d = dist(s.a, s.b);
     for (let n = 0; n < d; n += 8)
@@ -206,13 +245,12 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
       );
   }
   for (const m of plan.markings)
-    for (const poly of m.polygons) for (const cell of groundFacets(poly))
-      surfaces.polygon(cell, surface(0.068), '#ecebdd');
+    for (const poly of m.polygons) gradedPolygon(poly, 0.068, '#ecebdd');
   for (const lot of plan.parking) {
-    surfaces.polygon(lot.aisle, surface(0.09), '#888981', 'asphalt');
-    surfaces.polygon(lot.connection.poly, surface(0.092), '#888981', 'asphalt');
+    gradedPolygon(lot.aisle, 0.09, '#888981', 'asphalt');
+    gradedPolygon(lot.connection.poly, 0.092, '#888981', 'asphalt');
     for (const space of lot.spaces) {
-      surfaces.polygon(space.poly, surface(0.09), '#898a83', 'asphalt');
+      gradedPolygon(space.poly, 0.09, '#898a83', 'asphalt');
       for (let i = 0; i < 4; i++)
         surfaces.ribbon(space.poly[i], space.poly[(i + 1) % 4], 0.09, surface(0.11), '#e2ddcb');
     }
@@ -385,7 +423,7 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
     }
     atlas.face(tile, s.at, s.facing, base(s.pole) + s.bottomHeight - 0.32, 0.68);
   }
-  group.add(...atlas.build());
+  group.add(...atlas.build(), sportsFenceMesh(plan.fences, base));
   return group;
 }
 

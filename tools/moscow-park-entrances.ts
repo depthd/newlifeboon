@@ -9,8 +9,8 @@ import { parkScene } from '../src/city/moscow/park-scene.ts';
 import { Instances, Surfaces } from '../src/city/moscow/scene-geometry.ts';
 
 const fixtures = new Map<number, string>([
-  [2354163086, 'park/37/2'], [3222181716, 'park/40/0'], [616422570, 'park/26/2'],
-  [306050186, 'park/30/2'], [3270427717, 'park/24/1'], [3974987321, 'park/32/1'],
+  [2354163086, 'park/26/1'], [3222181716, 'park/40/0'], [616422570, 'park/26/2'],
+  [306050186, 'park/30/2'], [3270427717, 'park/24/0'], [3974987321, 'park/32/1'],
 ]);
 const seeds = [...fixtures.keys()];
 // Fixed draw so an additional plan that breaks clearance can be revisited.

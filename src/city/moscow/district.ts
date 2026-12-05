@@ -35,6 +35,7 @@ import { generatePark } from './park.ts';
 import { cityPlaces } from './places.ts';
 import { assignAddresses } from './addresses.ts';
 import { commercialVenues } from './commerce.ts';
+import { residentialLandscape } from './residential-landscape.ts';
 import { courtyardDetails } from './courtyard.ts';
 export type { Fabric } from './land-use.ts';
 export type Mode = Fabric | 'city';
@@ -166,7 +167,7 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
           parcels[i].buildings,
           parcels[i].yards,
           access[i],
-          b.fabric === 'center' ? 'center' : 'micro',
+          b.fabric,
           зерно(seed ^ Math.imul(i + 1, 0x2119)),
         ),
   );
@@ -359,10 +360,15 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
     yards: parcels.flatMap((p, i) => p.yards.map((y) => ({ ...y, blockId: blocks[i].id }))),
     links: routedShore ? [...links, ...shoreWalkLinks(routedShore, links)] : links,
   };
+  const frontages = blocks.map((block, i) => residentialLandscape(
+    block, fabric[i], parcels[i].yards, access[i], courts[i],
+    cycling.paths.filter(p => p.blockId === i && (p.kind === 'track' || p.kind === 'crossing')),
+    transit.portals.filter(p => p.blockId === i), seed,
+  ));
   const addresses = assignAddresses(streets,plan.buildings,seed);
   const venues = commercialVenues(plan.buildings,seed);
   return {
-    ...plan, landscape, addresses, venues,
+    ...plan, landscape, frontages, addresses, venues,
     cityId: ['RU-MOW',mode,seed,site.kind].join('/'),
     places: cityPlaces(plan.buildings,venues,parks,plan.yards,transit,plan.links,addresses,streets,shore),
     destinations: destinationSigns(streets, plan.buildings, plan.parking, links, transit.portals),

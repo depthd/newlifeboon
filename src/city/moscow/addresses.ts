@@ -43,8 +43,8 @@ const stems = [
   'Медов',
   'Ясн',
 ];
-type AddressBuilding = Building & { baseM: number; entrances: { at: P; outward: P; edgeIndex: number }[] };
-type Marker = { at: P; normal: P; height: number };
+type AddressBuilding = Building & { entrances: { at: P; outward: P; edgeIndex: number }[] };
+type Marker = { at: P; normal: P };
 export type CityAddress = { buildingId: string; streetId: number; number: number; plaque: Marker };
 const nodeKey = (p: P) => p.x + ',' + p.z;
 function streetName(stem: string, kind: Street['kind'], repeat: number) {
@@ -173,7 +173,6 @@ export function assignAddresses(streets: Street[], buildings: AddressBuilding[],
     const plaque = {
       at: { x: pos.x + picked.outward.x * 0.14, z: pos.z + picked.outward.z * 0.14 },
       normal: picked.outward,
-      height: b.baseM + 2.75,
     };
     return [{ buildingId: b.id, streetId: segments[index].streetId, side, station, plaque }];
   });

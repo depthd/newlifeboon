@@ -29,7 +29,7 @@ for (const seed of [3222181716, 616422570, 2354163086]) {
     }
   }
   for (const item of city.equipment) assert.ok(inside(item.at, city.yards[item.yardIndex].poly));
-  const courtId = seed === 3222181716 ? 101 : seed === 616422570 ? 228 : undefined;
+  const courtId = seed === 3222181716 ? 101 : seed === 616422570 ? 235 : undefined;
   if (courtId !== undefined) {
     const kits = city.equipment.filter(item => item.yardIndex === courtId);
     assert.ok(kits.some(item => item.kind === (seed === 3222181716 ? 'bridge-tower' : 'toddler-house')));

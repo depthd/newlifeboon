@@ -1,6 +1,6 @@
 import { dist, mix, project, type P, type Random, type Street } from './geometry.ts';
 import type { Point3, Surfaces } from './scene-geometry.ts';
-import { terrainSampler, TERRAIN_STEP, type Site } from './terrain.ts';
+import { groundFacets, terrainSampler, TERRAIN_STEP, type Site } from './terrain.ts';
 import type { Waterfront } from './waterfront.ts';
 
 type Surface = Point3[][];
@@ -12,6 +12,7 @@ type Plant = {
 };
 export interface CityFringe {
   surfaces: Surface[];
+  eastJoin: Point3[][];
   trees: Plant[];
   trail: Point3[];
   boundary: P[];
@@ -128,11 +129,18 @@ export function cityFringe(site: Site, streets: Street[], shore: Waterfront | nu
     return { x, z, y: y + (-5.4 - y) * smooth((d - PLAY - 18) / (EXTENT - PLAY - 18)) };
   };
   const pad = Math.max(...streets.map(s => s.width / 2)) + 5;
+  // The eastern rim can cut through a survey cell. The short strip up to
+  // the next grid line must keep its diagonal breaks at the city seam.
+  const east = Math.ceil(width / TERRAIN_STEP) * TERRAIN_STEP;
+  const eastXs = stations(east, width + EXTENT, TERRAIN_STEP);
+  const eastJoin = east > width ? groundFacets([
+    { x: width, z: 0 }, { x: east, z: 0 }, { x: east, z: height }, { x: width, z: height },
+  ]).map(poly => poly.map(p => landPoint(p.x, p.z))) : [];
   const landX = [...stations(-EXTENT, 0, TERRAIN_STEP).slice(0, -1), ...stations(0, width, TERRAIN_STEP).slice(0, -1),
-    ...stations(width, width + EXTENT, TERRAIN_STEP)];
+    ...(east > width ? [width] : []), ...eastXs];
   const upper = patch(surfaces, landX, stations(height, height + EXTENT, TERRAIN_STEP), landPoint);
   const left = patch(surfaces, stations(-EXTENT, 0, TERRAIN_STEP), stations(0, height, TERRAIN_STEP), landPoint);
-  const right = patch(surfaces, stations(width, width + EXTENT, TERRAIN_STEP), stations(0, height, TERRAIN_STEP), landPoint);
+  const right = patch(surfaces, eastXs, stations(0, height, TERRAIN_STEP), landPoint);
   let trail: Point3[] = [];
   let rear: ((x: number, depth: number) => Point3) | undefined, minZ = -PLAY;
   const row = rearRim(shore);
@@ -179,10 +187,12 @@ export function cityFringe(site: Site, streets: Street[], shore: Waterfront | nu
   groves(height, (u, d) => right(width + d, u));
   if (south) groves(width, (u, d) => south(u, -d));
   if (rear) groves(width, rear, 2);
-  return { surfaces, trees, trail, boundary };
+  return { surfaces, eastJoin, trees, trail, boundary };
 }
 
 export function fringeScene(fringe: CityFringe, surfaces: Surfaces) {
+  for (const poly of fringe.eastJoin) for (let i = 1; i + 1 < poly.length; i++)
+    surfaces.triangle(poly[0], poly[i], poly[i + 1], '#879176', 'grass');
   for (const sheet of fringe.surfaces)
     for (const [a, b, c, d] of fringeFaces(sheet)) {
       surfaces.triangle(a, b, c, '#879176', 'grass');
