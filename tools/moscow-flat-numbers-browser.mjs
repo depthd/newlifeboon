@@ -44,10 +44,23 @@ try {
     });
     try {
       const query = new URLSearchParams({ mode: 'city', seed: String(seed), building, door: String(door) });
-      await page.goto(new URL('?' + query, base).href, { waitUntil: 'domcontentloaded' });
-      await page.waitForFunction(() => window.__ready && window.__walker?.() && !document.getElementById('moscow-door').hidden);
-      console.log(seed, 'у наружной двери');
-      await page.keyboard.press('f');
+      if (takeStairs) {
+        // The city plan centres the selected exterior door. Click just inside
+        // its footprint to pick that entrance and open it through the map UI.
+        await page.goto(new URL('moscow.html?' + query, base).href, { waitUntil: 'domcontentloaded' });
+        await page.locator('#placeKind').selectOption('home');
+        await page.locator('#placeTarget').selectOption(building + '/door/' + door);
+        const point = await page.locator('#map').evaluate((canvas, outward) => ({
+          x: canvas.clientWidth / 2 - outward.x * 2,
+          y: canvas.clientHeight / 2 - outward.z * 2,
+        }), house.entrances[door].outward);
+        await page.locator('#map').click({ position: point });
+        await page.locator('#housePlan').click();
+      } else {
+        await page.goto(new URL('?' + query, base).href, { waitUntil: 'domcontentloaded' });
+        await page.waitForFunction(() => window.__ready && window.__walker?.() && !document.getElementById('moscow-door').hidden);
+        await page.keyboard.press('f');
+      }
       const frame = page.frameLocator('iframe[title="Исследование подъезда"]');
       await frame.locator('#mapSize').evaluate(button => button.click());
       const map = frame.locator('#map');
