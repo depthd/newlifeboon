@@ -1,0 +1,66 @@
+{
+  "build": "903d8958e700fb95d44ae3ad6b4433569dec954c",
+  "seed": 3974987321,
+  "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+  "viewport": {
+    "width": 1200,
+    "height": 760
+  },
+  "views": [
+    {
+      "kind": "waterfront-reverse",
+      "file": "3974987321-waterfront-reverse.jpg",
+      "place": "shore/far-walk-landing",
+      "label": "Подход к мосту · 19",
+      "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=3974987321&place=shore%2Ffar-walk-landing",
+      "at": {
+        "x": 946.6160169323906,
+        "z": -502.2747189800658
+      },
+      "turnDegrees": 180,
+      "before": {
+        "x": 946.6160169323906,
+        "z": -502.2747189800658,
+        "body": -1.5707963267948966,
+        "neck": 0,
+        "eyeYaw": 0
+      },
+      "after": {
+        "x": 946.6160169323906,
+        "z": -502.2747189800658,
+        "body": 0.16276917364727764,
+        "neck": 1.3999992791990143,
+        "eyeYaw": 0.00834487442870001
+      }
+    },
+    {
+      "kind": "river-view",
+      "file": "3974987321-river-view.jpg",
+      "label": "Вид на реку с нижней террасы · 8",
+      "place": "shore/walk-lower-terrace",
+      "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=3974987321&place=shore%2Fwalk-lower-terrace",
+      "at": {
+        "x": 870.5128205128206,
+        "z": -284.51706838513917
+      },
+      "mapAt": {
+        "x": 870.5128205128206,
+        "z": -284.51706838513917
+      },
+      "mapFacing": {
+        "x": 0.21700009162441347,
+        "z": -2.178383494047921
+      },
+      "turnDegrees": 0,
+      "via": "city-map",
+      "pose": {
+        "x": 870.5128205128206,
+        "z": -284.51706838513917,
+        "body": -1.4715086860874202,
+        "neck": 0,
+        "eyeYaw": 0
+      }
+    }
+  ],
+  "errors": []
+}
