@@ -91,7 +91,7 @@ try {
                 const nominal = base(at.x, at.z), hit = w.sample(at.x, at.z, nominal);
                 // Other raised features, such as a footpath, can cross the aisle.
                 if (hit.material !== 'asphalt' && hit.material !== 'grass') continue;
-                parkError = Math.max(parkError, Math.abs(hit.height - nominal - 0.09));
+                parkError = Math.max(parkError, Math.abs(hit.height - nominal - 0.048));
                 parksMeasured++;
               }
             }

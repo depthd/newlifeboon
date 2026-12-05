@@ -152,7 +152,9 @@ const after = sides.after[0].control, before = sides.before[0].control;
 console.log(JSON.stringify({ bySeed, before, after }, null, 2));
 assert.equal(after.rows.length, 301);
 assert.ok(after.rows.every(r => r.material === 'asphalt' && Math.abs(r.cross + 20) < 0.9 && Math.abs(r.left - 20) < 0.9));
-assert.ok(before.naturalCar.halfLane > 0 && after.naturalCar.halfLane > 0);
+// Measure the downhill drift before the Logan reaches the curb.
+const first100M = after.naturalCar.trace.find(({ m }) => m >= 100);
+assert.ok(first100M && first100M.v > 0.3, 'Expected the unsteered Logan to drift toward the gutter in its first 100 m');
 assert.ok(Math.abs(before.noCrossfall.v) < 0.005 && Math.abs(after.noCrossfall.v) < 0.005);
 for (const s of bySeed) {
   assert.ok(s.apronDelta < 0.004 && s.drivewayDelta < 0.004 && s.crossingDelta < 0.004, JSON.stringify(s));
