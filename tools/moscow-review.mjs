@@ -123,13 +123,14 @@ try {
       await page.keyboard.down('w');
       try {
         record.drive = await page.evaluate(async (start) => {
-          const times = [],
+          const times = [], drivingFrames = [],
             started = performance.now();
           let distance = 0;
           while (performance.now() - started < 35000 && distance < 25) {
             times.push(await new Promise(requestAnimationFrame));
             const car = window.__car();
             distance = Math.hypot(car.x - start.x, car.z - start.z);
+            if (distance >= 4) drivingFrames.push(times.at(-1));
           }
           const deltas = times
             .slice(1)
@@ -138,6 +139,7 @@ try {
           return {
             distance,
             meanFps: (1000 * (times.length - 1)) / (times.at(-1) - times[0]),
+            rollingFps: (1000 * (drivingFrames.length - 1)) / (drivingFrames.at(-1) - drivingFrames[0]),
             p95Ms: deltas[Math.floor(deltas.length * 0.95)],
             frame: window.__стоимостьКадра(),
           };
@@ -151,7 +153,7 @@ try {
       const carOrigin = await page.evaluate(() => window.__car());
       await page.keyboard.up('Space');
       let frame = await map();
-      const received = page.waitForEvent('download');
+      const received = page.waitForEvent('download', { timeout: 180000 });
       await frame.locator('#openData').click();
       const download = await received,
         plan = JSON.parse(await readFile(await download.path(), 'utf8'));
@@ -226,31 +228,53 @@ try {
       const earlier = baseline?.results.find((r) => r.seed === seed);
       if (baseline) assert(earlier, 'Missing baseline seed ' + seed);
       for (const [kind, candidate] of list) {
-        const previous = earlier?.views.find((v) => v.kind === kind)?.place;
-        const place = previous ? plan.places.find((p) => p.id === previous) : candidate;
-        assert(place, 'Generated destination disappeared ' + previous);
-        await frame.locator('#placeKind').selectOption(place.kind);
-        await frame.locator('#placeTarget').selectOption(place.id);
-        await frame.locator('#visitPlace').click();
-        await page.locator('dialog').waitFor({ state: 'detached' });
-        await page.waitForFunction(() => !!window.__walker() && !window.__moscow().driving);
-        const pos = await page.evaluate(() => window.__walker());
-        assert(
-          Math.hypot(pos.x - place.at.x, pos.z - place.at.z) < 23,
-          kind + ' did not reach its real approach',
-        );
-        if (['center', 'micro', 'estate'].includes(kind)) {
-          // Identical street inspection at every residential door, irrespective of how it looks.
-          await page.keyboard.down('s');
-          await page.waitForTimeout(2100);
-          await page.keyboard.up('s');
-          await page.evaluate(() => window.__turn(52));
-        } else if (kind === 'retail') {
-          await page.keyboard.press('f');
-          await page.waitForFunction((id) => window.__moscow().venue === id, place.id, { timeout: 8000 });
+        try {
+          const previous = earlier?.views.find((v) => v.kind === kind)?.place;
+          const place = previous ? plan.places.find((p) => p.id === previous) : candidate;
+          assert(place, 'Generated destination disappeared ' + previous);
+          await frame.locator('#placeKind').selectOption(place.kind);
+          await frame.locator('#placeTarget').selectOption(place.id);
+          await frame.locator('#visitPlace').click();
+          await page.locator('dialog').waitFor({ state: 'detached' });
+          await page.waitForFunction(() => !!window.__walker() && !window.__moscow().driving);
+          const pos = await page.evaluate(() => window.__walker());
+          assert(
+            Math.hypot(pos.x - place.at.x, pos.z - place.at.z) < 23,
+            kind + ' did not reach its real approach',
+          );
+          if (['center', 'micro', 'estate'].includes(kind)) {
+            // Identical street inspection at every residential door, irrespective of how it looks.
+            await page.keyboard.down('s');
+            await page.waitForTimeout(2100);
+            await page.keyboard.up('s');
+            await page.evaluate(() => window.__turn(52));
+          } else if (kind === 'retail') {
+            await page.locator('#moscow-door').waitFor({ state: 'visible' });
+            const label = await page.locator('#moscow-door').textContent();
+            assert(
+              label?.includes(place.label.split(' · ')[0]),
+              'Door prompt differs from the selected shop: ' + label,
+            );
+            const entered = Date.now();
+            await page.keyboard.press('f');
+            await page.waitForFunction((id) => window.__moscow().venue === id, place.id, { timeout: 30000 });
+            record.shopEntryMs = Date.now() - entered;
+          }
+          await capture(kind, place);
+        } catch (error) {
+          const info = await page.evaluate(() => ({
+            city: window.__moscow(),
+            walker: window.__walker(),
+            door: document.querySelector('#moscow-door')?.textContent,
+            frame: document.querySelector('iframe')?.title,
+          }));
+          errors.push({ seed, kind, error: String(error), info });
+          console.error(seed, kind, String(error), JSON.stringify(info));
+          await page.screenshot({ path: join(out, seed + '-' + kind + '-failure.jpg'), quality: 88 });
+          if (info.frame === 'Исследование подъезда')
+            await page.frameLocator('iframe[title="Исследование подъезда"]').locator('#leave').click();
         }
-        await capture(kind, place);
-        frame = await map();
+        if (!(await page.locator('dialog[open]').count())) frame = await map();
       }
       await page.getByRole('button', { name: 'Вернуться в игру · Esc' }).click();
       const end = await page.evaluate(() => window.__car());

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Material } from '../../surface/index.ts';
 import type { Spot } from '../../car/ground.ts';
+import { streetFinish } from './ground-finish.ts';
 import { dist, mix, type P } from './geometry.ts';
 export interface Point3 extends P {
   y: number;
@@ -15,7 +16,9 @@ function color(s: string) {
 export class MeshBatch {
   positions: number[] = [];
   colors: number[] = [];
-  tri(a: Point3, b: Point3, c: Point3, tint: string) {
+  private readonly paving = new Map<number, number>();
+  tri(a: Point3, b: Point3, c: Point3, tint: string, pavingBearing?: number) {
+    if (pavingBearing !== undefined) this.paving.set(this.positions.length, pavingBearing);
     const t = color(tint);
     this.positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
     this.colors.push(t.r, t.g, t.b, t.r, t.g, t.b, t.r, t.g, t.b);
@@ -40,19 +43,37 @@ export class MeshBatch {
     map.generateMipmaps = true;
     map.needsUpdate = true;
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map });
-    const tiles = new Map<string, { pos: number[]; rgb: number[]; uv: number[] }>();
+    const flags = this.paving.size ? streetFinish('sidewalk') : null;
+    if (flags) {
+      // One shared draw per ground tile. Only stone obtains its UVs from the path direction.
+      material.onBeforeCompile = shader => {
+        shader.uniforms.parkStoneMap = { value: flags };
+        shader.uniforms.parkStoneRepeat = { value: flags.repeat };
+        shader.vertexShader = 'attribute float stone; varying float vStone;\n' +
+          shader.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvStone = stone;');
+        shader.fragmentShader = 'uniform sampler2D parkStoneMap; uniform vec2 parkStoneRepeat; varying float vStone;\n' +
+          shader.fragmentShader.replace('#include <map_fragment>',
+            'if (vStone > 0.5) { diffuseColor *= texture2D(parkStoneMap, vMapUv * parkStoneRepeat); } else {\n#include <map_fragment>\n}');
+      };
+      material.addEventListener('dispose', () => flags.dispose());
+    }
+    const tiles = new Map<string, { pos: number[]; rgb: number[]; uv: number[]; stone: number[] }>();
     for (let i = 0; i < this.positions.length; i += 9) {
+      const bearing = this.paving.get(i);
+      const u = bearing === undefined ? 0 : Math.cos(bearing), v = bearing === undefined ? 0 : Math.sin(bearing);
       const ps = this.positions,
         key =
           Math.floor((ps[i] + ps[i + 3] + ps[i + 6]) / (3 * 260)) +
           ',' +
           Math.floor((ps[i + 2] + ps[i + 5] + ps[i + 8]) / (3 * 260));
-      if (!tiles.has(key)) tiles.set(key, { pos: [], rgb: [], uv: [] });
+      if (!tiles.has(key)) tiles.set(key, { pos: [], rgb: [], uv: [], stone: [] });
       const cell = tiles.get(key)!;
       for (let j = i; j < i + 9; j += 3) {
         cell.pos.push(ps[j], ps[j + 1], ps[j + 2]);
         cell.rgb.push(this.colors[j], this.colors[j + 1], this.colors[j + 2]);
-        cell.uv.push(ps[j] * 0.72, ps[j + 2] * 0.72);
+        if (flags) cell.stone.push(Number(bearing !== undefined));
+        if (bearing === undefined) cell.uv.push(ps[j] * 0.72, ps[j + 2] * 0.72);
+        else cell.uv.push(ps[j] * u + ps[j + 2] * v, ps[j + 2] * u - ps[j] * v);
       }
     }
     const group = new THREE.Group();
@@ -61,10 +82,12 @@ export class MeshBatch {
       geo.setAttribute('position', new THREE.Float32BufferAttribute(cell.pos, 3));
       geo.setAttribute('color', new THREE.Float32BufferAttribute(cell.rgb, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(cell.uv, 2));
+      if (flags) geo.setAttribute('stone', new THREE.Uint8BufferAttribute(cell.stone, 1));
       geo.computeVertexNormals();
       geo.computeBoundingSphere();
       group.add(new THREE.Mesh(geo, material));
     }
+    this.paving.clear();
     this.positions = [];
     this.colors = [];
     return group;
@@ -155,7 +178,7 @@ export class Surfaces {
   private key(x: number, z: number) {
     return (x + 4096) * 8192 + z + 4096;
   }
-  triangle(a: Point3, b: Point3, c: Point3, tint: string, material?: Material, cover = material, bearing = 0) {
+  triangle(a: Point3, b: Point3, c: Point3, tint: string, material?: Material, cover = material, bearing = 0, pavingBearing?: number) {
     const u = b.x - a.x,
       v = b.z - a.z,
       w = c.x - a.x,
@@ -164,7 +187,7 @@ export class Surfaces {
     if (Math.abs(det) < 1e-8) return;
     const first = det > 0 ? c : a, last = det > 0 ? a : c;
     if (this.nativePaint && material) this.nativePaint(first, b, last, material, bearing);
-    else this.paint.tri(first, b, last, tint);
+    else this.paint.tri(first, b, last, tint, pavingBearing);
     // Native surfaces already reach the grass field. Also describe painted park
     // paths, playgrounds and other overlays without changing their wheel contact.
     if (cover && (!this.nativePaint || !material)) this.extraCover?.(first, b, last, cover);
