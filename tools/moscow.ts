@@ -162,6 +162,12 @@ for (const mode of ['center', 'micro', 'estate', 'city'] as Mode[]) {
     if (p.shore) {
       const layers = new Surfaces(() => -9);
       const rails = waterfrontScene(p.shore, layers, new Instances(), p.shoreFurniture);
+      const fastGround = layers.compileSampler();
+      function checkContact(x: number, z: number, h: number) {
+        const original = layers.sample(x, z, h);
+        assert.deepEqual(fastGround(x, z, h), original, 'Изменился контакт колеса с городской поверхностью');
+        return original;
+      }
       const obstruction = obstacles(p, rails);
       if (p.shore.gradeSeparation) {
         const high = rails.find((r) => r.a.y > 5 && r.b.y > 5);
@@ -182,7 +188,7 @@ for (const mode of ['center', 'micro', 'estate', 'city'] as Mode[]) {
             at = mix(a, b, 0.5),
             y = (a.y + b.y) / 2;
           assert.ok(
-            Math.abs(layers.sample(at.x, at.z, y + 0.5).height - y) < 0.3,
+            Math.abs(checkContact(at.x, at.z, y + 0.5).height - y) < 0.3,
             road.id + ' не имеет своей физической поверхности',
           );
         }
@@ -191,7 +197,7 @@ for (const mode of ['center', 'micro', 'estate', 'city'] as Mode[]) {
         assert.ok(level.clearanceM > 4.5);
         for (const y of [level.upperY, level.lowerY])
           assert.ok(
-            Math.abs(layers.sample(level.at.x, level.at.z, y + 0.4).height - y) < 0.18,
+            Math.abs(checkContact(level.at.x, level.at.z, y + 0.4).height - y) < 0.18,
             'Потерян отдельный уровень эстакады',
           );
       }

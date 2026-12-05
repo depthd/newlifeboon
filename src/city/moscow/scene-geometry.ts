@@ -44,9 +44,9 @@ export class MeshBatch {
     for (let i = 0; i < this.positions.length; i += 9) {
       const ps = this.positions,
         key =
-          Math.floor((ps[i] + ps[i + 3] + ps[i + 6]) / 576) +
+          Math.floor((ps[i] + ps[i + 3] + ps[i + 6]) / (3 * 480)) +
           ',' +
-          Math.floor((ps[i + 2] + ps[i + 5] + ps[i + 8]) / 576);
+          Math.floor((ps[i + 2] + ps[i + 5] + ps[i + 8]) / (3 * 480));
       if (!tiles.has(key)) tiles.set(key, { pos: [], rgb: [], uv: [] });
       const cell = tiles.get(key)!;
       for (let j = i; j < i + 9; j += 3) {
@@ -101,17 +101,20 @@ export class Instances {
     for (const g of this.groups.values()) {
       const tiles = new Map<string, number[]>();
       g.matrices.forEach((m, i) => {
-        const key = Math.floor(m.elements[12] / 144) + ',' + Math.floor(m.elements[14] / 144);
+        const e = m.elements;
+        const small = Math.max(Math.hypot(e[0], e[2]), Math.abs(e[5]), Math.hypot(e[8], e[10])) < 16;
+        const key = (small ? 'detail/' : 'large/') + Math.floor(m.elements[12] / 144) + ',' + Math.floor(m.elements[14] / 144);
         if (!tiles.has(key)) tiles.set(key, []);
         tiles.get(key)!.push(i);
       });
-      for (const batch of tiles.values()) {
+      for (const [key, batch] of tiles) {
         const mesh = new THREE.InstancedMesh(g.geo, material, batch.length);
         batch.forEach((i, j) => {
           mesh.setMatrixAt(j, g.matrices[i]);
           mesh.setColorAt(j, g.colors[i]);
         });
         mesh.computeBoundingSphere();
+        if (key.startsWith('detail/')) mesh.userData.detailRange = 260;
         result.add(mesh);
       }
     }
@@ -133,7 +136,9 @@ export class Surfaces {
   readonly paint = new MeshBatch();
   readonly ground: (x: number, z: number) => number;
   private nativePaint?: SurfacePaint;
-  constructor(ground: (x: number, z: number) => number, nativePaint?: SurfacePaint, readonly extraCover?: SurfacePaint) {
+  readonly extraCover?: SurfacePaint;
+  constructor(ground: (x: number, z: number) => number, nativePaint?: SurfacePaint, extraCover?: SurfacePaint) {
+    this.extraCover = extraCover;
     this.ground = ground;
     this.nativePaint = nativePaint;
   }
@@ -179,9 +184,81 @@ export class Surfaces {
       }
   }
   sample(x: number, z: number, reference: number): Spot {
+    return this.pick(x, z, reference, this.cells.get(this.key(Math.floor(x / 12), Math.floor(z / 12))) ?? []);
+  }
+
+  /** Compile after the last road, path and bridge is registered. Wheel and body
+   * probes revisit metre squares thousands of times. Cache exact candidates,
+   * keeping their insertion order and all overlapping deck elevations. */
+  compileSampler() {
+    type Patch = { x: number; z: number; candidates: Triangle[]; top?: Triangle };
+    const cache: (Patch | undefined)[] = new Array(64 * 64);
+    const at = (t: Triangle, x: number, z: number) => t.a.y + (x - t.a.x) * t.dx + (z - t.a.z) * t.dz;
+    const build = (x: number, z: number): Patch => {
+      const candidates: Triangle[] = [];
+      let top: Triangle | undefined, topMin = -Infinity, nextMax = -Infinity;
+      for (const t of this.cells.get(this.key(Math.floor(x / 12), Math.floor(z / 12))) ?? []) {
+        const px = x - t.a.x, pz = z - t.a.z;
+        const ux = (t.c.z - t.a.z) / t.det, uz = (t.a.x - t.c.x) / t.det;
+        const vx = (t.a.z - t.b.z) / t.det, vz = (t.b.x - t.a.x) / t.det;
+        const u = px * ux + pz * uz, v = px * vx + pz * vz;
+        const wx = ux + vx, wz = uz + vz;
+        // Extrema of a linear edge equation on a square are at its corners.
+        const margin = 0.00001001;
+        if (u + Math.max(0, ux) + Math.max(0, uz) < -margin ||
+            v + Math.max(0, vx) + Math.max(0, vz) < -margin ||
+            u + v + Math.min(0, wx) + Math.min(0, wz) > 1 + margin) continue;
+        candidates.push(t);
+        const h = at(t, x, z), high = h + Math.max(0, t.dx) + Math.max(0, t.dz);
+        const low = h + Math.min(0, t.dx) + Math.min(0, t.dz);
+        const full = u + Math.min(0, ux) + Math.min(0, uz) >= 0 &&
+          v + Math.min(0, vx) + Math.min(0, vz) >= 0 &&
+          u + v + Math.max(0, wx) + Math.max(0, wz) <= 1;
+        if (full && low > topMin) {
+          if (top) nextMax = Math.max(nextMax, at(top, x, z) + Math.max(0, top.dx) + Math.max(0, top.dz));
+          top = t;
+          topMin = low;
+        } else nextMax = Math.max(nextMax, high);
+      }
+      return { x, z, candidates, top: topMin > nextMax + 1e-10 ? top : undefined };
+    };
+    const getPatch = (ix: number, iz: number): Patch => {
+      const slot = (iz & 63) * 64 + (ix & 63);
+      const old = cache[slot];
+      if (old && old.x === ix && old.z === iz) return old;
+      return cache[slot] = build(ix, iz);
+    };
+    const sample = (x: number, z: number, reference: number): Spot => {
+      const patch = getPatch(Math.floor(x), Math.floor(z));
+      const top = patch.top;
+      if (top) {
+        const height = at(top, x, z);
+        if (height <= reference + 1.6) return {
+          height, nx: -top.dx / top.norm, ny: 1 / top.norm, nz: -top.dz / top.norm, material: top.material,
+        };
+      }
+      return this.pick(x, z, reference, patch.candidates);
+    };
+    // A tyre on one proven plane has one analytic tangency. At seams,
+    // curbs, steep slopes and changes of deck use the full shoulder search.
+    const singlePlane = (x: number, y: number, z: number, radius: number, reference: number) => {
+      const ix0 = Math.floor(x - radius), iz0 = Math.floor(z - radius);
+      const top = getPatch(ix0, iz0).top;
+      if (!top || Math.abs(top.dx) + Math.abs(top.dz) > 0.25) return false;
+      const h = at(top, x, z), margin = radius * (Math.abs(top.dx) + Math.abs(top.dz));
+      if (y < h + margin || h + margin > reference + 1.6) return false;
+      for (let iz = iz0; iz <= Math.floor(z + radius); iz++)
+        for (let ix = ix0; ix <= Math.floor(x + radius); ix++)
+          if (getPatch(ix, iz).top !== top) return false;
+      return true;
+    };
+    return Object.assign(sample, { singlePlane });
+  }
+
+  private pick(x: number, z: number, reference: number, candidates: readonly Triangle[]): Spot {
     let best = -Infinity,
       hit: Triangle | undefined;
-    for (const t of this.cells.get(this.key(Math.floor(x / 12), Math.floor(z / 12))) ?? []) {
+    for (const t of candidates) {
       const px = x - t.a.x,
         pz = z - t.a.z;
       const u = (px * (t.c.z - t.a.z) - pz * (t.c.x - t.a.x)) / t.det;

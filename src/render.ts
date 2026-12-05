@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { prepareStaticBatches } from './city/moscow/static-batches.ts';
 import { createMoscowSky } from './city/moscow/sky.ts';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -605,6 +606,8 @@ export function show(
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   renderer.setSize(innerWidth, innerHeight);
   renderer.shadowMap.enabled = true;
+  renderer.info.autoReset = false;
+  if (scenery) renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   /**
    * Тональная кривая ACES — как у кино и у игр на Unreal: яркое солнце
@@ -982,8 +985,8 @@ export function show(
    * ±170 м вокруг середины мира, и у «города» (600 м) края были без
    * теней вовсе, а у «большого» — почти весь город.
    */
-  const ТЕНЬ = 170;
-  shadowBox.left = -ТЕНЬ; shadowBox.right = ТЕНЬ; shadowBox.top = ТЕНЬ; shadowBox.bottom = -ТЕНЬ;
+  let shadowRadius = 170;
+  shadowBox.left = -shadowRadius; shadowBox.right = shadowRadius; shadowBox.top = shadowRadius; shadowBox.bottom = -shadowRadius;
   shadowBox.near = 1; shadowBox.far = 900;
   sun.shadow.bias = -0.0003;
   sun.shadow.normalBias = 0.4;
@@ -997,7 +1000,7 @@ export function show(
    * «лесенкой» (так делают все каскадные тени).
    */
   const теньЗаГлазом = (): void => {
-    const шаг = (2 * ТЕНЬ) / sun.shadow.mapSize.x;
+    const шаг = (2 * shadowRadius) / sun.shadow.mapSize.x;
     const вправо = new THREE.Vector3().crossVectors(кСолнцу, new THREE.Vector3(0, 1, 0));
     if (вправо.lengthSq() < 1e-6) вправо.set(1, 0, 0);
     вправо.normalize();
@@ -1029,12 +1032,13 @@ export function show(
    * уже стоит, где стоит. Время травы — секунды мира, копятся из шагов,
    * а не берутся с часов: остановили мир — замер и ветер.
    */
-  const трава = создатьТраву(scene, sun);
+  const трава = создатьТраву(scene, sun, !!scenery);
   // облака плывут по тому же ветру и по тому же времени, что трава и листья
   небосвод?.ветер(трава.ветерОбщий);
   /** `?редеть=ступенями` — заведомо сломанная листва для проверки проявления (`tools/обход.ts`). */
   const деревья = создатьДеревья(scene, sun, трава.ветерОбщий,
-    new URLSearchParams(location.search).get('редеть') === 'ступенями' ? { редеть: 'ступенями' } : {});
+    { город: !!scenery, редеть: new URLSearchParams(location.search).get('редеть') === 'ступенями' ? 'ступенями' : undefined });
+  const cityDetails = scenery && prepareStaticBatches(scenery.group, renderer.extensions.has('WEBGL_multi_draw'));
   let времяТравы = 0;
   /** Съёмка ролика ставит время сама: тогда кадры идут ровно через её шаг. */
   let времяЗадано = false;
@@ -1043,10 +1047,26 @@ export function show(
    * рывков (`__работаЗелени`). Рывок — это не средний кадр, а самый долгий.
    */
   const работаЗелени: { трава: number; деревья: number; рамы: number }[] = [];
+  let shadowTime = -Infinity, shadowFrame = 0;
+  const shadowEye = new THREE.Vector3(Infinity, Infinity, Infinity);
   const кадрТравы = (): void => {
     // квадрат тени — тоже от глаза и тоже перед кадром, когда камера уже стоит
+    cityDetails?.(camera.position);
     citySky?.update(camera.position.x, camera.position.y, camera.position.z);
-    теньЗаГлазом();
+    if (scenery) {
+      // The transform and the cached depth map must advance together. Fast
+      // travel or a lighting change refreshes immediately, including after a teleport.
+      shadowFrame++;
+      const now = performance.now();
+      if (camera.position.distanceToSquared(shadowEye) > 4 ||
+          (now - shadowTime >= 80 && shadowFrame >= 3) || renderer.shadowMap.needsUpdate) {
+        теньЗаГлазом();
+        shadowEye.copy(camera.position);
+        shadowTime = now;
+        shadowFrame = 0;
+        renderer.shadowMap.needsUpdate = true;
+      }
+    } else теньЗаГлазом();
     const t0 = performance.now();
     трава.кадр(camera, времяТравы);
     const t1 = performance.now();
@@ -1221,11 +1241,44 @@ export function show(
   const рвано = Number(new URLSearchParams(location.search).get('рвано') ?? 0);
   let показов = 0;
   const clock = new THREE.Clock();
+  // Keep the HUD and steering coordinates in CSS pixels. Only the 3D buffer
+  // changes if sustained frame times on this device miss the driving budget.
+  const nativeRatio = renderer.getPixelRatio();
+  const adaptive = !!scenery && new URLSearchParams(location.search).get('quality') !== 'high';
+  let frameSum = 0, frameCount = 0, spareWindows = 0;
   let прошлыйПоказ: number | null = null;
   renderer.setAnimationLoop((когда: number) => {
     if (рвано > 0 && ++показов % рвано === 0) return;
+    renderer.info.reset();
     const dt = поЧасам ? clock.getDelta() : прошлыйПоказ === null ? 0 : (когда - прошлыйПоказ) / 1000;
     прошлыйПоказ = когда;
+    if (adaptive && !document.hidden && dt > 0 && dt < 1) {
+      frameSum += dt;
+      if (++frameCount === 24) {
+        const mean = frameSum / frameCount;
+        const ratio = renderer.getPixelRatio();
+        spareWindows = mean < 0.021 ? spareWindows + 1 : 0;
+        const next = mean > 0.038 ? Math.max(Math.min(nativeRatio, 0.68), ratio * 0.82)
+          : spareWindows >= 5 ? Math.min(nativeRatio, ratio / 0.82) : ratio;
+        if (next !== ratio) {
+          const shadowSize = next < 0.9 ? 1024 : 2048;
+          if (sun.shadow.mapSize.x !== shadowSize) {
+            shadowRadius = shadowSize === 1024 ? 96 : 170;
+            shadowBox.left = shadowBox.bottom = -shadowRadius;
+            shadowBox.right = shadowBox.top = shadowRadius;
+            shadowBox.updateProjectionMatrix();
+            sun.shadow.mapSize.set(shadowSize, shadowSize);
+            sun.shadow.map?.dispose();
+            sun.shadow.map = null;
+            renderer.shadowMap.needsUpdate = true;
+          }
+          renderer.setPixelRatio(next);
+          sight?.resize(innerWidth, innerHeight);
+          spareWindows = 0;
+        }
+        frameSum = frameCount = 0;
+      }
+    }
     кадр(Math.min(0.1, dt), dt);
     следКадров?.push([когда, camera.position.x, camera.position.y, camera.position.z,
       carGroup.position.x, carGroup.position.y, carGroup.position.z]);
@@ -1353,6 +1406,7 @@ export function show(
   (window as unknown as { __стоимостьКадра?: () => unknown }).__стоимостьКадра = () => ({
     вызовов: renderer.info.render.calls,
     треугольников: renderer.info.render.triangles,
+    масштаб: renderer.getPixelRatio(),
     трава: трава.цена(),
     деревья: деревья.цена(),
   });
@@ -1457,6 +1511,7 @@ export function show(
       if (ч === часСвета) return;
       часСвета = ч;
       citySky?.setDusk(час >= 18 || час < 6);
+      if (scenery) renderer.shadowMap.needsUpdate = true;
       const солнце = солнцеВЧас(ч);
       const п = погода(солнце.y);
       // солнце погасло — светит луна: тот же свет, другое небо (`ЛУНА`)

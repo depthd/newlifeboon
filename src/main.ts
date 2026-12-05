@@ -874,12 +874,17 @@ function updateCabinVisibility(): void {
     viewer.setCabinView(null);
   }
   cabCanvas.hidden = !inCabin();
+  // The sedan's instruments and glass are already in the 3D scene.
+  // Keep the native steering coordinates without compositing an empty 2D layer.
+  cabCanvas.style.visibility = inMoscowSedan() ? 'hidden' : '';
   document.body.classList.toggle('режим-водителя', cockpitControls && driving);
   document.body.classList.toggle('салон', inCabin() && eye === 'из салона');
   document.body.classList.toggle('двойной-вид', inCabin() && eye === 'двойной');
 }
 
 function sampleRoad(x: number, z: number) { return moscow?.sample(x, z, car?.y) ?? ground.sample(x, z); }
+if (moscow) sampleRoad.singlePlane = (x: number, y: number, z: number, radius: number) =>
+  moscow.singlePlane(x, y, z, radius, car?.y ?? y);
 const cityRoadCamera = { groundHeight: (x: number, z: number) => sampleRoad(x, z).height };
 
 function placePlayerCar(x: number, z: number, yaw: number, level?: number): Car {
@@ -1586,8 +1591,9 @@ viewer.onFrame((dt, elapsed) => {
   // Округляем только эту погрешность, иначе смена клавиши попадает на другой шаг.
   const stepsThisFrame = Math.floor((bank + 1e-12) / PHYSICS_STEP);
   const slideAssist = driver.assist && МАШИНА.привод === 'зад' ? 'catch' : undefined;
+  const pad = stepsThisFrame > 0 ? driver.gamepad() : null;
   for (let tick = 0; tick < stepsThisFrame; tick++) {
-    controls = driver.read(PHYSICS_STEP, Math.hypot(car.vx, car.vz));
+    controls = driver.read(PHYSICS_STEP, Math.hypot(car.vx, car.vz), pad);
     if (cockpitControls) controls = { ...controls, direction, slideAssist, lowRange, diffLock };
     lastControls = controls;
     // перед последним шагом этого кадра — запомнить, откуда он шагнул
@@ -1635,15 +1641,17 @@ viewer.onFrame((dt, elapsed) => {
     roadCamera: cockpitControls ? cityRoadCamera : undefined,
   });
   if (inCabin() && !cabCanvas.hidden) {
-    const { ctx, w, h } = resizeCanvas(cabCanvas);
+    const seat = inMoscowSedan() ? sedanSeat : undefined;
+    const overlay = seat ? undefined : resizeCanvas(cabCanvas);
+    const w = overlay?.w ?? cabCanvas.clientWidth, h = overlay?.h ?? cabCanvas.clientHeight;
     if (w > 0 && h > 0) {
       const look = cabinLook.read(vehicleDt);
-      const seat = inMoscowSedan() ? sedanSeat : undefined;
       const optics = cabinCamera(w, h, look, seat);
       sedanOptics = seat ? optics : undefined;
       viewer.setCabinView({ ...optics, width: w, height: h, head: seat?.eye ?? driverEye(МАШИНА) });
-      ctx.clearRect(0, 0, w, h);
-      if (!seat) {
+      if (overlay) {
+        const { ctx } = overlay;
+        ctx.clearRect(0, 0, w, h);
         cabin ??= new NivaCabin();
         cabin.draw(ctx, car, МАШИНА.глаз[1], driver.command * wheelLock(МАШИНА), look, vehicleDt, w, h, optics, mirrorTrees, sampleRoad);
       }

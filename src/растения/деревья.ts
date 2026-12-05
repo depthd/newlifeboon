@@ -19,6 +19,7 @@
  */
 
 import * as THREE from 'three';
+import { crownImpostor } from './crown-impostor.ts';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { type Вид, ВИДЫ, КУСТЫ, type Скелет, вырастить } from './дерево.ts';
 import type { ОбщийВетер } from './показ.ts';
@@ -388,7 +389,7 @@ ${ОБЩЕЕ}
 uniform sampler2D uLeafData;
 uniform sampler2D uTreeData;
 uniform sampler2D uTreeSum;
-uniform float uTreeCount;
+attribute float treeSlot;
 /** Откуда считается, сколько листьев видно: глаз (в сломанном варианте — место раскладки). */
 uniform vec3 uLeafEye;
 uniform vec3 uSunDir;
@@ -401,14 +402,8 @@ vec4 leafTexel(int i) { return texelFetch(uLeafData, ivec2(i % ${ШИР}, i / ${
 `;
 
 const ЛИСТ_ТЕЛО = /* glsl */`
-  // чьё это лист: двоичный поиск по накопленным числам листьев деревьев
   int inst = gl_InstanceID;
-  int lo = 0, hi = int(uTreeCount) - 1;
-  for (int step = 0; step < 11; step++) {
-    if (lo >= hi) break;
-    int mid = (lo + hi + 1) / 2;
-    if (int(texelFetch(uTreeSum, ivec2(mid, 0), 0).r) <= inst) lo = mid; else hi = mid - 1;
-  }
+  int lo = int(treeSlot);
   vec4 t0 = texelFetch(uTreeData, ivec2(lo, 0), 0);   // x, низ, z, курс
   vec4 t1 = texelFetch(uTreeData, ivec2(lo, 1), 0);   // масштаб, начало, листьев у шаблона, высота шаблона
   vec4 t2 = texelFetch(uTreeData, ivec2(lo, 2), 0);   // цвет листа
@@ -477,7 +472,11 @@ export interface Деревья {
  * листьев видно, считается от места раскладки, а не от глаза, как до 27.09.
  */
 export function создатьДеревья(сцена: THREE.Scene, солнце: THREE.DirectionalLight, ветер: ОбщийВетер,
-  как: { редеть?: 'ступенями' } = {}): Деревья {
+  как: { редеть?: 'ступенями'; город?: boolean } = {}): Деревья {
+  // В плотном квартале отдельные листья переходят в крону раньше.
+  // Дальняя модель построена из того же скелета и остаётся до горизонта.
+  const дальДерева = как.город ? 82 : ДАЛЬ;
+  const полосаДерева = как.город ? 25 : ПОЛОСА;
   const ступенями = как.редеть === 'ступенями';
   /** Шаблоны: вид × вариант → скелет, кора вблизи и вдали, дальняя крона, где его листья в текстуре. */
   const шаблоны = new Map<string, {
@@ -527,14 +526,14 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
     uLeafData: { value: листьяТ as THREE.Texture },
     uTreeData: { value: деревоТ as THREE.Texture },
     uTreeSum: { value: суммаТ as THREE.Texture },
-    uTreeCount: { value: 0 },
+
     uCam: { value: new THREE.Vector3() },
     uLeafEye: { value: new THREE.Vector3() },
     uSunDir: { value: new THREE.Vector3(0, 1, 0) },
     uSunColor: { value: new THREE.Color() },
     // край дальности деревьев сейчас (он ближе ДАЛИ, когда ближних больше МАКС)
-    uTreeFar: { value: ДАЛЬ },
-    uTreeBand: { value: ПОЛОСА },
+    uTreeFar: { value: дальДерева },
+    uTreeBand: { value: полосаДерева },
   };
   const материалЛиста = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
   материалЛиста.onBeforeCompile = (shader) => {
@@ -567,6 +566,9 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
   /** Дальние кроны: по мешу на шаблон, у всех деревьев города, ставятся раз. */
   const кроны: THREE.InstancedMesh[] = [];
 
+  const фильтрыКрон: (() => void)[] = [];
+  const зрениеКрон = new THREE.Frustum(), проекцияКрон = new THREE.Matrix4();
+  const дальниеФормы = new Map<string, ReturnType<typeof crownImpostor>>();
   let форма: string | null = null;
   let листМеш: THREE.Mesh | null = null;
   let посадки: readonly Посадка[] = [];
@@ -608,13 +610,13 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
       const dx = п.x - cx, dz = п.z - cz, d2 = dx * dx + dz * dz;
       // с запасом на шаг раскладки: дерево у края, до которого глаз дойдёт
       // до следующей раскладки, ещё растворяется — его точки должны быть
-      const даль = (КУСТЫ.includes(п.вид) ? КУСТ_ДАЛЬ : ДАЛЬ) + ШАГ_РАСКЛАДКИ;
+      const даль = (КУСТЫ.includes(п.вид) ? КУСТ_ДАЛЬ : дальДерева) + ШАГ_РАСКЛАДКИ;
       if (d2 < даль * даль) рядом.push({ п, d: Math.sqrt(d2), i });
     });
     рядом.sort((a, b) => a.d - b.d);
     const по = рядом.slice(0, МАКС);
     // ближних больше потолка — край деревьев там, где кончилось последнее взятое
-    const крайДеревьев = рядом.length > МАКС ? Math.min(ДАЛЬ, по[по.length - 1].d) : ДАЛЬ;
+    const крайДеревьев = рядом.length > МАКС ? Math.min(дальДерева, по[по.length - 1].d) : дальДерева;
     /**
      * Рисуются взятые — в ПОРЯДКЕ ПОСАДКИ, а не по расстоянию от места
      * раскладки. Где листья соседних деревьев пересекаются, глубина у них
@@ -659,6 +661,7 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
     }
     // листья: сколько каждому дереву и с какого номера
     let сумма = 0;
+    const концы: number[] = [];
     по.forEach(({ п, d }, i) => {
       const ш = шаблоны.get(`${п.вид}:${п.вариант % ВАРИАНТОВ}`)!;
       // отвести столько, сколько понадобится в самом близком месте, куда глаз
@@ -670,14 +673,30 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
       const в = оттенок(п);
       деревоДанные.set([ш.цвет.r * в, ш.цвет.g * в, ш.цвет.b * в, 1], (2 * МАКС + i) * 4);
       const куст = КУСТЫ.includes(п.вид);
-      деревоДанные.set([куст ? КУСТ_ДАЛЬ : крайДеревьев, куст ? КУСТ_ПОЛОСА : ПОЛОСА, 0, 0], (3 * МАКС + i) * 4);
+      деревоДанные.set([куст ? КУСТ_ДАЛЬ : крайДеревьев, куст ? КУСТ_ПОЛОСА : полосаДерева, 0, 0], (3 * МАКС + i) * 4);
       суммаДанные[i * 4] = сумма;
       сумма += n;
+      концы.push(сумма);
     });
     деревоТ.needsUpdate = true;
     суммаТ.needsUpdate = true;
-    uniforms.uTreeCount.value = по.length;
-    if (листМеш !== null) (листМеш.geometry as THREE.InstancedBufferGeometry).instanceCount = форма === null ? 0 : сумма;
+    if (листМеш !== null) {
+      const g = листМеш.geometry as THREE.InstancedBufferGeometry;
+      g.instanceCount = форма === null ? 0 : сумма;
+      let слоты = g.getAttribute('treeSlot') as THREE.InstancedBufferAttribute | undefined;
+      if (!слоты || слоты.count < сумма) {
+        // Dispose the old GPU attribute before changing its capacity.
+        if (слоты) g.dispose();
+        слоты = new THREE.InstancedBufferAttribute(new Uint16Array(Math.max(1, сумма * 2)), 1);
+        слоты.setUsage(THREE.DynamicDrawUsage);
+        g.setAttribute('treeSlot', слоты);
+      }
+      let начало = 0;
+      концы.forEach((конец, i) => { слоты.array.fill(i, начало, конец); начало = конец; });
+      слоты.clearUpdateRanges();
+      слоты.addUpdateRange(0, сумма);
+      слоты.needsUpdate = true;
+    }
     цена = {
       деревьев: по.length, листьев: форма === null ? 0 : сумма, вершинКоры,
       вызовов: кораМеши.size + кроны.length + (форма === null ? 0 : 2), форма: форма === null ? 'нет' : ФОРМЫ[форма].подпись,
@@ -690,22 +709,87 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
       убратьКору();
       for (const м of кроны) { сцена.remove(м); м.dispose(); }
       кроны.length = 0;
-      const поШаблонам = new Map<string, Посадка[]>();
+      фильтрыКрон.length = 0;
+      const группы = new Map<string, Map<string, Посадка[]>>();
       for (const п of новые) {
-        const ключ = `${п.вид}:${п.вариант % ВАРИАНТОВ}`;
-        const г = поШаблонам.get(ключ);
-        if (г) г.push(п); else поШаблонам.set(ключ, [п]);
+        const вид = `${п.вид}:${п.вариант % ВАРИАНТОВ}`;
+        let клетки = группы.get(вид);
+        if (!клетки) группы.set(вид, клетки = new Map());
+        const ключ = `${Math.floor(п.x / 96)},${Math.floor(п.z / 96)}`;
+        const г = клетки.get(ключ);
+        if (г) г.push(п); else клетки.set(ключ, [п]);
       }
       const матрица = new THREE.Matrix4(), кв = new THREE.Quaternion(), ось = new THREE.Vector3(0, 1, 0), цвет = new THREE.Color();
-      for (const [ключ, г] of поШаблонам) {
-        const куст = КУСТЫ.includes(г[0].вид);
-        const м = new THREE.InstancedMesh(шаблоны.get(ключ)!.крона, куст ? материалКроныКуста : материалКроныДерева, г.length);
-        г.forEach((п, i) => {
-          кв.setFromAxisAngle(ось, -п.курс);
-          матрица.compose(new THREE.Vector3(п.x, п.низ, п.z), кв, new THREE.Vector3(п.масштаб, п.масштаб, п.масштаб));
-          м.setMatrixAt(i, матрица);
-          const в = оттенок(п);
-          м.setColorAt(i, цвет.setRGB(в, в, в));
+      const точка = new THREE.Vector3(), размер = new THREE.Vector3(), объём = new THREE.Sphere();
+      for (const [вид, клетки] of группы) {
+        const geo = шаблоны.get(вид)!.крона;
+        geo.computeBoundingSphere();
+        const куст = КУСТЫ.includes(клетки.values().next().value![0].вид);
+        const count = Array.from(клетки.values()).reduce((n, г) => n + г.length, 0);
+        const м = new THREE.InstancedMesh(geo, куст ? материалКроныКуста : материалКроныДерева, count);
+        let far: THREE.InstancedMesh | undefined;
+        if (как.город) {
+          let shape = дальниеФормы.get(вид);
+          if (!shape) дальниеФормы.set(вид, shape = crownImpostor(geo));
+          far = new THREE.InstancedMesh(shape.geometry, shape.material, count);
+          far.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
+          far.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+          far.instanceColor.setUsage(THREE.DynamicDrawUsage);
+          far.frustumCulled = false;
+          far.count = 0; far.visible = false; far.name = 'крона';
+          сцена.add(far); кроны.push(far);
+        }
+        const chunks: { start: number; count: number; bounds: THREE.Sphere; lod: number }[] = [];
+        let i = 0;
+        for (const г of клетки.values()) {
+          const bounds = new THREE.Sphere(), start = i;
+          for (const п of г) {
+            кв.setFromAxisAngle(ось, -п.курс);
+            матрица.compose(точка.set(п.x, п.низ, п.z), кв, размер.setScalar(п.масштаб));
+            м.setMatrixAt(i, матрица);
+            const в = оттенок(п);
+            м.setColorAt(i++, цвет.setRGB(в, в, в));
+            bounds.union(объём.copy(geo.boundingSphere!).applyMatrix4(матрица));
+          }
+          chunks.push({ start, count: г.length, bounds, lod: 1 });
+        }
+        // Keep one submission per species and variant. Repack only when a cell
+        // enters or leaves the view; the complete planting stays on the CPU.
+        const matrices = м.instanceMatrix.array.slice(), colors = м.instanceColor!.array.slice();
+        м.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        м.instanceColor!.setUsage(THREE.DynamicDrawUsage);
+        фильтрыКрон.push(() => {
+          let changed = false;
+          for (const chunk of chunks) {
+            const bounds = chunk.bounds, eye = uniforms.uCam.value;
+            let lod = 0;
+            if (зрениеКрон.intersectsSphere(bounds)) {
+              const d = bounds.center.distanceTo(eye);
+              lod = far && d - bounds.radius > 160 && Math.abs(eye.y - bounds.center.y) + bounds.radius * 0.15 < d * 0.22 ? 2 : 1;
+            }
+            if (lod !== chunk.lod) changed = true;
+            chunk.lod = lod;
+          }
+          if (!changed) return;
+          const flush = (mesh: THREE.InstancedMesh, level: number) => {
+            let n = 0;
+            for (const chunk of chunks) {
+              if (chunk.lod !== level) continue;
+              const end = chunk.start + chunk.count;
+              mesh.instanceMatrix.array.set(matrices.subarray(chunk.start * 16, end * 16), n * 16);
+              mesh.instanceColor!.array.set(colors.subarray(chunk.start * 3, end * 3), n * 3);
+              n += chunk.count;
+            }
+            mesh.count = n;
+            mesh.visible = n > 0;
+            if (n) {
+              mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, n * 16);
+              mesh.instanceColor!.clearUpdateRanges(); mesh.instanceColor!.addUpdateRange(0, n * 3);
+              mesh.instanceMatrix.needsUpdate = mesh.instanceColor!.needsUpdate = true;
+            }
+          };
+          flush(м, 1);
+          if (far) flush(far, 2);
         });
         м.frustumCulled = false;
         м.name = 'крона';
@@ -718,7 +802,10 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
     котораяФорма: () => форма,
     цена: () => цена,
     кадр(камера) {
+      камера.updateMatrixWorld();
+      зрениеКрон.setFromProjectionMatrix(проекцияКрон.multiplyMatrices(камера.projectionMatrix, камера.matrixWorldInverse));
       uniforms.uCam.value.copy(камера.position);
+      for (const фильтр of фильтрыКрон) фильтр();
       uniforms.uSunDir.value.copy(солнце.position).sub(солнце.target.position).normalize();
       uniforms.uSunColor.value.copy(солнце.color).multiplyScalar(солнце.intensity);
       if (листМеш !== null) листМеш.visible = форма !== null;

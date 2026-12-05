@@ -147,7 +147,8 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
     extraCover = surfaceMesh(),
     surfaces = new Surfaces(ground, native.triangle, extraCover.triangle),
     props = new Instances();
-  const sample = (x: number, z: number, referenceY = base(x, z)) => surfaces.sample(x, z, referenceY);
+  let sampleSurface = surfaces.sample.bind(surfaces);
+  const sample = (x: number, z: number, referenceY = base(x, z)) => sampleSurface(x, z, referenceY);
   group.add(urbanScene(plan, surfaces, props));
   const facades = plan.buildings.flatMap((b) =>
     b.sections?.length
@@ -181,6 +182,8 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   surfaces.coloured(() => parkScene(plan.parks, plan.equipment, plan.estateItems, surfaces, props, height));
   const rails = plan.shore ? waterfrontScene(plan.shore, surfaces, props, plan.shoreFurniture) : [];
   group.add(transitScene(plan.transit, props, height, obstacles(plan, rails)));
+  const roads = surfaces.compileSampler();
+  sampleSurface = roads;
   const species = { linden: 'липа', maple: 'клён', birch: 'берёза', rowan: 'рябина' } as const;
   const plantings: Посадка[] = [];
   const random = зерно(plan.seed);
@@ -202,6 +205,7 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   lights.visible = false;
   const furniture = props.build(),
     painted = surfaces.paint.build();
+  painted.name = 'city-paint';
   for (const mesh of painted.children) mesh.receiveShadow = true;
   for (const mesh of furniture.children) {
     mesh.receiveShadow = true;
@@ -251,6 +255,7 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
     spawn,
     walkSpawn,
     sample,
+    singlePlane: roads.singlePlane,
     blocked,
     solid,
     solidAt,

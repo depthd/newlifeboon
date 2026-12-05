@@ -227,6 +227,7 @@ class Batch {
     g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, this.material);
     mesh.name = name;
+    if (name.endsWith('/detail')) mesh.userData.detailRange = 220;
     mesh.receiveShadow = true;
     group.add(mesh);
   }
@@ -923,14 +924,15 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number): THREE.Gr
       (b.finish && estateTints[b.finish]) || select(economy ? palettes.panel : palettes[style], r),
     );
     const trim = tint.clone().multiplyScalar(classic ? 0.88 : 0.75);
-    const tile = Math.floor(p[0].x / 320) + ',' + Math.floor(p[0].z / 320);
+    const tile = Math.floor(p[0].x / 800) + ',' + Math.floor(p[0].z / 800);
+    const detailTile = Math.floor(p[0].x / 144) + ',' + Math.floor(p[0].z / 144) + '/detail';
     let material = skins.get(style);
     if (!material) {
       material = wallMaterial(style, seed);
       skins.set(style, material);
     }
     const wall = batch(tile, material),
-      solid = batch(tile, base);
+      solid = batch(detailTile, base);
     const n = Math.max(1, Math.round(b.floors) || 1),
       baseY = Math.min(0.52, b.eavesM * 0.09);
     const floorH = (b.eavesM - baseY) / n;
@@ -961,8 +963,8 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number): THREE.Gr
         pitch = e.len / bays;
       const u = Math.floor(r() * 4) / 4,
         v = Math.floor(r() * 4) / 4;
-      face(solid, e, 0, e.len, -2.5, baseY, 0, plinth);
-      if (e.len < 1.8) face(solid, e, 0, e.len, baseY, b.eavesM, 0, trim);
+      face(batch(tile, base), e, 0, e.len, -2.5, baseY, 0, plinth);
+      if (e.len < 1.8) face(batch(tile, base), e, 0, e.len, baseY, b.eavesM, 0, trim);
       else face(wall, e, 0, e.len, baseY, b.eavesM, 0, tint, [u, v, u + bays / 4, v + n / 4]);
       if (e.len > 2 && classic) {
         ledge(solid, e, 0, e.len, b.eavesM - 0.21, 0.16, 0, 0.18, trim);
@@ -1016,7 +1018,7 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number): THREE.Gr
         storeFront(
           solid,
           batch(tile, displays),
-          batch('signs', entry.mat),
+          batch(detailTile, entry.mat),
           entry.uv,
           e,
           shopDoor.s,
@@ -1026,9 +1028,9 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number): THREE.Gr
       }
       for (const door of doorEdges)
         if (door.i === i)
-          entrance(solid, batch(tile, lit), e, door.s, b, style, !!store && door === shopDoor);
+          entrance(solid, batch(detailTile, lit), e, door.s, b, style, !!store && door === shopDoor);
       if (store && !doorEdges.length && shopDoor.i === i)
-        entrance(solid, batch(tile, lit), e, shopDoor.s, b, style, true);
+        entrance(solid, batch(detailTile, lit), e, shopDoor.s, b, style, true);
     }
     const roofColor = new THREE.Color(
       select(
@@ -1044,7 +1046,7 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number): THREE.Gr
       roofing = roofMaterial(seed);
       roofing.name = 'city-roof';
     }
-    roof(batch(tile, roofing), solid, p, edges, b, roofColor, trim);
+    roof(batch(tile, roofing), batch(tile, base), p, edges, b, roofColor, trim);
   }
   const materials = new Set<THREE.Material>([base, lit]);
   for (const [tile, parts] of tiles)

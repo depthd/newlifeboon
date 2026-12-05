@@ -263,27 +263,13 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
     signTypes.get(s.code)!.push(s);
   }
   const supports = new Set<string>();
+  const atlas = signAtlas();
   for (const [code, signs] of signTypes) {
-    const paper = document.createElement('canvas');
-    paper.width = 128;
-    paper.height = 128;
-    const ctx = paper.getContext('2d')!;
-    drawSign(ctx, code, 64, 64, 58);
-    const texture = new THREE.CanvasTexture(paper);
-    texture.colorSpace = THREE.SRGBColorSpace;
-    const faces = new THREE.InstancedMesh(
-      new THREE.PlaneGeometry(1, 1),
-      new THREE.MeshBasicMaterial({ map: texture, alphaTest: 0.5 }),
-      signs.length,
-    );
-    signs.forEach((s, i) => {
+    const tile = atlas.add((ctx) => drawSign(ctx, code, 64, 64, 58));
+    signs.forEach((s) => {
       const h = base(s.pole) + s.bottomHeight + 0.35;
       const size = code === '6.4' || code === '5.16' ? 0.7 : 0.82;
-      const m = new THREE.Matrix4()
-        .makeRotationY(Math.atan2(s.facing.x, s.facing.z))
-        .scale(new THREE.Vector3(size, size, 1));
-      m.setPosition(s.at.x + s.facing.x * 0.045, h, s.at.z + s.facing.z * 0.045);
-      faces.setMatrixAt(i, m);
+      atlas.face(tile, s.at, s.facing, h, size);
       if (!supports.has(s.supportId)) {
         supports.add(s.supportId);
         props.add(
@@ -305,10 +291,9 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
         );
       }
     });
-    faces.computeBoundingSphere();
-    group.add(faces);
+
   }
-  const plates = new Map<string, THREE.MeshBasicMaterial>();
+  const plates = new Map<string, number>();
   for (const s of plan.signs) {
     if (!s.plate) continue;
     const k = s.plate.arms
@@ -319,23 +304,63 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
       ])
       .sort()
       .join('/');
-    if (!plates.has(k)) {
-      const board = document.createElement('canvas');
-      board.width = 96;
-      board.height = 96;
-      priorityPlate(board.getContext('2d')!, s.plate.arms, s.travel, 48, 48, 47);
-      const tex = new THREE.CanvasTexture(board);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      plates.set(k, new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5 }));
+    let tile = plates.get(k);
+    if (tile === undefined) {
+      const arms = s.plate.arms;
+      tile = atlas.add(ctx => priorityPlate(ctx, arms, s.travel, 64, 64, 47 * 128 / 96));
+      plates.set(k, tile);
     }
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.68, 0.68), plates.get(k));
-    plate.rotation.y = Math.atan2(s.facing.x, s.facing.z);
-    plate.position.set(
-      s.at.x + s.facing.x * 0.045,
-      base(s.pole) + s.bottomHeight - 0.32,
-      s.at.z + s.facing.z * 0.045,
-    );
-    group.add(plate);
+    atlas.face(tile, s.at, s.facing, base(s.pole) + s.bottomHeight - 0.32, 0.68);
   }
+  group.add(...atlas.build());
   return group;
+}
+
+// All panel faces share a shader. Preserve each original sign drawing and its
+// surveyed orientation, including the separately oriented priority plates.
+function signAtlas() {
+  const size = 128, pad = 2, stride = size + pad * 2, side = 8, capacity = side * side;
+  const pages: { canvas: HTMLCanvasElement; positions: number[]; uv: number[]; indices: number[] }[] = [];
+  let tiles = 0;
+  function add(draw: (ctx: CanvasRenderingContext2D) => void) {
+    const tile = tiles++, slot = tile % capacity;
+    if (slot === 0) {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = side * stride;
+      pages.push({ canvas, positions: [], uv: [], indices: [] });
+    }
+    const ctx = pages[pages.length - 1].canvas.getContext('2d')!;
+    ctx.save();
+    ctx.translate(slot % side * stride + pad, Math.floor(slot / side) * stride + pad);
+    ctx.beginPath(); ctx.rect(0, 0, size, size); ctx.clip();
+    draw(ctx);
+    ctx.restore();
+    return tile;
+  }
+  function face(tile: number, at: P, facing: P, height: number, width: number) {
+    const page = pages[Math.floor(tile / capacity)], slot = tile % capacity;
+    const yaw = Math.atan2(facing.x, facing.z);
+    const x = at.x + facing.x * 0.045, z = at.z + facing.z * 0.045;
+    const rx = Math.cos(yaw) * width / 2, rz = -Math.sin(yaw) * width / 2;
+    const bottom = height - width / 2, top = height + width / 2;
+    const i = page.positions.length / 3;
+    page.positions.push(x-rx, top, z-rz, x+rx, top, z+rz, x-rx, bottom, z-rz, x+rx, bottom, z+rz);
+    page.indices.push(i, i+2, i+1, i+2, i+3, i+1);
+    const u = (slot % side * stride + pad) / page.canvas.width;
+    const v = 1 - (Math.floor(slot / side) * stride + pad) / page.canvas.height;
+    const span = size / page.canvas.width;
+    page.uv.push(u, v, u+span, v, u, v-span, u+span, v-span);
+  }
+  function build() {
+    return pages.map(({ canvas, positions, uv, indices }) => {
+      const map = new THREE.CanvasTexture(canvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.setIndex(indices); geo.computeBoundingSphere();
+      return new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, alphaTest: 0.5 }));
+    });
+  }
+  return { add, face, build };
 }

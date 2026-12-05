@@ -202,6 +202,7 @@ uniform sampler2D uTrample;
 uniform vec2 uTrampleOrigin;
 uniform float uTrampleSpan;
 uniform sampler2D uNoise;
+attribute float bladeId;
 uniform float uTile;
 uniform float uFull;
 uniform float uNear;
@@ -222,7 +223,7 @@ const ТЕЛО = /* glsl */`
   vec3 tileO = vec3(modelMatrix[3].x, 0.0, modelMatrix[3].z);
   ivec2 tileI = ivec2(floor(tileO.xz / uTile + 0.5)) + 32768;
   uint seed = grassHash(uint(tileI.x) * 73856093u ^ uint(tileI.y) * 19349663u);
-  uint idx = uint(gl_InstanceID);
+  uint idx = uint(bladeId);
   // R2: любой отрезок номеров от нуля ровно покрывает плитку
   float fx = float(idx * 3242174889u + seed) * (1.0 / 4294967296.0);
   float fz = float(idx * 2447445414u + grassHash(seed)) * (1.0 / 4294967296.0);
@@ -380,8 +381,42 @@ function вПоловину(x: number): number {
 /** Сколько миллисекунд кадра отдаётся на постройку следующего поля травы. */
 const БЮДЖЕТ_ПОЛЯ = 2.5;
 
-export function создатьТраву(сцена: THREE.Scene, солнце: THREE.DirectionalLight): Трава {
+// Keep the shader's stable blade numbers. Compaction discards only candidates
+// whose roots are on pavement, water or other non-lawn cells.
+function grassHash(x: number): number {
+  x = Math.imul(x ^ (x >>> 16), 0x7feb352d);
+  x = Math.imul(x ^ (x >>> 15), 0x846ca68b);
+  return (x ^ (x >>> 16)) >>> 0;
+}
+
+function lawnBlades(field: Поле, tx: number, tz: number, full: number, tileSize: number): Float32Array {
+  const x = tx * tileSize, z = tz * tileSize;
+  const seed = grassHash(Math.imul(tx + 32768, 73856093) ^ Math.imul(tz + 32768, 19349663));
+  const other = grassHash(seed);
+  const ids: number[] = [];
+  for (let i = 0; i < full; i++) {
+    // Match GLSL float rounding before taking the field cell, even at negative coordinates.
+    const fx = Math.fround((Math.imul(i, 3242174889) + seed) >>> 0) / 4294967296;
+    const fz = Math.fround((Math.imul(i, 2447445414) + other) >>> 0) / 4294967296;
+    const cx = Math.floor((Math.fround(x + Math.fround(fx * tileSize)) - field.x0) / КЛЕТКА);
+    const cz = Math.floor((Math.fround(z + Math.fround(fz * tileSize)) - field.z0) / КЛЕТКА);
+    if (cx >= 0 && cz >= 0 && cx < field.nx && cz < field.nz && field.растёт[cz * field.nx + cx]) ids.push(i);
+  }
+  return Float32Array.from(ids);
+}
+
+function bladePrefix(ids: Float32Array, limit: number): number {
+  let lo = 0, hi = ids.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (ids[mid] < limit) lo = mid + 1; else hi = mid;
+  }
+  return lo;
+}
+
+export function создатьТраву(сцена: THREE.Scene, солнце: THREE.DirectionalLight, город = false): Трава {
   const примятость = new Примятость();
+  const tileSize = город ? 6 : ПЛИТКА;
   const шумТ = шум();
   const следДанные = new Uint8Array(СТОРОНА_СЛЕДА * СТОРОНА_СЛЕДА * 4);
   const следТ = new THREE.DataTexture(следДанные, СТОРОНА_СЛЕДА, СТОРОНА_СЛЕДА, THREE.RGBAFormat);
@@ -403,10 +438,10 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
     uTrampleOrigin: { value: new THREE.Vector2() },
     uTrampleSpan: { value: КЛЕТКА_СЛЕДА * СТОРОНА_СЛЕДА },
     uNoise: { value: шумТ as THREE.Texture },
-    uTile: { value: ПЛИТКА },
+    uTile: { value: tileSize },
     uFull: { value: 1 },
-    uNear: { value: 5.5 },
-    uFar: { value: ДАЛЬ },
+    uNear: { value: город ? 3.4 : 5.5 },
+    uFar: { value: город ? 50 : ДАЛЬ },
     uHeight: { value: 0.35 },
     uWidth: { value: 0.04 },
     uRound: { value: 0 },
@@ -439,6 +474,8 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
   /** Поле, которое строится про запас, пока показывается старое. */
   let стройка: { ход: Iterator<void, Упаковка, void>; x: number; z: number } | null = null;
   const плитки = new Map<string, { меш: THREE.Mesh; даль: boolean }>();
+  const lawn = new Map<string, { ids: Float32Array; limit: number }>();
+  const partial = new Set<string>();
   let цена: ЦенаТравы = { вариант: '', плиток: 0, травинок: 0, живых: 0, вершин: 0, примято: 0 };
   const зрение = new THREE.Frustum();
   const экран = new THREE.Matrix4();
@@ -447,6 +484,8 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
   const убратьПлитки = (): void => {
     for (const { меш } of плитки.values()) { сцена.remove(меш); меш.geometry.dispose(); }
     плитки.clear();
+    lawn.clear();
+    partial.clear();
   };
 
   /** Поле, упакованное для видеокарты: высоты в половинной точности, маска байтами. */
@@ -479,6 +518,13 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
   }
 
   const поставитьПоле = ({ п, h, m, опора }: Упаковка): void => {
+    // Tiles clipped by the edge of the old field can gain roots in the new window.
+    for (const key of partial) {
+      lawn.delete(key);
+      const old = плитки.get(key);
+      if (old) { сцена.remove(old.меш); old.меш.geometry.dispose(); плитки.delete(key); }
+    }
+    partial.clear();
     поле = п;
     uniforms.uHeights.value?.dispose();
     uniforms.uMask.value?.dispose();
@@ -504,25 +550,35 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
     if (имя === null) return;
     const в = ВАРИАНТЫ[имя];
     заготовки = { вблизи: заготовка(в.вблизи), вдали: заготовка(в.вдали) };
-    uniforms.uFull.value = Math.ceil(в.густота * доляГустоты * ПЛИТКА * ПЛИТКА);
+    uniforms.uFull.value = Math.ceil(в.густота * доляГустоты * tileSize * tileSize);
     uniforms.uHeight.value = в.высота;
     uniforms.uWidth.value = в.ширина;
     uniforms.uRound.value = в.скругление;
     uniforms.uTrans.value = в.просвет;
   };
 
-  const плиткаНужна = (tx: number, tz: number, даль: boolean): THREE.Mesh => {
+  const плиткаНужна = (tx: number, tz: number, даль: boolean, count: number): THREE.Mesh => {
     const ключ = `${tx},${tz}`;
     const была = плитки.get(ключ);
     const загот = даль ? заготовки!.вдали : заготовки!.вблизи;
-    if (была && была.даль === даль) return была.меш;
+    let roots = lawn.get(ключ);
+    if (была && была.даль === даль && roots && roots.limit >= count) return была.меш;
     if (была) { сцена.remove(была.меш); была.меш.geometry.dispose(); }
     const g = new THREE.InstancedBufferGeometry();
-    g.setAttribute('position', загот.getAttribute('position'));
-    g.setAttribute('normal', загот.getAttribute('normal'));
-    g.setIndex(загот.getIndex());
+    g.setAttribute('position', загот.getAttribute('position').clone());
+    g.setAttribute('normal', загот.getAttribute('normal').clone());
+    g.setIndex(загот.getIndex()!.clone());
+    if (!roots || roots.limit < count) {
+      const field = поле!;
+      const limit = Math.min(uniforms.uFull.value, 2 ** Math.ceil(Math.log2(Math.max(32, count))));
+      roots = { ids: lawnBlades(field, tx, tz, limit, tileSize), limit };
+      lawn.set(ключ, roots);
+      if (tx * tileSize < field.x0 || (tx + 1) * tileSize > field.x0 + field.nx * КЛЕТКА ||
+          tz * tileSize < field.z0 || (tz + 1) * tileSize > field.z0 + field.nz * КЛЕТКА) partial.add(ключ);
+    }
+    g.setAttribute('bladeId', new THREE.InstancedBufferAttribute(roots.ids, 1));
     const меш = new THREE.Mesh(g, материал);
-    меш.position.set(tx * ПЛИТКА, 0, tz * ПЛИТКА);
+    меш.position.set(tx * tileSize, 0, tz * tileSize);
     меш.receiveShadow = true;
     меш.castShadow = false;
     меш.name = 'трава';
@@ -539,7 +595,7 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
       поле = null;
       стройка = null;
       серединаX = Infinity;
-      if (с === null) убратьПлитки();
+      убратьПлитки();
     },
     вариант(новое) { задатьВариант(новое); },
     которыйВариант: () => имя,
@@ -622,46 +678,47 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
       зрение.setFromProjectionMatrix(экран);
       const нужны = new Set<string>();
       let плиток = 0, травинок = 0, живых = 0, вершин = 0;
-      const tx0 = Math.floor((cx - R) / ПЛИТКА), tx1 = Math.floor((cx + R) / ПЛИТКА);
-      const tz0 = Math.floor((cz - R) / ПЛИТКА), tz1 = Math.floor((cz + R) / ПЛИТКА);
+      const tx0 = Math.floor((cx - R) / tileSize), tx1 = Math.floor((cx + R) / tileSize);
+      const tz0 = Math.floor((cz - R) / tileSize), tz1 = Math.floor((cz + R) / tileSize);
       const вершинВблизи = заготовки.вблизи.getAttribute('position').count;
       const вершинВдали = заготовки.вдали.getAttribute('position').count;
       for (let tx = tx0; tx <= tx1; tx++)
         for (let tz = tz0; tz <= tz1; tz++) {
-          const bx = Math.max(tx * ПЛИТКА - cx, 0, cx - (tx + 1) * ПЛИТКА);
-          const bz = Math.max(tz * ПЛИТКА - cz, 0, cz - (tz + 1) * ПЛИТКА);
+          const bx = Math.max(tx * tileSize - cx, 0, cx - (tx + 1) * tileSize);
+          const bz = Math.max(tz * tileSize - cz, 0, cz - (tz + 1) * tileSize);
           const ближе = Math.hypot(bx, bz);
           if (ближе > R) continue;
           const keep = Math.min(1, (near * near) / Math.max(ближе * ближе, 1e-4));
           const count = Math.ceil(full * keep);
           const даль = ближе > 14;
-          const меш = плиткаНужна(tx, tz, даль);
+          const меш = плиткаНужна(tx, tz, даль, count);
           const g = меш.geometry as THREE.InstancedBufferGeometry;
-          g.instanceCount = count;
-          const hc = поле !== null ? высотаПоля(поле, (tx + 0.5) * ПЛИТКА, (tz + 0.5) * ПЛИТКА) : 0;
+          const { ids, limit } = lawn.get(`${tx},${tz}`)!;
+          g.instanceCount = bladePrefix(ids, count);
+          const hc = поле !== null ? высотаПоля(поле, (tx + 0.5) * tileSize, (tz + 0.5) * tileSize) : 0;
           if (!g.boundingSphere) g.boundingSphere = new THREE.Sphere();
-          g.boundingSphere.center.set(ПЛИТКА / 2, hc, ПЛИТКА / 2);
-          g.boundingSphere.radius = ПЛИТКА * 0.72 + 3;
+          g.boundingSphere.center.set(tileSize / 2, hc, tileSize / 2);
+          g.boundingSphere.radius = tileSize * 0.72 + 3;
           нужны.add(`${tx},${tz}`);
-          шар.center.set((tx + 0.5) * ПЛИТКА, hc, (tz + 0.5) * ПЛИТКА);
+          шар.center.set((tx + 0.5) * tileSize, hc, (tz + 0.5) * tileSize);
           шар.radius = g.boundingSphere.radius;
-          меш.visible = зрение.intersectsSphere(шар);
+          меш.visible = g.instanceCount > 0 && зрение.intersectsSphere(шар);
           if (!меш.visible) continue;
           плиток++;
-          травинок += count;
+          травинок += g.instanceCount;
           // живых — по той же густоте, что в шейдере, средней по плитке (без маски)
           let сумма = 0;
           for (let a = 0; a < 4; a++)
             for (let b = 0; b < 4; b++) {
-              const d = Math.hypot((tx + (a + 0.5) / 4) * ПЛИТКА - cx, (tz + (b + 0.5) / 4) * ПЛИТКА - cz);
+              const d = Math.hypot((tx + (a + 0.5) / 4) * tileSize - cx, (tz + (b + 0.5) / 4) * tileSize - cz);
               сумма += Math.min(1, (near * near) / Math.max(d * d, 1e-4)) * (d > R ? 0 : 1);
             }
-          живых += full * сумма / 16;
-          вершин += count * (даль ? вершинВдали : вершинВблизи);
+          живых += (ids.length / limit) * full * сумма / 16;
+          вершин += g.instanceCount * (даль ? вершинВдали : вершинВблизи);
         }
       for (const [ключ, п] of плитки) {
         if (нужны.has(ключ)) continue;
-        сцена.remove(п.меш); п.меш.geometry.dispose(); плитки.delete(ключ);
+        сцена.remove(п.меш); п.меш.geometry.dispose(); плитки.delete(ключ); lawn.delete(ключ); partial.delete(ключ);
       }
       let примято = 0;
       for (let n = 0; n < примятость.сила.length; n++) примято += примятость.сила[n];

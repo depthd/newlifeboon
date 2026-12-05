@@ -152,6 +152,7 @@ export function createSight(
       composer.render(dt);
     },
     resize(width, height) {
+      composer.setPixelRatio(renderer.getPixelRatio());
       composer.setSize(width, height);
     },
     dispose() { composer.dispose(); },

@@ -40,7 +40,8 @@ export interface Driver {
   gasSetting: number;
   gripRim(held: boolean): void;
   turnRim(delta: number): void;
-  read(dt: number, speed: number): Controls;
+  gamepad(): Gamepad | null;
+  read(dt: number, speed: number, gamepad?: Gamepad | null): Controls;
   keyboard: KeyboardSteering;
   /** Помощь рулю: предел по сцеплению и контрруль. */
   assist: boolean;
@@ -158,9 +159,11 @@ export function createDriver(surface: HTMLElement, shared?: Aim, layout: DriveLa
       if (shared === undefined) aim.detach();
       else aim.give();
     },
-    read(dt: number, speed: number): Controls {
-      const gamepad = typeof navigator.getGamepads === 'function'
-        ? [...navigator.getGamepads()].find((g) => g !== null) ?? null : null;
+    gamepad() {
+      return typeof navigator.getGamepads === 'function'
+        ? [...navigator.getGamepads()].find(g => g !== null) ?? null : null;
+    },
+    read(dt: number, speed: number, gamepad = driver.gamepad()): Controls {
 
       const left = keys.has('KeyA') || keys.has('ArrowLeft');
       const right = keys.has('KeyD') || keys.has('ArrowRight');

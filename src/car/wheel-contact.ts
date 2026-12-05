@@ -143,7 +143,10 @@ export function wheelPatches(
     const length = Math.hypot(seed.x, seed.y, seed.z);
     if (length > 1e-8) visit(treadOffset(axle, scale(seed, 1 / length), radius, crown));
   };
-  for (const sign of [-1, 1]) {
+  // The bottom seed already finds the analytic support against this plane.
+  // Uneven ground and independent materials on either shoulder still run every probe.
+  const uniform = Math.abs(axle.y) < 0.8 && sample.singlePlane?.(hub.x, hub.y, hub.z, radius * 2);
+  if (!uniform) for (const sign of [-1, 1]) {
     probe(axle, sign * 12);
     probe(axle, sign);
     probe(frame.forward, sign * 0.45);

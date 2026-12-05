@@ -319,7 +319,10 @@ export const forwardSpeed = (car: Car): number => {
   return car.vx * Math.cos(yaw) + car.vz * Math.sin(yaw);
 };
 
-export type Sampler = (x: number, z: number) => Spot;
+export type Sampler = {
+  (x: number, z: number): Spot;
+  singlePlane?: (x: number, y: number, z: number, radius: number) => boolean;
+};
 
 /** Start a standing road car on loaded suspension, as on the driving course. */
 export function settleOnGround(car: Car, p: Passport, sample: Sampler): Car {
