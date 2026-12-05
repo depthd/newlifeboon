@@ -31,6 +31,7 @@ export type FacadeBuilding = Building & {
   groundFloorHeight?: number;
   sections?: readonly EstateSection[];
   parentId?: string;
+  partyNeighbour?: string;
   entrances?: readonly Entrance[];
   streetBlock?: Pick<Block, 'poly' | 'widths'>;
   addressPlaque?: CityAddress['plaque'];
@@ -57,6 +58,7 @@ function select<T>(list: readonly T[], random: () => number) {
 }
 function skin(b: FacadeBuilding, r: () => number): Style {
   if (b.kind === 'nursery' || b.kind === 'school') return 'school';
+  if (b.kind === 'service') return 'brick';
   if (b.estate || b.era === 'post1991') {
     return /business|premium|elite|deluxe|прем|элит|бизнес/i.test(b.housingClass || '') ? 'stone' : 'modern';
   }
@@ -374,9 +376,8 @@ function near(p: P, e: Side) {
   return { s, d: Math.hypot(p.x - e.a.x - e.dx * s, p.z - e.a.z - e.dz * s) };
 }
 
-// Estate wings are rendered as individual sections. Suppress the party wall
-// below the neighbouring roof, including its balconies and coplanar parapet.
-function partyRoof(e: Side, sections: readonly EstateSection[] | undefined, poly: readonly P[]) {
+// Sections and adjoining street houses share the wall below the neighbour's roof.
+function partyRoof(e: Side, sections: readonly { poly: readonly P[]; height: number }[] | undefined, poly: readonly P[]) {
   for (const section of sections ?? []) {
     if (section.poly === poly) continue;
     const ring = section.poly;
@@ -1305,6 +1306,12 @@ function entrance(
   }
   face(g, e, Math.max(0, l - 0.08), Math.min(e.len, r + 0.08), 0.012, h + 0.09, d, dark);
   face(g, e, l, r, 0.02, h, d + 0.013, broad || lobby ? glass : doorDark);
+  if (b.kind === 'service') {
+    face(g, e, l + 0.04, x - 0.025, 0.05, h - 0.04, d + 0.025, timber);
+    face(g, e, x + 0.025, r - 0.04, 0.05, h - 0.04, d + 0.025, timber);
+    ledge(g, e, l - 0.10, r + 0.10, h + 0.05, 0.12, 0, 0.12, sill);
+    return;
+  }
   if (residentialDoor(b, door, shopDoor) && half > 0.38 && h >= 2.05) {
     const rich = style === 'stone';
     const wing = entranceWing(style, b.housingClass);
@@ -1513,6 +1520,7 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
     skins = new Map<string, THREE.MeshLambertMaterial>();
   let displays: THREE.MeshLambertMaterial | undefined, entrancePanels: THREE.MeshLambertMaterial | undefined;
   const tiles = new Map<string, Map<THREE.Material, Batch>>();
+  const partyNeighbours = new Map(buildings.filter(b => b.partyNeighbour).map(b => [b.id, b]));
   let foundation = 0;
   function batch(tile: string, material: THREE.Material) {
     let parts = tiles.get(tile);
@@ -1566,7 +1574,9 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
       Math.min(b.eavesM - 0.1, Math.max(baseY + 0.1, b.groundFloorHeight ?? (baseY + typicalFloor)));
     const doorEdges = b.doors.map(q => locateDoor(q, edges, b.entrances));
     const major = edges.reduce((imax, e, i) => (e.len > edges[imax].len ? i : imax), 0);
-    const adjoining = edges.map(e => partyRoof(e, b.sections, b.poly));
+    const neighbour = b.partyNeighbour && partyNeighbours.get(b.partyNeighbour);
+    const neighbours = neighbour ? [{ poly: neighbour.poly, height: neighbour.eavesM + (neighbour.baseM ?? 0) - foundation }] : b.sections;
+    const adjoining = edges.map(e => partyRoof(e, neighbours, b.poly));
     const store = b.storefront;
     let shopDoor: FacadeDoor | undefined;
     if (store) {

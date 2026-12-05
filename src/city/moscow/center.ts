@@ -130,7 +130,10 @@ function cornerCourt(block: Block, i: number, boundary: P[], passages: P[][], rn
 }
 
 export function centerFabric(
-  block: Block, rnd: Random, historicCore: P, shopChance: (at: P) => number,
+  block: Block,
+  rnd: Random,
+  historicCore: P,
+  shopChance: (at: P) => number,
 ): { buildings: Building[]; yards: Yard[] } {
   const buildings: Building[] = [];
   const yards: Yard[] = [];
@@ -155,13 +158,27 @@ export function centerFabric(
     const angle = Math.atan2(b.z - a.z, b.x - a.x);
     const gate = length * range(0.31, 0.69);
     const opening = range(5, 8);
-    const mouth = mix(a, b, gate / length);
-    const bearing = Math.atan2(hub.z - mouth.z, hub.x - mouth.x);
-    // Keep the entire walk from the street to the shared court free, including gardens.
-    obstacles.push(rect(mix(mouth, hub, 0.5), bearing, dist(mouth, hub) + 1, opening));
     sides.push({ a, b, length, angle, road: widths[i], gate, opening });
   }
   if (!sides.length) return { buildings, yards };
+
+  // One route crosses the property from the longest frontage to a facing
+  // street. Other entrances lead past the street houses into their own courts.
+  const primary = sides.reduce((a, b) => (a.length > b.length ? a : b));
+  const facing = sides
+    .filter((s) => Math.cos(s.angle - primary.angle) < -0.45)
+    .sort((a, b) => b.length - a.length)[0];
+  for (const side of sides) {
+    const mouth = mix(side.a, side.b, side.gate / side.length);
+    const bearing = Math.atan2(hub.z - mouth.z, hub.x - mouth.x);
+    const depth = dist(mouth, hub);
+    const reach =
+      side === primary || side === facing
+        ? depth
+        : Math.min(depth, side.road + sidewalkWidth(side.road) + 21);
+    const end = mix(mouth, hub, reach / depth);
+    obstacles.push(rect(mix(mouth, end, 0.5), bearing, reach + 1, side.opening));
+  }
 
   // Randomise corner priority; all draws come from the caller's seeded generator.
   for (let i = sides.length - 1; i > 0; i--) {
@@ -172,17 +189,23 @@ export function centerFabric(
   }
   let occupied = 0;
   const typicalFloors = Math.round(range(2, 4));
+  function building(
+    poly: P[],
+    floors: number,
+    kind: Building['kind'],
+    doors: P[],
+    historicPart?: Building['historicPart'],
+  ) {
+    const body: Building = { id: 'center-' + block.id + '-' + buildings.length, poly, floors, kind, doors };
+    if (historicPart) body.historicPart = historicPart;
+    buildings.push(body);
+    occupied += area(poly);
+    return body;
+  }
   function add(poly: P[], approach: P, shop: boolean, rear: boolean) {
     const floors = Math.max(1, typicalFloors + Math.round(range(-1, 2)) - Number(rear || shop));
-    buildings.push({
-      id: 'center-' + block.id + '-' + buildings.length,
-      kind: shop ? 'shop' : 'house',
-      poly,
-      floors,
-      doors: [doorway(poly, approach)],
-    });
-    occupied += area(poly);
     obstacles.push(poly);
+    return building(poly, floors, shop ? 'shop' : 'house', [doorway(poly, approach)]);
   }
 
   // Alternate a compact corner estate with the more open Zamoskvorechye fabric.
@@ -198,21 +221,135 @@ export function centerFabric(
         // can take a separate ground-floor lease with its own addressable door.
         const [left, right] = house.poly;
         const lease = mix(left, right, 0.78);
-        const doors = dist(left, right) >= 16 && dist(lease, house.doors[0]) >= 4
-          ? [...house.doors, lease] : house.doors;
-        buildings.push({
-          id: 'center-' + block.id + '-' + buildings.length,
-          kind: 'house',
-          floors,
-          ...house,
-          doors,
-          leaseDoor: doors[2],
-        });
-        occupied += area(house.poly);
+        const doors =
+          dist(left, right) >= 16 && dist(lease, house.doors[0]) >= 4 ? [...house.doors, lease] : house.doors;
+        const body = building(house.poly, floors, 'house', doors);
+        body.leaseDoor = doors[2];
       }
       yards.push({ kind: 'garden', poly: court.garden });
       obstacles.push(court.parcel, court.approach);
       break;
+    }
+  }
+
+  // A single property is laid out from street to rear boundary. Keep its entrance
+  // lane and court together; the remaining independent houses fill around it.
+  function holding(side: Side, start: number, width: number, depth: number) {
+    const front = side.road + sidewalkWidth(side.road) + range(0.18, 0.8);
+    const point = (x: number, z: number) => position(side, start + x, front + z);
+    const box = (x: number, z: number, X: number, Z: number) => [
+      point(x, z),
+      point(X, z),
+      point(X, Z),
+      point(x, Z),
+    ];
+    const parcel = box(0, 0, width, depth);
+    if (!fits(parcel, boundary, obstacles, 2.05)) return false;
+    const pass = range(4.8, 6.5),
+      entranceLeft = rnd() < 0.5;
+    const lo = entranceLeft ? pass : 0,
+      hi = entranceLeft ? width : width - pass;
+    const frontDepth = range(12, 16),
+      rearDepth = range(7.5, 10.5);
+    const wingWidth = range(9, 12);
+    const wingLeft = entranceLeft ? hi - wingWidth : lo;
+    const wingRight = wingLeft + wingWidth;
+    const yardLeft = entranceLeft ? lo : wingRight,
+      yardRight = entranceLeft ? wingLeft : hi;
+    const tall = Math.round(range(typicalFloors + 1, typicalFloors + 3));
+    const build = (
+      x: number,
+      z: number,
+      X: number,
+      Z: number,
+      floors: number,
+      part: NonNullable<Building['historicPart']>,
+      door: P,
+    ) => {
+      return building(box(x, z, X, Z), floors, part === 'service' ? 'service' : 'house', [door], part);
+    };
+    const streetHouse = (left: number, right: number, floors: number) => {
+      const body = build(
+        left,
+        0,
+        right,
+        frontDepth,
+        floors,
+        'street-house',
+        point(left + (right - left) * 0.34, 0),
+      );
+      if (right - left >= 22 && rnd() < 2 * shopChance(body.doors[0])) {
+        body.leaseDoor = point(left + (right - left) * 0.75, 0);
+        body.doors.push(body.leaseDoor);
+      }
+      return body;
+    };
+    if (hi - lo >= 39 && rnd() < 0.72) {
+      const joint = lo + (hi - lo) * range(0.43, 0.57);
+      const left = streetHouse(lo, joint, tall);
+      const right = streetHouse(joint, hi, Math.max(2, tall - Math.round(range(1, 3))));
+      left.partyNeighbour = right.id;
+      right.partyNeighbour = left.id;
+    } else {
+      streetHouse(lo, hi, tall);
+    }
+    // A long inhabited wing faces the court. On short plots the cross wing alone
+    // encloses its far end. Its door always faces the open side of the property.
+    const wingStart = frontDepth + 2.8,
+      wingEnd = depth - rearDepth - 2.8;
+    if (wingEnd - wingStart >= 11) {
+      build(
+        wingLeft,
+        wingStart,
+        wingRight,
+        wingEnd,
+        Math.max(2, tall - 2),
+        'court-wing',
+        point(entranceLeft ? wingLeft : wingRight, (wingStart + wingEnd) / 2),
+      );
+    }
+    const rearLeft = range(0.7, 3),
+      rearRight = width - range(0.7, 3);
+    const service = rnd() < 0.55;
+    build(
+      rearLeft,
+      depth - rearDepth,
+      rearRight,
+      depth,
+      service ? (rnd() < 0.75 ? 1 : 2) : Math.max(2, tall - 1),
+      service ? 'service' : 'court-wing',
+      point((rearLeft + rearRight) / 2, depth - rearDepth),
+    );
+    const courtDepth = depth - rearDepth - frontDepth;
+    if (yardRight - yardLeft >= 15 && courtDepth >= 12) {
+      yards.push({
+        kind: 'garden',
+        poly: box(
+          yardLeft + 4,
+          frontDepth + courtDepth * 0.29,
+          yardRight - 4,
+          frontDepth + courtDepth * 0.68,
+        ),
+      });
+    }
+    obstacles.push(parcel);
+    return true;
+  }
+  for (const side of sides) {
+    // Work outwards from the established public passage. Another holding can
+    // occupy the other half of a long street without closing that passage.
+    for (const direction of [-1, 1]) {
+      const room = direction < 0 ? side.gate : side.length - side.gate;
+      const offset = side.opening / 2 + range(1.8, 4);
+      const width = Math.min(range(43, 69), room - offset - 4);
+      if (width < 32) continue;
+      const desiredDepth = range(38, 59);
+      for (let shift = 0; shift < room; shift += 6) {
+        const span = Math.min(width, room - offset - shift - 3);
+        if (span < 32) break;
+        const start = side.gate + (direction > 0 ? offset + shift : -offset - shift - span);
+        if (holding(side, start, span, desiredDepth) || holding(side, start, span, 34)) break;
+      }
     }
   }
 
@@ -240,29 +377,71 @@ export function centerFabric(
   function tryInterior(i: number) {
     if (interior.length < 3) return false;
     const side = sides[i % sides.length];
-    const edge = mix(side.a, side.b, range(0.08, 0.92));
-    const c = mix(edge, hub, range(0.19, 0.9));
-    const angle = side.angle + (rnd() < 0.4 ? Math.PI / 2 : 0);
-    const outline = rect(c, angle, range(13, 36), range(8, 18));
-    if (!fits(outline, interior, obstacles, 3)) return false;
+    const along = side.length * range(0.07, 0.93);
+    const depth =
+      side.road + sidewalkWidth(side.road) + range(18, Math.max(28, dist(hub, mix(side.a, side.b, 0.5))));
+    const c = position(side, along, depth);
+    const angle = side.angle + (rnd() < 0.35 ? Math.PI / 2 : 0);
+    const outline = rect(c, angle, range(14, 32), range(8.5, 14));
+    if (!fits(outline, interior, obstacles, 2.4)) return false;
     add(outline, hub, false, true);
     return true;
   }
-  // Give an inner wing space before deep street buildings can close off a narrow lot.
-  for (let i = 0; i < 100; i++) {
-    if (tryInterior(i)) break;
+  const rearLots: { side: Side; along: number; back: number; span: number; floors: number }[] = [];
+  // Parcel out the whole buildable interval instead of abandoning the end
+  // whenever one deep rectangle fails. Each long run opens to a shared court
+  // through a full-width break between successive holdings.
+  function streetRow(side: Side) {
+    const front = side.road + sidewalkWidth(side.road) + range(0.18, 1.1);
+    const rootDepth = range(9, 11.5);
+    const strip = (left: number, right: number, depth: number) =>
+      rect(position(side, (left + right) / 2, front + depth / 2), side.angle, right - left, depth);
+    let start = 0;
+    const steps = Math.ceil(side.length);
+    for (let i = 0; i <= steps; i++) {
+      const along = (side.length * i) / steps;
+      if (
+        i < steps &&
+        fits(strip(along, (side.length * (i + 1)) / steps, rootDepth), boundary, obstacles, 2.1)
+      )
+        continue;
+      let left = start;
+      while (along - left >= 12) {
+        const available = along - left;
+        const span = available < 59 ? available : Math.min(range(31, 56), available - 17);
+        const right = left + span;
+        for (const depth of [range(17, 23), range(12, 16), rootDepth]) {
+          const outline = strip(left, right, depth);
+          if (!fits(outline, boundary, obstacles, 2.05)) continue;
+          const middle = (left + right) / 2,
+            door = position(side, middle, front);
+          const shop = rnd() < shopChance(door);
+          const body = add(outline, door, shop, false);
+          if (!shop) {
+            body.historicPart = 'street-house';
+            body.floors = Math.max(2, typicalFloors + Math.round(range(-1, 3)));
+          }
+          rearLots.push({ side, along: middle, back: front + depth, span, floors: body.floors });
+          break;
+        }
+        left = right + range(4.5, 6.5);
+      }
+      start = (side.length * (i + 1)) / steps;
+    }
   }
-
-  const rearLots: { side: Side; along: number; back: number }[] = [];
   // Enclosed frontage is common along the old trading streets; outlying estates
   // retain recessed houses and gardens. A single side shares a building line.
   const centrality = Math.max(0, 1 - dist(hub, historicCore) / 550);
   const endOnChance = range(0.32, 0.56);
   for (const side of sides) {
-    const compact = rnd() < 0.42 + 0.48 * centrality;
-    const open = !compact && rnd() < 0.35;
+    const compact = rnd() < 0.77 + 0.19 * centrality;
+    if (compact) {
+      streetRow(side);
+      continue;
+    }
+    const open = rnd() < 0.35;
     const pavement = sidewalkWidth(side.road);
-    const setback = side.road + pavement + (compact ? range(0.12, 0.65) : range(0.4, open ? 6.5 : 2.8));
+    const setback = side.road + pavement + range(0.4, open ? 6.5 : 2.8);
     for (const direction of [-1, 1]) {
       const room = direction < 0 ? side.gate : side.length - side.gate;
       let cursor = side.opening / 2 + range(1, open ? 12 : 4);
@@ -270,20 +449,25 @@ export function centerFabric(
       while (room - cursor > 10) {
         const long = range(20, 42) + (rnd() < 0.23 ? range(8, 24) : 0);
         const short = Math.min(long - 2, range(12, 24));
-        const endOn = rnd() < endOnChance * (compact ? 0.42 : 1);
+        const endOn = rnd() < endOnChance;
         let span = Math.min(endOn ? short : long, room - cursor - 1);
         const depth = endOn ? long : short;
-        if (span < (endOn ? 9 : depth + 1)) break;
-        const front = setback + range(0, compact ? 0.35 : 1.2);
+        if (span < 10) break;
+        const front = setback + range(0, 1.2);
         let placed = false;
         let actualDepth = depth;
-        for (let trial = 0; trial < (compact ? 4 : 2); trial++) {
+        for (let trial = 0; trial < 2; trial++) {
           const along = side.gate + direction * (cursor + span / 2);
           const outline = rect(position(side, along, front + actualDepth / 2), side.angle, span, actualDepth);
           if (fits(outline, boundary, obstacles, 2)) {
-            add(outline, position(side, along, 0), rnd() < shopChance(position(side, along, 0)), false);
-            rearLots.push({ side, along, back: front + actualDepth });
-            cursor += span + range(2.3, compact ? 3.8 : open ? 20 : 8);
+            const body = add(
+              outline,
+              position(side, along, 0),
+              rnd() < shopChance(position(side, along, 0)),
+              false,
+            );
+            rearLots.push({ side, along, back: front + actualDepth, span, floors: body.floors });
+            cursor += span + range(2.3, open ? 20 : 8);
             placed = true;
             break;
           }
@@ -295,24 +479,48 @@ export function centerFabric(
     }
   }
 
-  // Back houses share the street alignment but face the space behind the front house.
-  const targetArea = area(poly) * range(0.29, 0.37);
-  for (const { side, along, back } of rearLots) {
-    if (occupied >= targetArea || rnd() < 0.14) continue;
-    for (let trial = 0; trial < 5; trial++) {
-      const span = range(15, 33);
-      const depth = range(9, 17);
-      const offset = along + range(-10, 10);
-      const front = back + range(6, 16);
-      const outline = rect(position(side, offset, front + depth / 2), side.angle, span, depth);
-      if (!fits(outline, boundary, obstacles, 3)) continue;
-      add(outline, position(side, offset, back), false, true);
-      break;
+  // Within the street house's lot a narrow wing runs down one side, with its
+  // stair facing the open court. Across the back stands a lower house or shed.
+  const targetArea = area(poly) * range(0.38, 0.44);
+  for (const { side, along, back, span, floors } of rearLots) {
+    if (occupied >= targetArea || span < 16) continue;
+    const hand = rnd() < 0.5 ? -1 : 1;
+    const courtWidth = Math.min(span, 50);
+    const head = back + range(4.5, 7);
+    function rear(centerX: number, front: number, w: number, d: number, service: boolean, facing: P) {
+      const outline = rect(position(side, centerX, front + d / 2), side.angle, w, d);
+      if (!fits(outline, boundary, obstacles, 2.3)) return false;
+      const levels = service ? (rnd() < 0.8 ? 1 : 2) : Math.max(2, floors - Math.round(range(0, 2)));
+      building(
+        outline,
+        levels,
+        service ? 'service' : 'house',
+        [doorway(outline, facing)],
+        service ? 'service' : 'court-wing',
+      );
+      obstacles.push(outline);
+      return true;
+    }
+    const width = range(9, 12);
+    const x = along + (hand * (courtWidth - width)) / 2;
+    let foot = head;
+    if (span >= 26) {
+      for (const length of [range(23, 32), 17, 12]) {
+        if (rear(x, head, width, length, false, position(side, along, head + length / 2))) {
+          foot += length + range(3.2, 5.2);
+          break;
+        }
+      }
+    }
+    const service = rnd() < 0.44;
+    for (const setback of [0, 5, 11]) {
+      const z = foot + setback + (foot === head ? 3 : 0);
+      if (rear(along, z, courtWidth - 4, service ? 9 : 12, service, position(side, along, back))) break;
     }
   }
 
   // Large estates can accommodate another wing beyond the second row.
-  const attempts = Math.ceil(area(boundary) / 50);
+  const attempts = Math.ceil(area(boundary) / 32);
   for (let i = 0; occupied < targetArea && i < attempts; i++) tryInterior(i);
   const wanted = Math.max(1, Math.round(area(boundary) / range(6500, 10500)));
   while (yards.length < wanted) {
