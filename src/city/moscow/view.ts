@@ -254,6 +254,8 @@ function draw() {
         segment(mix(left, right, 0.12), mix(left, right, 0.88), 0.34, '#758996');
       }
     }
+    for (const site of plan.parcelBoundaries ?? []) for (const span of site.spans)
+      segment(span.a, span.b, site.kind === 'verge' ? 0.32 : 0.5, '#526252');
     for (const f of plan.fences) segment(f.a, f.b, detailed ? 0.4 : 0.55, '#586b58');
     for (const t of plan.trees)
       if (onScreen(t.at))

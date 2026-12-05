@@ -1,0 +1,1307 @@
+{
+  "baseline": "08a90573ed48f71dbb6bcc69ed11959de198890a",
+  "before": [
+    {
+      "seed": 595722793,
+      "sites": 0,
+      "parks": 2,
+      "enclosedParks": 0,
+      "activeCourts": 0,
+      "openCourts": 39,
+      "railsM": 0,
+      "gates": {
+        "walk": 0,
+        "drive": 0
+      },
+      "bollards": 0,
+      "checkSolid": 0,
+      "walkChecks": 0,
+      "cycleChecks": 0,
+      "driveChecks": 0,
+      "lampChecks": 0,
+      "walkOnlyGates": {
+        "guarded": 0,
+        "backedByBuilding": 0,
+        "open": 0
+      },
+      "minBehindSidewalkM": null,
+      "parkingPolygons": 0,
+      "playAreas": 0,
+      "parkPathChecks": 0,
+      "terrain": {
+        "panels": 0,
+        "maxMidpointErrorM": 0,
+        "maxLevelOffsetM": 0
+      },
+      "turns": {
+        "tested": 0,
+        "clear": 0,
+        "maxDepth": 0
+      },
+      "openParks": [
+        {
+          "block": 20,
+          "clear": 4,
+          "total": 4
+        },
+        {
+          "block": 33,
+          "clear": 4,
+          "total": 4
+        }
+      ],
+      "bypass": {
+        "start": -8,
+        "goal": 18,
+        "stoppedAt": 18.007905637674547,
+        "travelled": 26.007905637674547,
+        "contactTicks": 0,
+        "impactMps": 0,
+        "maxDepthM": 0,
+        "peakKmh": 33.54325946362444,
+        "ticks": 2954
+      },
+      "entry": {
+        "start": -4.8,
+        "goal": 4,
+        "stoppedAt": 4.008406396654622,
+        "travelled": 8.808406396654622,
+        "contactTicks": 0,
+        "impactMps": 0,
+        "maxDepthM": 0,
+        "peakKmh": 19.70618558075502,
+        "ticks": 1977
+      },
+      "exit": {
+        "start": -4.8,
+        "goal": 4,
+        "stoppedAt": 4.004884195147033,
+        "travelled": 8.804884195147032,
+        "contactTicks": 0,
+        "impactMps": 0,
+        "maxDepthM": 0,
+        "peakKmh": 19.378060364482213,
+        "ticks": 2022
+      },
+      "parkCar": {
+        "start": -4.2,
+        "goal": 4.5,
+        "stoppedAt": 4.50764689777566,
+        "travelled": 8.70764689777566,
+        "contactTicks": 0,
+        "impactMps": 0,
+        "maxDepthM": 0,
+        "peakKmh": 20.365081481379068,
+        "ticks": 2213
+      },
+      "stroller": {
+        "metres": 6.600000000000015,
+        "error": 0,
+        "blocked": 0,
+        "diameter": 1.04
+      },
+      "bike": {
+        "metres": 6.600000000000015,
+        "maxPenetration": 0
+      },
+      "failures": []
+    },
+    {
+      "seed": 4026347063,
+      "sites": 0,
+      "parks": 2,
+      "enclosedParks": 0,
+      "activeCourts": 0,
+      "openCourts": 39,
+      "railsM": 0,
+      "gates": {
+        "walk": 0,
+        "drive": 0
+      },
+      "bollards": 0,
+      "checkSolid": 0,
+      "walkChecks": 0,
+      "cycleChecks": 0,
+      "driveChecks": 0,
+      "lampChecks": 0,
+      "walkOnlyGates": {
+        "guarded": 0,
+        "backedByBuilding": 0,
+        "open": 0
+      },
+      "minBehindSidewalkM": null,
+      "parkingPolygons": 0,
+      "playAreas": 0,
+      "parkPathChecks": 0,
+      "terrain": {
+        "panels": 0,
+        "maxMidpointErrorM": 0,
+        "maxLevelOffsetM": 0
+      },
+      "turns": {
+        "tested": 0,
+        "clear": 0,
+        "maxDepth": 0
+      },
+      "openParks": [
+        {
+          "block": 14,
+          "clear": 4,
+          "total": 4
+        },
+        {
+          "block": 32,
+          "clear": 4,
+          "total": 4
+        }
+      ],
+      "bypass": {
+        "start": -8,
+        "goal": 18,
+        "stoppedAt": 18.014129304168154,
+        "travelled": 26.014129304168154,
+        "contactTicks": 0,
+        "impactMps": 0,
+        "maxDepthM": 0,
+        "peakKmh": 34.00788037326487,
+        "ticks": 2939
+      },
+      "entry": {
+        "start": -4.8,
+        "goal": 4,
+        "stoppedAt": 4.008053847827929,
+        "travelled": 8.808053847827928,
+        "contactTicks": 0,
+        "impactMps": 0,
+        "maxDepthM": 0,
+        "peakKmh": 18.877776675795854,
+        "ticks": 2154
+      },
+      "exit": {
+        "start": -4.8,
+        "goal": 4,
+        "stoppedAt": 4.002723349915606,
+        "travelled": 8.802723349915606,
+        "contactTicks": 0,
+        "impactMps": 0,
+        "maxDepthM": 0,
+        "peakKmh": 20.178790391151193,
+        "ticks": 1881
+      },
+      "parkCar": {
+        "start": -4.2,
+        "goal": 4.5,
+        "stoppedAt": 4.502011373284312,
+        "travelled": 8.702011373284313,
+        "contactTicks": 0,
+        "impactMps": 0,
+        "maxDepthM": 0,
+        "peakKmh": 20.10985887143902,
+        "ticks": 2255
+      },
+      "stroller": {
+        "metres": 6.599999999999993,
+        "error": 0,
+        "blocked": 0,
+        "diameter": 1.04
+      },
+      "bike": {
+        "metres": 6.599999999999993,
+        "maxPenetration": 0
+      },
+      "failures": []
+    },
+    {
+      "seed": 992448573,
+      "sites": 0,
+      "parks": 2,
+      "enclosedParks": 0,
+      "activeCourts": 0,
+      "openCourts": 45,
+      "railsM": 0,
+      "gates": {
+        "walk": 0,
+        "drive": 0
+      },
+      "bollards": 0,
+      "checkSolid": 0,
+      "walkChecks": 0,
+      "cycleChecks": 0,
+      "driveChecks": 0,
+      "lampChecks": 0,
+      "walkOnlyGates": {
+        "guarded": 0,
+        "backedByBuilding": 0,
+        "open": 0
+      },
+      "minBehindSidewalkM": null,
+      "parkingPolygons": 0,
+      "playAreas": 0,
+      "parkPathChecks": 0,
+      "terrain": {
+        "panels": 0,
+        "maxMidpointErrorM": 0,
+        "maxLevelOffsetM": 0
+      },
+      "turns": {
+        "tested": 0,
+        "clear": 0,
+        "maxDepth": 0
+      },
+      "openParks": [
+        {
+          "block": 28,
+          "clear": 4,
+          "total": 4
+        },
+        {
+          "block": 39,
+          "clear": 4,
+          "total": 4
+        }
+      ],
+      "bypass": {
+        "start": -8,
+        "goal": 18,
+        "stoppedAt": 18.011019283997765,
+        "travelled": 26.011019283997765,
+        "contactTicks": 0,
+        "impactMps": 0,
+        "maxDepthM": 0,
+        "peakKmh": 34.005601857577396,
+        "ticks": 3009
+      },
+      "entry": {
+        "start": -4.8,
+        "goal": 4,
+        "stoppedAt": 4.005110077250328,
+        "travelled": 8.805110077250328,
+        "contactTicks": 0,
+        "impactMps": 0,
+        "maxDepthM": 0,
+        "peakKmh": 18.83288504526595,
+        "ticks": 2160
+      },
+      "exit": {
+        "start": -4.8,
+        "goal": 4,
+        "stoppedAt": 4.000872232606742,
+        "travelled": 8.800872232606743,
+        "contactTicks": 0,
+        "impactMps": 0,
+        "maxDepthM": 0,
+        "peakKmh": 20.216065478230348,
+        "ticks": 1869
+      },
+      "parkCar": {
+        "start": -4.2,
+        "goal": 4.5,
+        "stoppedAt": 4.505837859360965,
+        "travelled": 8.705837859360965,
+        "contactTicks": 0,
+        "impactMps": 0,
+        "maxDepthM": 0,
+        "peakKmh": 19.24279400672286,
+        "ticks": 2202
+      },
+      "stroller": {
+        "metres": 6.599999999999948,
+        "error": 0,
+        "blocked": 0,
+        "diameter": 1.04
+      },
+      "bike": {
+        "metres": 6.599999999999948,
+        "maxPenetration": 0
+      },
+      "failures": []
+    }
+  ],
+  "after": [
+    {
+      "seed": 595722793,
+      "sites": 14,
+      "parks": 2,
+      "enclosedParks": 1,
+      "activeCourts": 3,
+      "openCourts": 36,
+      "railsM": 9204.9829829361,
+      "gates": {
+        "walk": 77,
+        "drive": 6
+      },
+      "bollards": 52,
+      "checkSolid": 391,
+      "walkChecks": 1691,
+      "cycleChecks": 53,
+      "driveChecks": 585,
+      "lampChecks": 7028,
+      "walkOnlyGates": {
+        "guarded": 24,
+        "backedByBuilding": 53,
+        "open": 0
+      },
+      "minBehindSidewalkM": 0.6649999999999727,
+      "parkingPolygons": 568,
+      "playAreas": 100,
+      "parkPathChecks": 44,
+      "terrain": {
+        "panels": 3738,
+        "maxMidpointErrorM": 0.1261482778854166,
+        "maxLevelOffsetM": 0.20200000000000173
+      },
+      "turns": {
+        "tested": 6,
+        "clear": 6,
+        "maxDepth": 0
+      },
+      "openParks": [
+        {
+          "block": 20,
+          "clear": 4,
+          "total": 4
+        }
+      ],
+      "bypass": {
+        "start": -8,
+        "goal": 18,
+        "stoppedAt": -2.292727527986062,
+        "travelled": 5.707272472013938,
+        "contactTicks": 3887,
+        "impactMps": 5.364851828064913,
+        "maxDepthM": 1.2168044349891716e-13,
+        "peakKmh": 19.24498263023079,
+        "ticks": 5600
+      },
+      "entry": {
+        "start": -4.8,
+        "goal": 4,
+        "stoppedAt": 4.008406396654622,
+        "travelled": 8.808406396654622,
+        "contactTicks": 0,
+        "impactMps": 0,
+        "maxDepthM": 0,
+        "peakKmh": 19.70618558075502,
+        "ticks": 1977
+      },
+      "exit": {
+        "start": -4.8,
+        "goal": 4,
+        "stoppedAt": 4.004884195147033,
+        "travelled": 8.804884195147032,
+        "contactTicks": 0,
+        "impactMps": 0,
+        "maxDepthM": 0,
+        "peakKmh": 19.378060364482213,
+        "ticks": 2022
+      },
+      "parkCar": {
+        "start": -4.2,
+        "goal": 4.5,
+        "stoppedAt": -2.2535183786802397,
+        "travelled": 1.9464816213197604,
+        "contactTicks": 4160,
+        "impactMps": 2.772133136999831,
+        "maxDepthM": 1.3100631690576847e-13,
+        "peakKmh": 10.000544620390913,
+        "ticks": 5600
+      },
+      "stroller": {
+        "metres": 6.600000000000015,
+        "error": 0,
+        "blocked": 0,
+        "diameter": 1.04
+      },
+      "bike": {
+        "metres": 6.600000000000015,
+        "maxPenetration": 0
+      },
+      "failures": []
+    },
+    {
+      "seed": 4026347063,
+      "sites": 15,
+      "parks": 2,
+      "enclosedParks": 1,
+      "activeCourts": 3,
+      "openCourts": 36,
+      "railsM": 9512.721990964046,
+      "gates": {
+        "walk": 101,
+        "drive": 6
+      },
+      "bollards": 54,
+      "checkSolid": 486,
+      "walkChecks": 2342,
+      "cycleChecks": 52,
+      "driveChecks": 786,
+      "lampChecks": 7050,
+      "walkOnlyGates": {
+        "guarded": 25,
+        "backedByBuilding": 76,
+        "open": 0
+      },
+      "minBehindSidewalkM": 0.6649999999998972,
+      "parkingPolygons": 555,
+      "playAreas": 138,
+      "parkPathChecks": 44,
+      "terrain": {
+        "panels": 3906,
+        "maxMidpointErrorM": 0.12615014837695782,
+        "maxLevelOffsetM": 0.20200000000000173
+      },
+      "turns": {
+        "tested": 6,
+        "clear": 6,
+        "maxDepth": 0
+      },
+      "openParks": [
+        {
+          "block": 14,
+          "clear": 4,
+          "total": 4
+        }
+      ],
+      "bypass": {
+        "start": -8,
+        "goal": 18,
+        "stoppedAt": -2.268081278402003,
+        "travelled": 5.731918721597998,
+        "contactTicks": 2026,
+        "impactMps": 5.370345992969121,
+        "maxDepthM": 1.021405182655144e-13,
+        "peakKmh": 19.126556651210514,
+        "ticks": 5600
+      },
+      "entry": {
+        "start": -4.8,
+        "goal": 4,
+        "stoppedAt": 4.008053847827929,
+        "travelled": 8.808053847827928,
+        "contactTicks": 0,
+        "impactMps": 0,
+        "maxDepthM": 0,
+        "peakKmh": 18.877776675795854,
+        "ticks": 2154
+      },
+      "exit": {
+        "start": -4.8,
+        "goal": 4,
+        "stoppedAt": 4.002723349915606,
+        "travelled": 8.802723349915606,
+        "contactTicks": 0,
+        "impactMps": 0,
+        "maxDepthM": 0,
+        "peakKmh": 20.178790391151193,
+        "ticks": 1881
+      },
+      "parkCar": {
+        "start": -4.2,
+        "goal": 4.5,
+        "stoppedAt": -2.1993887564367745,
+        "travelled": 2.0006112435632257,
+        "contactTicks": 3913,
+        "impactMps": 2.753747613013574,
+        "maxDepthM": 1.5765166949677223e-13,
+        "peakKmh": 9.902069514740436,
+        "ticks": 5600
+      },
+      "stroller": {
+        "metres": 6.599999999999993,
+        "error": 0,
+        "blocked": 0,
+        "diameter": 1.04
+      },
+      "bike": {
+        "metres": 6.599999999999993,
+        "maxPenetration": 0
+      },
+      "failures": []
+    },
+    {
+      "seed": 992448573,
+      "sites": 15,
+      "parks": 2,
+      "enclosedParks": 1,
+      "activeCourts": 4,
+      "openCourts": 41,
+      "railsM": 9690.757890209903,
+      "gates": {
+        "walk": 121,
+        "drive": 6
+      },
+      "bollards": 79,
+      "checkSolid": 565,
+      "walkChecks": 2203,
+      "cycleChecks": 75,
+      "driveChecks": 647,
+      "lampChecks": 7260,
+      "walkOnlyGates": {
+        "guarded": 34,
+        "backedByBuilding": 87,
+        "open": 0
+      },
+      "minBehindSidewalkM": 0.6649999999998844,
+      "parkingPolygons": 429,
+      "playAreas": 126,
+      "parkPathChecks": 44,
+      "terrain": {
+        "panels": 4021,
+        "maxMidpointErrorM": 0.12600000000000477,
+        "maxLevelOffsetM": 0.2020000000000053
+      },
+      "turns": {
+        "tested": 6,
+        "clear": 6,
+        "maxDepth": 0
+      },
+      "openParks": [
+        {
+          "block": 28,
+          "clear": 4,
+          "total": 4
+        }
+      ],
+      "bypass": {
+        "start": -8,
+        "goal": 18,
+        "stoppedAt": -2.305556276853128,
+        "travelled": 5.694443723146872,
+        "contactTicks": 3724,
+        "impactMps": 5.167782632938888,
+        "maxDepthM": 1.5143442055887135e-13,
+        "peakKmh": 18.584270403205302,
+        "ticks": 5600
+      },
+      "entry": {
+        "start": -4.8,
+        "goal": 4,
+        "stoppedAt": 4.005110077250328,
+        "travelled": 8.805110077250328,
+        "contactTicks": 0,
+        "impactMps": 0,
+        "maxDepthM": 0,
+        "peakKmh": 18.83288504526595,
+        "ticks": 2160
+      },
+      "exit": {
+        "start": -4.8,
+        "goal": 4,
+        "stoppedAt": 4.000872232606742,
+        "travelled": 8.800872232606743,
+        "contactTicks": 0,
+        "impactMps": 0,
+        "maxDepthM": 0,
+        "peakKmh": 20.216065478230348,
+        "ticks": 1869
+      },
+      "parkCar": {
+        "start": -4.2,
+        "goal": 4.5,
+        "stoppedAt": -2.2229736732133487,
+        "travelled": 1.9770263267866515,
+        "contactTicks": 4393,
+        "impactMps": 1.726572690762948,
+        "maxDepthM": 1.5720758028692217e-13,
+        "peakKmh": 8.834358679633267,
+        "ticks": 5600
+      },
+      "stroller": {
+        "metres": 6.599999999999948,
+        "error": 0,
+        "blocked": 0,
+        "diameter": 1.04
+      },
+      "bike": {
+        "metres": 6.599999999999948,
+        "maxPenetration": 0
+      },
+      "failures": []
+    },
+    {
+      "seed": 44,
+      "sites": 14,
+      "parks": 2,
+      "enclosedParks": 1,
+      "activeCourts": 4,
+      "openCourts": 42,
+      "railsM": 9556.484223496605,
+      "gates": {
+        "walk": 103,
+        "drive": 7
+      },
+      "bollards": 61,
+      "checkSolid": 496,
+      "walkChecks": 2025,
+      "cycleChecks": 46,
+      "driveChecks": 639,
+      "lampChecks": 6692,
+      "walkOnlyGates": {
+        "guarded": 28,
+        "backedByBuilding": 75,
+        "open": 0
+      },
+      "minBehindSidewalkM": 0.6649999999999678,
+      "parkingPolygons": 565,
+      "playAreas": 113,
+      "parkPathChecks": 44,
+      "terrain": {
+        "panels": 3920,
+        "maxMidpointErrorM": 0.12613915502822737,
+        "maxLevelOffsetM": 0.20200000000000173
+      },
+      "turns": {
+        "tested": 7,
+        "clear": 7,
+        "maxDepth": 0
+      },
+      "openParks": [
+        {
+          "block": 12,
+          "clear": 4,
+          "total": 4
+        }
+      ],
+      "failures": []
+    },
+    {
+      "seed": 2354163086,
+      "sites": 16,
+      "parks": 2,
+      "enclosedParks": 1,
+      "activeCourts": 4,
+      "openCourts": 41,
+      "railsM": 10043.619676286831,
+      "gates": {
+        "walk": 121,
+        "drive": 8
+      },
+      "bollards": 72,
+      "checkSolid": 576,
+      "walkChecks": 2149,
+      "cycleChecks": 96,
+      "driveChecks": 728,
+      "lampChecks": 7872,
+      "walkOnlyGates": {
+        "guarded": 33,
+        "backedByBuilding": 88,
+        "open": 0
+      },
+      "minBehindSidewalkM": 0.6649999999998892,
+      "parkingPolygons": 513,
+      "playAreas": 127,
+      "parkPathChecks": 44,
+      "terrain": {
+        "panels": 4111,
+        "maxMidpointErrorM": 0.12640658122803927,
+        "maxLevelOffsetM": 0.2020000000000053
+      },
+      "turns": {
+        "tested": 8,
+        "clear": 8,
+        "maxDepth": 0
+      },
+      "openParks": [
+        {
+          "block": 38,
+          "clear": 4,
+          "total": 4
+        }
+      ],
+      "failures": []
+    },
+    {
+      "seed": 3270427717,
+      "sites": 15,
+      "parks": 2,
+      "enclosedParks": 1,
+      "activeCourts": 4,
+      "openCourts": 44,
+      "railsM": 8297.069506390793,
+      "gates": {
+        "walk": 101,
+        "drive": 8
+      },
+      "bollards": 64,
+      "checkSolid": 490,
+      "walkChecks": 2026,
+      "cycleChecks": 61,
+      "driveChecks": 731,
+      "lampChecks": 6840,
+      "walkOnlyGates": {
+        "guarded": 30,
+        "backedByBuilding": 71,
+        "open": 0
+      },
+      "minBehindSidewalkM": 0.6649999999998972,
+      "parkingPolygons": 541,
+      "playAreas": 122,
+      "parkPathChecks": 44,
+      "terrain": {
+        "panels": 3433,
+        "maxMidpointErrorM": 0.12609908117243407,
+        "maxLevelOffsetM": 0.2020000000000053
+      },
+      "turns": {
+        "tested": 8,
+        "clear": 8,
+        "maxDepth": 0
+      },
+      "openParks": [
+        {
+          "block": 24,
+          "clear": 4,
+          "total": 4
+        }
+      ],
+      "failures": []
+    },
+    {
+      "seed": 419919375,
+      "sites": 16,
+      "parks": 2,
+      "enclosedParks": 1,
+      "activeCourts": 4,
+      "openCourts": 41,
+      "railsM": 11014.530085645656,
+      "gates": {
+        "walk": 129,
+        "drive": 8
+      },
+      "bollards": 62,
+      "checkSolid": 596,
+      "walkChecks": 2434,
+      "cycleChecks": 73,
+      "driveChecks": 812,
+      "lampChecks": 7344,
+      "walkOnlyGates": {
+        "guarded": 28,
+        "backedByBuilding": 101,
+        "open": 0
+      },
+      "minBehindSidewalkM": 0.6649999999998573,
+      "parkingPolygons": 548,
+      "playAreas": 135,
+      "parkPathChecks": 44,
+      "terrain": {
+        "panels": 4523,
+        "maxMidpointErrorM": 0.12614994943055047,
+        "maxLevelOffsetM": 0.2020000000000053
+      },
+      "turns": {
+        "tested": 8,
+        "clear": 8,
+        "maxDepth": 0
+      },
+      "openParks": [
+        {
+          "block": 29,
+          "clear": 4,
+          "total": 4
+        }
+      ],
+      "failures": []
+    },
+    {
+      "seed": 4043431258,
+      "sites": 14,
+      "parks": 2,
+      "enclosedParks": 1,
+      "activeCourts": 3,
+      "openCourts": 45,
+      "railsM": 8912.577846816823,
+      "gates": {
+        "walk": 92,
+        "drive": 4
+      },
+      "bollards": 64,
+      "checkSolid": 442,
+      "walkChecks": 1891,
+      "cycleChecks": 51,
+      "driveChecks": 639,
+      "lampChecks": 6566,
+      "walkOnlyGates": {
+        "guarded": 30,
+        "backedByBuilding": 62,
+        "open": 0
+      },
+      "minBehindSidewalkM": 0.6649999999998555,
+      "parkingPolygons": 575,
+      "playAreas": 104,
+      "parkPathChecks": 44,
+      "terrain": {
+        "panels": 3629,
+        "maxMidpointErrorM": 0.12645174213244736,
+        "maxLevelOffsetM": 0.2020000000000053
+      },
+      "turns": {
+        "tested": 4,
+        "clear": 4,
+        "maxDepth": 0
+      },
+      "openParks": [
+        {
+          "block": 32,
+          "clear": 4,
+          "total": 4
+        }
+      ],
+      "failures": []
+    }
+  ],
+  "navigation": {
+    "totals": {
+      "generation": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "cityHousing": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "streetName": {
+        "checked": 1074,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "buildingAddress": {
+        "checked": 17581,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "exteriorLink": {
+        "checked": 40931,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "consecutiveHouseNumber": {
+        "checked": 1362703,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "exportApartmentNumber": {
+        "checked": 1362703,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "exportFloorCount": {
+        "checked": 327844,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "exportUnitRange": {
+        "checked": 35532,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "floorAvailable": {
+        "checked": 70413,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "entranceInterior": {
+        "checked": 35532,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "openEntranceHasFlats": {
+        "checked": 35532,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "flatNumberWithinEntrance": {
+        "checked": 295824,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "flatFootprintOverlap": {
+        "checked": 295824,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "flatId": {
+        "checked": 295824,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "flatDetailedAddress": {
+        "checked": 295824,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "flatPostalNumber": {
+        "checked": 295824,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "flatInternalAccess": {
+        "checked": 295824,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "houseHasFlats": {
+        "checked": 15561,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "advertisedShop": {
+        "checked": 3776,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "venueDoor": {
+        "checked": 3776,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "venueFloor": {
+        "checked": 3776,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "storesDisjoint": {
+        "checked": 3776,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "commercialResidentialOverlap": {
+        "checked": 5345,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "catalog_home": {
+        "checked": 35532,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "catalog_nursery": {
+        "checked": 196,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "catalog_school": {
+        "checked": 84,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "catalog_retail": {
+        "checked": 3776,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "catalog_park": {
+        "checked": 192,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "catalog_court": {
+        "checked": 3313,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "catalog_metro": {
+        "checked": 96,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "catalog_bus": {
+        "checked": 1088,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "catalog_waterfront": {
+        "checked": 317,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "placeId": {
+        "checked": 45668,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "placeAttachment": {
+        "checked": 45668,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "walk_home": {
+        "checked": 35532,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "walk_nursery": {
+        "checked": 196,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "walk_school": {
+        "checked": 84,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "walk_retail": {
+        "checked": 3776,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "walk_park": {
+        "checked": 192,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "walk_court": {
+        "checked": 3313,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "walk_metro": {
+        "checked": 96,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "walk_bus": {
+        "checked": 1088,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "walk_street": {
+        "checked": 1074,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "walk_waterfront": {
+        "checked": 317,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "actualWalk_home": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "actualWalk_nursery": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "actualWalk_school": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "actualWalk_retail": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "actualWalk_park": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "actualWalk_court": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "actualWalk_metro": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "actualWalk_bus": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "actualWalk_street": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "actualWalk_waterfront": {
+        "checked": 17,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "parkActive": {
+        "checked": 48,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "parkZoneWalk": {
+        "checked": 288,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "greenCity": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "treeRoad": {
+        "checked": 170106,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "cycleCity": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "cycleContinuity": {
+        "checked": 192,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "zebraDismount": {
+        "checked": 333,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "cyclePark": {
+        "checked": 48,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "cycleMetro": {
+        "checked": 96,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "shoreLandform": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "shoreDemand": {
+        "checked": 17,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "shoreModel": {
+        "checked": 17,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "buildingDry": {
+        "checked": 12100,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "shoreRoadJoin": {
+        "checked": 40,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "cycleBank": {
+        "checked": 17,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "transportModes": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "catchment": {
+        "checked": 1098,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "lineService": {
+        "checked": 96,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "metroPlannedStation": {
+        "checked": 48,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "transitCall": {
+        "checked": 1184,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "busOnStreet": {
+        "checked": 795,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "busPlannedStop": {
+        "checked": 1088,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "ride_bus": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "ride_metro": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "arrival_home": {
+        "checked": 35532,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "arrival_nursery": {
+        "checked": 196,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "arrival_school": {
+        "checked": 84,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "arrival_retail": {
+        "checked": 3776,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "arrival_park": {
+        "checked": 192,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "arrival_court": {
+        "checked": 3313,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "yardEdgeLink": {
+        "checked": 3313,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "arrival_metro": {
+        "checked": 96,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "arrival_bus": {
+        "checked": 1088,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "arrival_street": {
+        "checked": 1074,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "arrival_waterfront": {
+        "checked": 317,
+        "failed": 0,
+        "firstFailure": null
+      }
+    },
+    "failedSeeds": []
+  }
+}

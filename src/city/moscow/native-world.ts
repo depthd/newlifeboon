@@ -21,6 +21,7 @@ import { Instances, Surfaces, type Point3 } from './scene-geometry.ts';
 import { signalScene } from './signal-scene.ts';
 import { terrainSampler, type Landform } from './terrain.ts';
 import { transitScene } from './transit-scene.ts';
+import { parcelBoundaryScene } from './parcel-boundary-scene.ts';
 import { perennialBorders } from './perennial-borders.ts';
 import { urbanScene } from './urban-scene.ts';
 import { waterfrontScene } from './waterfront-scene.ts';
@@ -230,6 +231,7 @@ export function buildResolvedMoscowWorld(plan: District, params: URLSearchParams
   group.add(transit);
   const roads = surfaces.compileSampler();
   sampleSurface = roads;
+  group.add(parcelBoundaryScene(plan.parcelBoundaries ?? [], props, p => sample(p.x, p.z).height));
   const species = { linden: 'липа', maple: 'клён', birch: 'берёза', rowan: 'рябина' } as const;
   const plantings: Посадка[] = [];
   const random = зерно(plan.seed);
