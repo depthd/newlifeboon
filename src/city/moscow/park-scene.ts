@@ -232,19 +232,80 @@ function shadedSandbox(f: Frame, l: number, d: number) {
     f.box(l * 0.92 * (i / 12 - 0.5), h + 0.14, -d * 0.15, l * 0.059, 0.055, d * 0.69, lightWood);
   f.box(0, 0.26, -d * 0.38, l * 0.83, 0.065, 0.28, wood);
 }
-function climber(f: Frame, l: number, d: number) {
-  const a = l * 0.44,
-    b = d * 0.35,
-    h = 1.92;
-  for (const x of [-a, a]) for (const z of [-b, b]) f.leg(x, z, [x, h, z], 0.083, blue);
-  for (const z of [-b, b]) f.rod([-a, h, z], [a, h, z], 0.051, steel);
-  for (let i = 0; i <= 6; i++) {
-    const x = a * (i / 3 - 1);
-    f.rod([x, h, -b], [x, h, b], 0.039, coral);
+// A low playhouse gives children a sheltered counter, a crawl opening and
+// a first slide at a scale visibly different from the high bridge tower.
+function toddlerHouse(f: Frame, l: number, d: number) {
+  const x = -l * 0.19, w = d * 0.34, deck = 0.74, wall = 1.84;
+  for (const z of [-w, w]) {
+    for (const s of [x - 0.67, x + 0.67]) f.leg(s, z, [s, wall, z], 0.105, wood);
+    f.box(x - 0.22, deck + 0.25, z, 0.86, 0.45, 0.075, '#5d8a82');
+    f.box(x - 0.22, deck + 0.49, z, 0.86, 0.08, 0.12, lightWood);
+    f.board([x, wall + 0.39, 0], [x, wall, z * 1.24], 1.69, 0.091, '#416f70');
+    f.rod([x + 0.60, deck, z], [x + 0.60, deck + 0.66, z], 0.052, steel);
+    f.rod([x + 0.60, deck + 0.65, z], [x - 0.15, deck + 0.65, z], 0.041, steel);
   }
-  for (const x of [-a, a])
-    for (let i = 1; i < 6; i++) f.rod([x, (i * h) / 6, -b], [x, (i * h) / 6, b], 0.04, steel);
+  f.box(x, deck, 0, 1.47, 0.10, w * 2, lightWood);
+  for (let i = 0; i < 3; i++)
+    f.box(x - 0.85 - i * 0.161, 0.55 - i * 0.17, 0, 0.25, 0.08, 0.79, lightWood);
+  const a = x + 0.67, b = l * 0.35, end = l * 0.48;
+  f.board([a, deck, 0], [b, 0.18, 0], 0.59, 0.055, '#c7cecb');
+  f.board([b, 0.18, 0], [end, 0.144, 0], 0.59, 0.055, '#c7cecb');
+  for (const z of [-0.32, 0.32]) {
+    f.board([a, deck + 0.10, z], [b, 0.27, z], 0.048, 0.17, '#cf8059');
+    f.board([b, 0.27, z], [end, 0.23, z], 0.048, 0.145, '#cf8059');
+    f.leg(b, z, [b, 0.17, z], 0.047, steel);
+  }
 }
+
+// Two decks, a suspended-looking crossing, a sloping climbing wall and a
+// silver exit chute. Slats give the larger tower an open, readable silhouette.
+function bridgeTower(f: Frame, l: number, d: number) {
+  const left = -l * 0.335, tall = l * 0.075, w = d * 0.33;
+  const low = 1.18, high = 1.67, lowEnd = left + 0.57, highEntry = tall - 0.62;
+  const rust = '#ad5342', rail = '#42676c', plank = '#c19563';
+  for (const [x, h, top, size] of [[left, low, 2.12, 0.57], [tall, high, 2.81, 0.62]]) {
+    for (const z of [-w, w])
+      for (const s of [-size, size]) f.leg(x + s, z, [x + s, top, z], 0.117, wood);
+    f.box(x, h, 0, size * 2.08, 0.12, w * 2, plank);
+    for (const z of [-w, w]) {
+      f.box(x, h + 0.61, z, size * 2.02, 0.065, 0.075, rail);
+      for (let i = 0; i < 5; i++)
+        f.box(x + size * (0.42 * i - 0.84), h + 0.32, z, 0.125, 0.54, 0.064, x === tall ? rust : plank);
+    }
+  }
+  for (const z of [-1, 1])
+    f.board([tall, 3.42, 0], [tall, 2.86, z * (w + 0.15)], 1.56, 0.093, rust);
+  const span = highEntry - lowEnd;
+  for (let i = 0; i < 6; i++) {
+    const t = (i + 0.5) / 6;
+    f.box(lowEnd + t * span, low + (high - low) * t - 0.12 * Math.sin(Math.PI * t), 0,
+      span / 6 - 0.023, 0.065, w * 1.63, plank);
+  }
+  for (const z of [-w * 0.86, w * 0.86]) {
+    for (const lift of [0.24, 0.64])
+      f.rod([lowEnd, low + lift, z], [highEntry, high + lift, z], 0.034, rust);
+    for (let i = 0; i <= 4; i++) {
+      const t = i / 4, h = low + (high - low) * t;
+      f.rod([lowEnd + t * span, h - 0.1, z], [lowEnd + t * span, h + 0.64, z], 0.021, rope);
+    }
+  }
+  const climbStart = -l * 0.49, climbEnd = left - 0.05;
+  f.board([climbStart, 0.13, 0], [climbEnd, low, 0], w * 1.58, 0.083, '#8e6546');
+  for (let i = 0; i < 8; i++) {
+    const t = (i + 1) / 9;
+    f.box(climbStart + t * (climbEnd - climbStart), 0.23 + t * (low - 0.13),
+      (i % 3 - 1) * w * 0.45, 0.104, 0.09, 0.13, [rust, cream, rail][i % 3]);
+  }
+  const entry = tall + 0.62, base = l * 0.40, tail = l * 0.489;
+  f.board([entry, high, 0], [base, 0.3, 0], 0.72, 0.059, '#c3d0cb');
+  f.board([base, 0.3, 0], [tail, 0.235, 0], 0.72, 0.059, '#c3d0cb');
+  for (const z of [-0.39, 0.39]) {
+    f.board([entry, high + 0.15, z], [base, 0.42, z], 0.055, 0.23, rust);
+    f.board([base, 0.42, z], [tail, 0.34, z], 0.055, 0.20, rust);
+    f.leg(base, z, [base, 0.31, z], 0.057, steel);
+  }
+}
+
 function pyramid(f: Frame, l: number, d: number, height: number) {
   f.leg(0, 0, [0, height, 0], 0.14, wood);
   const corners: XYZ[] = [
@@ -276,7 +337,7 @@ function rider(f: Frame, l: number, d: number) {
   f.rod([l * 0.31, 0.81, -d * 0.47], [l * 0.31, 0.81, d * 0.47], 0.044, iron);
   f.rod([l * 0.19, 0.4, -d * 0.47], [l * 0.19, 0.4, d * 0.47], 0.055, steel);
 }
-function pullups(f: Frame, length: number, z: number) {
+function pullups(f: Frame, length: number, z: number, grip = steel) {
   const a = length * 0.45;
   for (const [x, h] of [
     [-a, 2.4],
@@ -284,15 +345,15 @@ function pullups(f: Frame, length: number, z: number) {
     [a, 1.96],
   ])
     f.leg(x, z, [x, h, z], 0.086, blue);
-  f.rod([-a, 2.33, z], [0, 2.33, z], 0.036, steel);
-  f.rod([0, 1.89, z], [a, 1.89, z], 0.036, steel);
+  f.rod([-a, 2.33, z], [0, 2.33, z], 0.036, grip);
+  f.rod([0, 1.89, z], [a, 1.89, z], 0.036, grip);
 }
-function parallels(f: Frame, length: number, width: number, offset: number) {
+function parallels(f: Frame, length: number, width: number, offset: number, grip = steel) {
   const a = length * 0.46,
     spacing = Math.min(0.57, width - 0.1);
   for (const z of [offset - spacing / 2, offset + spacing / 2]) {
     for (const x of [-a * 0.87, a * 0.87]) f.leg(x, z, [x, 1.29, z], 0.057, blue);
-    f.rod([-a, 1.3, z], [a, 1.3, z], 0.043, steel);
+    f.rod([-a, 1.3, z], [a, 1.3, z], 0.043, grip);
   }
 }
 function goal(f: Frame, length: number, width: number) {
@@ -647,25 +708,62 @@ function parkObjects(park: Park, props: Instances, pave: Pavement, avenues?: Par
     }
   }
 }
+function yardPad(e: YardEquipment, pave: Pavement) {
+  const { at, lengthM, widthM, clearRadiusM: r, headingRad: angle } = e;
+  const co = Math.cos(angle), si = Math.sin(angle);
+  const lens = Math.min(r * 0.93, Math.max(r * 0.8, lengthM * 0.57));
+  const cross = Math.min(r * 0.87, Math.max(r * 0.61, widthM * 0.69));
+  const asymmetry = e.finish === 'sport' ? 0 : 0.035;
+  const outline = Array.from({ length: 14 }, (_, i) => {
+    const t = TAU * i / 14, k = 1 + asymmetry * Math.sin(t * 3);
+    const x = Math.cos(t) * lens * k, z = Math.sin(t) * cross * k;
+    return { x: at.x + x * co - z * si, z: at.z + x * si + z * co };
+  });
+  const sand = e.kind === 'sandbox' || e.kind === 'shaded-sandbox';
+  const base = e.finish === 'sport' ? '#3d6c6d' : sand ? '#c1a77d' :
+    e.finish === 'junior' ? '#c49372' : e.kind === 'bridge-tower' ? '#5d8684' : '#a56757';
+  pave.patch(outline, 0.122, base, 'sidewalk');
+  if (e.kind === 'bridge-tower' || e.kind === 'toddler-house' || e.kind === 'pull-up-bars') {
+    // A broad inset at the working end reads at eye level without a decal
+    // texture or separate draw. Keep the whole strip inside the checked pad.
+    const inset = outline.map((q) => mix(at, q, 0.8));
+    const patch = clip(inset, (q) => (q.x - at.x) * co + (q.z - at.z) * si - lens * 0.19);
+    pave.patch(patch, 0.124, e.finish === 'sport' ? '#748e82' : e.kind === 'bridge-tower' ? '#c09b6d' : '#e1be87');
+  }
+}
+function hopscotch(e: YardEquipment, pave: Pavement) {
+  const { at, headingRad: angle } = e, co = Math.cos(angle), si = Math.sin(angle);
+  const point = (x: number, z: number) => ({ x: at.x + x * co - z * si, z: at.z + x * si + z * co });
+  const rows = [[0], [-0.24, 0.24], [0], [-0.24, 0.24], [0]];
+  for (const [i, row] of rows.entries()) for (const z of row) {
+    const x = (i - 2) * 0.55, w = 0.225;
+    const ring = [point(x - w, z - w), point(x + w, z - w), point(x + w, z + w), point(x - w, z + w)];
+    pave.patch(ring, 0.105, i % 2 ? '#76968c' : '#bf8966');
+    for (let j = 0; j < ring.length; j++)
+      pave.strip(ring[j], ring[(j + 1) % ring.length], 0.047, 0.108, '#eee3bc');
+  }
+}
 function yardObject(e: YardEquipment, props: Instances, pave: Pavement) {
+  if (e.kind === 'hopscotch') {
+    hopscotch(e, pave);
+    return;
+  }
   const f = new Frame(props, pave.ground, e.at, e.headingRad, 0.122);
-  const l = e.lengthM,
-    d = e.widthM;
-  if (e.kind !== 'goal')
-    pave.disk(
-      e.at,
-      e.clearRadiusM * 0.88,
-      0.122,
-      e.kind === 'sandbox' || e.kind === 'shaded-sandbox' ? '#b8ab8b' : '#b18c74',
-      'sidewalk',
-      20,
-    );
+  const l = e.lengthM, d = e.widthM, grip = '#df985c';
+  if (e.kind !== 'goal') yardPad(e, pave);
   switch (e.kind) {
+    case 'toddler-house':
+      toddlerHouse(f, l, d);
+      break;
+    case 'bridge-tower':
+      bridgeTower(f, l, d);
+      break;
     case 'slide':
-      slide(f, l, d, 2.73);
+      slide(f, l, d, 2.55);
       break;
     case 'swing':
-      swing(f, l, d, false, 2.38);
+    case 'nest-swing':
+      swing(f, l, d, e.kind === 'nest-swing', 2.38);
       break;
     case 'sandbox':
       sandbox(f, l, d, false);
@@ -673,8 +771,27 @@ function yardObject(e: YardEquipment, props: Instances, pave: Pavement) {
     case 'shaded-sandbox':
       shadedSandbox(f, l, d);
       break;
-    case 'climber':
-      climber(f, l, d);
+    case 'rope-pyramid':
+      pyramid(f, l, d, 2.95);
+      break;
+    case 'spring-rider':
+      rider(f, l, d);
+      break;
+    case 'pull-up-bars':
+      pullups(f, l, 0, grip);
+      for (let i = 1; i < 7; i++)
+        f.rod([-l * 0.44, 0.31 * i, -0.048], [-l * 0.12, 0.31 * i, -0.048], 0.037, grip);
+      f.leg(-l * 0.12, -0.048, [-l * 0.12, 2.37, -0.048], 0.078, blue);
+      break;
+    case 'parallel-bars':
+      parallels(f, l, d, 0, grip);
+      break;
+    case 'exercise-bench':
+      for (const x of [-l * 0.35, l * 0.30])
+        for (const z of [-d * 0.41, d * 0.41])
+          f.leg(x, z, [x, x < 0 ? 0.38 : 0.67, z], 0.075, iron);
+      f.board([-l * 0.43, 0.39, 0], [l * 0.4, 0.68, 0], d * 0.83, 0.09, blue);
+      f.rod([l * 0.41, 0.88, -d * 0.43], [l * 0.41, 0.88, d * 0.43], 0.049, steel);
       break;
     case 'goal':
       if (e.pitch) footballPitch(pave, e.pitch);

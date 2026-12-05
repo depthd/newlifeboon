@@ -206,10 +206,14 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
         surfaces.ribbon(space.poly[i], space.poly[(i + 1) % 4], 0.09, surface(0.11), '#e2ddcb');
     }
   }
-  for (const yard of plan.yards) {
+  const equipped = new Set(plan.equipment.map((item) => item.yardIndex));
+  for (const [i, yard] of plan.yards.entries()) {
+    // The path level and cover stay the same. In ordinary courts the colored
+    // parts belong to equipment bays, with a neutral surface between them.
+    const tint = yard.kind === 'pitch' ? '#648e78' : equipped.has(i) ? '#999c8e' : '#af9476';
     for (const cell of groundFacets(yard.poly)) {
       if (yard.kind === 'garden') surfaces.polygon(cell, surface(0.014), '#789066', 'grass');
-      else surfaces.polygon(cell, surface(0.09), yard.kind === 'pitch' ? '#648e78' : '#af9476', undefined, 'sidewalk');
+      else surfaces.polygon(cell, surface(0.09), tint, undefined, 'sidewalk');
     }
   }
   for (const f of plan.fences) {

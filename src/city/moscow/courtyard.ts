@@ -45,13 +45,17 @@ export interface CourtyardTree {
 }
 export interface YardEquipment {
   at: P;
-  kind: 'slide' | 'swing' | 'sandbox' | 'shaded-sandbox' | 'climber' | 'goal';
+  kind:
+    | 'slide' | 'toddler-house' | 'bridge-tower' | 'swing' | 'nest-swing'
+    | 'sandbox' | 'shaded-sandbox' | 'spring-rider' | 'rope-pyramid' | 'hopscotch'
+    | 'pull-up-bars' | 'parallel-bars' | 'exercise-bench' | 'goal';
   yardIndex: number;
   headingRad: number; // Local length axis; goals face into the field.
   lengthM: number;
   widthM: number;
   clearRadiusM: number; // Reserved disc including the equipment footprint.
   pitch?: P[]; // Four checked touchline corners, carried by the first of the two goals.
+  finish: 'junior' | 'active' | 'sport';
 }
 export interface CourtyardDetails {
   parking: ParkingCourt[];
@@ -364,22 +368,84 @@ export function courtyardDetails(
     equipment.push(item);
     reserved.push(shape([item.at], item.clearRadiusM));
   }
+  // Ordinary yards use a small vocabulary of recognizable activities. The
+  // tall bridge and climbing face are for the active zone, while the little
+  // house, sand and spring rocker stay at a child's scale near the approach.
+  type Kit = readonly [YardEquipment['kind'], number, number, number];
+  const bridge: Kit = ['bridge-tower', 6.65, 2.85, 3.96];
+  const house: Kit = ['toddler-house', 4.65, 2.72, 3.13];
+  const slide: Kit = ['slide', 3.8, 1.5, 2.75];
+  const swing: Kit = ['swing', 3.6, 2.4, 3.55];
+  const nest: Kit = ['nest-swing', 3.04, 2.36, 3.17];
+  const sand: Kit = ['sandbox', 2.3, 2.3, 2.02];
+  const shade: Kit = ['shaded-sandbox', 3.04, 2.36, 2.51];
+  const spring: Kit = ['spring-rider', 1.05, 0.62, 1.34];
+  const net: Kit = ['rope-pyramid', 3.28, 3.28, 2.76];
+  const hops: Kit = ['hopscotch', 3.25, 1.58, 1.91];
+  const footLinks = links.filter((l) => l.kind === 'foot');
+
   yards.forEach((yard, yardIndex) => {
-    const p = yard.poly;
-    if (yard.kind === 'garden' || p.length < 3 || area(p) < 8) return;
+    const p = yard.poly, size = area(p);
+    if (yard.kind === 'garden' || p.length < 3 || size < 8) return;
     let j = 0;
     for (let i = 1; i < p.length; i++)
       if (dist(p[i], p[(i + 1) % p.length]) > dist(p[j], p[(j + 1) % p.length])) j = i;
     const u = unit(p[j], p[(j + 1) % p.length]),
+      v = { x: -u.z, z: u.x },
       angle = Math.atan2(u.z, u.x),
       c = center(p);
+    const along = p.map((q) => dot(vector(c, q), u));
+    const across = p.map((q) => dot(vector(c, q), v));
+    const lo = Math.min(...along), hi = Math.max(...along), near = Math.min(...across), far = Math.max(...across);
+    const length = hi - lo, width = far - near;
+    const swingSide = block.id % 2 ? 1 : -1;
+    let nearestFoot: P | undefined, footGap = Infinity;
+    for (const { a, b } of footLinks) {
+      const at = project(c, a, b), gap = dist(c, at);
+      if (gap < footGap) {
+        nearestFoot = at;
+        footGap = gap;
+      }
+    }
+    const front = !nearestFoot || dot(vector(c, nearestFoot), v) >= 0 ? 1 : -1;
+    // Keep an open approach between the yard entrance and the equipment.
+    // The existing links and their full widths are already in hard.
+    const arrival = nearestFoot && footGap > 2
+      ? shape([nearestFoot, mix(nearestFoot, c, 0.67)], 0.9)
+      : undefined;
+    const points = [c];
+    const nx = Math.min(17, Math.max(2, Math.ceil(length / 1.18)));
+    const nz = Math.min(15, Math.max(2, Math.ceil(width / 1.18)));
+    for (let x = 0; x < nx; x++)
+      for (let z = 0; z < nz; z++) {
+        const at = offset(c, u, lo + (x + 0.5) * length / nx, near + (z + 0.5) * width / nz);
+        if (inside(at, p)) points.push(at);
+      }
+    const activities = new Set<YardEquipment['kind']>();
+    function place(choices: readonly Kit[], aside: number, toward: number, finish: YardEquipment['finish'], turn = 0) {
+      const preferred = offset(c, u, aside * length / 2 * swingSide, toward * width / 2 * front);
+      const positions = points.slice().sort((a, b) => dist(a, preferred) - dist(b, preferred));
+      for (const [kind, lengthM, widthM, clearRadiusM] of choices) {
+        const activity = kind === 'shaded-sandbox' ? 'sandbox' : kind;
+        if (activities.has(activity)) continue;
+        for (const at of positions) {
+          if (arrival && conflict(shape([at], clearRadiusM), arrival)) continue;
+          const item = { at, kind, yardIndex, headingRad: angle + turn, lengthM, widthM, clearRadiusM, finish };
+          if (!fitsItem(item)) continue;
+          addItem(item);
+          activities.add(activity);
+          return;
+        }
+      }
+    }
+
     if (yard.kind === 'pitch') {
-      const along = p.map((v) => dot(vector(c, v), u)),
-        lo = Math.min(...along),
-        hi = Math.max(...along);
-      for (const shift of [0, -1.8, 1.8]) {
+      // Preserve the center of the marked pitch for ball games. If a checked
+      // rectangle cannot fit, use the same site for a compact workout area.
+      let fieldInstalled = false;
+      field: for (const shift of [0, -1.8, 1.8]) {
         for (const trim of [2.4, 4, 6]) {
-          if (hi - lo - 2 * trim < 9) continue;
+          if (length - 2 * trim < 9) continue;
           const pair = [lo + trim, hi - trim].map(
             (s, k): YardEquipment => ({
               at: offset(c, u, s, shift),
@@ -389,16 +455,16 @@ export function courtyardDetails(
               lengthM: 1.2,
               widthM: 3,
               clearRadiusM: 2,
+              finish: 'sport',
             }),
           );
           if (!pair.every(fitsItem)) continue;
           const mid = mix(pair[0].at, pair[1].at, 0.5);
           const span = dist(pair[0].at, pair[1].at);
-          // Both goal mouths face inwards, 45% of a goal's depth ahead of its centre.
-          const length = span - 0.9 * pair[0].lengthM;
-          for (const width of [18, 12, 8, 5]) {
-            if (width > Math.max(5, length * 0.65)) continue;
-            const field = rect(mid, angle, length, width);
+          const run = span - 0.9 * pair[0].lengthM;
+          for (const fieldWidth of [18, 12, 8, 5]) {
+            if (fieldWidth > Math.max(5, run * 0.65)) continue;
+            const field = rect(mid, angle, run, fieldWidth);
             const strip = shape(field, 0.18);
             if (
               !field.every((pt) => inside(pt, land) && inside(pt, p)) ||
@@ -409,42 +475,31 @@ export function courtyardDetails(
             pair[0].pitch = field;
             pair.forEach(addItem);
             reserved.push(strip);
-            return;
+            fieldInstalled = true;
+            break field;
           }
         }
       }
+      place([['pull-up-bars', 3.65, 1.35, 2.8]], -0.24, fieldInstalled ? 0.64 : -0.25, 'sport');
+      place([['parallel-bars', 2.45, 1.08, 2.18]], 0.55, fieldInstalled ? 0.73 : 0.22, 'sport');
+      if (size >= 110) place([['exercise-bench', 2.05, 0.75, 1.69]], -0.64, -0.57, 'sport');
+      return;
+    }
+
+    const active = size >= 145 && (length / width > 1.35 || size > 365);
+    if (active) {
+      place([bridge, slide, house], -0.12, -0.21, 'active');
+      place([nest, swing, net], 0.58, -0.2, 'active');
+      place([shade, sand], -0.68, 0.6, 'junior');
+      place([hops], 0.32, 0.64, 'active');
+      place([spring], 0.53, 0.59, 'junior');
     } else {
-      const { x0, x1, z0, z1 } = plots[yardIndex];
-      const types = [
-        ['swing', 3.6, 2.4, 3.8],
-        ['slide', 3.8, 1.5, 3],
-        ['sandbox', 2.4, 2.4, 2.1],
-        ['climber', 2.8, 2.6, 2.7],
-      ] as const;
-      const first = Math.floor(random() * types.length),
-        target = Math.min(7, Math.max(1, Math.round(area(p) / 65)));
-      let added = 0;
-      let needsShade = micro && area(p) >= 150;
-      for (let i = 0; i < 80 && added < target; i++) {
-        const type = types[(first + i) % types.length];
-        const [kind, lengthM, widthM, clearRadiusM] = needsShade && type[0] === 'sandbox'
-          ? ['shaded-sandbox', 3.2, 2.45, 2.65] as const : type;
-        const at = i === 0 ? c : { x: range(x0, x1), z: range(z0, z1) };
-        const item = {
-          at,
-          kind,
-          yardIndex,
-          headingRad: angle + ((i % 2) * Math.PI) / 2,
-          lengthM,
-          widthM,
-          clearRadiusM,
-        };
-        if (fitsItem(item)) {
-          addItem(item);
-          if (kind === 'shaded-sandbox') needsShade = false;
-          added++;
-        }
-      }
+      place(size >= 88 ? [house, slide, sand, spring] : [slide, sand, spring],
+        -0.35, -0.24, 'junior');
+      if (size >= 50) place(size >= 145 ? [shade, sand] : [sand], 0.58, 0.34, 'junior');
+      if (size >= 115) place([nest, swing, net], 0.48, -0.55, 'active');
+      if (size >= 135) place([hops], -0.42, 0.56, 'junior');
+      place([spring], -0.67, 0.64, 'junior', Math.PI / 2);
     }
   });
 

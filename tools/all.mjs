@@ -50,6 +50,7 @@ const ПРОЙТИ = [
   ['соприкосновение шин с московским покрытием', ['tools/moscow-tyres.ts']],
   ['посадки на дальнем берегу реки', ['tools/moscow-bank-landscape.ts']],
   ['аллеи парков, посадки и подходы к скамьям', ['tools/moscow-park-avenues.ts']],
+  ['оборудование дворов, свободные проходы и спортивные поля', ['tools/moscow-play-equipment.ts']],
   ['режимы светофоров и стоп-линии', ['tools/moscow-signals.ts']],
   ['геометрия и оформление узлов пересадки', ['tools/moscow-transit-profile.ts']],
   ['пеший маршрут от подъезда на оба берега', ['tools/moscow-shore-routing.ts']],
