@@ -44,7 +44,9 @@ for (const seed of [44, 6, 1]) {
     for (const curb of zebra.curbs) assert.ok(dist(curb, project(curb, l.a, l.b)) < 0.01);
   }
 
-  const paths = w.paths.filter(path => path.kind === 'walk');
+  const paths = w.paths.filter(path => path.kind === 'walk').map(({ id, points }) => ({ id, points }));
+  const trail = p.fringe?.trail;
+  if (trail?.length) paths.push({ id: 'woodland-loop', points: trail });
   assert.equal(foot.length, paths.reduce((sum, path) => sum + path.points.length - 1, 0));
   for (const path of paths) {
     const edges = foot.filter(l => l.shorePathId === path.id);

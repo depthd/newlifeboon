@@ -37,6 +37,10 @@ for (const seed of [3222181716, 2354163086, 616422570, 6, 42, 44]) {
     const z = plan.height, before = elevation(plan.site, x, z) - 0.05;
     assert.ok(Math.abs(support(x, z, before).height - before) < 1e-6);
   }
+  for (let z = 2.5; z < plan.height; z += 7) {
+    const x = plan.width, before = elevation(plan.site, x, z) - 0.05;
+    assert.ok(Math.abs(support(x, z, before).height - before) < 1e-6, 'Ступень на восточной границе');
+  }
   const trail = fringe.trail;
   const shore = plan.shore;
   if (shore?.variant === 'crossing' || shore?.variant === 'interchange') {

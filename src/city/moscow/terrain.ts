@@ -32,19 +32,35 @@ const smooth = (x: number) => {
 export const valleyAxis = (s: Site, z: number) =>
   s.valleyX + s.valleyBend * Math.sin((z / s.height) * 4 + s.wave);
 function surveyed(s: Site, x: number, z: number) {
-  if (z <= 0) return 0;
-  const upland = s.kind === 'inland-upland';
-  const toe = s.terraceStart + 45 * Math.sin((x / s.width) * 5 + s.wave);
-  const inland = smooth((z - toe) / (s.height * 0.45));
-  const hollow = Math.exp(-((x - valleyAxis(s, z)) ** 2) / (2 * (s.width * 0.1) ** 2));
-  const rise =
-    s.riseM * inland +
-    s.crestM *
-      smooth((z - s.height * 0.57) / (s.height * 0.43)) *
-      (0.62 + 0.38 * Math.cos((x / s.width) * 4 + s.wave));
-  return (
-    rise * (1 - (upland ? 0.58 : 0.34) * hollow) +
-    smooth(z / 180) * 1.6 * (1 + Math.sin(x / 210 + z / 300 + s.wave))
+  const { width, height, wave, riseM, crestM } = s;
+  const size = height / 1600;
+  const bearing = (x / width) * Math.PI * 2 + wave;
+  const valley = (x - valleyAxis(s, z)) / (width * 0.14);
+  const hollow = Math.exp(-0.5 * valley * valley);
+  if (s.kind === 'inland-upland') {
+    // Both sides of the divide drain downhill. The tributary hollow cuts the
+    // shoulder and leaves a saddle between the higher parts of the crest.
+    const toe = height * (-0.14 + 0.055 * Math.sin(bearing));
+    const ridge = smooth((z - toe) / (height * 0.82));
+    const backslope = smooth((z - height * (0.68 + 0.045 * Math.cos(bearing))) / (height * 0.40));
+    return size * (15 + 0.71 * riseM + 0.42 * crestM) *
+      (0.85 + 0.15 * Math.cos(bearing - 0.8)) * (1 - 0.36 * hollow) * (ridge - 0.31 * backslope);
+  }
+
+  // The waterfront fits into the flat y=0 datum. Inland, two gently warped
+  // shelves run along the valley, then give way to a broader high shoulder.
+  // Rise and run both scale on the smaller single-district maps.
+  const foreland = height * (0.05 + 0.02 * Math.sin(bearing - 0.8));
+  const first = smooth((z - foreland) / (height * 0.17));
+  const toe = s.terraceStart + height * (0.091 + 0.034 * Math.sin(bearing + 0.8));
+  const run = height * 0.275;
+  const second = smooth((z - toe) / run);
+  const ridge = Math.max(toe + run + height * 0.042, height * (0.655 + 0.04 * Math.cos(bearing)));
+  const shoulder = smooth((z - ridge) / (height * 0.32));
+  return size * (
+    (3.15 + 0.09 * riseM) * first +
+    (8.8 + 0.23 * riseM) * (1 - 0.16 * hollow) * second +
+    (7.5 + 0.75 * crestM) * (0.77 + 0.23 * Math.cos(bearing - 1.1)) * (1 - 0.42 * hollow) * shoulder
   );
 }
 export const TERRAIN_STEP = 32;

@@ -3,7 +3,7 @@ import type { District } from './district.ts';
 
 // The lettering is shared by every address on a street. Only two quads per
 // building (street and house number); both use one mipmapped sheet.
-export function addressPlates(book: District['addresses']) {
+export function addressPlates(book: District['addresses'], groundAt: (x: number, z: number) => number) {
   const data = Object.values(book.buildings),
     numbers = [...new Set(data.map((a) => String(a.number)))];
   const labels = [...book.names, ...numbers],
@@ -34,7 +34,8 @@ export function addressPlates(book: District['addresses']) {
   const material = new THREE.MeshLambertMaterial({ map: texture });
   const tiles = new Map<string, { pos: number[]; uv: number[] }>();
   for (const a of data) {
-    const { at, normal: n, height } = a.plaque,
+    const { at, normal: n } = a.plaque,
+      height = groundAt(at.x, at.z) + 2.75,
       key = Math.floor(at.x / 140) + ',' + Math.floor(at.z / 140);
     const tile = tiles.get(key) ?? { pos: [], uv: [] };
     tiles.set(key, tile);

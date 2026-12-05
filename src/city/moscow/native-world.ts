@@ -199,7 +199,7 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   buildings.traverse((o) => {
     if (o instanceof THREE.Mesh) o.castShadow = true;
   });
-  group.add(buildings, addressPlates(plan.addresses));
+  group.add(buildings, addressPlates(plan.addresses, thresholdGround));
   const height = (p: P) => base(p.x, p.z);
   surfaces.coloured(() => parkScene(plan.parks, plan.equipment, plan.estateItems, surfaces, props, height, plan.parkAvenues));
   const rails = plan.shore ? waterfrontScene(plan.shore, surfaces, props, plan.shoreFurniture) : [];

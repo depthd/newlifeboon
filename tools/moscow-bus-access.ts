@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { generateDistrict, type District } from '../src/city/moscow/district.ts';
+import { busBerths } from '../src/city/moscow/bus-platforms.ts';
 import { dist, mix, project, segmentDistance, sidewalkWidth, type P } from '../src/city/moscow/geometry.ts';
 import type { Link } from '../src/city/moscow/access.ts';
 import { junctionLimits } from '../src/city/moscow/street-surface.ts';
@@ -94,7 +95,7 @@ for (const [mode, seed] of [
     const line = plan.transit.lines.find((l) => l.id === stop.lineId)!;
     const stops = plan.transit.portals.filter((p) => p.placeId === stop.id);
     assert.equal(stops.length, 2);
-    for (const p of stops) assert.equal(p.platform?.streetIndex, line.streetIndices[stop.segment + 1]);
+    for (const p of stops) assert.equal(p.platform?.streetIndex, line.streetIndices[stop.segment]);
   }
   console.log(mode, seed, count, 'парных остановок');
 }
@@ -136,3 +137,16 @@ const disconnected = connectTransit(blueprint, [
 ]);
 assert.equal(disconnected.runs.length, 0);
 assert.ok(disconnected.issues.every((i) => i.reason === 'unpaired-platform'));
+
+// With a 5.5% grade through the first block, both berths move to the
+// adjoining level block. Keep the relocation check independent of zoning.
+const axis = [at(0), at(110), at(400)];
+const berths = busBerths({ axis, streetIndices: [0, 1], cum: [0, 110, 400] }, {
+  roads: [{ ...street, b: axis[1] }, { ...street, a: axis[1], b: axis[2] }],
+  sidewalks: [side, -side].map((offset, blockIndex) => {
+    const link = walkLink(0, 400, offset);
+    return { link, members: [link], blockIndex };
+  }),
+  drives: [[], []], crossings: [], installed: [], walkComponent: () => 'crossing',
+}, { limits: [[0, 0], [0, 0]], ground: p => Math.min(p.x, 110) * 0.055 });
+assert.deepEqual(berths(85, -200, 400).pair?.map(b => b.platform.streetIndex), [1, 1]);

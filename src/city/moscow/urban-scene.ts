@@ -9,6 +9,20 @@ import { drawSign, priorityPlate } from './sign-face.ts';
 export function urbanScene(plan: District, surfaces: Surfaces, props: Instances) {
   const base = (p: P) => elevation(plan.site, p.x, p.z);
   const surface = (offset: number) => (p: P) => base(p) + offset;
+  // Clip pavements to the survey planes. A long chord can bury the pavement
+  // on a crest or leave a raised edge across a hollow.
+  function gradedPolygon(poly: P[], rise: number, color: string, material?: Material, bearing = 0) {
+    const height = surface(rise);
+    for (const cell of groundFacets(poly)) surfaces.polygon(cell, height, color, material, material, bearing);
+  }
+  function gradedStrip(a: P, b: P, width: number, rise: number, color: string, material?: Material) {
+    const length = dist(a, b);
+    if (length < 0.01) return;
+    const nx = (a.z - b.z) * width / (2 * length), nz = (b.x - a.x) * width / (2 * length);
+    const poly = [{ x: a.x + nx, z: a.z + nz }, { x: b.x + nx, z: b.z + nz },
+      { x: b.x - nx, z: b.z - nz }, { x: a.x - nx, z: a.z - nz }];
+    gradedPolygon(poly, rise, color, material, Math.atan2(b.z - a.z, b.x - a.x));
+  }
   // Surrounding open land gives the finite playable district a visible horizon.
   const extent = plan.bounds,
     pad = 3900,
@@ -72,27 +86,15 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
     const back = sidewalkBacks[house.blockId];
     for (let i = 0; i < house.poly.length; i++) {
       const a = house.poly[i], b = house.poly[(i + 1) % house.poly.length];
-      surfaces.ribbon(a, b, 1.35, surface(0.015), '#777a6e', 'sidewalk');
+      gradedStrip(a, b, 1.35, 0.015, '#777a6e', 'sidewalk');
       if (house.housingType !== 'historic') continue;
       for (let j = 0; j < back.length; j++) {
         const c = back[j], d = back[(j + 1) % back.length];
         const e = project(a, c, d), f = project(b, c, d);
         if (Math.max(dist(a, e), dist(b, f)) > 5 || dist(e, f) < dist(a, b) * 0.96) continue;
-        for (const cell of groundFacets([a, b, f, e]))
-          surfaces.polygon(cell, surface(0.019), '#a8a397', 'sidewalk');
+        gradedPolygon([a, b, f, e], 0.019, '#a8a397', 'sidewalk');
       }
     }
-  }
-  // Every corner and stripe follows the same terrain triangles. Wide asphalt
-  // strips approximated by a chord can otherwise swallow a crossing on a crest.
-  function gradedStrip(a: P, b: P, width: number, rise: number, color: string, material?: Material) {
-    const length = dist(a, b);
-    if (length < 0.01) return;
-    const nx = (a.z - b.z) * width / (2 * length), nz = (b.x - a.x) * width / (2 * length);
-    const poly = [{ x: a.x + nx, z: a.z + nz }, { x: b.x + nx, z: b.z + nz },
-      { x: b.x - nx, z: b.z - nz }, { x: a.x - nx, z: a.z - nz }];
-    const bearing = Math.atan2(b.z - a.z, b.x - a.x);
-    for (const cell of groundFacets(poly)) surfaces.polygon(cell, surface(rise), color, material, material, bearing);
   }
   for (const s of plan.streets) {
     gradedStrip(s.a, s.b, s.width + (s.width > 20 ? 6.4 : 4.8), 0.012, '#777970', 'asphalt');
@@ -193,7 +195,7 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
     surfaces.triangle(pts[0], pts[2], pts[3], '#b4b1a3', 'sidewalk');
   }
   for (const l of plan.medians)
-    surfaces.ribbon(l.a, l.b, l.widthM, surface(0.046 + l.heightM), '#a2a38d', 'curb', 6);
+    gradedStrip(l.a, l.b, l.widthM, 0.046 + l.heightM, '#a2a38d', 'curb');
   for (const s of plan.laneLines) {
     const d = dist(s.a, s.b);
     for (let n = 0; n < d; n += 8)
@@ -206,13 +208,12 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
       );
   }
   for (const m of plan.markings)
-    for (const poly of m.polygons) for (const cell of groundFacets(poly))
-      surfaces.polygon(cell, surface(0.068), '#ecebdd');
+    for (const poly of m.polygons) gradedPolygon(poly, 0.068, '#ecebdd');
   for (const lot of plan.parking) {
-    surfaces.polygon(lot.aisle, surface(0.09), '#888981', 'asphalt');
-    surfaces.polygon(lot.connection.poly, surface(0.092), '#888981', 'asphalt');
+    gradedPolygon(lot.aisle, 0.09, '#888981', 'asphalt');
+    gradedPolygon(lot.connection.poly, 0.092, '#888981', 'asphalt');
     for (const space of lot.spaces) {
-      surfaces.polygon(space.poly, surface(0.09), '#898a83', 'asphalt');
+      gradedPolygon(space.poly, 0.09, '#898a83', 'asphalt');
       for (let i = 0; i < 4; i++)
         surfaces.ribbon(space.poly[i], space.poly[(i + 1) % 4], 0.09, surface(0.11), '#e2ddcb');
     }

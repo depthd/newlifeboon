@@ -215,7 +215,7 @@ try {
     }
     // A long falling wall must reach the ground at every bay, with horizontal plinth
     // courses. Check the actual shell vertices and compare the entire roof buffer.
-    const big = plan.buildings.find(b => b.id === 'm44-5');
+    const big = plan.buildings.find(b => b.id === 'm34-1');
     const flat = cityFacades([big], 44), graded = cityFacades([big], 44, bare);
     const roof = g => g.children.find(m => m.material.name === 'city-roof').geometry.attributes.position.array;
     const a = roof(flat), b = roof(graded);
@@ -260,7 +260,7 @@ try {
     return {doors:result, roofSame, rows, floors:big.floors, steps:caps.size, holes:holes.length};
   });
   for (const run of audit.doors) {
-    assert.equal(run.count, 1740); assert.equal(run.oldMisses, 283);
+    assert.equal(run.count, 1740); assert.equal(run.oldMisses, 306);
     assert.deepEqual(run.bad, []);
     assert.ok(run.maxLipError < 0.001 && run.maxApproachRise < 0.011);
     assert.equal(run.named.length, 2);
@@ -268,7 +268,7 @@ try {
   }
   assert.ok(audit.rows.every(n => Math.abs(n - audit.floors) < 0.001), 'Window storeys missing on slope: ' + audit.rows);
   assert.ok(audit.roofSame && audit.steps > 10 && audit.holes === 0, JSON.stringify(audit));
-  console.log('m44-5 roof unchanged;', audit.steps, 'plinth elevations, no daylight below the shell.');
+  console.log('m34-1 roof unchanged;', audit.steps, 'plinth elevations, no daylight below the shell.');
 } finally {
   await browser?.close();
   await server.close();
