@@ -1,3 +1,5 @@
+import type { CityPlace } from './places.ts';
+import { resolvePlace } from './yard-links.ts';
 import * as THREE from 'three';
 import { ВИДЫ } from '../../растения/дерево.ts';
 import { ВАРИАНТОВ, type Посадка } from '../../растения/деревья.ts';
@@ -13,7 +15,7 @@ import { facadeLights } from './facade-lights.ts';
 import { dist, inside, mix, project, type P } from './geometry.ts';
 import { interiorTarget } from './interior-target.ts';
 import LayoutWorker from './layout-worker.ts?worker&inline';
-import { parkScene } from './park-scene.ts';
+import { courtSeat, parkScene } from './park-scene.ts';
 import { fringeGrass, fringeScene } from './fringe.ts';
 import { Instances, Surfaces, type Point3 } from './scene-geometry.ts';
 import { signalScene } from './signal-scene.ts';
@@ -162,9 +164,15 @@ function publicSpaces(plan: District, surfaces: Surfaces, props: Instances, heig
   return { rails, occupied, transit };
 }
 
+/** Standalone consumers can pass either historical or current place URLs. */
+export function buildMoscowWorld(plan: District, params: URLSearchParams) {
+  return buildResolvedMoscowWorld(plan, params, id => resolvePlace(plan, id));
+}
+
 /** A Moscow map supplies geometry, support and locations. It creates no player,
  * camera, renderer, controls or update loop. Coordinates stay in survey metres. */
-export function buildMoscowWorld(plan: District, params: URLSearchParams) {
+export function buildResolvedMoscowWorld(plan: District, params: URLSearchParams,
+  findPlace: (id: string | null) => CityPlace | undefined = id => plan.places.find(p => p.id === id)) {
   const group = new THREE.Group();
   group.name = 'Москва';
   const base = terrainSampler(plan.site);
@@ -210,6 +218,8 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   }
   group.add(perennialBorders(plan, base));
   const thresholdGround = (x:number,z:number) => sample(x,z).height;
+  for (const frontage of plan.frontages) for (const seat of frontage.seats)
+    courtSeat(seat, props, p => thresholdGround(p.x,p.z));
   const buildings = cityFacades(facades, plan.seed,thresholdGround);
   buildings.traverse((o) => {
     if (o instanceof THREE.Mesh) o.castShadow = true;
@@ -293,8 +303,8 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   const origin = picked ?? spawnPoint(plan);
   const spawn = { ...origin, y: sample(origin.x, origin.z, picked?.y).height };
   function pedestrianStart(params:URLSearchParams) {
-  const place = plan.places.find(p=>p.id===params.get('place'));
-  const house = plan.buildings.find((b) => b.id === (place?.buildingId ?? params.get('building')));
+  const place = findPlace(params.get('place'));
+  const house = plan.buildings.find((b) => b.id === (place ? place.buildingId : params.get('building')));
   const entry = house?.entrances[place?.doorIndex ?? (Number(params.get('door')) || 0)] ?? house?.entrances[0];
   return entry
     ? (() => {

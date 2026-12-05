@@ -1,4 +1,5 @@
 import { dist, inside, project, rect, type P } from './geometry.ts';
+import { carOutline } from './parked-cars.ts';
 import { зерно } from '../plan.ts';
 import type { District } from './district.ts';
 
@@ -31,7 +32,10 @@ export function obstacleOutlines(plan: District, rails: Rail[] = []): Obstacle[]
   function add(poly: P[], closed: boolean, level?: number) {
     outlines.push({ poly, closed, level });
   }
+  for (const car of plan.parkedCars) add(carOutline(car), true, car.groundY);
   for (const b of plan.buildings) add(b.poly, true);
+  for (const frontage of plan.frontages) for (const seat of frontage.seats)
+    for (const poly of seat.footprints) add(poly, true);
   for (const f of plan.fences) add([f.a, f.b], false);
   for (const frontage of plan.frontages) for (const {rail} of frontage.gardens)
     if (rail) add([rail.a, rail.b], false);

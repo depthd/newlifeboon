@@ -1,3 +1,5 @@
+import { parkedCarScene } from './city/moscow/parked-car-mesh.ts';
+import type { ParkedCar } from './city/moscow/parked-cars.ts';
 /**
  * Показ мира на экране. Читает готовую поверхность и рисует её.
  * Ничем не владеет: если этот файл убрать, мир останется целым.
@@ -603,7 +605,7 @@ export function show(
    * в код. Город менялся, ракурсы смотрели в одно и то же место.
    */
   ещё: Record<string, View> = {},
-  scenery?: { group: THREE.Object3D; plan: { seed: number }; night: ReturnType<typeof cityNight> },
+  scenery?: { group: THREE.Object3D; plan: { seed: number; parkedCars: ParkedCar[] }; night: ReturnType<typeof cityNight> },
 ): Viewer {
   /** Все ракурсы: постоянные и наведённые. Один список, других нет. */
   const ВСЕ: Record<string, View> = { ...VIEWS, ...ещё };
@@ -1058,7 +1060,10 @@ export function show(
   /** `?редеть=ступенями` — заведомо сломанная листва для проверки проявления (`tools/обход.ts`). */
   const деревья = создатьДеревья(scene, sun, трава.ветерОбщий,
     { город: !!scenery, редеть: new URLSearchParams(location.search).get('редеть') === 'ступенями' ? 'ступенями' : undefined });
-  const cityDetails = scenery && prepareStaticBatches(scenery.group, renderer.extensions.has('WEBGL_multi_draw'));
+  const multiDraw = renderer.extensions.has('WEBGL_multi_draw');
+  const parking = scenery && parkedCarScene(scenery.plan.parkedCars, multiDraw);
+  if (scenery && parking) scenery.group.add(parking.group);
+  const cityDetails = scenery && prepareStaticBatches(scenery.group, multiDraw);
   let времяТравы = 0;
   /** Съёмка ролика ставит время сама: тогда кадры идут ровно через её шаг. */
   let времяЗадано = false;
@@ -1072,6 +1077,7 @@ export function show(
   const кадрТравы = (): void => {
     // квадрат тени — тоже от глаза и тоже перед кадром, когда камера уже стоит
     cityDetails?.(camera.position);
+    parking?.update(camera.position);
     citySky?.update(camera.position.x, camera.position.y, camera.position.z);
     if (scenery) {
       // The transform and the cached depth map must advance together. Fast
@@ -1549,6 +1555,7 @@ export function show(
       светНеба.color.copy(п.небо);
       светНеба.groundColor.copy(п.земля);
       светНеба.intensity = п.силаНеба;
+      parking?.setDaylight(THREE.MathUtils.smoothstep(солнце.y, -0.035, 0.16));
       if (citySky) {
         // Cloud cover scatters daylight into the shade of trees and street walls.
         const cloud = THREE.MathUtils.smoothstep(солнце.y, 0.01, 0.22);

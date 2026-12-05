@@ -1,3 +1,4 @@
+import { resolvePlace } from '../src/city/moscow/yard-links.ts';
 import assert from 'node:assert/strict';
 import { generateDistrict } from '../src/city/moscow/district.ts';
 import { dist, inside, project } from '../src/city/moscow/geometry.ts';
@@ -29,9 +30,11 @@ for (const seed of [3222181716, 616422570, 2354163086]) {
     }
   }
   for (const item of city.equipment) assert.ok(inside(item.at, city.yards[item.yardIndex].poly));
-  const courtId = seed === 3222181716 ? 101 : seed === 616422570 ? 235 : undefined;
-  if (courtId !== undefined) {
-    const kits = city.equipment.filter(item => item.yardIndex === courtId);
+  const address = seed === 3222181716 ? 'yard/27/101' : seed === 616422570 ? 'yard/37/235' : undefined;
+  if (address) {
+    const court = resolvePlace(city, address);
+    assert.ok(court?.yardIndex !== undefined);
+    const kits = city.equipment.filter(item => item.yardIndex === court.yardIndex);
     assert.ok(kits.some(item => item.kind === (seed === 3222181716 ? 'bridge-tower' : 'toddler-house')));
     assert.ok(kits.filter(item => item.kind.includes('sandbox')).length <= 1);
     assert.ok(new Set(kits.map(item=>item.kind)).size >= 3);

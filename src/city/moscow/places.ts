@@ -29,6 +29,16 @@ export interface CityPlace {
   linkIndex: number;
   buildingId?: string;
   doorIndex?: number;
+  yardIndex?: number;
+}
+
+/** Survey centimetres at the centre of the physical yard, independent of array order and approach. */
+export function yardPlaceId(kind: Yard['kind'], at: P) {
+  return `yard/${kind}/${Math.round(at.x * 100)}/${Math.round(at.z * 100)}`;
+}
+
+export function isNumericYardAddress(address: string) {
+  return /^yard\/\d{1,5}\/\d{1,7}$/.test(address);
 }
 
 export function cityPlaces(
@@ -119,7 +129,8 @@ export function cityPlaces(
       far = dist(link.a, target) > dist(link.b, target) ? link.a : link.b;
     const approach = mix(at, far, Math.min(1, 8 / Math.max(0.01, dist(at, far))));
     places.push({
-      id: 'yard/' + yard.blockId + '/' + i,
+      id: yardPlaceId(yard.kind, target),
+      yardIndex: i,
       kind: 'court',
       label:
         (yard.kind === 'play' ? 'Детская площадка' : 'Спортивный двор') + ' · квартал ' + (yard.blockId + 1),

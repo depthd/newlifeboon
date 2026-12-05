@@ -33,7 +33,7 @@ export function arrivals(p, r) {
       );
     }
     if (s.kind === 'court') {
-      const yard = p.yards[Number(s.id.split('/').at(-1))];
+      const yard = p.yards[s.yardIndex];
       const gap = inside(s.at, yard.poly)
         ? 0
         : Math.min(

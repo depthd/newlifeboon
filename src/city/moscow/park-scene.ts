@@ -5,6 +5,7 @@ import type { Park } from './park.ts';
 import type { EntranceItem, ParkAvenues } from './park-avenues.ts';
 import { nearBoxes, shape, type YardEquipment } from './courtyard.ts';
 import type { Instances, Surfaces } from './scene-geometry.ts';
+import type { CourtSeat } from './residential-landscape.ts';
 
 type Ground = (p: P) => number;
 type XYZ = [x: number, y: number, z: number];
@@ -113,6 +114,17 @@ function bench(f: Frame, length: number, z = 0) {
   for (let i = 0; i < 4; i++)
     f.box(0, 0.452, z - 0.18 + i * 0.12, length, 0.047, 0.105, i % 2 ? lightWood : wood);
   for (const y of [0.64, 0.79]) f.box(0, y, z - 0.24 - (y - 0.64) * 0.23, length, 0.105, 0.046, lightWood);
+}
+export function courtSeat(item: CourtSeat, props: Instances, ground: Ground) {
+  bench(new Frame(props, ground, item.at, item.angle, 0), item.length);
+  const f = new Frame(props, ground, item.bin, item.angle, 0);
+  // Open-topped metal litter bin on a small plinth.
+  f.box(0, 0.06, 0, 0.32, 0.12, 0.32, iron);
+  f.box(0, 0.23, 0, 0.34, 0.04, 0.34, '#272e2c');
+  for (const side of [-1, 1]) {
+    f.box(side*0.184, 0.39, 0, 0.025, 0.56, 0.39, iron);
+    f.box(0, 0.39, side*0.184, 0.35, 0.56, 0.025, iron);
+  }
 }
 function pergola(f: Frame, l: number, d: number, height: number) {
   for (const x of [-1, 1])

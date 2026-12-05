@@ -1,0 +1,98 @@
+[
+  {
+    "mode": "city",
+    "seed": 2354163086,
+    "lots": 166,
+    "spaces": 897,
+    "cars": 646,
+    "minRowFree": 1,
+    "maxTyreError": 0.001807641107704594,
+    "colors": 16,
+    "models": {
+      "sedan": 268,
+      "hatch": 125,
+      "wagon": 130,
+      "crossover": 123
+    }
+  },
+  {
+    "mode": "city",
+    "seed": 76193,
+    "lots": 184,
+    "spaces": 1013,
+    "cars": 735,
+    "minRowFree": 1,
+    "maxTyreError": 0.0024370696208915197,
+    "colors": 16,
+    "models": {
+      "sedan": 316,
+      "hatch": 126,
+      "wagon": 148,
+      "crossover": 145
+    }
+  },
+  {
+    "mode": "center",
+    "seed": 44,
+    "lots": 39,
+    "spaces": 171,
+    "cars": 103,
+    "minRowFree": 1,
+    "maxTyreError": 0.003339635335009138,
+    "colors": 16,
+    "models": {
+      "sedan": 31,
+      "hatch": 30,
+      "wagon": 14,
+      "crossover": 28
+    }
+  },
+  {
+    "mode": "micro",
+    "seed": 58921,
+    "lots": 59,
+    "spaces": 317,
+    "cars": 234,
+    "minRowFree": 1,
+    "maxTyreError": 0.0006327273791448818,
+    "colors": 16,
+    "models": {
+      "sedan": 111,
+      "hatch": 33,
+      "wagon": 47,
+      "crossover": 43
+    }
+  },
+  {
+    "mode": "estate",
+    "seed": 77341,
+    "lots": 14,
+    "spaces": 75,
+    "cars": 31,
+    "minRowFree": 2,
+    "maxTyreError": 0.0003054873627674486,
+    "colors": 15,
+    "models": {
+      "sedan": 10,
+      "hatch": 8,
+      "wagon": 6,
+      "crossover": 7
+    }
+  },
+  {
+    "mode": "city",
+    "seed": 3222181716,
+    "lots": 177,
+    "spaces": 927,
+    "cars": 652,
+    "minRowFree": 1,
+    "maxTyreError": 0.0021059839913513123,
+    "colors": 16,
+    "models": {
+      "sedan": 279,
+      "hatch": 115,
+      "wagon": 125,
+      "crossover": 133
+    }
+  }
+]

@@ -5,6 +5,7 @@ import {
   inset,
   mix,
   project,
+  rect,
   sidewalkWidth,
   type Block,
   type P,
@@ -26,6 +27,15 @@ export interface FrontGarden {
   shrubs: { at: P; heightM: number; lilac: boolean }[];
   seed: number;
 }
+export interface CourtSeat {
+  building: string;
+  door: number;
+  at: P;
+  angle: number;
+  length: number;
+  bin: P;
+  footprints: P[][];
+}
 type Pavement = {
   poly: P[];
   building: string;
@@ -45,14 +55,18 @@ export function residentialLandscape(
   seed: number,
 ) {
   const gardens: FrontGarden[] = [],
-    pavements: Pavement[] = [];
+    pavements: Pavement[] = [],
+    seats: CourtSeat[] = [];
   const boundary = inset(
     block.poly,
     block.widths.map((w) => w + sidewalkWidth(w)),
   );
-  if (!details.buildings.length || !boundary.length) return { gardens, pavements };
+  if (!details.buildings.length || !boundary.length) return { gardens, pavements, seats };
   const walls = details.buildings.map((b) => shape(b.poly, 0.72));
-  const roots = [...court.trees.map((t) => shape([t.at], 1.55)), ...court.shrubs.map((s) => shape([s.at], 0.9))];
+  const roots = [
+    ...court.trees.map((t) => shape([t.at], 1.55)),
+    ...court.shrubs.map((s) => shape([s.at], 0.9)),
+  ];
   const occupied = [
     ...roots,
     ...yards.map((y) => shape(y.poly, 0.45)),
@@ -215,5 +229,64 @@ export function residentialLandscape(
       }
     }
   }
-  return { gardens, pavements };
+  // Extend a real rear landing into a sitting bay. First reserve the clear
+  // path from the door and every planted bed, parking aisle and garden gate.
+  if (block.fabric !== 'estate') {
+    const beds = gardens.map((g) => shape(g.poly, 0.3));
+    const reserved = [...occupied, ...routes, ...doors, ...beds];
+    for (const [index, house] of details.buildings.entries()) {
+      if (house.kind !== 'house') continue;
+      for (const e of house.entrances) {
+        if (e.kind !== 'stairwell' || e.linkIndex === null) continue;
+        const key = localSeed(house.id + '/court-seat/' + e.doorIndex, seed);
+        if (key % (block.fabric === 'center' ? 3 : 4) !== 0) continue;
+        if (boundary.some((a, i) => dist(e.at, project(e.at, a, boundary[(i + 1) % boundary.length])) < 4))
+          continue;
+        const t = { x: e.outward.z, z: -e.outward.x };
+        const point = (s: number, d: number) => ({
+          x: e.at.x + s * t.x + d * e.outward.x,
+          z: e.at.z + s * t.z + d * e.outward.z,
+        });
+        const angle = Math.atan2(t.z, t.x);
+        const landing = pavements.find(
+          (p) => p.kind === 'landing' && p.building === house.id && inside(point(0, 1), p.poly),
+        );
+        if (!landing) continue;
+        const wall = [house.poly[e.edgeIndex], house.poly[(e.edgeIndex + 1) % house.poly.length]];
+        const preferred = key & 1 ? 1 : -1;
+        for (const side of [preferred, -preferred]) {
+          if (!wall.some((p) => side * ((p.x - e.at.x) * t.x + (p.z - e.at.z) * t.z) > 5.55)) continue;
+          const length = 1.65 + (key % 4) * 0.1;
+          const at = point(side * 3.65, 1.08),
+            bin = point(side * (3.98 + length / 2), 1.18);
+          const footprints = [rect(at, angle, length, 0.64), rect(bin, angle, 0.41, 0.41)];
+          if (footprints.some((poly) => !clear(poly, reserved))) continue;
+          // Edge-match the standard housing landing (1.65 m on either side).
+          const pad = [
+            point(side * 1.65, 0.48),
+            point(side * 5.3, 0.48),
+            point(side * 5.3, 2.1),
+            point(side * 1.65, 2.1),
+          ];
+          if (
+            !pad.every((p) => inside(p, boundary)) ||
+            !clear(pad, occupied) ||
+            !clear(
+              pad,
+              walls.filter((_, j) => j !== index),
+            ) ||
+            !clear(pad, beds) ||
+            !clear(pad, routes) ||
+            pavements.some((p) => p !== landing && conflict(shape(pad), shape(p.poly)))
+          )
+            continue;
+          pavements.push({ poly: pad, building: house.id, kind: 'landing', bearing: angle });
+          seats.push({ building: house.id, door: e.doorIndex, at, angle, length, bin, footprints });
+          reserved.push(shape(pad, 1.5));
+          break;
+        }
+      }
+    }
+  }
+  return { gardens, pavements, seats };
 }

@@ -54,7 +54,7 @@ function map(g: CanvasRenderingContext2D) {
   return t;
 }
 // Fixed, local overcast panorama for paint, mirrors and the outer faces of the glass.
-function sky() {
+export function carReflectionSky() {
   const faces: HTMLCanvasElement[] = [];
   const directions: ((u: number, v: number) => V3)[] = [
     (u, v) => V(1, -v, -u),
@@ -1373,7 +1373,7 @@ export function sedanView() {
   exterior.name = 'exterior';
   cabin.name = 'cabin';
   root.add(exterior, cabin);
-  const env = sky(),
+  const env = carReflectionSky(),
     mats = palette(env),
     outer = new Batch(),
     inside = new Batch();

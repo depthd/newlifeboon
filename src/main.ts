@@ -1,3 +1,4 @@
+import { selectYardAddress } from './city/moscow/yard-arrival.ts';
 /** Склейка: собрать мир, посчитать поверхность, показать, повесить кнопки. */
 
 import type { Road } from './world/road.ts';
@@ -20,7 +21,7 @@ import { DEFAULT_VARIANT, VARIANTS, buildGhost, buildSurface } from './surface/i
 import { type DrivingView, type View, show, viewFromQuery } from './render.ts';
 import { createBuilder } from './build.ts';
 import { GroundIndex } from './car/ground.ts';
-import { loadMoscowPlan, buildMoscowWorld } from './city/moscow/native-world.ts';
+import { loadMoscowPlan, buildResolvedMoscowWorld } from './city/moscow/native-world.ts';
 import { installCityMap } from './city/moscow/city-map.ts';
 import { landform } from './city/moscow/terrain.ts';
 import { furnishVenue } from './city/moscow/commerce-view.ts';
@@ -92,7 +93,8 @@ async function loadCity() {
   }
   try {
     const plan = await loadMoscowPlan(mode, seed, landscape,query.get('signals')!=='0');
-    return buildMoscowWorld(plan, query);
+    if (link) await selectYardAddress(plan, query, new URL(link.href));
+    return buildResolvedMoscowWorld(plan, query);
   } catch (error) {
     const message = document.querySelector('#загрузка p');
     if (message) message.textContent = 'Не удалось построить город. ' + String(error);

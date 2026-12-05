@@ -1,3 +1,4 @@
+import { yardPlaceId } from '../../src/city/moscow/places.ts';
 import { dist, center, inside, project } from '../../src/city/moscow/geometry.ts';
 import { publicJourney } from '../../src/city/moscow/transit.ts';
 import { isShoreWalkLink, shoreWalkAnchor } from '../../src/city/moscow/shore-routing.ts';
@@ -53,8 +54,11 @@ export function routes(p, r) {
   for (const v of p.venues) expected('retail', v.id, v.origin);
   for (const park of p.parks)
     for (const [i, a] of park.anchors.entries()) expected('park', 'park/' + park.blockId + '/' + i, a.at);
-  for (const [i, y] of p.yards.entries())
-    if (y.kind !== 'garden') expected('court', 'yard/' + y.blockId + '/' + i, center(y.poly));
+  for (const yard of p.yards) {
+    if (yard.kind === 'garden') continue;
+    const at = center(yard.poly);
+    expected('court', yardPlaceId(yard.kind, at), at);
+  }
   for (const v of t.portals) expected(v.kind === 'bus-stop' ? 'bus' : 'metro', 'transport/' + v.id, v.at);
   for (const w of new Set(shore.filter((l) => l.kind !== 'crossing').map((l) => l.shorePathId)))
     expected('waterfront', 'shore/' + w, undefined);
