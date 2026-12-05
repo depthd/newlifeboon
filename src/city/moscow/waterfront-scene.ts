@@ -335,7 +335,10 @@ export function waterfrontScene(
         if (s <= 0) continue;
         const a = ss[s - 1], b = ss[s];
         const m = a.m + (b.m - a.m) * (a.p.z - bearing.at.z) / (a.p.z - b.p.z);
-        stripe(ss, 0, r.widthM - 0.19, m - 0.11, m + 0.11, '#3a403f');
+        const from = here(ss, m - 0.11), to = here(ss, m + 0.11), edge = r.widthM / 2 - 0.095;
+        // The elastomer and steel joint sits flush in the asphalt, under the lane paint.
+        top(offset(from, -edge, 0.003), offset(to, -edge, 0.003),
+          offset(to, edge, 0.003), offset(from, edge, 0.003), '#3a403f');
       }
       for (let m = 30; m < ss[ss.length - 1].m - 12; m += 42)
         for (const side of [-1, 1]) {
