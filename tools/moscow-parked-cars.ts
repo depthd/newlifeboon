@@ -55,6 +55,12 @@ for (const [mode, seed] of selected) {
     }
   }
   assert.ok(minRowFree>=1 && maxTyreError<=0.0251);
+  const parallelSpaces = p.parking.filter(l => l.layout === 'parallel').reduce((n,l) => n+l.spaces.length,0);
+  const parkedParallel = p.parkedCars.filter(c => p.parking[c.lot].layout === 'parallel').length;
+  if ([595722793,4026347063,992448573].includes(seed)) {
+    assert.ok(parallelSpaces > 0 && parkedParallel > 0 && parkedParallel < parallelSpaces,
+      'Контрольный исторический двор должен содержать занятые и свободные продольные места');
+  }
   // Check the whole swept length of each selectable travel lane, both directions.
   for(const [i,s] of p.streets.entries()) for(const direction of [-1,1]) {
     const car=selectedSpawn(p,'city-'+i,0.5,direction)!;
@@ -62,7 +68,6 @@ for (const [mode, seed] of selected) {
     assert.ok(!footprints.some(b=>conflict(b,sweep)));
   }
   console.log(JSON.stringify({mode,seed,lots:p.parking.length,spaces:p.parking.reduce((n,l)=>n+l.spaces.length,0),
-    cars:p.parkedCars.length,parallelSpaces:p.parking.filter(l=>l.layout==='parallel').reduce((n,l)=>n+l.spaces.length,0),
-    parkedParallel:p.parkedCars.filter(c=>p.parking[c.lot].layout==='parallel').length,minRowFree,maxTyreError,colors:new Set(p.parkedCars.map(c=>c.paint)).size,
+    cars:p.parkedCars.length,parallelSpaces,parkedParallel,minRowFree,maxTyreError,colors:new Set(p.parkedCars.map(c=>c.paint)).size,
     models:Object.fromEntries(Object.keys(parkedModels).map(m=>[m,p.parkedCars.filter(c=>c.model===m).length]))}));
 }

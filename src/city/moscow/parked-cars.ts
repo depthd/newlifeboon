@@ -3,7 +3,7 @@ import { зерно } from '../plan.ts';
 import type { Link } from './access.ts';
 import type { DetailedBuilding } from './buildings-detail.ts';
 import { conflict, shape, parkingPavementRise, type ParkingCourt } from './courtyard.ts';
-import { inside, rect, type P } from './geometry.ts';
+import { dist, inside, mix, rect, type P } from './geometry.ts';
 import type { Fabric, HousingClass, LandUse } from './land-use.ts';
 import { terrainSampler, type Site } from './terrain.ts';
 
@@ -86,10 +86,21 @@ export function placeParkedCars(plan: ParkingPlan): ParkedCar[] {
         : pick > (block.housingClass === 'premium' || block.housingClass === 'business' ? 0.65 : 0.81) ? 'crossover'
         : pick < 0.60 ? 'hatch' : 'wagon';
       const m = parkedModels[model];
-      const heading = space.headingRad + (random() < 0.43 ? Math.PI : 0) + (random() - 0.5) * 0.046;
+      const parallel = lot.layout === 'parallel';
+      const heading = space.headingRad + (!parallel && random() < 0.43 ? Math.PI : 0) + (random() - 0.5) * (parallel ? 0.018 : 0.046);
       const ux = Math.cos(heading), uz = Math.sin(heading);
       const along = (random() - 0.5) * 0.30, across = (random() - 0.5) * 0.16;
       const at = { x:space.at.x + ux * along - uz * across, z:space.at.z + uz * along + ux * across };
+      if (parallel) {
+        const curb = mix(space.poly[2], space.poly[3], 0.5);
+        const halfBay = dist(curb, space.at);
+        const yaw = heading - space.headingRad;
+        const halfCar = 0.5 * ((m.width + 0.16) * Math.abs(Math.cos(yaw)) + m.length * Math.abs(Math.sin(yaw)));
+        const fromCurb = halfCar + 0.09 + random() * 0.07;
+        const centre = mix(curb, space.at, fromCurb / halfBay);
+        at.x = centre.x + Math.cos(space.headingRad) * along;
+        at.z = centre.z + Math.sin(space.headingRad) * along;
+      }
       const outline = carOutline({ at, heading, model });
       const hull = shape(outline, 0.12);
       if (!outline.every(p => inside(p, space.poly)) || nearby.some(b => conflict(hull, b))) continue;
