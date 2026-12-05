@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { Entrance } from './buildings-detail.ts';
 import type { EstateSection } from './estate.ts';
+import type { CityAddress } from './addresses.ts';
+import { housePlate, streetPlate } from './address-plates.ts';
 import { cross, sidewalkWidth, type Block } from './geometry.ts';
 
 // Moscow visual references (street photographs, not texture assets):
@@ -30,6 +32,7 @@ export type FacadeBuilding = Building & {
   parentId?: string;
   entrances?: readonly Entrance[];
   streetBlock?: Pick<Block, 'poly' | 'widths'>;
+  addressPlaque?: CityAddress['plaque'];
   storefront?: { name: string; kind: string; entrance?: P };
 };
 
@@ -1556,11 +1559,21 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
         continue;
       }
       const residential = entries.filter(d => residentialDoor(b, d, shopDoor));
-      const blankGround = bays.map(({ lo, hi, stair }) => stair || residential.some(door => {
-        const { x, half } = opening(e, door, false);
+      const plaque = b.addressPlaque;
+      const position = plaque && plaque.normal.x * -e.dz + plaque.normal.z * e.dx > 0.99 ? near(plaque.at, e) : undefined;
+      const address = plaque && position && position.d < 0.18 && plaque.height - foundation < groundTop + 0.14
+        ? position.s : undefined;
+      const blankGround = bays.map(({ lo, hi, stair }) => {
+        const mid = (lo + hi) / 2;
         const halfWindow = (hi - lo) * (classic ? 0.26 : modern ? 0.34 : 0.32);
-        return Math.abs((lo + hi) / 2 - x) < half + entranceWing(style, b.housingClass) + halfWindow;
-      }));
+        // Keep the address plates over a solid pier even as the window grid varies.
+        if (stair || (address !== undefined && mid + halfWindow > address + streetPlate.center - streetPlate.width / 2 &&
+          mid - halfWindow < address + housePlate.center + housePlate.width / 2)) return true;
+        return residential.some(door => {
+          const { x, half } = opening(e, door, false);
+          return Math.abs(mid - x) < half + entranceWing(style, b.housingClass) + halfWindow;
+        });
+      });
       function wallRows(lo: number, hi: number, bottom: number, top: number, floor: boolean) {
         if (e.len < 1.8) {
           face(shell, e, lo, hi, bottom, top, 0, trim);

@@ -47,6 +47,7 @@ for (const seed of seeds) {
     family.widened++;
     const [left, , endLeft, endRight, , right] = landing.poly;
     const width = dist(left, right);
+    assert.ok(Math.abs(width - landing.width) < 1e-8);
     assert.ok(width > 1.45 && width <= 2.44 + 1e-8);
     assert.ok(Math.abs(dist(endLeft, endRight) - 1.45) < 1e-8);
     assert.ok(dist(at, mix(left, right, 0.5)) < 0.005);

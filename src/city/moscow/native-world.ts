@@ -172,7 +172,7 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   };
   group.add(urbanScene(plan, surfaces, props));
   const facades = plan.buildings.flatMap((house) => {
-    const b = { ...house, streetBlock: plan.blocks[house.blockId] };
+    const b = { ...house, streetBlock: plan.blocks[house.blockId], addressPlaque: plan.addresses.buildings[house.id]?.plaque };
     return b.sections?.length
       ? b.sections.map((s, i) => ({
           ...b,

@@ -1,6 +1,9 @@
 import * as THREE from 'three';
 import type { District } from './district.ts';
 
+export const streetPlate = { center: -0.25, width: 1.19, height: 0.25 };
+export const housePlate = { center: 0.54, width: 0.32, height: 0.28 };
+
 // The lettering is shared by every address on a street. Only two quads per
 // building (street and house number); both use one mipmapped sheet.
 export function addressPlates(book: District['addresses']) {
@@ -53,8 +56,8 @@ export function addressPlates(book: District['addresses']) {
         tile.uv.push(uv[i][0] / canvas.width, 1 - uv[i][1] / canvas.height);
       }
     }
-    plate(-0.25, 1.19, 0.25, a.streetId);
-    plate(0.54, 0.32, 0.28, book.names.length + numbers.indexOf(String(a.number)));
+    plate(streetPlate.center, streetPlate.width, streetPlate.height, a.streetId);
+    plate(housePlate.center, housePlate.width, housePlate.height, book.names.length + numbers.indexOf(String(a.number)));
   }
   const group = new THREE.Group();
   for (const g of tiles.values()) {

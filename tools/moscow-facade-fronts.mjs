@@ -153,11 +153,28 @@ try {
       }
     }
     city.userData.dispose();
-    return { windows, plaques };
+    function fullWindowAtAddress(addressPlaque) {
+      const facade = cityFacades([{ ...slab, addressPlaque }], 42);
+      const found = facade.children.filter(m => m.material.name === 'city-wall-panel').some(m => {
+        const { position: p, uv } = m.geometry.attributes;
+        for (let i = 0; i < p.count; i += 4) {
+          if (Math.abs(p.getZ(i)) < 1e-4 && Math.abs(p.getZ(i + 1)) < 1e-4 &&
+            p.getY(i + 2) < 3.6 && p.getX(i) > 33 && p.getX(i + 1) < 33 &&
+            Math.abs(uv.getX(i + 1) - uv.getX(i)) > 0.1) return true;
+        }
+        return false;
+      });
+      facade.userData.dispose();
+      return found;
+    }
+    return { windows, plaques, addressPier: [fullWindowAtAddress(), fullWindowAtAddress({
+      at: { x: 33, z: -0.14 }, normal: { x: 0, z: -1 }, height: 2.75,
+    })] };
   });
   assert.deepEqual(axes.windows, { '8.25': 8, '21.63': 8 }, 'The stair windows share the measured door axes');
   assert.deepEqual(axes.plaques, [1, 2], 'Number the residential doors in order, even beside a public door');
-  console.log('Panel stair windows and exterior entrance numbers align with the underlying doors.');
+  assert.deepEqual(axes.addressPier, [true, false], 'Keep the address plates on a solid pier');
+  console.log('Panel stairs align with the doors. Entrance numbers and address piers are reserved.');
   // Examine the rendered vertices against independently sampled pavement in the audited city.
   const audit = await page.evaluate(async () => {
     const { cityFacades } = await import('/src/city/moscow/facades-3d.ts');
