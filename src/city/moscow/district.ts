@@ -107,7 +107,7 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
       if (estate.buildings.length) return estate;
     }
     return block.fabric === 'center'
-      ? centerFabric(block, random)
+      ? centerFabric(block, random, { x: site.ageCenterX, z: site.ageCenterZ })
       : microFabric(
           block,
           random,

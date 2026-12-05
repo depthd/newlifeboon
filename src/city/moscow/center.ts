@@ -129,7 +129,7 @@ function cornerCourt(block: Block, i: number, boundary: P[], passages: P[][], rn
   }
 }
 
-export function centerFabric(block: Block, rnd: Random): { buildings: Building[]; yards: Yard[] } {
+export function centerFabric(block: Block, rnd: Random, historicCore: P): { buildings: Building[]; yards: Yard[] } {
   const buildings: Building[] = [];
   const yards: Yard[] = [];
   const { poly, widths } = block;
@@ -244,10 +244,15 @@ export function centerFabric(block: Block, rnd: Random): { buildings: Building[]
   }
 
   const rearLots: { side: Side; along: number; back: number }[] = [];
+  // Enclosed frontage is common along the old trading streets; outlying estates
+  // retain recessed houses and gardens. A single side shares a building line.
+  const centrality = Math.max(0, 1 - dist(hub, historicCore) / 550);
   const endOnChance = range(0.32, 0.56);
   for (const side of sides) {
-    const open = rnd() < 0.18;
-    const setback = side.road + range(sidewalkWidth(side.road), open ? 9 : 5);
+    const compact = rnd() < 0.42 + 0.48 * centrality;
+    const open = !compact && rnd() < 0.35;
+    const pavement = sidewalkWidth(side.road);
+    const setback = side.road + pavement + (compact ? range(0.12, 0.65) : range(0.4, open ? 6.5 : 2.8));
     for (const direction of [-1, 1]) {
       const room = direction < 0 ? side.gate : side.length - side.gate;
       let cursor = side.opening / 2 + range(1, open ? 12 : 4);
@@ -255,20 +260,20 @@ export function centerFabric(block: Block, rnd: Random): { buildings: Building[]
       while (room - cursor > 10) {
         const long = range(20, 42) + (rnd() < 0.23 ? range(8, 24) : 0);
         const short = Math.min(long - 2, range(12, 24));
-        const endOn = rnd() < endOnChance;
+        const endOn = rnd() < endOnChance * (compact ? 0.42 : 1);
         let span = Math.min(endOn ? short : long, room - cursor - 1);
         const depth = endOn ? long : short;
         if (span < (endOn ? 9 : depth + 1)) break;
-        const front = setback + range(0, 1.2);
+        const front = setback + range(0, compact ? 0.35 : 1.2);
         let placed = false;
         let actualDepth = depth;
-        for (let trial = 0; trial < 2; trial++) {
+        for (let trial = 0; trial < (compact ? 4 : 2); trial++) {
           const along = side.gate + direction * (cursor + span / 2);
           const outline = rect(position(side, along, front + actualDepth / 2), side.angle, span, actualDepth);
           if (fits(outline, boundary, obstacles, 2)) {
             add(outline, position(side, along, 0), rnd() < 0.18, false);
             rearLots.push({ side, along, back: front + actualDepth });
-            cursor += span + range(2.5, open ? 20 : 8);
+            cursor += span + range(2.3, compact ? 3.8 : open ? 20 : 8);
             placed = true;
             break;
           }
