@@ -67,7 +67,7 @@ export interface CourtyardDetails {
 // Link stores centre lines only. These half-widths reserve the rendered path and its edge.
 const pathRadius: Record<Link['kind'], number> = { drive: 3, foot: 1.25, sidewalk: 1.8, crossing: 2.25 };
 type Shape = { points: P[]; pad: number; x0: number; x1: number; z0: number; z1: number };
-function shape(points: P[], pad = 0): Shape {
+export function shape(points: P[], pad = 0): Shape {
   let x0 = Infinity,
     z0 = Infinity,
     x1 = -Infinity,
@@ -89,7 +89,7 @@ function edgeDistance(p: P, poly: P[]) {
     d = Math.min(d, dist(p, project(p, poly[i], poly[(i + 1) % poly.length])));
   return d;
 }
-function conflict(a: Shape, b: Shape) {
+export function conflict(a: Shape, b: Shape) {
   if (!nearBoxes(a, b)) return false;
   const p = a.points,
     q = b.points,
@@ -243,7 +243,7 @@ export function courtyardDetails(
   buildings: Building[],
   yards: Yard[],
   links: Link[],
-  mode: 'center' | 'micro',
+  mode: 'center' | 'micro' | 'estate',
   random: Random,
 ): CourtyardDetails {
   const parking: ParkingCourt[] = [],
@@ -285,7 +285,7 @@ export function courtyardDetails(
       stations.push({ at: mix(d.a, d.b, (i + range(0.23, 0.77)) / n), d, order: random() });
   }
   stations.sort((a, b) => a.order - b.order);
-  const micro = mode === 'micro',
+  const micro = mode !== 'center',
     maxLots = Math.ceil(area(land) / (micro ? 10500 : 15500));
   for (const { at, d } of stations) {
     if (parking.length >= maxLots) break;
@@ -508,7 +508,8 @@ export function courtyardDetails(
   const treeDiscs: Shape[] = [];
   function plant(at: P, avenue = false) {
     const species = avenue ? 'linden' : (['linden', 'birch', 'maple', 'rowan'] as const)[Math.floor(random() * 4)];
-    const crownM = species === 'rowan' ? range(3.2, 5.2) : range(4.5, 8.5),
+    const adult = species === 'rowan' ? range(3.2, 5.2) : range(4.5, 8.5);
+    const crownM = adult * (mode === 'estate' ? 0.72 : mode === 'micro' && !avenue ? 1.24 : 1),
       r = crownM / 2;
     const disk = shape([at], r + 0.35);
     if (
@@ -531,7 +532,7 @@ export function courtyardDetails(
     }
   }
   const { x0, x1, z0, z1 } = shape(land),
-    step = micro ? 12 : 14;
+    step = mode === 'micro' ? 12 : 14;
   for (let x = x0; x < x1; x += step)
     for (let z = z0; z < z1; z += step) {
       if (random() < (micro ? 0.76 : 0.48)) plant({ x: x + step * random(), z: z + step * random() });
@@ -543,7 +544,7 @@ export function courtyardDetails(
     const length = dist(a, b), direction = unit(a, b);
     const back = block.widths[i] + sidewalkWidth(block.widths[i]);
     if (length < 35) continue;
-    const spacing = micro ? 13 : 11;
+    const spacing = mode === 'micro' ? 15 : 11;
     const count = Math.floor((length - 16) / spacing);
     for (let j = 0; j < count; j++) {
       const along = (length - (count - 1) * spacing) / 2 + j * spacing;

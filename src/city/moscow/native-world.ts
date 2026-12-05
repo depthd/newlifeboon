@@ -18,6 +18,7 @@ import { Instances, Surfaces, type Point3 } from './scene-geometry.ts';
 import { signalScene } from './signal-scene.ts';
 import { terrainSampler, type Landform } from './terrain.ts';
 import { transitScene } from './transit-scene.ts';
+import { perennialBorders } from './perennial-borders.ts';
 import { urbanScene } from './urban-scene.ts';
 import { waterfrontScene } from './waterfront-scene.ts';
 
@@ -194,6 +195,7 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
     for (const [a, c, d] of THREE.ShapeUtils.triangulateShape(outline, []))
       extraCover.triangle(roof[a], roof[c], roof[d], 'sidewalk');
   }
+  group.add(perennialBorders(plan, base));
   const thresholdGround = (x:number,z:number) => sample(x,z).height;
   const buildings = cityFacades(facades, plan.seed,thresholdGround);
   buildings.traverse((o) => {
@@ -229,6 +231,8 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
     nativePlant(s.at, s.lilac ? 'сирень' : 'изгородь', s.heightM);
   for (const t of plan.shoreFurniture) if (t.kind === 'native') nativePlant(t.at, t.species, t.height, t.groundY);
   for (const t of plan.fringe?.trees ?? []) nativePlant(t.at, t.species, t.height, t.at.y);
+  for (const frontage of plan.frontages) for (const garden of frontage.gardens)
+    for (const s of garden.shrubs) nativePlant(s.at, s.lilac ? 'сирень' : 'изгородь', s.heightM, base(s.at.x, s.at.z) - 0.025);
   // The cut edge of the turf and the exposed earth belong to the same planting.
   // Limit mulch to maintained rows; older garden trees keep their established turf.
   for (const t of plan.trees) {

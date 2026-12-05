@@ -1,0 +1,207 @@
+import {
+  area,
+  dist,
+  inside,
+  inset,
+  mix,
+  project,
+  sidewalkWidth,
+  type Block,
+  type P,
+  type Yard,
+} from './geometry.ts';
+import { localSeed, type Fabric } from './land-use.ts';
+import { conflict, shape, type CourtyardDetails } from './courtyard.ts';
+import type { DetailedBuilding, Fence } from './buildings-detail.ts';
+import type { CyclePath } from './cycling.ts';
+import type { Link } from './access.ts';
+import type { TransitPortal } from './transit.ts';
+
+export interface FrontGarden {
+  poly: P[];
+  building: string;
+  door: number;
+  fabric: Fabric;
+  rail?: { a: P; b: P };
+  shrubs: { at: P; heightM: number; lilac: boolean }[];
+  seed: number;
+}
+type Pavement = {
+  poly: P[];
+  building: string;
+  kind: 'frontage' | 'landing';
+  bearing: number;
+  joinsSidewalk?: boolean;
+};
+
+export function residentialLandscape(
+  block: Block & { fabric: Fabric },
+  details: { buildings: DetailedBuilding[]; fences: Fence[] },
+  yards: Yard[],
+  links: Link[],
+  court: CourtyardDetails,
+  cycles: CyclePath[],
+  portals: TransitPortal[],
+  seed: number,
+) {
+  const gardens: FrontGarden[] = [],
+    pavements: Pavement[] = [];
+  const boundary = inset(
+    block.poly,
+    block.widths.map((w) => w + sidewalkWidth(w)),
+  );
+  if (!details.buildings.length || !boundary.length) return { gardens, pavements };
+  const walls = details.buildings.map((b) => shape(b.poly, 0.72));
+  const roots = [...court.trees.map((t) => shape([t.at], 1.55)), ...court.shrubs.map((s) => shape([s.at], 0.9))];
+  const occupied = [
+    ...roots,
+    ...yards.map((y) => shape(y.poly, 0.45)),
+    ...details.fences.map((f) => shape([f.a, f.b], 0.45)),
+    ...court.parking.flatMap((p) =>
+      [p.aisle, p.connection.poly, ...p.spaces.map((s) => s.poly)].map((poly) => shape(poly, 0.5)),
+    ),
+    ...cycles.map((p) => shape([p.a, p.b], p.widthM / 2 + 0.55)),
+    ...portals.map((p) => (p.platform ? shape([p.platform.a, p.platform.b], 3.2) : shape([p.at], 4.5))),
+  ];
+  const routes = links.map((l) =>
+    shape([l.a, l.b], { foot: 1.32, drive: 3.15, sidewalk: 1.85, crossing: 2.45 }[l.kind]),
+  );
+  const doors = details.buildings.flatMap((b) => b.entrances.map((e) => shape([e.at], 2.65)));
+  const gardenSpace = [...walls, ...routes, ...doors];
+  const clear = (poly: P[], exclusions: ReturnType<typeof shape>[]) => {
+    const patch = shape(poly, 0.06);
+    return exclusions.every((o) => !conflict(patch, o));
+  };
+
+  // Work from an actual street-facing wall to the back of the sidewalk. A long
+  // facade can have a paved apron at one end and a retained tree at the other.
+  if (block.fabric === 'center')
+    for (const [index, house] of details.buildings.entries()) {
+      const exclusions = [...occupied, ...walls.filter((_, j) => j !== index)];
+      house.poly.forEach((a, i) => {
+        const b = house.poly[(i + 1) % house.poly.length],
+          length = dist(a, b);
+        for (let j = 0; j < boundary.length; j++) {
+          const c = boundary[j],
+            d = boundary[(j + 1) % boundary.length];
+          const e = project(a, c, d),
+            f = project(b, c, d);
+          const depth = Math.max(dist(a, e), dist(b, f));
+          if (depth < 0.06 || depth > 10 || dist(e, f) < length * 0.96) continue;
+          // A back wall can project onto the same street. Discard its inward-facing apron.
+          const m = mix(a, b, 0.5),
+            toward = mix(m, mix(e, f, 0.5), 0.05);
+          if (inside(toward, house.poly)) continue;
+          const bays = Math.max(1, Math.ceil(length / 6));
+          let previousReach = 0,
+            firstBay = 0;
+          function outline(from: number, to: number, reach: number) {
+            const u = mix(a, b, from / bays),
+              v = mix(a, b, to / bays);
+            return [u, v, mix(v, mix(e, f, to / bays), reach), mix(u, mix(e, f, from / bays), reach)];
+          }
+          // Merge adjacent runs of the same depth so paving and collision data
+          // follow changes in use, without a separate polygon for every slab bay.
+          for (let k = 0; k <= bays; k++) {
+            const choices = depth > 3.2 ? [1, 2.6 / depth] : [1];
+            const reach = k === bays ? 0 : (choices.find((r) => clear(outline(k, k + 1, r), exclusions)) ?? 0);
+            if (reach === previousReach) continue;
+            if (previousReach) {
+              const poly = outline(firstBay, k, previousReach);
+              if (area(poly) > 0.03) {
+                pavements.push({
+                  poly,
+                  building: house.id,
+                  kind: 'frontage',
+                  bearing: Math.atan2(b.z - a.z, b.x - a.x),
+                  joinsSidewalk: previousReach === 1,
+                });
+                gardenSpace.push(shape(poly, 0.25));
+              }
+            }
+            firstBay = k;
+            previousReach = reach;
+          }
+          break;
+        }
+      });
+    }
+
+  for (const [index, house] of details.buildings.entries()) {
+    if (house.kind !== 'house' && house.kind !== 'shop') continue;
+    for (const e of house.entrances) {
+      if (e.linkIndex === null) continue;
+      const n = e.outward,
+        tangent = { x: -n.z, z: n.x };
+      const at = (u: number, v: number) => ({
+        x: e.at.x + tangent.x * u + n.x * v,
+        z: e.at.z + tangent.z * u + n.z * v,
+      });
+      const bearing = Math.atan2(tangent.z, tangent.x);
+      const modern = block.fabric === 'estate';
+      const w = modern ? 2.25 : house.kind === 'shop' ? 2.1 : 1.65;
+      const depth = modern ? 2.65 : 2.1;
+      const landing = [at(-w, 0), at(w, 0), at(w, depth), at(-w, depth)];
+      if (
+        landing.every((p) => inside(p, block.poly)) &&
+        clear(landing, occupied) &&
+        clear(
+          landing,
+          walls.filter((_, j) => j !== index),
+        )
+      ) {
+        pavements.push({ poly: landing, building: house.id, kind: 'landing', bearing });
+        gardenSpace.push(shape(landing, 0.4));
+      }
+
+      const key = localSeed(house.id + '/garden/' + e.doorIndex, seed);
+      if (key % (modern ? 9 : 6) === 0 || (block.fabric === 'center' && key % 3 !== 0)) continue;
+      const wallA = house.poly[e.edgeIndex],
+        wallB = house.poly[(e.edgeIndex + 1) % house.poly.length];
+      const first = key & 1 ? 1 : -1;
+      for (const side of [first, -first]) {
+        const extent = Math.max(
+          ...[wallA, wallB].map((p) => side * ((p.x - e.at.x) * tangent.x + (p.z - e.at.z) * tangent.z)),
+        );
+        const start = 2.9 + (key % 7) * 0.19;
+        const length = Math.min(extent - start - 0.8, (modern ? 8.7 : 5.2) + (key % 5) * 0.83);
+        if (length < 3.4) continue;
+        const point = (s: number, v: number) => at(side * (start + s * length), v);
+        const rear = modern ? 1.6 : 1.32,
+          front = rear + (modern ? 2.25 : 1.8);
+        const poly = [
+          point(0, rear),
+          point(1, rear),
+          point(1, front - 0.42),
+          point(0.91, front),
+          point(0.09, front),
+          point(0, front - 0.42),
+        ];
+        if (!poly.every((p) => inside(p, boundary)) || !clear(poly, occupied) || !clear(poly, gardenSpace))
+          continue;
+        const rail =
+          block.fabric === 'micro' && key % 5 < 3
+            ? { a: point(0.1, front - 0.08), b: point(0.9, front - 0.08) }
+            : undefined;
+        const positions = modern && length > 6 ? [0.2, 0.46, 0.72] : [0.22, 0.54];
+        const shrubs = positions.map((s, j) => ({
+          at: point(s, rear + 0.52),
+          heightM: modern ? 0.59 + ((key + j) % 4) * 0.06 : 0.8 + ((key + j) % 5) * 0.14,
+          lilac: !modern && j === 0 && key % 3 !== 0,
+        }));
+        gardens.push({
+          poly,
+          building: house.id,
+          door: e.doorIndex,
+          fabric: block.fabric,
+          rail,
+          shrubs,
+          seed: key,
+        });
+        gardenSpace.push(shape(poly, 0.6));
+        break;
+      }
+    }
+  }
+  return { gardens, pavements };
+}
