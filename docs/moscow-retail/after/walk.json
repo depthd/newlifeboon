@@ -1,0 +1,30 @@
+[
+  {
+    "seed": 44,
+    "id": "center-1-4/shop/0",
+    "sign": "ВОЙТИ · ПРОДУКТЫ · F",
+    "backedM": 2.92,
+    "walkedInsideM": 1.1
+  },
+  {
+    "seed": 44,
+    "id": "center-4-17/shop/0",
+    "sign": "ВОЙТИ · КАФЕ-ПЕКАРНЯ · F",
+    "backedM": 2.92,
+    "walkedInsideM": 1.1
+  },
+  {
+    "seed": 1576466993,
+    "id": "center-7-5/shop/0",
+    "sign": "ВОЙТИ · ТЦ «ГОРОДСКОЙ ПАССАЖ» · F",
+    "backedM": 2.93,
+    "walkedInsideM": 1.11
+  },
+  {
+    "seed": 1576466993,
+    "id": "estate-16-2-1/shop/3",
+    "sign": "ВОЙТИ · ПУНКТ ВЫДАЧИ · F",
+    "backedM": 2.92,
+    "walkedInsideM": 1.1
+  }
+]

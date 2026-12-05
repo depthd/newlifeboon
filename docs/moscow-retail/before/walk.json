@@ -1,0 +1,16 @@
+[
+  {
+    "seed": 44,
+    "id": "center-1-4/shop/0",
+    "sign": "ВОЙТИ · АТЕЛЬЕ · F",
+    "backedM": 2.92,
+    "walkedInsideM": 1.1
+  },
+  {
+    "seed": 44,
+    "id": "center-4-17/shop/0",
+    "sign": "ВОЙТИ · ГОРОДСКОЙ ПАССАЖ · F",
+    "backedM": 2.92,
+    "walkedInsideM": 1.1
+  }
+]
