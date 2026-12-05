@@ -17,7 +17,7 @@ try {
     page.on('pageerror', e => errors.push(e.message));
     // The usual Moscow startup seats the driver on the next frame. Expose only its
     // existing pedestrian positioning and look controls to the test after startup.
-    await page.route('**/src/main.ts', async route => {
+    await page.route(url => url.pathname === '/src/main.ts', async route => {
       const response = await route.fetch();
       const hook = `\nwindow.streetWorld = moscow;\nwindow.streetEye = () => eyesOf(walker);\nwindow.streetPhoto = (v) => {
         afoot(true, { x:v.x, z:v.z, курс:v.yaw, y:moscow.sample(v.x,v.z).height });

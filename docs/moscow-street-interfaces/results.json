@@ -1,0 +1,1199 @@
+{
+  "baseGameCommit": "21036debdad71560d4ba788b5479c33c44742e51",
+  "gameCommit": "32387d92e168854c8b84df76c812a2ed2132b2e8",
+  "node": "24.22.1",
+  "scope": "Moscow street surfaces; heights and steps in metres after subtracting surveyed terrain. peakSpeed in m/s; peakKmh in km/h.",
+  "counts": {
+    "narrow": 1041,
+    "raised": 13,
+    "turns": 6590,
+    "lots": 2097,
+    "spaces": 11198,
+    "humps": 65,
+    "poleChecks": 260,
+    "crossRamps": 3794,
+    "cycleDrops": 7,
+    "cycleTracks": 85,
+    "bevels": 5711,
+    "probes": 437721,
+    "wheelTicks": 115855,
+    "drives": 56
+  },
+  "fullAcceptance": {
+    "seeds": 24,
+    "sample": [
+      1609289642,
+      2213346770,
+      4098561767,
+      479409795,
+      3724330785,
+      3997656267,
+      31492487,
+      3457346787,
+      3847121047,
+      3645620964,
+      1562155505,
+      2609323970,
+      1127628696,
+      3923534292,
+      2069688390,
+      692489156,
+      4134654692,
+      4178730575,
+      143494502,
+      3475202427,
+      805086896,
+      774072868,
+      178944318,
+      1357325418
+    ],
+    "distinctConditions": 90,
+    "checked": 5441487,
+    "failed": 0,
+    "failedSeeds": [],
+    "conditions": {
+      "generation": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "cityHousing": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "streetName": {
+        "checked": 1074,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "buildingAddress": {
+        "checked": 16479,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "exteriorLink": {
+        "checked": 39484,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "consecutiveHouseNumber": {
+        "checked": 1338865,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "exportApartmentNumber": {
+        "checked": 1338865,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "exportFloorCount": {
+        "checked": 320373,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "exportUnitRange": {
+        "checked": 34300,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "floorAvailable": {
+        "checked": 68022,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "entranceInterior": {
+        "checked": 34300,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "openEntranceHasFlats": {
+        "checked": 34300,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "flatNumberWithinEntrance": {
+        "checked": 290869,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "flatFootprintOverlap": {
+        "checked": 290869,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "flatId": {
+        "checked": 290869,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "flatDetailedAddress": {
+        "checked": 290869,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "flatPostalNumber": {
+        "checked": 290869,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "flatInternalAccess": {
+        "checked": 290869,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "houseHasFlats": {
+        "checked": 14905,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "advertisedShop": {
+        "checked": 4106,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "venueDoor": {
+        "checked": 4106,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "venueFloor": {
+        "checked": 4106,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "storesDisjoint": {
+        "checked": 4106,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "commercialResidentialOverlap": {
+        "checked": 7600,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "catalog_home": {
+        "checked": 34300,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "catalog_nursery": {
+        "checked": 196,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "catalog_school": {
+        "checked": 84,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "catalog_retail": {
+        "checked": 4106,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "catalog_park": {
+        "checked": 192,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "catalog_court": {
+        "checked": 3318,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "catalog_metro": {
+        "checked": 96,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "catalog_bus": {
+        "checked": 1082,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "catalog_waterfront": {
+        "checked": 317,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "placeId": {
+        "checked": 44765,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "placeAttachment": {
+        "checked": 44765,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "walk_home": {
+        "checked": 34300,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "walk_nursery": {
+        "checked": 196,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "walk_school": {
+        "checked": 84,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "walk_retail": {
+        "checked": 4106,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "walk_park": {
+        "checked": 192,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "walk_court": {
+        "checked": 3318,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "walk_metro": {
+        "checked": 96,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "walk_bus": {
+        "checked": 1082,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "walk_street": {
+        "checked": 1074,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "walk_waterfront": {
+        "checked": 317,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "actualWalk_home": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "actualWalk_nursery": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "actualWalk_school": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "actualWalk_retail": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "actualWalk_park": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "actualWalk_court": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "actualWalk_metro": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "actualWalk_bus": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "actualWalk_street": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "actualWalk_waterfront": {
+        "checked": 17,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "parkActive": {
+        "checked": 48,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "parkZoneWalk": {
+        "checked": 288,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "greenCity": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "treeRoad": {
+        "checked": 187973,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "cycleCity": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "cycleContinuity": {
+        "checked": 192,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "zebraDismount": {
+        "checked": 329,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "cyclePark": {
+        "checked": 48,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "cycleMetro": {
+        "checked": 96,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "shoreLandform": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "shoreDemand": {
+        "checked": 17,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "shoreModel": {
+        "checked": 17,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "buildingDry": {
+        "checked": 11428,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "shoreRoadJoin": {
+        "checked": 40,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "cycleBank": {
+        "checked": 17,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "transportModes": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "catchment": {
+        "checked": 1098,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "lineService": {
+        "checked": 96,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "metroPlannedStation": {
+        "checked": 48,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "transitCall": {
+        "checked": 1178,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "busOnStreet": {
+        "checked": 793,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "busPlannedStop": {
+        "checked": 1082,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "ride_bus": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "ride_metro": {
+        "checked": 24,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "arrival_home": {
+        "checked": 34300,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "arrival_nursery": {
+        "checked": 196,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "arrival_school": {
+        "checked": 84,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "arrival_retail": {
+        "checked": 4106,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "arrival_park": {
+        "checked": 192,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "arrival_court": {
+        "checked": 3318,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "yardEdgeLink": {
+        "checked": 3318,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "arrival_metro": {
+        "checked": 96,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "arrival_bus": {
+        "checked": 1082,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "arrival_street": {
+        "checked": 1074,
+        "failed": 0,
+        "firstFailure": null
+      },
+      "arrival_waterfront": {
+        "checked": 317,
+        "failed": 0,
+        "firstFailure": null
+      }
+    }
+  },
+  "beforeNative": {
+    "seed": 2354163086,
+    "driveSamples": 18210,
+    "dropsOver20mm": 270,
+    "maxDriveStep": 0.12474323888867644,
+    "parkingSamples": 6385,
+    "parkingErrorsOver2mm": 260,
+    "maxParkingError": 0.06039488059190548
+  },
+  "afterNative": {
+    "seed": 2354163086,
+    "driveSamples": 18210,
+    "dropsOver20mm": 0,
+    "maxDriveStep": 0.0038709677419532795,
+    "parkingSamples": 6345,
+    "parkingErrorsOver2mm": 0,
+    "maxParkingError": 8.840150833577809e-15
+  },
+  "cities": [
+    {
+      "seed": 2354163086,
+      "cohort": "fixed",
+      "narrow": 88,
+      "raised": 2,
+      "turns": 575,
+      "lots": 171,
+      "spaces": 927,
+      "humps": 7,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2065,
+          "metres": 15.005252953108766,
+          "peakKmh": 29.859952658696443
+        },
+        {
+          "kind": "hump",
+          "ticks": 2036,
+          "metres": 15.010853827481537,
+          "peakKmh": 29.852961126636288
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1720,
+          "metres": 4.80163971299608,
+          "peakKmh": 11.194419474083338
+        },
+        {
+          "kind": "raised drive",
+          "ticks": 2659,
+          "metres": 7.101080928841496,
+          "peakKmh": 11.87081809137308
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 2008,
+          "metres": 8.007838920358312,
+          "peakKmh": 17.608430290817157
+        }
+      ],
+      "poleChecks": 28,
+      "signPassages": 28,
+      "crossRamps": 316,
+      "cycleDrops": 1,
+      "cycleTracks": 6,
+      "bevels": 477,
+      "maxWalkStep": 0.0015000000000071623,
+      "probes": 37416,
+      "wheelTicks": 10488,
+      "minLoaded": 4,
+      "peakSpeed": 8.294431294082345,
+      "maxDriveStep": 0.0038709677419532795,
+      "maxParkingError": 8.840150833577809e-15,
+      "maxHumpError": 6.390721285498557e-14,
+      "hash": "0a3d828be53223cd74372e6be70159088d7de567dd208745794ff55b3ca333f2",
+      "bad": []
+    },
+    {
+      "seed": 3222181716,
+      "cohort": "fixed",
+      "narrow": 92,
+      "raised": 0,
+      "turns": 533,
+      "lots": 177,
+      "spaces": 929,
+      "humps": 9,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2098,
+          "metres": 15.013726474643835,
+          "peakKmh": 29.854233448848692
+        },
+        {
+          "kind": "hump",
+          "ticks": 2031,
+          "metres": 15.011622545624146,
+          "peakKmh": 29.855978794043853
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1729,
+          "metres": 4.801703244603436,
+          "peakKmh": 11.192938679296853
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 1969,
+          "metres": 8.002105222356127,
+          "peakKmh": 17.802948397335545
+        }
+      ],
+      "poleChecks": 36,
+      "signPassages": 36,
+      "crossRamps": 338,
+      "cycleDrops": 1,
+      "cycleTracks": 6,
+      "bevels": 514,
+      "maxWalkStep": 0.0015000000000071623,
+      "probes": 37997,
+      "wheelTicks": 7827,
+      "minLoaded": 4,
+      "peakSpeed": 8.293327442789959,
+      "maxDriveStep": 0.001500000000005386,
+      "maxParkingError": 5.287437154777308e-15,
+      "maxHumpError": 5.3693161028434133e-14,
+      "hash": "4094d7d5d08e641e34463088dcb11ed7f0fb1ccbb3a27016f77e39676029a43b",
+      "bad": []
+    },
+    {
+      "seed": 616422570,
+      "cohort": "fixed",
+      "narrow": 80,
+      "raised": 2,
+      "turns": 593,
+      "lots": 151,
+      "spaces": 793,
+      "humps": 4,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2051,
+          "metres": 15.013243759489319,
+          "peakKmh": 29.85901744727956
+        },
+        {
+          "kind": "hump",
+          "ticks": 2075,
+          "metres": 15.008048932075987,
+          "peakKmh": 29.84819308259321
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1744,
+          "metres": 4.802186165677936,
+          "peakKmh": 11.113320548707255
+        },
+        {
+          "kind": "raised drive",
+          "ticks": 2455,
+          "metres": 7.100677583964188,
+          "peakKmh": 12.492944108366169
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 1841,
+          "metres": 8.005488962562646,
+          "peakKmh": 18.42349932027907
+        }
+      ],
+      "poleChecks": 16,
+      "signPassages": 16,
+      "crossRamps": 296,
+      "cycleDrops": 0,
+      "cycleTracks": 10,
+      "bevels": 449,
+      "maxWalkStep": 0.0029999999999983373,
+      "probes": 33750,
+      "wheelTicks": 10166,
+      "minLoaded": 4,
+      "peakSpeed": 8.294171513133211,
+      "maxDriveStep": 0.003870967741949727,
+      "maxParkingError": 5.370703881624195e-15,
+      "maxHumpError": 1.5584755708175635e-14,
+      "hash": "c21aa87e5b5203e209126738a775766ed9b52d55a357cd8e0694b0cc5cafe210",
+      "bad": []
+    },
+    {
+      "seed": 306050186,
+      "cohort": "fixed",
+      "narrow": 90,
+      "raised": 1,
+      "turns": 536,
+      "lots": 196,
+      "spaces": 1043,
+      "humps": 6,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2139,
+          "metres": 15.00156208838204,
+          "peakKmh": 29.854233543746886
+        },
+        {
+          "kind": "hump",
+          "ticks": 1987,
+          "metres": 15.007279306328572,
+          "peakKmh": 29.911369057470175
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1667,
+          "metres": 4.800146363499831,
+          "peakKmh": 11.378678086503827
+        },
+        {
+          "kind": "raised drive",
+          "ticks": 2737,
+          "metres": 7.101583042121062,
+          "peakKmh": 11.653559739204017
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 2035,
+          "metres": 8.001100999901457,
+          "peakKmh": 17.50383975166559
+        }
+      ],
+      "poleChecks": 24,
+      "signPassages": 24,
+      "crossRamps": 330,
+      "cycleDrops": 0,
+      "cycleTracks": 5,
+      "bevels": 494,
+      "maxWalkStep": 0.0015000000000071623,
+      "probes": 38289,
+      "wheelTicks": 10565,
+      "minLoaded": 4,
+      "peakSpeed": 8.308713627075049,
+      "maxDriveStep": 0.0038709677419443977,
+      "maxParkingError": 8.840150833577809e-15,
+      "maxHumpError": 5.6440963014381396e-14,
+      "hash": "56c37048273ad26804695f7367c016fd64a1ff035e621c7cb600d5c03d7236a3",
+      "bad": []
+    },
+    {
+      "seed": 3270427717,
+      "cohort": "fixed",
+      "narrow": 94,
+      "raised": 1,
+      "turns": 579,
+      "lots": 166,
+      "spaces": 892,
+      "humps": 6,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2087,
+          "metres": 15.005452638757742,
+          "peakKmh": 29.851190725435224
+        },
+        {
+          "kind": "hump",
+          "ticks": 2027,
+          "metres": 15.000568078986614,
+          "peakKmh": 29.85486269011237
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1808,
+          "metres": 4.8020027142096176,
+          "peakKmh": 10.900135259624248
+        },
+        {
+          "kind": "raised drive",
+          "ticks": 2488,
+          "metres": 7.105070766383199,
+          "peakKmh": 12.393258944188162
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 1896,
+          "metres": 8.0014730113784,
+          "peakKmh": 18.172048879644752
+        }
+      ],
+      "poleChecks": 24,
+      "signPassages": 24,
+      "crossRamps": 352,
+      "cycleDrops": 0,
+      "cycleTracks": 8,
+      "bevels": 522,
+      "maxWalkStep": 0.001500000000005386,
+      "probes": 38647,
+      "wheelTicks": 10306,
+      "minLoaded": 4,
+      "peakSpeed": 8.293017413920102,
+      "maxDriveStep": 0.003870967741946174,
+      "maxParkingError": 8.840150833577809e-15,
+      "maxHumpError": 5.6440963014381396e-14,
+      "hash": "8cd532506486c7f1df568c0040a4e0b87ad970354f388d6725b3f60c50964a51",
+      "bad": []
+    },
+    {
+      "seed": 3974987321,
+      "cohort": "fixed",
+      "narrow": 83,
+      "raised": 2,
+      "turns": 536,
+      "lots": 183,
+      "spaces": 1002,
+      "humps": 4,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2003,
+          "metres": 15.006702606285208,
+          "peakKmh": 29.861083353988093
+        },
+        {
+          "kind": "hump",
+          "ticks": 2122,
+          "metres": 15.009854378723633,
+          "peakKmh": 29.85974446811625
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1869,
+          "metres": 4.8030742453524145,
+          "peakKmh": 10.708416350558018
+        },
+        {
+          "kind": "raised drive",
+          "ticks": 2597,
+          "metres": 7.104999888700506,
+          "peakKmh": 12.058667114431772
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 2087,
+          "metres": 8.001398758047142,
+          "peakKmh": 17.276222614917756
+        }
+      ],
+      "poleChecks": 16,
+      "signPassages": 16,
+      "crossRamps": 294,
+      "cycleDrops": 1,
+      "cycleTracks": 9,
+      "bevels": 452,
+      "maxWalkStep": 0.0015000000000036096,
+      "probes": 35972,
+      "wheelTicks": 10678,
+      "minLoaded": 4,
+      "peakSpeed": 8.294745376107803,
+      "maxDriveStep": 0.0038709677419435096,
+      "maxParkingError": 8.840150833577809e-15,
+      "maxHumpError": 6.079858838603514e-14,
+      "hash": "8956ebd2c797b7d675fe08874487906de56201e643039357e92eb6ca5c3d0d55",
+      "bad": []
+    },
+    {
+      "seed": 880720651,
+      "cohort": "independent",
+      "narrow": 86,
+      "raised": 0,
+      "turns": 535,
+      "lots": 185,
+      "spaces": 990,
+      "humps": 6,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2069,
+          "metres": 15.005651937424089,
+          "peakKmh": 29.86086713338555
+        },
+        {
+          "kind": "hump",
+          "ticks": 2050,
+          "metres": 15.004812044646403,
+          "peakKmh": 29.845125141314284
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1730,
+          "metres": 4.80416773538904,
+          "peakKmh": 11.164630655665912
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 2165,
+          "metres": 8.00704478450173,
+          "peakKmh": 16.965354051335993
+        }
+      ],
+      "poleChecks": 24,
+      "signPassages": 24,
+      "crossRamps": 306,
+      "cycleDrops": 1,
+      "cycleTracks": 4,
+      "bevels": 463,
+      "maxWalkStep": 0.0015000000000036096,
+      "probes": 36062,
+      "wheelTicks": 8014,
+      "minLoaded": 4,
+      "peakSpeed": 8.29468531482932,
+      "maxDriveStep": 0.0015000000000071623,
+      "maxParkingError": 8.840150833577809e-15,
+      "maxHumpError": 6.079858838603514e-14,
+      "hash": "3dd96a9c91149792d0a37447cb4b3622388cccc71ecb2d5b716a3af4eefcf62c",
+      "bad": []
+    },
+    {
+      "seed": 419919375,
+      "cohort": "independent",
+      "narrow": 87,
+      "raised": 2,
+      "turns": 547,
+      "lots": 171,
+      "spaces": 915,
+      "humps": 4,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2041,
+          "metres": 15.010151196438526,
+          "peakKmh": 29.852895378517044
+        },
+        {
+          "kind": "hump",
+          "ticks": 2079,
+          "metres": 15.009210028784219,
+          "peakKmh": 29.848195050147922
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1667,
+          "metres": 4.801444165522835,
+          "peakKmh": 11.372739579807742
+        },
+        {
+          "kind": "raised drive",
+          "ticks": 2692,
+          "metres": 7.105107757873377,
+          "peakKmh": 11.780033448844721
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 2160,
+          "metres": 8.005375970693372,
+          "peakKmh": 17.05437472908968
+        }
+      ],
+      "poleChecks": 16,
+      "signPassages": 16,
+      "crossRamps": 318,
+      "cycleDrops": 0,
+      "cycleTracks": 2,
+      "bevels": 474,
+      "maxWalkStep": 0.0015000000000071623,
+      "probes": 36724,
+      "wheelTicks": 10639,
+      "minLoaded": 4,
+      "peakSpeed": 8.292470938476956,
+      "maxDriveStep": 0.0038709677419426214,
+      "maxParkingError": 8.682212064570205e-08,
+      "maxHumpError": 4.223010829917939e-14,
+      "hash": "82f513a323acd1108af2c2a71829fcbd461a25ccaf33816081910a9a8213d1a3",
+      "bad": []
+    },
+    {
+      "seed": 3932510201,
+      "cohort": "independent",
+      "narrow": 83,
+      "raised": 0,
+      "turns": 567,
+      "lots": 172,
+      "spaces": 913,
+      "humps": 3,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2030,
+          "metres": 15.008786777061875,
+          "peakKmh": 29.86271316882591
+        },
+        {
+          "kind": "hump",
+          "ticks": 2104,
+          "metres": 15.010984864615809,
+          "peakKmh": 29.86030169756066
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1808,
+          "metres": 4.802322965750252,
+          "peakKmh": 10.893639184289926
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 2056,
+          "metres": 8.004701509093499,
+          "peakKmh": 17.41818320852481
+        }
+      ],
+      "poleChecks": 12,
+      "signPassages": 12,
+      "crossRamps": 306,
+      "cycleDrops": 1,
+      "cycleTracks": 7,
+      "bevels": 459,
+      "maxWalkStep": 0.0030000000000005578,
+      "probes": 34393,
+      "wheelTicks": 7998,
+      "minLoaded": 4,
+      "peakSpeed": 8.295198102451641,
+      "maxDriveStep": 0.001500000000005386,
+      "maxParkingError": 7.826872398808415e-08,
+      "maxHumpError": 3.867739462037889e-14,
+      "hash": "dea97a5443fe212ffcf9dfd32046732a2beefff1a6ad90986117e99b6a63dd1e",
+      "bad": []
+    },
+    {
+      "seed": 4043431258,
+      "cohort": "independent",
+      "narrow": 94,
+      "raised": 0,
+      "turns": 516,
+      "lots": 167,
+      "spaces": 892,
+      "humps": 4,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2054,
+          "metres": 15.004455572184465,
+          "peakKmh": 29.85596623810793
+        },
+        {
+          "kind": "hump",
+          "ticks": 2066,
+          "metres": 15.009500321223559,
+          "peakKmh": 29.84742357278566
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1582,
+          "metres": 4.802817377792158,
+          "peakKmh": 11.701170568600839
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 1784,
+          "metres": 8.00671066611147,
+          "peakKmh": 18.724191434740508
+        }
+      ],
+      "poleChecks": 16,
+      "signPassages": 16,
+      "crossRamps": 334,
+      "cycleDrops": 0,
+      "cycleTracks": 8,
+      "bevels": 509,
+      "maxWalkStep": 0.0030000000000001137,
+      "probes": 37830,
+      "wheelTicks": 7486,
+      "minLoaded": 4,
+      "peakSpeed": 8.29332395502998,
+      "maxDriveStep": 0.0029999999999992255,
+      "maxParkingError": 8.840150833577809e-15,
+      "maxHumpError": 7.856215678003764e-14,
+      "hash": "9b06f936924775cc78a1172845fe413e5dbb2cb7c754356e12923680d9a7702b",
+      "bad": []
+    },
+    {
+      "seed": 484051484,
+      "cohort": "independent",
+      "narrow": 82,
+      "raised": 1,
+      "turns": 553,
+      "lots": 175,
+      "spaces": 959,
+      "humps": 5,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2082,
+          "metres": 15.008835413993754,
+          "peakKmh": 29.85653665305407
+        },
+        {
+          "kind": "hump",
+          "ticks": 2043,
+          "metres": 15.00872797548831,
+          "peakKmh": 29.848564628727686
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 2006,
+          "metres": 4.802874904269291,
+          "peakKmh": 10.302103941352332
+        },
+        {
+          "kind": "raised drive",
+          "ticks": 2761,
+          "metres": 7.104920616914912,
+          "peakKmh": 11.587871004306818
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 1991,
+          "metres": 8.004351655981857,
+          "peakKmh": 17.70581516368938
+        }
+      ],
+      "poleChecks": 20,
+      "signPassages": 20,
+      "crossRamps": 312,
+      "cycleDrops": 1,
+      "cycleTracks": 10,
+      "bevels": 455,
+      "maxWalkStep": 0.0015000000000036096,
+      "probes": 35039,
+      "wheelTicks": 10883,
+      "minLoaded": 4,
+      "peakSpeed": 8.29348240362613,
+      "maxDriveStep": 0.0038709677419475064,
+      "maxParkingError": 3.594347042223944e-15,
+      "maxHumpError": 5.99936766931819e-14,
+      "hash": "9b36c02b4417c31d36bdcb251de5e0c9579fa8709bb9727f2782295ae9a5d31a",
+      "bad": []
+    },
+    {
+      "seed": 2612435707,
+      "cohort": "independent",
+      "narrow": 82,
+      "raised": 2,
+      "turns": 520,
+      "lots": 183,
+      "spaces": 943,
+      "humps": 7,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2125,
+          "metres": 15.002932533911068,
+          "peakKmh": 29.85286490904529
+        },
+        {
+          "kind": "hump",
+          "ticks": 2013,
+          "metres": 15.005987407661014,
+          "peakKmh": 29.857356785617775
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1765,
+          "metres": 4.802182439785879,
+          "peakKmh": 11.045105006287928
+        },
+        {
+          "kind": "raised drive",
+          "ticks": 2999,
+          "metres": 7.100915087246753,
+          "peakKmh": 10.972401583821634
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 1903,
+          "metres": 8.000850136572708,
+          "peakKmh": 18.11162038615824
+        }
+      ],
+      "poleChecks": 28,
+      "signPassages": 28,
+      "crossRamps": 292,
+      "cycleDrops": 1,
+      "cycleTracks": 10,
+      "bevels": 443,
+      "maxWalkStep": 0.0015000000000036096,
+      "probes": 35602,
+      "wheelTicks": 10805,
+      "minLoaded": 4,
+      "peakSpeed": 8.29371021822716,
+      "maxDriveStep": 0.0038709677419479505,
+      "maxParkingError": 5.287437154777308e-15,
+      "maxHumpError": 6.887546089018315e-14,
+      "hash": "7f214a9d0bfceffa742df3074c446fd0e164ffbe55ac092558587182f19de99d",
+      "bad": []
+    }
+  ]
+}

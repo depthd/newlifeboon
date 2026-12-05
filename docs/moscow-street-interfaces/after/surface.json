@@ -1,0 +1,11 @@
+[
+  {
+    "seed": 2354163086,
+    "driveSamples": 18210,
+    "dropsOver20mm": 0,
+    "maxDriveStep": 0.0038709677419532795,
+    "parkingSamples": 6345,
+    "parkingErrorsOver2mm": 0,
+    "maxParkingError": 8.840150833577809e-15
+  }
+]
