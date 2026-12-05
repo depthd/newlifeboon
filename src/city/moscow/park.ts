@@ -21,7 +21,9 @@ type ParkType = 'pocket' | 'square' | 'district';
 type PathRole = 'entry' | 'avenue' | 'loop' | 'walk' | 'approach';
 type ParkPath = Link & { role: PathRole; widthM: number };
 type ZoneKind = 'reading' | 'play' | 'court' | 'meadow' | 'fitness' | 'chess';
-type Furnishing = 'bench' | 'lamp' | 'chess-table' | 'nest-swing' | 'workout-bars' | 'hoop';
+type Furnishing =
+  | 'bench' | 'lamp' | 'chess-table' | 'nest-swing' | 'rope-pyramid'
+  | 'shaded-sandbox' | 'spring-rider' | 'workout-bars' | 'hoop';
 
 export interface Park {
   name: string;
@@ -229,7 +231,7 @@ interface ZoneSpec {
   fixture?: Furnishing;
 }
 const reading: ZoneSpec = { kind: 'reading', length: 15, depth: 9, surface: 'gravel', fixture: 'bench' };
-const play: ZoneSpec = { kind: 'play', length: 19, depth: 14, surface: 'rubber', fixture: 'nest-swing' };
+const play: ZoneSpec = { kind: 'play', length: 19, depth: 14, surface: 'rubber' };
 const chess: ZoneSpec = { kind: 'chess', length: 11, depth: 8, surface: 'pavers', fixture: 'chess-table' };
 const meadow: ZoneSpec = { kind: 'meadow', length: 36, depth: 22, surface: 'grass' };
 const court: ZoneSpec = { kind: 'court', length: 32, depth: 19, surface: 'sport', fixture: 'hoop' };
@@ -290,7 +292,30 @@ function placeZone(park: Park, spec: ZoneSpec, random: Random) {
   park.paths.splice(park.paths.indexOf(path), 1, { ...path, b: at }, { ...path, a: at });
   add(park, at, entry, 'approach', 2.2);
   park.zones.push({ kind: spec.kind, poly, entry, surface: spec.surface });
-  if (spec.fixture) {
+  if (spec.kind === 'play') {
+    // Keep a straight clear aisle from the apron. The swing travels parallel to it,
+    // away from the sand. A compact clearing gets low play on both sides.
+    const along = direction(path.a, path.b);
+    const inward = direction(entry, c);
+    const bay = (side: number, depth: number) => move(move(c, along, side * spec.length / 4), inward, depth);
+    const compact = spec.length < 16;
+    park.furniture.push({
+      kind: compact ? 'spring-rider' : 'nest-swing',
+      at: bay(-1, 0),
+      headingRad: angle,
+      radiusM: compact ? 1.65 : 3.2,
+    });
+    const climbing = !compact && park.type === 'district';
+    park.furniture.push({
+      kind: 'shaded-sandbox',
+      at: bay(1, climbing ? -2.95 : 0),
+      headingRad: angle + Math.PI / 2,
+      radiusM: 1.8,
+    });
+    if (climbing) park.furniture.push({
+      kind: 'rope-pyramid', at: bay(1, 2.95), headingRad: angle, radiusM: 2.65,
+    });
+  } else if (spec.fixture) {
     const item = (at: P, headingRad: number, radiusM: number) =>
       park.furniture.push({ kind: spec.fixture!, at, headingRad, radiusM });
     if (spec.kind === 'court') {
@@ -298,18 +323,19 @@ function placeZone(park: Park, spec: ZoneSpec, random: Random) {
       item(move(c, u, -spec.length / 2 + 2), angle, 0.8);
       item(move(c, u, spec.length / 2 - 2), angle + Math.PI, 0.8);
     } else {
-      item(c, Math.atan2(entry.z - c.z, entry.x - c.x), spec.kind === 'play' ? 3.2 : 1.5);
+      item(c, Math.atan2(entry.z - c.z, entry.x - c.x), 1.5);
     }
   }
   return true;
 }
 
 function landscape(park: Park, random: Random) {
-  const clear = (at: P, radius: number) =>
+  const clear = (at: P, radius: number, meadow?: Park['zones'][number]) =>
     inside(at, park.boundary) &&
     edgeDist(at, park.boundary) >= radius &&
     park.paths.every((p) => pointDist(at, p.a, p.b) > p.widthM / 2 + radius + 0.2) &&
-    park.zones.every((z) => !inside(at, z.poly) && edgeDist(at, z.poly) > radius + 0.3) &&
+    (!meadow || inside(at, meadow.poly)) &&
+    park.zones.every((z) => (z === meadow || !inside(at, z.poly)) && edgeDist(at, z.poly) > radius + 0.3) &&
     park.furniture.every((f) => dist(at, f.at) > radius + f.radiusM + 0.5);
   for (const path of park.paths) {
     if (path.role === 'approach') continue;
@@ -331,10 +357,20 @@ function landscape(park: Park, random: Random) {
     }
   }
   type Tree = Park['trees'][number];
-  const plant = (at: P, crownM: number, species: Tree['species']) => {
-    if (clear(at, crownM / 2) && park.trees.every((t) => dist(t.at, at) > (t.crownM + crownM) / 2 + 0.5))
+  const plant = (at: P, crownM: number, species: Tree['species'], meadow?: Park['zones'][number]) => {
+    if (clear(at, crownM / 2, meadow) && park.trees.every((t) => dist(t.at, at) > (t.crownM + crownM) / 2 + 0.5))
       park.trees.push({ at, crownM, species });
   };
+  // A small group shades the back of the lawn. The entrance half remains open
+  // for sitting and play; all crowns still clear the paths and the lawn edge.
+  for (const zone of park.zones.filter((z) => z.kind === 'meadow')) {
+    const c = center(zone.poly), inward = direction(zone.entry, c), along = left(zone.entry, c);
+    const depth = dist(zone.entry, c);
+    const back = move(c, inward, depth * 0.55);
+    plant(move(back, along, -4.7), 5.0, 'birch', zone);
+    plant(move(move(back, along, 1.1), inward, 0.45), 4.6, 'birch', zone);
+    plant(move(move(back, along, 6.6), inward, -0.75), 4.2, 'rowan', zone);
+  }
   // Matching lindens line the main alley. The remaining park has irregular mixed groves.
   for (const p of park.paths.filter((p) => p.role === 'avenue')) {
     const length = dist(p.a, p.b),

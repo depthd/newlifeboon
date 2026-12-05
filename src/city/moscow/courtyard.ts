@@ -45,12 +45,13 @@ export interface CourtyardTree {
 }
 export interface YardEquipment {
   at: P;
-  kind: 'slide' | 'swing' | 'sandbox' | 'climber' | 'goal';
+  kind: 'slide' | 'swing' | 'sandbox' | 'shaded-sandbox' | 'climber' | 'goal';
   yardIndex: number;
   headingRad: number; // Local length axis; goals face into the field.
   lengthM: number;
   widthM: number;
   clearRadiusM: number; // Reserved disc including the equipment footprint.
+  pitch?: P[]; // Four checked touchline corners, carried by the first of the two goals.
 }
 export interface CourtyardDetails {
   parking: ParkingCourt[];
@@ -390,18 +391,24 @@ export function courtyardDetails(
               clearRadiusM: 2,
             }),
           );
+          if (!pair.every(fitsItem)) continue;
           const mid = mix(pair[0].at, pair[1].at, 0.5);
-          const field = rect(mid, angle, dist(pair[0].at, pair[1].at), 5);
-          const strip = shape(field);
-          // For a concave pitch also check the playing strip against every boundary edge.
-          if (
-            pair.every(fitsItem) &&
-            field.every((pt) => inside(pt, land) && inside(pt, p)) &&
-            !p.some((a, i) => conflict(strip, shape([a, p[(i + 1) % p.length]]))) &&
-            !hard.some((o) => conflict(strip, o)) &&
-            !plots.some((o, k) => k !== yardIndex && o.points.length >= 3 && conflict(strip, o))
-          ) {
+          const span = dist(pair[0].at, pair[1].at);
+          // Both goal mouths face inwards, 45% of a goal's depth ahead of its centre.
+          const length = span - 0.9 * pair[0].lengthM;
+          for (const width of [18, 12, 8, 5]) {
+            if (width > Math.max(5, length * 0.65)) continue;
+            const field = rect(mid, angle, length, width);
+            const strip = shape(field, 0.18);
+            if (
+              !field.every((pt) => inside(pt, land) && inside(pt, p)) ||
+              p.some((a, i) => conflict(strip, shape([a, p[(i + 1) % p.length]]))) ||
+              hard.some((o) => conflict(strip, o)) ||
+              plots.some((o, k) => k !== yardIndex && o.points.length >= 3 && conflict(strip, o))
+            ) continue;
+            pair[0].pitch = field;
             pair.forEach(addItem);
+            reserved.push(strip);
             return;
           }
         }
@@ -417,8 +424,11 @@ export function courtyardDetails(
       const first = Math.floor(random() * types.length),
         target = Math.min(7, Math.max(1, Math.round(area(p) / 65)));
       let added = 0;
+      let needsShade = micro && area(p) >= 150;
       for (let i = 0; i < 80 && added < target; i++) {
-        const [kind, lengthM, widthM, clearRadiusM] = types[(first + i) % types.length];
+        const type = types[(first + i) % types.length];
+        const [kind, lengthM, widthM, clearRadiusM] = needsShade && type[0] === 'sandbox'
+          ? ['shaded-sandbox', 3.2, 2.45, 2.65] as const : type;
         const at = i === 0 ? c : { x: range(x0, x1), z: range(z0, z1) };
         const item = {
           at,
@@ -431,6 +441,7 @@ export function courtyardDetails(
         };
         if (fitsItem(item)) {
           addItem(item);
+          if (kind === 'shaded-sandbox') needsShade = false;
           added++;
         }
       }

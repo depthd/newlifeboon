@@ -216,6 +216,21 @@ function sandbox(f: Frame, l: number, d: number, table: boolean) {
     f.box(s * (l / 2 - 0.064), h - 0.027, 0, 0.128, 0.15, d - 0.256, wood);
   }
 }
+// Khodynka's large sand play area has an open-sided shade structure and a sitting edge.
+// Scale that arrangement to the reserved bay, leaving the front of the sand accessible.
+function shadedSandbox(f: Frame, l: number, d: number) {
+  sandbox(f, l, d, false);
+  const h = 2.45;
+  for (const x of [-l * 0.44, l * 0.44]) {
+    for (const z of [-d * 0.44, d * 0.14]) f.leg(x, z, [x, h, z], 0.085, iron);
+    f.box(x, h, -d * 0.15, 0.085, 0.11, d * 0.69, iron);
+  }
+  for (const z of [-d * 0.44, d * 0.14])
+    f.box(0, h + 0.06, z, l * 0.96, 0.11, 0.085, iron);
+  for (let i = 0; i < 13; i++)
+    f.box(l * 0.92 * (i / 12 - 0.5), h + 0.14, -d * 0.15, l * 0.059, 0.055, d * 0.69, lightWood);
+  f.box(0, 0.26, -d * 0.38, l * 0.83, 0.065, 0.28, wood);
+}
 function climber(f: Frame, l: number, d: number) {
   const a = l * 0.44,
     b = d * 0.35,
@@ -453,6 +468,17 @@ function courtLines(pave: Pavement, poly: P[]) {
     arc(x, 1.8, s < 0 ? -Math.PI / 2 : Math.PI / 2, Math.PI, 12);
   }
 }
+function footballPitch(pave: Pavement, poly: P[]) {
+  const [a, b, c, d] = poly;
+  const end = mix(a, d, 0.5), far = mix(b, c, 0.5), middle = mix(end, far, 0.5);
+  const radius = Math.min(2.4, dist(a, d) * 0.20);
+  const line = (p: P, q: P) => pave.strip(p, q, 0.09, 0.111, '#ede9d6');
+  pave.patch(poly, 0.10, '#597f72', 'sidewalk');
+  for (let i = 0; i < 4; i++) line(poly[i], poly[(i + 1) % 4]);
+  line(mix(a, b, 0.5), mix(d, c, 0.5));
+  const circle = (t: number) => ({ x: middle.x + radius * Math.cos(t), z: middle.z + radius * Math.sin(t) });
+  for (let i = 0; i < 20; i++) line(circle(TAU * i / 20), circle(TAU * (i + 1) / 20));
+}
 const pathStyle = {
   avenue: ['#b2aea1', 0.151],
   entry: ['#b2aea1', 0.151],
@@ -506,7 +532,14 @@ function groundCover(p: Park, pave: Pavement) {
 
 function parkObjects(park: Park, props: Instances, pave: Pavement) {
   for (const item of park.furniture) {
-    const h = park.zones.some((z) => inside(item.at, z.poly)) ? 0.128 : 0.028;
+    const zone = park.zones.find(z => inside(item.at, z.poly));
+    let h = zone ? 0.128 : 0.028;
+    if (zone?.kind === 'play') {
+      h += 0.012;
+      const tint = item.kind === 'shaded-sandbox' ? '#c8ae7e'
+        : item.kind === 'rope-pyramid' ? '#75918f' : '#bc674c';
+      pave.disk(item.at, item.radiusM, h, tint, 'sidewalk', 24);
+    }
     const f = new Frame(
       props,
       pave.ground,
@@ -527,6 +560,15 @@ function parkObjects(park: Park, props: Instances, pave: Pavement) {
       case 'nest-swing':
         swing(f, 3.55, 2.1, true, 2.45);
         break;
+      case 'shaded-sandbox':
+        shadedSandbox(f, 2.7, 2);
+        break;
+      case 'rope-pyramid':
+        pyramid(f, 3.8, 3.8, 3.65);
+        break;
+      case 'spring-rider':
+        rider(f, 1.15, 0.66);
+        break;
       case 'workout-bars':
         pullups(f, 2.35, -0.67);
         parallels(f, 1.74, 0.72, 0.48);
@@ -546,7 +588,7 @@ function yardObject(e: YardEquipment, props: Instances, pave: Pavement) {
       e.at,
       e.clearRadiusM * 0.88,
       0.122,
-      e.kind === 'sandbox' ? '#b8ab8b' : '#b18c74',
+      e.kind === 'sandbox' || e.kind === 'shaded-sandbox' ? '#b8ab8b' : '#b18c74',
       'sidewalk',
       20,
     );
@@ -560,10 +602,14 @@ function yardObject(e: YardEquipment, props: Instances, pave: Pavement) {
     case 'sandbox':
       sandbox(f, l, d, false);
       break;
+    case 'shaded-sandbox':
+      shadedSandbox(f, l, d);
+      break;
     case 'climber':
       climber(f, l, d);
       break;
     case 'goal':
+      if (e.pitch) footballPitch(pave, e.pitch);
       goal(f, l, d);
       break;
   }
