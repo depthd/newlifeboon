@@ -86,6 +86,11 @@ try {
   await openCity({});
   const city = await openCity({ seed: '44' });
   assert.equal(city.seed, 44);
+  // The Moscow entry once skipped the native grass field and tree renderer entirely.
+  await ready(() => {
+    const { трава, деревья } = window.__стоимостьКадра();
+    return трава.плиток > 0 && деревья.деревьев > 0 && деревья.листьев > 0;
+  });
   assert.deepEqual(errors, []);
   const spawn = await car();
   const renderer = await page.evaluate(() => {

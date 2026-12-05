@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { ВИДЫ } from '../../растения/дерево.ts';
+import { ВАРИАНТОВ, type Посадка } from '../../растения/деревья.ts';
+import { зерно } from '../plan.ts';
 import type { Material, Surface, SurfaceGroup } from '../../surface/index.ts';
 import { коробка, глубинаКруга, собратьТвердь, type Твердь, type Форма } from '../твердь.ts';
 import type { District, Mode } from './district.ts';
@@ -33,7 +36,7 @@ export function loadMoscowPlan(mode: Mode, seed: number): Promise<District> {
 
 /** Surface submitted to the main renderer. Each triangle arrives from the same
  * call that registered its height and normal in the multi-level wheel index. */
-function roadMesh() {
+function surfaceMesh() {
   const byMaterial = new Map<Material, number[]>();
   function triangle(a: Point3, b: Point3, c: Point3, material: Material) {
     let positions = byMaterial.get(material);
@@ -140,8 +143,9 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   const riverbed = (water?.[0]?.y ?? 0) - 2.8;
   const ground = (x: number, z: number) =>
     water && z < 0 && inside({ x, z }, water) ? riverbed : base(x, z);
-  const native = roadMesh(),
-    surfaces = new Surfaces(ground, native.triangle),
+  const native = surfaceMesh(),
+    extraCover = surfaceMesh(),
+    surfaces = new Surfaces(ground, native.triangle, extraCover.triangle),
     props = new Instances();
   const sample = (x: number, z: number, referenceY = base(x, z)) => surfaces.sample(x, z, referenceY);
   group.add(urbanScene(plan, surfaces, props));
@@ -160,6 +164,14 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
         }))
       : [b],
   );
+  // Exclude the exact exterior footprints from the grass field. Use the roof
+  // elevation so the footprint also covers a sloping site beneath a level house.
+  for (const b of facades) {
+    const roof = b.poly.map(p => ({ ...p, y: Math.max(b.baseM, base(p.x, p.z)) + b.heightM }));
+    const outline = roof.map(p => new THREE.Vector2(p.x, p.z));
+    for (const [a, c, d] of THREE.ShapeUtils.triangulateShape(outline, []))
+      extraCover.triangle(roof[a], roof[c], roof[d], 'sidewalk');
+  }
   const buildings = cityFacades(facades, plan.seed);
   buildings.traverse((o) => {
     if (o instanceof THREE.Mesh) o.castShadow = true;
@@ -169,6 +181,20 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   surfaces.coloured(() => parkScene(plan.parks, plan.equipment, plan.estateItems, surfaces, props, height));
   const rails = plan.shore ? waterfrontScene(plan.shore, surfaces, props, plan.shoreFurniture) : [];
   group.add(transitScene(plan.transit, props, height, obstacles(plan, rails)));
+  const species = { linden: 'липа', maple: 'клён', birch: 'берёза', rowan: 'рябина' } as const;
+  const plantings: Посадка[] = [];
+  const random = зерно(plan.seed);
+  function plant(at: P, kind: keyof typeof species, height: number) {
+    const вид = species[kind];
+    plantings.push({ ...at, низ: sample(at.x, at.z).height, вид,
+      вариант: Math.floor(random() * ВАРИАНТОВ), курс: random() * Math.PI * 2,
+      масштаб: height / ВИДЫ[вид].высота });
+  }
+  for (const t of plan.trees) plant(t.at, t.species, t.heightM);
+  const heightPerDiameter = { linden: 1.43, birch: 1.83, maple: 1.23, rowan: 1.28 };
+  for (const park of plan.parks) for (const t of park.trees)
+    plant(t.at, t.species, t.crownM * (heightPerDiameter[t.species] + random() * 0.19) + 0.65);
+  for (const t of plan.shoreFurniture) if (t.kind === 'linden') plant(t.at, t.kind, t.height);
   const { solid, solidAt } = staticCollisions(plan, rails);
   const blocked = (p: P, radius: number, referenceY = base(p.x, p.z)) =>
     глубинаКруга(solidAt(referenceY), p.x, p.z, radius) > 0;
@@ -219,6 +245,8 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
     plan,
     group,
     surface: native.finish(),
+    grassCover: extraCover.finish(),
+    plantings,
     lights,
     spawn,
     walkSpawn,

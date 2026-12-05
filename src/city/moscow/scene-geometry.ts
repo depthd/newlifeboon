@@ -133,7 +133,7 @@ export class Surfaces {
   readonly paint = new MeshBatch();
   readonly ground: (x: number, z: number) => number;
   private nativePaint?: SurfacePaint;
-  constructor(ground: (x: number, z: number) => number, nativePaint?: SurfacePaint) {
+  constructor(ground: (x: number, z: number) => number, nativePaint?: SurfacePaint, readonly extraCover?: SurfacePaint) {
     this.ground = ground;
     this.nativePaint = nativePaint;
   }
@@ -150,7 +150,7 @@ export class Surfaces {
   private key(x: number, z: number) {
     return (x + 4096) * 8192 + z + 4096;
   }
-  triangle(a: Point3, b: Point3, c: Point3, tint: string, material?: Material) {
+  triangle(a: Point3, b: Point3, c: Point3, tint: string, material?: Material, cover = material) {
     const u = b.x - a.x,
       v = b.z - a.z,
       w = c.x - a.x,
@@ -160,6 +160,9 @@ export class Surfaces {
     const first = det > 0 ? c : a, last = det > 0 ? a : c;
     if (this.nativePaint && material) this.nativePaint(first, b, last, material);
     else this.paint.tri(first, b, last, tint);
+    // Native surfaces already reach the grass field. Also describe painted park
+    // paths, playgrounds and other overlays without changing their wheel contact.
+    if (cover && (!this.nativePaint || !material)) this.extraCover?.(first, b, last, cover);
     if (!material) return;
     const dx = ((b.y - a.y) * k - (c.y - a.y) * v) / det,
       dz = (u * (c.y - a.y) - w * (b.y - a.y)) / det;
@@ -204,14 +207,14 @@ export class Surfaces {
       n = Math.hypot(dx, 1, dz);
     return { height: h, nx: -dx / n, ny: 1 / n, nz: -dz / n, material: 'grass' };
   }
-  polygon(poly: P[], height: (p: P) => number, color: string, material?: Material) {
+  polygon(poly: P[], height: (p: P) => number, color: string, material?: Material, cover = material) {
     if (poly.length < 3) return;
     const pts = poly.map((p) => ({ ...p, y: height(p) }));
     for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(
       poly.map((p) => new THREE.Vector2(p.x, p.z)),
       [],
     ))
-      this.triangle(pts[a], pts[b], pts[c], color, material);
+      this.triangle(pts[a], pts[b], pts[c], color, material, cover);
   }
   ribbon(
     a: P,
@@ -221,6 +224,7 @@ export class Surfaces {
     tint: string,
     material?: Material,
     step = 12,
+    cover = material,
   ) {
     const d = dist(a, b);
     if (d < 0.001) return;
@@ -237,8 +241,8 @@ export class Surfaces {
     for (let j = 1; j <= count; j++) {
       const v = edge(j / count, -1),
         w = edge(j / count, 1);
-      this.triangle(l, r, w, tint, material);
-      this.triangle(l, w, v, tint, material);
+      this.triangle(l, r, w, tint, material, cover);
+      this.triangle(l, w, v, tint, material, cover);
       l = v;
       r = w;
     }

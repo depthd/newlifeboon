@@ -55,9 +55,9 @@ export function waterfrontScene(
 ) {
   const railSegments: { a: P3; b: P3 }[] = [];
   const mesh = surfaces.paint;
-  function top(a: P3, b: P3, c: P3, d: P3, tint: string, material?: Material) {
-    surfaces.triangle(a, b, c, tint, material);
-    surfaces.triangle(a, c, d, tint, material);
+  function top(a: P3, b: P3, c: P3, d: P3, tint: string, material?: Material, cover = material) {
+    surfaces.triangle(a, b, c, tint, material, cover);
+    surfaces.triangle(a, c, d, tint, material, cover);
   }
   function box(p: P3, x: number, y: number, z: number, color: string, yaw = 0) {
     props.add('box', p, { x, y, z }, color, yaw);
@@ -110,7 +110,7 @@ export function waterfrontScene(
     for (let k = 1; k < bands.length; k++) {
       const lo = bands[k - 1],
         hi = bands[k];
-      top(lerp(a, d, lo), lerp(b, c, lo), lerp(b, c, hi), lerp(a, d, hi), colors[k - 1]);
+      top(lerp(a, d, lo), lerp(b, c, lo), lerp(b, c, hi), lerp(a, d, hi), colors[k - 1], undefined, 'sidewalk');
     }
     for (let j = 0; j < 2; j++) {
       const t = 0.14 + 0.72 * ((i * 0.618034 + j * 0.3727) % 1);
@@ -410,8 +410,8 @@ export function waterfrontScene(
       box(back, 1.85, 0.28, 0.065, '#967650', yaw);
       continue;
     }
-    const willow = f.kind === 'willow';
-    props.add('trunk', up(p, h * 0.29), { x: 0.29, y: h * 0.59, z: 0.29 }, willow ? '#776e59' : '#756750');
+    if (f.kind === 'linden') continue; // The native renderer supplies the linden trees.
+    props.add('trunk', up(p, h * 0.29), { x: 0.29, y: h * 0.59, z: 0.29 }, '#776e59');
     for (let i = 0; i < 4; i++) {
       const a = i * 2.39 + f.heading,
         spread = i ? f.radius * 0.46 : 0;
@@ -423,7 +423,7 @@ export function waterfrontScene(
       props.add(
         'crown',
         at,
-        { x: 1.55 * f.radius, y: h * (willow ? 0.55 : 0.49), z: 1.45 * f.radius },
+        { x: 1.55 * f.radius, y: h * 0.55, z: 1.45 * f.radius },
         ['#77835d', '#70815b', '#839367', '#77895c'][i],
         a,
       );

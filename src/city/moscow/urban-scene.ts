@@ -57,11 +57,11 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
     if (b.fabric === 'center' && b.use !== 'park') {
       const pad = inset(b.poly, b.widths);
       for (const cell of groundFacets(pad))
-        surfaces.polygon(cell, surface(-0.026), b.use === 'employment' ? '#9c9789' : '#a9a28d');
+        surfaces.polygon(cell, surface(-0.026), b.use === 'employment' ? '#9c9789' : '#a9a28d', undefined, 'sidewalk');
     }
   for (const b of plan.buildings) {
     for (let i = 0; i < b.poly.length; i++)
-      surfaces.ribbon(b.poly[i], b.poly[(i + 1) % b.poly.length], 1.35, surface(0.015), '#777a6e');
+      surfaces.ribbon(b.poly[i], b.poly[(i + 1) % b.poly.length], 1.35, surface(0.015), '#777a6e', undefined, 12, 'sidewalk');
   }
   for (const s of plan.streets) {
     surfaces.ribbon(s.a, s.b, s.width + (s.width > 20 ? 6.4 : 4.8), surface(0.012), '#777970', 'asphalt');
@@ -153,7 +153,7 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
     }
   }
   for (const y of plan.yards)
-    surfaces.polygon(y.poly, surface(0.09), { garden: '#789066', pitch: '#648e78', play: '#af9476' }[y.kind]);
+    surfaces.polygon(y.poly, surface(0.09), { garden: '#789066', pitch: '#648e78', play: '#af9476' }[y.kind], undefined, y.kind === 'garden' ? 'grass' : 'sidewalk');
   for (const f of plan.fences) {
     const d = dist(f.a, f.b),
       count = Math.ceil(d / 2.5),
@@ -183,24 +183,6 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
           );
         }
     }
-  }
-  const colors = { linden: '#677b4f', birch: '#84925a', maple: '#738051', rowan: '#748657' };
-  for (const tree of plan.trees) {
-    const h = base(tree.at),
-      w = tree.crownM;
-    props.add(
-      'trunk',
-      { ...tree.at, y: h + tree.heightM * 0.27 },
-      { x: w * 0.061, y: tree.heightM * 0.54, z: w * 0.062 },
-      tree.species === 'birch' ? '#d1cebb' : '#6e6556',
-    );
-    props.add(
-      'crown',
-      { ...tree.at, y: h + tree.heightM * 0.66 },
-      { x: w, y: tree.heightM * 0.68, z: w * 0.91 },
-      colors[tree.species as keyof typeof colors] ?? '#6e8156',
-      tree.at.x,
-    );
   }
   // Lampposts follow the public street; brackets reach out over the nearest lane.
   for (const road of plan.streets) {

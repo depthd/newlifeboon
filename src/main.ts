@@ -1808,8 +1808,16 @@ viewer.onFrame((dt, elapsed) => {
     подкрутить(car, тангаж, крен);
   };
 
-// The generated district already supplies its streets, buildings and vegetation.
-if (!moscow) { застройка(); зеленьСцены(); }
+// Both city generators feed the same grass, wind, footprints and foliage renderer.
+if (moscow) {
+  const { grassCover, plantings } = moscow;
+  viewer.трава().источник(окно => полеПоШагам(surface, null, окно, { покрытие: grassCover }));
+  viewer.деревья().поставить(plantings);
+  mirrorTrees = plantings.map(t => ({ x: t.x, z: t.z, y: t.масштаб * 5 }));
+} else {
+  застройка();
+  зеленьСцены();
+}
 
 /**
  * ?пешком=x,z,курс — начать пешком в этом месте мира, курс в радианах
