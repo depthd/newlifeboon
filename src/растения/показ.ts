@@ -22,7 +22,7 @@
 
 import * as THREE from 'three';
 import {
-  КЛЕТКА, КЛЕТКА_СЛЕДА, СТОРОНА_СЛЕДА, type Поле, Примятость,
+  КЛЕТКА, КЛЕТКА_СЛЕДА, СТОРОНА_СЛЕДА, type Поле, Примятость, перекрытиеПоля,
 } from './поле.ts';
 
 /** Ветер, время и шум травы — те же для деревьев: один ветер на всё, что растёт. */
@@ -398,12 +398,18 @@ function grassHash(x: number): number {
   return (x ^ (x >>> 16)) >>> 0;
 }
 
-function lawnBlades(field: Поле, tx: number, tz: number, full: number, tileSize: number, city: boolean): Float32Array {
+type LawnRoots = { ids: Float32Array; limit: number; bounds: THREE.Sphere };
+
+function lawnBlades(
+  field: Поле, tx: number, tz: number, full: number, tileSize: number, city: boolean, previous?: LawnRoots,
+): Float32Array {
+  if (previous?.limit === full) return previous.ids;
+  if (previous && previous.limit > full) return previous.ids.slice(0, bladePrefix(previous.ids, full));
   const x = tx * tileSize, z = tz * tileSize;
   const seed = grassHash(Math.imul(tx + 32768, 73856093) ^ Math.imul(tz + 32768, 19349663));
   const other = grassHash(seed);
   const ids: number[] = [];
-  for (let i = 0; i < full; i++) {
+  for (let i = previous?.limit ?? 0; i < full; i++) {
     // Match GLSL float rounding before taking the field cell, even at negative coordinates.
     const scatter = city ? grassHash(i ^ seed) : 0;
     const fx = city ? (scatter & 65535) / 65536 : Math.fround((Math.imul(i, 3242174889) + seed) >>> 0) / 4294967296;
@@ -412,7 +418,11 @@ function lawnBlades(field: Поле, tx: number, tz: number, full: number, tileS
     const cz = Math.floor((Math.fround(z + Math.fround(fz * tileSize)) - field.z0) / КЛЕТКА);
     if (cx >= 0 && cz >= 0 && cx < field.nx && cz < field.nz && field.растёт[cz * field.nx + cx]) ids.push(i);
   }
-  return Float32Array.from(ids);
+  if (!previous) return Float32Array.from(ids);
+  const all = new Float32Array(previous.ids.length + ids.length);
+  all.set(previous.ids);
+  all.set(ids, previous.ids.length);
+  return all;
 }
 
 // A tile can straddle a roof and a lawn 25 m below. Only the four support
@@ -507,7 +517,15 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
   /** Поле, которое строится про запас, пока показывается старое. */
   let стройка: { ход: Iterator<void, Упаковка, void>; x: number; z: number } | null = null;
   const плитки = new Map<string, { меш: THREE.Mesh; даль: boolean }>();
-  const lawn = new Map<string, { ids: Float32Array; limit: number; bounds: THREE.Sphere }>();
+  const lawn = new Map<string, LawnRoots>();
+  // Keep the most recent root prefixes when a tile leaves the draw radius.
+  const сохранённые = new Map<string, LawnRoots & { tx: number; tz: number }>();
+  const ПАМЯТЬ_КОРНЕЙ = 2 * 1024 * 1024;
+  let байтыКорней = 0;
+  const удалитьКорни = (key: string) => {
+    байтыКорней -= сохранённые.get(key)?.ids.byteLength ?? 0;
+    сохранённые.delete(key);
+  };
   const partial = new Set<string>();
   let цена: ЦенаТравы = { вариант: '', плиток: 0, травинок: 0, живых: 0, вершин: 0, примято: 0 };
   const зрение = new THREE.Frustum();
@@ -519,10 +537,13 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
     плитки.clear();
     lawn.clear();
     partial.clear();
+    сохранённые.clear();
+    байтыКорней = 0;
   };
 
   /** Поле, упакованное для видеокарты: высоты в половинной точности, маска байтами. */
   interface Упаковка { п: Поле; h: Uint16Array; m: Uint8Array; опора: number }
+  let упаковано: Упаковка | null = null;
 
   /**
    * Построить поле И упаковать его — порциями. Упаковка тоже не бесплатна:
@@ -537,20 +558,42 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
     const cx = п.nx + 1, cz = п.nz + 1;
     // высоты — от середины окна: половинной точности хватает на ±30 м вокруг неё
     const опора = п.высоты[Math.floor(cz / 2) * cx + Math.floor(cx / 2)];
+    // При смене опорной высоты перепаковываем из исходных Float32, чтобы
+    // половинная точность округлялась так же, как при полной сборке.
+    const старое = упаковано;
+    const общие = старое ? перекрытиеПоля(п, старое.п) : undefined;
     const h = new Uint16Array(cx * cz);
-    for (let k = 0; k < h.length; k++) {
-      h[k] = вПоловину(п.высоты[k] - опора);
-      if ((k & 32767) === 32767) yield;
+    for (let j = 0; j < cz; j++) {
+      const ряд = j * cx;
+      const повтор = старое && общие && Object.is(опора, старое.опора) && j >= общие.j0 && j <= общие.j1;
+      if (повтор) {
+        const от = (j + общие.dj) * (старое.п.nx + 1) + общие.i0 + общие.di;
+        h.set(старое.h.subarray(от, от + общие.i1 - общие.i0 + 1), ряд + общие.i0);
+      }
+      for (let i = 0; i < cx; i++) {
+        if (повтор && i === общие.i0) i = общие.i1 + 1;
+        if (i === cx) break;
+        h[ряд + i] = вПоловину(п.высоты[ряд + i] - опора);
+      }
+      if ((j & 31) === 31) yield;
     }
     const m = new Uint8Array(п.nx * п.nz);
-    for (let k = 0; k < m.length; k++) {
-      if (п.растёт[k]) {
-        const col = k % п.nx;
-        const edge = город && col >= 2 && col < п.nx - 2 && k >= 2 * п.nx && k < m.length - 2 * п.nx &&
+    for (let j = 0; j < п.nz; j++) {
+      const ряд = j * п.nx;
+      const повтор = старое && общие && общие.i1 - общие.i0 > 4 && j >= общие.j0 + 2 && j < общие.j1 - 2;
+      if (повтор) {
+        const от = (j + общие.dj) * старое.п.nx + общие.i0 + общие.di + 2;
+        m.set(старое.m.subarray(от, от + общие.i1 - общие.i0 - 4), ряд + общие.i0 + 2);
+      }
+      for (let i = 0; i < п.nx; i++) {
+        if (повтор && i === общие.i0 + 2) i = общие.i1 - 2;
+        const k = ряд + i;
+        if (!п.растёт[k]) continue;
+        const edge = город && i >= 2 && i < п.nx - 2 && j >= 2 && j < п.nz - 2 &&
           !(п.растёт[k-2] && п.растёт[k+2] && п.растёт[k-2*п.nx] && п.растёт[k+2*п.nx]);
         m[k] = edge ? 170 : 255;
       }
-      if ((k & 131071) === 131071) yield;
+      if ((j & 63) === 63) yield;
     }
     return { п, h, m, опора };
   }
@@ -563,7 +606,16 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
       if (old) { сцена.remove(old.меш); old.меш.geometry.dispose(); плитки.delete(key); }
     }
     partial.clear();
+    const общие = поле ? перекрытиеПоля(п, поле) : undefined;
+    for (const [key, { tx, tz }] of сохранённые) {
+      // Округление координаты корня в GLSL может поставить его на дальний край плитки.
+      if (!общие || (tx * tileSize - п.x0) / КЛЕТКА < общие.i0 ||
+          ((tx + 1) * tileSize - п.x0) / КЛЕТКА >= общие.i1 ||
+          (tz * tileSize - п.z0) / КЛЕТКА < общие.j0 ||
+          ((tz + 1) * tileSize - п.z0) / КЛЕТКА >= общие.j1) удалитьКорни(key);
+    }
     поле = п;
+    упаковано = { п, h, m, опора };
     uniforms.uHeights.value?.dispose();
     uniforms.uMask.value?.dispose();
     const cx = п.nx + 1, cz = п.nz + 1;
@@ -609,8 +661,17 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
     if (!roots || roots.limit < count) {
       const field = поле!;
       const limit = Math.min(uniforms.uFull.value, 2 ** Math.ceil(Math.log2(Math.max(32, count))));
-      roots = { ids: lawnBlades(field, tx, tz, limit, tileSize, город), limit,
-        bounds: roots?.bounds ?? lawnBounds(field, tx, tz, tileSize) };
+      const saved = сохранённые.get(ключ);
+      const ids = lawnBlades(field, tx, tz, limit, tileSize, город, saved);
+      const bounds = saved?.bounds ?? lawnBounds(field, tx, tz, tileSize);
+      roots = { ids, limit, bounds: roots?.bounds ?? bounds };
+      if (город && (!saved || saved.limit < limit)) {
+        удалитьКорни(ключ);
+        сохранённые.set(ключ, { ids, limit, bounds, tx, tz });
+        байтыКорней += ids.byteLength;
+        while (байтыКорней > ПАМЯТЬ_КОРНЕЙ || сохранённые.size > 512)
+          удалитьКорни(сохранённые.keys().next().value!);
+      }
       lawn.set(ключ, roots);
       if (tx * tileSize < field.x0 || (tx + 1) * tileSize > field.x0 + field.nx * КЛЕТКА ||
           tz * tileSize < field.z0 || (tz + 1) * tileSize > field.z0 + field.nz * КЛЕТКА) partial.add(ключ);
@@ -633,6 +694,7 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
     источник(с) {
       строить = с;
       поле = null;
+      упаковано = null;
       стройка = null;
       серединаX = Infinity;
       убратьПлитки();
