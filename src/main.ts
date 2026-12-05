@@ -851,8 +851,10 @@ let отрисованаСтоянка = -1;
 const ЧАС_СТАРТА = Number.isFinite(Number(query.get('час'))) && query.get('час') !== null
   ? Number(query.get('час')) : ЧАС_УТРА;
 /** Который час от начала жизни города — не по кругу суток: после полуночи 24, 25… */
-let evening = moscow !== null && query.get('light') === 'evening';
-const часЖизни = (): number => (evening ? 20 : ЧАС_СТАРТА) + cityTime / СЕКУНД_В_ЧАСЕ;
+type CityLight = 'day' | 'evening' | 'night';
+const requestedLight = query.get('light');
+let cityLight: CityLight = moscow && (requestedLight === 'evening' || requestedLight === 'night') ? requestedLight : 'day';
+const часЖизни = (): number => (cityLight === 'night' ? 23 : cityLight === 'evening' ? 20 : ЧАС_СТАРТА) + cityTime / СЕКУНД_В_ЧАСЕ;
 /**
  * `?traffic=1` — завести город сразу, без нажатия кнопки. Нужно снимкам из
  * терминала: пустую улицу снять было можно, а живую — только руками, и
@@ -863,6 +865,7 @@ const СРАЗУ_ГОРОД = !moscow && (query.get('traffic') === '1' || ИГР
 let cityTime = 0;
 // свет — до первого кадра: иначе первый кадр ночного города рисуется днём,
 // и его след держится в проходе смаза (снято 27.09: серая пелена в 21:00)
+moscow?.night.set(cityLight === 'night');
 viewer.свет(часЖизни());
 let car: Car | null = null;
 /** Машина остаётся в мире, когда из неё вышли: просто перестаёт считаться. */
@@ -1477,16 +1480,32 @@ if (moscow) {
       return true;
     },
   });
-  const lightButton = document.getElementById('moscow-light');
+  const lightSelect = document.querySelector<HTMLSelectElement>('#moscow-light');
   const updateLight = () => {
-    moscow.lights.visible = evening;
-    if (lightButton) lightButton.textContent = evening ? 'День' : 'Сумерки';
+    moscow.lights.visible = cityLight !== 'day';
+    moscow.lights.material.opacity = cityLight === 'night' ? 0.28 : 0.85;
+    moscow.night.set(cityLight === 'night');
+    moscow.setNightFacades(cityLight === 'night');
+    if (lightSelect) lightSelect.value = cityLight;
+    if (mapLink) {
+      const map = new URL(mapLink.href);
+      if (cityLight === 'day') map.searchParams.delete('light');
+      else map.searchParams.set('light', cityLight);
+      mapLink.href = map.href;
+    }
     viewer.свет(часЖизни());
   };
-  lightButton?.addEventListener('click', () => { evening = !evening; updateLight(); });
+  lightSelect?.addEventListener('change', () => {
+    cityLight = lightSelect.value === 'night' ? 'night' : lightSelect.value === 'evening' ? 'evening' : 'day';
+    const url = new URL(location.href);
+    if (cityLight === 'day') url.searchParams.delete('light');
+    else url.searchParams.set('light', cityLight);
+    try { history.replaceState(null, '', url.href); } catch { /* The offline viewer may restrict history. */ }
+    updateLight();
+  });
   updateLight();
   Object.assign(window, { __moscow: () => ({
-    seed: moscow.plan.seed, mode: moscow.plan.mode, buildings: moscow.plan.buildings.length, driving, indoors: indoors || !!visit, venue: visit?.place.id,
+    seed: moscow.plan.seed, mode: moscow.plan.mode, light: cityLight, buildings: moscow.plan.buildings.length, driving, indoors: indoors || !!visit, venue: visit?.place.id,
     signalTime:moscowSignalTime,signals:moscow.plan.signals.length,signalsEnabled:moscow.plan.signalsEnabled,
   }) });
 }

@@ -279,6 +279,8 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
           '#64706e',
           -Math.atan2(nz, nx),
         );
+        props.lamps.push({ x: x - nx * 1.1 * side, z: z - nz * 1.1 * side, y: h + height - 0.1,
+          dx: nz, dz: -nx, kind: road.width > 16 ? 'avenue' : 'street' });
         props.add(
           'box',
           { x: x - nx * 1.1 * side, y: h + height - 0.03, z: z - nz * 1.1 * side },

@@ -7,6 +7,7 @@ import { groundTiles } from './city/moscow/ground-tiles.ts';
 import { streetFinish } from './city/moscow/ground-finish.ts';
 import * as THREE from 'three';
 import { prepareStaticBatches } from './city/moscow/static-batches.ts';
+import type { cityNight } from './city/moscow/night-light.ts';
 import { createMoscowSky } from './city/moscow/sky.ts';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -602,7 +603,7 @@ export function show(
    * в код. Город менялся, ракурсы смотрели в одно и то же место.
    */
   ещё: Record<string, View> = {},
-  scenery?: { group: THREE.Object3D; plan: { seed: number } },
+  scenery?: { group: THREE.Object3D; plan: { seed: number }; night: ReturnType<typeof cityNight> },
 ): Viewer {
   /** Все ракурсы: постоянные и наведённые. Один список, других нет. */
   const ВСЕ: Record<string, View> = { ...VIEWS, ...ещё };
@@ -733,7 +734,7 @@ export function show(
 
     const materials = next.groups.map((group, i) => {
       geometry.addGroup(group.start, group.count, i);
-      return new THREE.MeshStandardMaterial({
+      const material = new THREE.MeshStandardMaterial({
         map: next.uv ? streetFinish(group.material) : null,
         vertexColors: true,
         roughness: group.material === 'marking' ? 0.7 : 0.96,
@@ -744,6 +745,8 @@ export function show(
         polygonOffsetFactor: -2,
         polygonOffsetUnits: -2,
       });
+      scenery?.night.receive(material);
+      return material;
     });
     ground.geometry = geometry;
     ground.material = materials;
@@ -1532,7 +1535,8 @@ export function show(
       const ч = Math.round((((час % 24) + 24) % 24) * 600) / 600;
       if (ч === часСвета) return;
       часСвета = ч;
-      citySky?.setDusk(час >= 18 || час < 6);
+      const night = !!scenery?.night.group.visible;
+      citySky?.setLight(night ? 'night' : час >= 18 || час < 6 ? 'evening' : 'day');
       if (scenery) renderer.shadowMap.needsUpdate = true;
       const солнце = солнцеВЧас(ч);
       const п = погода(солнце.y);
@@ -1554,6 +1558,14 @@ export function show(
         светНеба.groundColor.lerp(new THREE.Color(0xa7a699), cloud * 0.55);
         светНеба.intensity += cloud * 0.88;
       }
+      if (night) {
+        // The overcast sky gives buildings a low diffuse fill. There is no city-wide
+        // directional streetlight casting the same hard shadow under every luminaire.
+        sun.castShadow = false;
+        sun.intensity *= 0.13;
+        светНеба.intensity *= 0.72;
+      }
+      citySedan?.setNightReflections(night);
       renderer.toneMappingExposure = ЭКСПОЗИЦИЯ ?? п.экспозиция;
       небосвод?.задать(солнце, п);
       fog.color.copy(п.горизонт);

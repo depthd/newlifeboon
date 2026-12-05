@@ -1,0 +1,92 @@
+[
+  {
+    "label": "centre",
+    "query": "mode=center&seed=44",
+    "info": {
+      "seed": 44,
+      "mode": "center",
+      "light": "night",
+      "buildings": 703,
+      "driving": true,
+      "indoors": false,
+      "signalTime": 12.116200000000001,
+      "signals": 2,
+      "signalsEnabled": true,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "intervals": [
+      2816.5,
+      2916.600000000002,
+      2483.199999999997,
+      2466.600000000002,
+      2549.899999999998,
+      2466.5,
+      2483.300000000003,
+      2499.9000000000015,
+      2366.5999999999985,
+      2433.199999999997,
+      2449.9000000000015
+    ],
+    "triangles": [
+      586485,
+      586950,
+      587685,
+      589179,
+      588784,
+      591105,
+      594444,
+      598499,
+      604047,
+      607577,
+      610287,
+      612112
+    ],
+    "fps": 0.39381072740421447,
+    "distance": 2.260182350193819
+  },
+  {
+    "label": "yard",
+    "query": "mode=micro&seed=58921&building=m0-1&look=out",
+    "info": {
+      "seed": 58921,
+      "mode": "micro",
+      "light": "night",
+      "buildings": 116,
+      "driving": false,
+      "indoors": false,
+      "signalTime": 12.9328,
+      "signals": 4,
+      "signalsEnabled": true,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "intervals": [
+      3299.800000000003,
+      3349.7999999999993,
+      3416.5999999999985,
+      3383.2000000000007,
+      3266.5,
+      3299.9000000000015,
+      4483.199999999997,
+      6983,
+      6233,
+      7666.4000000000015,
+      7866.399999999994
+    ],
+    "triangles": [
+      827380,
+      829280,
+      831259,
+      833704,
+      836199,
+      838689,
+      841229,
+      843844,
+      847054,
+      849564,
+      852619,
+      834746
+    ],
+    "fps": 0.20658130476752093,
+    "distance": 1.5112565202370702
+  }
+]

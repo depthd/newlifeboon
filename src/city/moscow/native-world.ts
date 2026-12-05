@@ -3,11 +3,12 @@ import { ВИДЫ } from '../../растения/дерево.ts';
 import { ВАРИАНТОВ, type Посадка } from '../../растения/деревья.ts';
 import { зерно } from '../plan.ts';
 import type { Material, Surface, SurfaceGroup } from '../../surface/index.ts';
-import { коробка, глубинаКруга, собратьТвердь, type Твердь, type Форма } from '../твердь.ts';
+import { круг, коробка, глубинаКруга, собратьТвердь, type Твердь, type Форма } from '../твердь.ts';
 import type { District, Mode } from './district.ts';
 import { obstacleOutlines, obstacles, selectedSpawn, spawnPoint } from './drive-space.ts';
 import { addressPlates } from './address-plates.ts';
 import { cityFacades } from './facades-3d.ts';
+import { cityNight, courtyardLamps } from './night-light.ts';
 import { facadeLights } from './facade-lights.ts';
 import { dist, inside, mix, project, type P } from './geometry.ts';
 import { interiorTarget } from './interior-target.ts';
@@ -74,7 +75,7 @@ function surfaceMesh(textured = false) {
   return { triangle, finish };
 }
 
-function staticCollisions(plan: District, rails: ReturnType<typeof waterfrontScene>) {
+function staticCollisions(plan: District, rails: ReturnType<typeof waterfrontScene>, courtPoles: Point3[]) {
   const shapes: Форма[] = [],
     levels: (number | undefined)[] = [];
   function add(shape: Форма, level?: number) {
@@ -91,6 +92,7 @@ function staticCollisions(plan: District, rails: ReturnType<typeof waterfrontSce
       add(коробка(p.x, p.z, yaw, length / steps, width), level);
     }
   }
+  for (const p of courtPoles) add(круг(p.x, p.z, 0.058), p.y);
   for (const { poly, closed, level } of obstacleOutlines(plan, rails)) {
     if (closed && poly.length === 4) {
       const [a, b, c, d] = poly,
@@ -204,7 +206,8 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   surfaces.coloured(() => parkScene(plan.parks, plan.equipment, plan.estateItems, surfaces, props, height, plan.parkAvenues));
   const rails = plan.shore ? waterfrontScene(plan.shore, surfaces, props, plan.shoreFurniture) : [];
   if (plan.fringe) fringeScene(plan.fringe, surfaces);
-  group.add(transitScene(plan.transit, props, height, obstacles(plan, rails), { plan, surfaces }));
+  const occupied = obstacles(plan, rails);
+  group.add(transitScene(plan.transit, props, height, occupied, { plan, surfaces }));
   const roads = surfaces.compileSampler();
   sampleSurface = roads;
   const species = { linden: 'липа', maple: 'клён', birch: 'берёза', rowan: 'рябина' } as const;
@@ -245,7 +248,8 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
       surfaces.triangle(earth(root), earth(vertices[i]), earth(vertices[(i+1)%vertices.length]),
         i % 3 === 1 ? '#76634a' : '#726048', undefined, 'sidewalk');
   }
-  const { solid, solidAt } = staticCollisions(plan, rails);
+  const courtPoles = courtyardLamps(plan, props, sample, occupied);
+  const { solid, solidAt } = staticCollisions(plan, rails, courtPoles);
   const blocked = (p: P, radius: number, referenceY = base(p.x, p.z)) =>
     глубинаКруга(solidAt(referenceY), p.x, p.z, radius) > 0;
   const lights = facadeLights(plan,thresholdGround);
@@ -253,6 +257,14 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   const signals = signalScene(plan.signals, plan.signalsEnabled, props, (pole) => sample(pole.x, pole.z).height);
   const furniture = props.build(),
     painted = surfaces.paint.build();
+  const night = cityNight(plan, props.lamps, base);
+  for (const mesh of painted.children) if (mesh instanceof THREE.Mesh) night.receive(mesh.material);
+  // Wall piers, door joinery and display glazing meet the same pavement pool at their sill.
+  for (const mesh of buildings.children) if (mesh instanceof THREE.Mesh &&
+    mesh.material instanceof THREE.MeshLambertMaterial && mesh.material.name !== 'city-roof') {
+    night.receive(mesh.material, true);
+  }
+  group.add(night.group);
   painted.name = 'city-paint';
   for (const mesh of painted.children) mesh.receiveShadow = true;
   for (const mesh of furniture.children) {
@@ -319,6 +331,8 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
     grassGrowsAt: plan.fringe ? fringeGrass(plan.site, plan.shore) : undefined,
     plantings,
     lights,
+    night,
+    setNightFacades: (on: boolean) => buildings.userData.setNight(on),
     spawn,
     walkSpawn,
     pedestrianStart,

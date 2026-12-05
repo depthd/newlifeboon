@@ -1377,6 +1377,10 @@ export function sedanView() {
     mats = palette(env),
     outer = new Batch(),
     inside = new Batch();
+  const reflective = Object.values(mats).filter(m => m.envMap).map(m => ({ material: m, day: m.reflectivity }));
+  function setNightReflections(night: boolean) {
+    for (const { material, day } of reflective) material.reflectivity = day * (night ? 0.026 : 1);
+  }
   for (const m of [mats.paint, mats.trim, mats.rubber]) m.userData.castsShadow = true;
   shell(outer, mats);
   fascia(outer, mats);
@@ -1443,6 +1447,7 @@ export function sedanView() {
     driverEye,
     driverMount,
     setInstruments,
+    setNightReflections,
     dispose,
   };
 }

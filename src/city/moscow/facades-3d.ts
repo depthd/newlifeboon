@@ -1,3 +1,4 @@
+import { brightShop } from './night-light.ts';
 import * as THREE from 'three';
 import type { Entrance } from './buildings-detail.ts';
 import type { EstateSection } from './estate.ts';
@@ -99,6 +100,8 @@ function wallMaterial(style: Style, seed: number, cladBrick: boolean) {
     r = noise(seed, style);
   const classic = style === 'plaster' || style === 'brick';
   const modern = style === 'modern' || style === 'stone';
+  type Rect = [number, number, number, number];
+  const windows: { pane: Rect; bars: Rect[] }[] = [];
   function fill(color: string, x: number, y: number, w: number, h: number) {
     g.fillStyle = color;
     g.fillRect(x, y, w, h);
@@ -179,7 +182,10 @@ function wallMaterial(style: Style, seed: number, cladBrick: boolean) {
       }
       if (r() < 0.31) fill('#d8d4c7a6', gx, gy, gw, gh * (0.15 + 0.26 * r()));
       const frame = modern ? '#4b5051' : classic ? '#e2ddd0' : '#ccd0c9';
+      const bars: Rect[] = [];
+      windows.push({ pane: [gx - x, gy - y, gw, gh], bars });
       const bar = (bx: number, by: number, bw: number, bh: number) => {
+        bars.push([bx - x, by - y, bw, bh]);
         fill(frame, bx, by, bw, bh);
         light.fillStyle = '#070706';
         light.fillRect(bx, by, bw, bh);
@@ -190,13 +196,45 @@ function wallMaterial(style: Style, seed: number, cladBrick: boolean) {
       fill(classic ? '#f0e2c9' : '#cbd0cc', a - 4, b + h, w + 8, 3);
       fill('#3f393b59', a - 3, b + h + 3, w + 6, 3);
     }
-  return new THREE.MeshLambertMaterial({
+  const material = new THREE.MeshLambertMaterial({
     map: texture(g, true),
     emissiveMap: texture(light, true),
     emissive: 0xffffff,
     emissiveIntensity: 0.6,
     vertexColors: true,
   });
+  const dayMap = material.emissiveMap;
+  let nightMap: THREE.CanvasTexture | undefined;
+  function residentialWindows() {
+    // Sixteen by sixteen rooms versus four by four facade bays. Each room still fits the
+    // drawn opening and mullions, with a different switch, curtain and colour temperature.
+    const ctx = canvas(512, 512), random = noise(seed, 'night/' + style);
+    ctx.scale(0.25, 0.25);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, 2048, 2048);
+    for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) {
+      if (random() > (style === 'school' ? 0.025 : 0.23)) continue;
+      const { pane: [x,y,w,h], bars } = windows[(j % 4) * 4 + i % 4];
+      ctx.save();
+      ctx.translate(i * 128, j * 128);
+      ctx.fillStyle = select(['#dbb886','#b79975','#e7d6ac','#a8bbc2','#86725d'], random);
+      ctx.fillRect(x,y,w,h);
+      ctx.fillStyle = 'rgba(32,26,23,.5)';
+      ctx.fillRect(x,y,w * (0.12 + random() * 0.39),h);
+      ctx.fillStyle = '#050504';
+      for (const rect of bars) ctx.fillRect(...rect);
+      ctx.restore();
+    }
+    const map = texture(ctx, true);
+    map.repeat.setScalar(0.25);
+    return map;
+  }
+  material.userData.setNight = (on: boolean) => {
+    material.emissiveMap = on ? (nightMap ??= residentialWindows()) : dayMap;
+    material.emissiveIntensity = on ? 0.75 : 0.6;
+  };
+  material.addEventListener('dispose', () => { nightMap?.dispose(); dayMap?.dispose(); });
+  return material;
 }
 
 class Batch {
@@ -1285,7 +1323,7 @@ function balcony(g: Batch, e: Side, x: number, y: number, width: number, style: 
 function storeFront(
   solid: Batch, display: Batch, sign: Batch, label: { uv: UV; blade: UV },
   e: Side, door: FacadeDoor, doors: FacadeDoor[], pitch: number, groundTop: number,
-  store: NonNullable<FacadeBuilding['storefront']>, classic: boolean, estate: boolean, tint: THREE.Color,
+  store: NonNullable<FacadeBuilding['storefront']>, bright: boolean, classic: boolean, estate: boolean, tint: THREE.Color,
   plinthRuns: PlinthRun[], baseY: number, grade?: EdgeGround,
 ) {
   const { x, half } = opening(e, door, true);
@@ -1321,7 +1359,7 @@ function storeFront(
         const left = a + inset, right = b - inset;
         const support = grade ? Math.max(grade(e, left), grade(e, right), grade(e, (left + right) / 2)) : 0;
         const sillY = support + sillHeight;
-        const u = (k % 4) / 4;
+        const u = (k % 4) / 4 + Number(bright);
         face(display, e, left, right, sillY, head, 0.072, white,
           [u + 0.002, 1 - (row + 1) / 8 + 0.002, u + 0.248, 1 - row / 8 - 0.002]);
         if (classic) {
@@ -1585,7 +1623,7 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
         displays ??= displayMaterial(seed);
         const label = signAtlas.get(store, classic);
         storeFront(solid, batch(tile, displays), batch(detailTile, label.mat), label, e, shopDoor,
-          doorEdges, pitch, groundTop, store, classic, !!b.sections?.length, tint, runs, baseY, grade);
+          doorEdges, pitch, groundTop, store, brightShop(store.kind, store.entrance ?? e.a, seed), classic, !!b.sections?.length, tint, runs, baseY, grade);
       }
       for (const door of doorEdges)
         if (door.i === i) entrance(solid, batch(detailTile, lit), e, door, b, style, doorEdges, shopDoor, groundTop, groundAt);
@@ -1613,6 +1651,26 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
       materials.add(mat);
     }
   tiles.clear();
+  if (displays) {
+    displays.defines ??= {};
+    displays.onBeforeCompile = shader => {
+      shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `
+        #include <emissivemap_fragment>
+        #ifdef CITY_SHOP_NIGHT
+          totalEmissiveRadiance *= mix(0.06, 1.0, step(1.0, vEmissiveMapUv.x));
+        #endif`);
+    };
+  }
+  group.userData.setNight = (on: boolean) => {
+    for (const skin of skins.values()) skin.userData.setNight(on);
+    const flags = displays?.defines;
+    if (displays && flags && on !== ('CITY_SHOP_NIGHT' in flags)) {
+      if (on) flags.CITY_SHOP_NIGHT = 1;
+      else delete flags.CITY_SHOP_NIGHT;
+      displays.emissiveIntensity = on ? 0.95 : 0.19;
+      displays.needsUpdate = true;
+    }
+  };
   group.userData.dispose = () => {
     group.traverse((o) => {
       if (o instanceof THREE.Mesh) o.geometry.dispose();
@@ -1621,7 +1679,7 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
     for (const m of materials) {
       if (m instanceof THREE.MeshLambertMaterial) {
         if (m.map) maps.add(m.map);
-        if (m.emissiveMap) maps.add(m.emissiveMap);
+        if (m.emissiveMap && !m.userData.setNight) maps.add(m.emissiveMap);
       }
       m.dispose();
     }
