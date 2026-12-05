@@ -1,16 +1,20 @@
 import { dist, inside, project, mix, segmentDistance } from '../../src/city/moscow/geometry.ts';
 import { глубинаКруга } from '../../src/city/твердь.ts';
 import { elevation } from '../../src/city/moscow/terrain.ts';
-import { waterfrontScene } from '../../src/city/moscow/waterfront-scene.ts';
+import { streetLamps, urbanGround } from '../../src/city/moscow/urban-scene.ts';
+import { courtyardLamps } from '../../src/city/moscow/night-light.ts';
 import { Surfaces, Instances } from '../../src/city/moscow/scene-geometry.ts';
-import { staticCollisions } from './internals.mjs';
+import { publicSpaces, staticCollisions } from './internals.mjs';
 export function arrivals(p, r) {
   const check = r.check,
     terrain = (x, z) => elevation(p.site, x, z);
-  const rails = p.shore
-    ? waterfrontScene(p.shore, new Surfaces(terrain), new Instances(), p.shoreFurniture)
-    : [];
-  const { solidAt } = staticCollisions(p, rails);
+  const surfaces = new Surfaces(terrain), props = new Instances();
+  urbanGround(p, surfaces);
+  streetLamps(p, props);
+  const { rails, occupied } = publicSpaces(p, surfaces, props, q => terrain(q.x, q.z));
+  const sample = surfaces.compileSampler();
+  const courtPoles = courtyardLamps(p, props, (x, z) => sample(x, z, terrain(x, z)), occupied);
+  const { solidAt } = staticCollisions(p, rails, courtPoles);
   const depth = (q, radius, level) => глубинаКруга(solidAt(level ?? terrain(q.x, q.z)), q.x, q.z, radius);
   const houses = new Map(p.buildings.map((b) => [b.id, b]));
   for (const s of p.places) {

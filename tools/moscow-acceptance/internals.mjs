@@ -7,7 +7,7 @@ const transit = new URL('transit.ts?acceptance', base);
 const world = new URL('native-world.ts?acceptance', base);
 const extra = new Map([
   [transit.href, 'walkingLinks, walkKey, walkNetwork'],
-  [world.href, 'staticCollisions'],
+  [world.href, 'publicSpaces, staticCollisions'],
 ]);
 const hooks = registerHooks({
   load(url, context, next) {
@@ -28,4 +28,4 @@ try {
   hooks.deregister();
 }
 export const { walkingLinks, walkKey, walkNetwork } = graph;
-export const { staticCollisions } = native;
+export const { publicSpaces, staticCollisions } = native;

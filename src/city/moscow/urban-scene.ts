@@ -337,6 +337,31 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
     }
 }
 
+export function streetLamps(plan: District, props: Instances) {
+  const base = (p: P) => elevation(plan.site, p.x, p.z);
+  // Lampposts follow the public street; brackets reach out over the nearest lane.
+  for (const { x, z, nx, nz, side, height } of plan.streetLights) {
+    const h = base({x,z});
+    props.add('trunk', { x, y: h + height / 2, z }, { x: 0.17, y: height, z: 0.17 }, '#646c6a');
+    props.add(
+      'box',
+      { x: x - nx * 0.56 * side, y: h + height, z: z - nz * 0.56 * side },
+      { x: 1.35, y: 0.075, z: 0.09 },
+      '#64706e',
+      -Math.atan2(nz, nx),
+    );
+    props.lamps.push({ x: x - nx * 1.1 * side, z: z - nz * 1.1 * side, y: h + height - 0.1,
+      dx: nz, dz: -nx, kind: height > 7 ? 'avenue' : 'street' });
+    props.add(
+      'box',
+      { x: x - nx * 1.1 * side, y: h + height - 0.03, z: z - nz * 1.1 * side },
+      { x: 0.66, y: 0.11, z: 0.26 },
+      '#d1c9a6',
+      -Math.atan2(nz, nx),
+    );
+  }
+}
+
 export function urbanScene(plan: District, surfaces: Surfaces, props: Instances) {
   urbanGround(plan, surfaces);
   const base = (p: P) => elevation(plan.site, p.x, p.z);
@@ -388,27 +413,7 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
         }
     }
   }
-  // Lampposts follow the public street; brackets reach out over the nearest lane.
-  for (const { x, z, nx, nz, side, height } of plan.streetLights) {
-    const h = base({x,z});
-    props.add('trunk', { x, y: h + height / 2, z }, { x: 0.17, y: height, z: 0.17 }, '#646c6a');
-    props.add(
-      'box',
-      { x: x - nx * 0.56 * side, y: h + height, z: z - nz * 0.56 * side },
-      { x: 1.35, y: 0.075, z: 0.09 },
-      '#64706e',
-      -Math.atan2(nz, nx),
-    );
-    props.lamps.push({ x: x - nx * 1.1 * side, z: z - nz * 1.1 * side, y: h + height - 0.1,
-      dx: nz, dz: -nx, kind: height > 7 ? 'avenue' : 'street' });
-    props.add(
-      'box',
-      { x: x - nx * 1.1 * side, y: h + height - 0.03, z: z - nz * 1.1 * side },
-      { x: 0.66, y: 0.11, z: 0.26 },
-      '#d1c9a6',
-      -Math.atan2(nz, nx),
-    );
-  }
+  streetLamps(plan, props);
   type Panel = {
     at: P;
     pole: P;
