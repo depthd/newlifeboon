@@ -34,6 +34,10 @@ export function obstacleOutlines(plan: District, rails: Rail[] = []): Obstacle[]
   for (const b of plan.buildings) add(b.poly, true);
   for (const f of plan.fences) add([f.a, f.b], false);
   for (const tree of plan.trees) add(rect(tree.at, 0, tree.crownM * 0.06, tree.crownM * 0.06), true);
+  for (const tree of plan.fringe?.trees ?? []) {
+    const diameter = Math.max(0.26, 0.036 * tree.height);
+    add(rect(tree.at, 0, diameter, diameter), true, tree.at.y);
+  }
   for (const park of plan.parks) {
     for (const tree of park.trees) add(rect(tree.at, 0, tree.crownM * 0.065, tree.crownM * 0.065), true);
     for (const f of park.furniture) {

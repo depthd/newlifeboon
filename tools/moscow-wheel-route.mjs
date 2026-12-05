@@ -11,11 +11,11 @@ const pairs = Number(process.env.PAIRS ?? 12);
 
 // Use the normal production transform, including the Moscow layout worker.
 async function bundle(root) {
-  const entry = 'wheel-route-api';
+  const entry = resolve(root, 'wheel-route-api.js');
   const [{ output }] = await build({ root, configFile: false, logLevel: 'error',
     plugins: [{
-      name: entry,
-      resolveId: id => id === entry || id === resolve(root, entry) ? '\0' + entry : null,
+      name: 'wheel-route-api',
+      resolveId: id => id === entry ? '\0' + entry : null,
       load: id => id === '\0' + entry ? [
         "export { loadMoscowPlan, buildMoscowWorld } from '/src/city/moscow/native-world.ts'",
         "export { createCar, step, settleOnGround, PHYSICS_STEP } from '/src/car/car.ts'",
@@ -42,7 +42,7 @@ try {
     return route.fulfill({ contentType: 'text/html', body: '<body></body>' });
   });
   await page.goto('http://localhost/route/');
-  const result = await page.evaluate(async ({seed, pairs}) => {
+  const result = await page.evaluate(async ({ seed, pairs }) => {
     async function prepare(api) {
       const { LOGAN: p, PHYSICS_STEP: dt } = api;
       const world = api.buildMoscowWorld(await api.loadMoscowPlan('city', seed), new URLSearchParams());
@@ -81,6 +81,8 @@ try {
     function same(a, b) {
       if (Object.is(a, b)) return true;
       if (!a || !b || typeof a !== 'object' || typeof b !== 'object') return false;
+      if (Object.getPrototypeOf(a) !== Object.getPrototypeOf(b)) return false;
+      if (Array.isArray(a) && a.length !== b.length) return false;
       const keys = Object.keys(a);
       return keys.length === Object.keys(b).length && keys.every(k => Object.hasOwn(b, k) && same(a[k], b[k]));
     }
@@ -102,13 +104,17 @@ try {
       const elapsed = performance.now() - start;
       run.close();
       if (!same(run.car, a.car)) throw Error('Timed route ended in a different state');
-      return elapsed;
+      return Number(elapsed.toFixed(1));
     }
-    for (const make of [before, after, after, before]) time(make);
+    // Let both solvers reach the steady JIT tier before taking samples.
+    for (let warmup = 0; warmup < 5; warmup++) {
+      for (const make of [before, after, after, before]) time(make);
+    }
     const times = [];
     for (let i = 0; i < pairs; i++) {
-      if (i % 2 === 0) times.push([time(before), time(after)]);
-      else { const later = time(after); times.push([time(before), later]); }
+      const order = i % 2 === 0 ? [before, after] : [after, before];
+      const ms = order.map(time);
+      times.push(i % 2 === 0 ? ms : ms.reverse());
     }
     return { ticks, distance: a.distance(), before: a.stats, after: b.stats, times };
   }, { seed, pairs });

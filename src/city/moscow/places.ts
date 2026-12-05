@@ -3,6 +3,7 @@ import type { Link } from './access.ts';
 import type { Venue } from './commerce.ts';
 import type { ConnectedTransit } from './transit.ts';
 import { isShoreWalkLink } from './shore-routing.ts';
+import type { Waterfront } from './waterfront.ts';
 import type { Park } from './park.ts';
 import type { CityAddress } from './addresses.ts';
 import type { DetailedBuilding } from './buildings-detail.ts';
@@ -39,6 +40,7 @@ export function cityPlaces(
   links: (Link & { blockId: number })[],
   book: { names: string[]; segments: { streetId: number }[]; buildings: Record<string, CityAddress> },
   streets: Street[],
+  shore?: Waterfront | null,
 ) {
   const places: CityPlace[] = [];
   function address(id: string) {
@@ -188,19 +190,40 @@ export function cityPlaces(
   for (const [id, { index }] of bankPaths) {
     const l = links[index];
     if (!isShoreWalkLink(l)) continue;
-    const at = mix(l.a, l.b, 0.5),
-      label = id.includes('terrace')
-        ? 'Нижняя терраса'
-        : id.includes('bridge')
-          ? 'Пешеходный мост'
-          : 'Набережная';
+    const at = mix(l.a, l.b, 0.5);
+    const crossing = shore?.crossings.find(c => c.pathId === id);
+    const lookout = id === 'walk-lower-terrace' || id === 'walk-far-bank-trail' || id.startsWith('walk-bank-');
+    let label = 'Прогулочная набережная';
+    if (crossing) label = crossing.roadId.startsWith('path:') ? 'Переход через велодорожку' : 'Переход у набережной';
+    else if (id === 'walk-lower-terrace') label = 'Вид на реку с нижней террасы';
+    else if (id === 'walk-far-bank-trail') label = 'Вид на реку с береговой тропы';
+    else if (id.includes('terrace-access')) label = 'Спуск на нижнюю террасу';
+    else if (id === 'walk-bridge') label = 'Пешеходный мост';
+    else if (id === 'far-walk-landing' || id === 'walk-bridge-landing') label = 'Подход к мосту';
+    else if (id.includes('woodland') || id.includes('fringe')) label = 'Лесная тропа над рекой';
+    else if (id === 'far-walk-link' || id === 'walk-quay-link') label = 'Вход на набережную';
+    else if (id.startsWith('walk-bank-')) label = 'Прогулка у воды';
+    let facing = { x: l.b.x - l.a.x, z: l.b.z - l.a.z };
+    if (lookout && shore) {
+      // Only a riverside walk or terrace faces the water. Landings retain the route direction.
+      let nearest = Infinity;
+      const water = shore.water.points;
+      for (let i = 0; i < water.length; i++) {
+        const p = project(at, water[i], water[(i + 1) % water.length]);
+        const d = dist(p, at);
+        if (d > 0.001 && d < nearest) {
+          nearest = d;
+          facing = { x: p.x - at.x, z: p.z - at.z };
+        }
+      }
+    }
     places.push({
       id: 'shore/' + id,
       kind: 'waterfront',
       label: label + ' · ' + (places.filter((p) => p.kind === 'waterfront').length + 1),
       at,
       level: (l.a.y + l.b.y) / 2,
-      facing: { x: l.b.x - l.a.x, z: l.b.z - l.a.z },
+      facing,
       linkIndex: index,
     });
   }
