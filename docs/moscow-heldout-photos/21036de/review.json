@@ -1,0 +1,644 @@
+{
+  "results": [
+    {
+      "seed": 306050186,
+      "views": [
+        {
+          "kind": "drive",
+          "file": "306050186-drive.jpg",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=306050186",
+          "at": {
+            "x": 148.88509648777998,
+            "z": 809.2008034319672
+          },
+          "triangles": 2038168,
+          "exposure": [
+            14,
+            52,
+            169
+          ],
+          "before": "../903d895/306050186-drive.jpg"
+        },
+        {
+          "kind": "center",
+          "file": "306050186-center.jpg",
+          "place": "center-10-25/door/0",
+          "label": "Подъезд 1 · Каштановый переулок, 20",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=306050186&place=center-10-25%2Fdoor%2F0",
+          "at": {
+            "x": 873.0708470814247,
+            "z": 1145.3591947693794
+          },
+          "triangles": 561692,
+          "exposure": [
+            23,
+            54,
+            190
+          ],
+          "before": "../903d895/306050186-center.jpg"
+        },
+        {
+          "kind": "micro",
+          "file": "306050186-micro.jpg",
+          "place": "m27-2/door/2",
+          "label": "Подъезд 3 · Вокзальная улица, 5",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=306050186&place=m27-2%2Fdoor%2F2",
+          "at": {
+            "x": 618.1897433266317,
+            "z": 276.61388156907213
+          },
+          "triangles": 796144,
+          "exposure": [
+            29,
+            80,
+            121
+          ],
+          "before": "../903d895/306050186-micro.jpg"
+        },
+        {
+          "kind": "estate",
+          "file": "306050186-estate.jpg",
+          "place": "estate-47-2-3/door/2",
+          "label": "Подъезд 3 · Фабричная улица, 10",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=306050186&place=estate-47-2-3%2Fdoor%2F2",
+          "at": {
+            "x": 80.03456560901726,
+            "z": 235.39551668716715
+          },
+          "triangles": 824445,
+          "exposure": [
+            9,
+            43,
+            125
+          ],
+          "before": "../903d895/306050186-estate.jpg"
+        },
+        {
+          "kind": "court",
+          "file": "306050186-court.jpg",
+          "place": "yard/32/113",
+          "label": "Детская площадка · квартал 33",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=306050186&place=yard%2F32%2F113",
+          "at": {
+            "x": 1592.8177766070105,
+            "z": 545.2961931148192
+          },
+          "triangles": 825900,
+          "exposure": [
+            24,
+            83,
+            211
+          ],
+          "before": "../903d895/306050186-court.jpg"
+        },
+        {
+          "kind": "park",
+          "file": "306050186-park.jpg",
+          "place": "park/30/2",
+          "label": "Районный парк · вход 3",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=306050186&place=park%2F30%2F2",
+          "at": {
+            "x": 1578.6785964911371,
+            "z": 399.0899294489889
+          },
+          "triangles": 1478930,
+          "exposure": [
+            29,
+            118,
+            206
+          ],
+          "before": "../903d895/306050186-park.jpg"
+        },
+        {
+          "kind": "transit",
+          "file": "306050186-transit.jpg",
+          "place": "transport/metro-1-station-entrance-2",
+          "label": "Речная Слобода · вход метро",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=306050186&place=transport%2Fmetro-1-station-entrance-2",
+          "at": {
+            "x": 1296.0899945050342,
+            "z": 1094.5097691893645
+          },
+          "triangles": 436330,
+          "exposure": [
+            31,
+            106,
+            203
+          ],
+          "before": "../903d895/306050186-transit.jpg"
+        },
+        {
+          "kind": "retail",
+          "file": "306050186-retail.jpg",
+          "place": "estate-44-2-1/shop/1",
+          "label": "Книжный · Кузнечный проспект, 6",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=306050186&place=estate-44-2-1%2Fshop%2F1",
+          "at": {
+            "x": 320.5743661375262,
+            "z": 1347.54639419834
+          },
+          "triangles": 794974,
+          "exposure": [
+            94,
+            147,
+            219
+          ],
+          "before": "../903d895/306050186-retail.jpg"
+        },
+        {
+          "kind": "street",
+          "file": "306050186-street.jpg",
+          "place": "street/31",
+          "label": "Тополиная улица",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=306050186&place=street%2F31",
+          "at": {
+            "x": 1718.3253671179991,
+            "z": 4.78
+          },
+          "triangles": 457623,
+          "exposure": [
+            25,
+            82,
+            211
+          ],
+          "before": "../903d895/306050186-street.jpg"
+        }
+      ],
+      "build": "21036debdad71560d4ba788b5479c33c44742e51",
+      "viewport": {
+        "width": 1200,
+        "height": 760
+      },
+      "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+      "drive": {
+        "distance": 25.725632358165537,
+        "meanFps": 1.3663903921180849,
+        "rollingFps": 1.313325110776118,
+        "p95Ms": 999.6999999999971,
+        "frame": {
+          "вызовов": 210,
+          "треугольников": 1340344,
+          "масштаб": 0.68,
+          "трава": {
+            "вариант": "полоска с остриём — гнётся в трёх местах",
+            "плиток": 76,
+            "травинок": 37404,
+            "живых": 20378,
+            "вершин": 261828,
+            "примято": 231
+          },
+          "деревья": {
+            "деревьев": 124,
+            "листьев": 173244,
+            "вершинКоры": 210102,
+            "вызовов": 48,
+            "форма": "лист — прямоугольник"
+          }
+        }
+      },
+      "counts": {
+        "buildings": 720,
+        "parks": 2,
+        "places": 1833,
+        "shops": 157,
+        "streets": 48,
+        "land": "inland-upland",
+        "metro": 4
+      },
+      "shopEntryMs": 21
+    },
+    {
+      "seed": 3270427717,
+      "views": [
+        {
+          "kind": "drive",
+          "file": "3270427717-drive.jpg",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=3270427717",
+          "at": {
+            "x": 315.17467185733,
+            "z": 210.6183247524577
+          },
+          "triangles": 1172543,
+          "exposure": [
+            14,
+            48,
+            178
+          ],
+          "before": "../903d895/3270427717-drive.jpg"
+        },
+        {
+          "kind": "center",
+          "file": "3270427717-center.jpg",
+          "place": "center-26-9/door/0",
+          "label": "Подъезд 1 · Литейная улица, 16",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=3270427717&place=center-26-9%2Fdoor%2F0",
+          "at": {
+            "x": 603.5950547511201,
+            "z": 830.8868844574185
+          },
+          "triangles": 888513,
+          "exposure": [
+            18,
+            52,
+            169
+          ],
+          "before": "../903d895/3270427717-center.jpg"
+        },
+        {
+          "kind": "micro",
+          "file": "3270427717-micro.jpg",
+          "place": "m47-15/door/1",
+          "label": "Подъезд 2 · Камышовый переулок, 3",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=3270427717&place=m47-15%2Fdoor%2F1",
+          "at": {
+            "x": 129.5933741983952,
+            "z": 707.2362574545277
+          },
+          "triangles": 827366,
+          "exposure": [
+            18,
+            69,
+            158
+          ],
+          "before": "../903d895/3270427717-micro.jpg"
+        },
+        {
+          "kind": "estate",
+          "file": "3270427717-estate.jpg",
+          "place": "estate-13-0-4/door/0",
+          "label": "Подъезд 1 · Ясный проспект, 16",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=3270427717&place=estate-13-0-4%2Fdoor%2F0",
+          "at": {
+            "x": 798.4737224552164,
+            "z": 457.42197585063764
+          },
+          "triangles": 682177,
+          "exposure": [
+            18,
+            68,
+            147
+          ],
+          "before": "../903d895/3270427717-estate.jpg"
+        },
+        {
+          "kind": "court",
+          "file": "3270427717-court.jpg",
+          "place": "yard/13/37",
+          "label": "Спортивный двор · квартал 14",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=3270427717&place=yard%2F13%2F37",
+          "at": {
+            "x": 896.0914947505264,
+            "z": 419.0573738648983
+          },
+          "triangles": 795336,
+          "exposure": [
+            16,
+            60,
+            109
+          ],
+          "before": "../903d895/3270427717-court.jpg"
+        },
+        {
+          "kind": "park",
+          "file": "3270427717-park.jpg",
+          "place": "park/24/1",
+          "label": "Районный парк · вход 2",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=3270427717&place=park%2F24%2F1",
+          "at": {
+            "x": 848.6718033085433,
+            "z": 1222.3260090087226
+          },
+          "triangles": 1587929,
+          "exposure": [
+            22,
+            88,
+            205
+          ],
+          "before": "../903d895/3270427717-park.jpg"
+        },
+        {
+          "kind": "transit",
+          "file": "3270427717-transit.jpg",
+          "place": "transport/bus-3-0-back",
+          "label": "Кленовая площадь · остановка · обратное направление",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=3270427717&place=transport%2Fbus-3-0-back",
+          "at": {
+            "x": 2056.8201259612338,
+            "z": 1573.2248806498976
+          },
+          "triangles": 520576,
+          "exposure": [
+            19,
+            116,
+            210
+          ],
+          "before": "../903d895/3270427717-transit.jpg"
+        },
+        {
+          "kind": "retail",
+          "file": "3270427717-retail.jpg",
+          "place": "m32-17/shop/1",
+          "label": "Аптека · Берёзовый проспект, 6",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=3270427717&place=m32-17%2Fshop%2F1",
+          "at": {
+            "x": 1580.1070902720587,
+            "z": 183.1856443582242
+          },
+          "triangles": 710412,
+          "exposure": [
+            97,
+            154,
+            216
+          ],
+          "before": "../903d895/3270427717-retail.jpg"
+        },
+        {
+          "kind": "street",
+          "file": "3270427717-street.jpg",
+          "place": "street/50",
+          "label": "Песочная улица",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=3270427717&place=street%2F50",
+          "at": {
+            "x": 316.1892400815701,
+            "z": 430.7925689739304
+          },
+          "triangles": 760909,
+          "exposure": [
+            9,
+            52,
+            130
+          ],
+          "before": "../903d895/3270427717-street.jpg"
+        }
+      ],
+      "build": "21036debdad71560d4ba788b5479c33c44742e51",
+      "viewport": {
+        "width": 1200,
+        "height": 760
+      },
+      "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+      "drive": {
+        "distance": 25.288085369908153,
+        "meanFps": 1.485275699283856,
+        "rollingFps": 1.6334879228425527,
+        "p95Ms": 999.7999999999956,
+        "frame": {
+          "вызовов": 177,
+          "треугольников": 1230027,
+          "масштаб": 0.68,
+          "трава": {
+            "вариант": "полоска с остриём — гнётся в трёх местах",
+            "плиток": 59,
+            "травинок": 17170,
+            "живых": 9750,
+            "вершин": 120190,
+            "примято": 265
+          },
+          "деревья": {
+            "деревьев": 239,
+            "листьев": 221175,
+            "вершинКоры": 329480,
+            "вызовов": 46,
+            "форма": "лист — прямоугольник"
+          }
+        }
+      },
+      "counts": {
+        "buildings": 811,
+        "parks": 2,
+        "places": 1860,
+        "shops": 149,
+        "streets": 51,
+        "land": "inland-upland",
+        "metro": 4
+      },
+      "shopEntryMs": 18
+    },
+    {
+      "seed": 3974987321,
+      "views": [
+        {
+          "kind": "drive",
+          "file": "3974987321-drive.jpg",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=3974987321",
+          "at": {
+            "x": 1975.8656758841487,
+            "z": 827.4674813773788
+          },
+          "triangles": 2598535,
+          "exposure": [
+            15,
+            58,
+            180
+          ],
+          "before": "../903d895/3974987321-drive.jpg"
+        },
+        {
+          "kind": "center",
+          "file": "3974987321-center.jpg",
+          "place": "center-0-9/door/0",
+          "label": "Подъезд 1 · Колодезный переулок, 3",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=3974987321&place=center-0-9%2Fdoor%2F0",
+          "at": {
+            "x": 1090.034748605487,
+            "z": 474.24728373263537
+          },
+          "triangles": 768172,
+          "exposure": [
+            26,
+            80,
+            195
+          ],
+          "before": "../903d895/3974987321-center.jpg"
+        },
+        {
+          "kind": "micro",
+          "file": "3974987321-micro.jpg",
+          "place": "m23-6/door/1",
+          "label": "Подъезд 2 · Гончарная улица, 3",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=3974987321&place=m23-6%2Fdoor%2F1",
+          "at": {
+            "x": 1631.2691603387207,
+            "z": 583.3015034193188
+          },
+          "triangles": 754965,
+          "exposure": [
+            22,
+            70,
+            121
+          ],
+          "before": "../903d895/3974987321-micro.jpg"
+        },
+        {
+          "kind": "estate",
+          "file": "3974987321-estate.jpg",
+          "place": "estate-41-0-4/door/1",
+          "label": "Подъезд 2 · Земляная улица, 13",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=3974987321&place=estate-41-0-4%2Fdoor%2F1",
+          "at": {
+            "x": 549.1953769842872,
+            "z": 608.9676854045719
+          },
+          "triangles": 1392611,
+          "exposure": [
+            16,
+            64,
+            142
+          ],
+          "before": "../903d895/3974987321-estate.jpg"
+        },
+        {
+          "kind": "court",
+          "file": "3974987321-court.jpg",
+          "place": "yard/39/206",
+          "label": "Детская площадка · квартал 40",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=3974987321&place=yard%2F39%2F206",
+          "at": {
+            "x": 291.8879089266028,
+            "z": 1216.840289578425
+          },
+          "triangles": 1093200,
+          "exposure": [
+            44,
+            87,
+            184
+          ],
+          "before": "../903d895/3974987321-court.jpg"
+        },
+        {
+          "kind": "park",
+          "file": "3974987321-park.jpg",
+          "place": "park/32/1",
+          "label": "Районный парк · вход 2",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=3974987321&place=park%2F32%2F1",
+          "at": {
+            "x": 1136.675621992056,
+            "z": 1340.367446087261
+          },
+          "triangles": 1170539,
+          "exposure": [
+            24,
+            100,
+            209
+          ],
+          "before": "../903d895/3974987321-park.jpg"
+        },
+        {
+          "kind": "transit",
+          "file": "3974987321-transit.jpg",
+          "place": "transport/metro-1-station-entrance-1",
+          "label": "Гончарный Двор · вход метро",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=3974987321&place=transport%2Fmetro-1-station-entrance-1",
+          "at": {
+            "x": 1496.561314360283,
+            "z": 310.69274367326864
+          },
+          "triangles": 891843,
+          "exposure": [
+            18,
+            80,
+            202
+          ],
+          "before": "../903d895/3974987321-transit.jpg"
+        },
+        {
+          "kind": "retail",
+          "file": "3974987321-retail.jpg",
+          "place": "m27-0/shop/0",
+          "label": "Книжный · Литейная улица, 2",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=3974987321&place=m27-0%2Fshop%2F0",
+          "at": {
+            "x": 1786.8898818944588,
+            "z": 1047.3060841390825
+          },
+          "triangles": 1465621,
+          "exposure": [
+            63,
+            147,
+            213
+          ],
+          "before": "../903d895/3974987321-retail.jpg"
+        },
+        {
+          "kind": "waterfront",
+          "file": "3974987321-waterfront.jpg",
+          "place": "shore/far-walk-landing",
+          "label": "Подход к мосту · 19",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=3974987321&place=shore%2Ffar-walk-landing",
+          "at": {
+            "x": 946.6160169323906,
+            "z": -502.2747189800658
+          },
+          "triangles": 320078,
+          "exposure": [
+            37,
+            124,
+            212
+          ],
+          "before": "../903d895/3974987321-waterfront.jpg"
+        },
+        {
+          "kind": "street",
+          "file": "3974987321-street.jpg",
+          "place": "street/21",
+          "label": "Земляный проспект",
+          "url": "http://127.0.0.1:4188/?mode=city&seed=3974987321&place=street%2F21",
+          "at": {
+            "x": 1229.697108530872,
+            "z": 221.3617479669092
+          },
+          "triangles": 674984,
+          "exposure": [
+            22,
+            73,
+            204
+          ],
+          "before": "../903d895/3974987321-street.jpg"
+        }
+      ],
+      "build": "21036debdad71560d4ba788b5479c33c44742e51",
+      "viewport": {
+        "width": 1200,
+        "height": 760
+      },
+      "gpu": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+      "drive": {
+        "distance": 25.950700615820068,
+        "meanFps": 1.3150930989687744,
+        "rollingFps": 1.223721848023944,
+        "p95Ms": 1116.3999999999942,
+        "frame": {
+          "вызовов": 210,
+          "треугольников": 1584686,
+          "масштаб": 0.68,
+          "трава": {
+            "вариант": "полоска с остриём — гнётся в трёх местах",
+            "плиток": 81,
+            "травинок": 32414,
+            "живых": 18131,
+            "вершин": 226898,
+            "примято": 235
+          },
+          "деревья": {
+            "деревьев": 212,
+            "листьев": 221852,
+            "вершинКоры": 294493,
+            "вызовов": 48,
+            "форма": "лист — прямоугольник"
+          }
+        }
+      },
+      "counts": {
+        "buildings": 622,
+        "parks": 2,
+        "places": 1859,
+        "shops": 201,
+        "streets": 44,
+        "land": "river-terrace",
+        "metro": 4
+      },
+      "shopEntryMs": 31
+    }
+  ],
+  "errors": []
+}
