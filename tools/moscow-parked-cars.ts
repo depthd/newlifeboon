@@ -9,7 +9,9 @@ import { LOGAN } from '../src/car/passport.ts';
 
 const examples: [Mode,number][] = [['city',2354163086],['city',76193],['center',44],
   ['micro',58921],['estate',77341],['city',3222181716]];
-for (const [mode, seed] of examples) {
+const supplied = process.argv.slice(2).filter(a => /^\d+$/.test(a));
+const selected: [Mode, number][] = supplied.length ? supplied.map(a => ['city',Number(a)]) : examples;
+for (const [mode, seed] of selected) {
   const p = generateDistrict(mode,seed), elev=terrainSampler(p.site);
   assert.deepEqual(p.parkedCars, placeParkedCars(p));
   if (process.argv.includes('--broken')) {
@@ -37,7 +39,7 @@ for (const [mode, seed] of examples) {
   for(const [li,l] of p.parking.entries()) {
     const row=p.parkedCars.filter(c=>c.lot===li);
     assert.equal(new Set(row.map(c=>c.space)).size,row.length);
-    minRowFree=Math.min(minRowFree,l.spaces.length-row.length);
+    if (l.layout !== 'parallel' || l.spaces.length > 1) minRowFree=Math.min(minRowFree,l.spaces.length-row.length);
     for(const c of row) {
       const corners=carOutline(c), hull=shape(corners);
       assert.ok(corners.every(v=>inside(v,l.spaces[c.space].poly)), 'Кузов выступает за границы своего места');
@@ -60,6 +62,7 @@ for (const [mode, seed] of examples) {
     assert.ok(!footprints.some(b=>conflict(b,sweep)));
   }
   console.log(JSON.stringify({mode,seed,lots:p.parking.length,spaces:p.parking.reduce((n,l)=>n+l.spaces.length,0),
-    cars:p.parkedCars.length,minRowFree,maxTyreError,colors:new Set(p.parkedCars.map(c=>c.paint)).size,
+    cars:p.parkedCars.length,parallelSpaces:p.parking.filter(l=>l.layout==='parallel').reduce((n,l)=>n+l.spaces.length,0),
+    parkedParallel:p.parkedCars.filter(c=>p.parking[c.lot].layout==='parallel').length,minRowFree,maxTyreError,colors:new Set(p.parkedCars.map(c=>c.paint)).size,
     models:Object.fromEntries(Object.keys(parkedModels).map(m=>[m,p.parkedCars.filter(c=>c.model===m).length]))}));
 }

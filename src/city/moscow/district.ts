@@ -175,6 +175,7 @@ function districtLayout(mode: Mode, seed: number, landscape: Landform = 'auto', 
           access[i],
           b.fabric,
           зерно(seed ^ Math.imul(i + 1, 0x2119)),
+          [...fabric[i].fences, ...fabric[i].gates],
         ),
   );
   let yardCount = 0,

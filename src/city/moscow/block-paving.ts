@@ -144,8 +144,10 @@ export function blockPaving(
     service.push(strip(drive.a, drive.b, half, 2));
   }
   for (const lot of court.parking) {
-    service.push(lot.aisle, lot.connection.poly);
     for (const space of lot.spaces) service.push(space.poly);
+    // A parallel bay uses the existing drive as its manoeuvring aisle.
+    if (lot.layout === 'parallel') continue;
+    service.push(lot.aisle, lot.connection.poly);
     for (let k = 0; k < lot.aisle.length; k++)
       service.push(
         strip(lot.aisle[k], lot.aisle[(k + 1) % lot.aisle.length], historic || working ? 2.3 : 1.15, 0.35),

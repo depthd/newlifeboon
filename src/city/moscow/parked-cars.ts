@@ -59,7 +59,7 @@ export function placeParkedCars(plan: ParkingPlan): ParkedCar[] {
   ];
   for (const [lotIndex, lot] of plan.parking.entries()) {
     const block = plan.blocks[lot.blockId], n = lot.spaces.length;
-    if (n < 2) continue;
+    if (!n || (n === 1 && lot.layout !== 'parallel')) continue;
     const anchor = lot.spaces[0].at;
     let nearest = Infinity, eraAdjustment = 0;
     for (const door of doors[lot.blockId]) {
@@ -73,7 +73,9 @@ export function placeParkedCars(plan: ParkingPlan): ParkedCar[] {
     const rate = { center: 0.62, micro: 0.76, estate: 0.52 }[block.fabric]
       + (block.use === 'employment' ? 0.12 : block.use === 'education' ? -0.18 : 0)
       + eraAdjustment + (random() - 0.5) * 0.40;
-    const count = Math.min(n - 1, Math.max(0, Math.round(n * rate)));
+    // A one-car parallel bay serves the neighbouring drive. It may be occupied
+    // even though a conventional parking row always keeps a vacant stall.
+    const count = n === 1 ? Number(random() < rate) : Math.min(n - 1, Math.max(0, Math.round(n * rate)));
     const order = lot.spaces.map((_, i) => ({ i, key: random() })).sort((a,b) => a.key - b.key);
     const bounds = shape(lot.spaces.flatMap(s => s.poly), 1);
     const nearby = reserved.filter(b => b.x0 <= bounds.x1 && b.x1 >= bounds.x0 && b.z0 <= bounds.z1 && b.z1 >= bounds.z0);
