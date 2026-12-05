@@ -10,8 +10,7 @@ import { drawSign, priorityPlate } from './sign-face.ts';
 import { humpFaces, humpHeight, humpLength } from './traffic-calming.ts';
 import type { Link } from './access.ts';
 import { driveCorners, type Curb } from './street-surface.ts';
-
-const footWidth = 1.45;
+import { footWidth, sidewalkJoins } from './sidewalk-joins.ts';
 
 export function entranceLandings(plan: District) {
   const landings = new Map<number, { poly: P[]; bearing: number; width: number }>();
@@ -123,6 +122,23 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
       surfaces.triangle(points[0], points[1], points[2], shade, 'grass');
       surfaces.triangle(points[0], points[2], points[3], shade, 'grass');
     }
+  const meetSidewalk = sidewalkJoins(plan, (poly, rise, tint, bearing) =>
+    gradedPolygon(poly, rise, tint, 'sidewalk', bearing));
+  // Cut out planted ground before drawing any paving. The native grass mask and
+  // tyre/foot sampler receive the same triangulated surface as the renderer.
+  for (const [blockId, plots] of plan.pavedPlots.entries()) for (const plot of plots) {
+    const rings = [plot.outline, ...plot.holes];
+    const vertices = rings.flat();
+    const [outline, ...holes] = rings.map(ring => ring.map(p => new THREE.Vector2(p.x,p.z)));
+    const paving = plot.material === 'sidewalk';
+    for (const face of THREE.ShapeUtils.triangulateShape(outline, holes)) {
+      const corners = face.map(i => vertices[i]);
+      if (paving) meetSidewalk(corners, blockId, 0.020, '#aba79d', 0);
+      const cells = groundFacets(corners);
+      for (const cell of cells) surfaces.polygon(cell, surface(paving ? 0.020 : 0.044),
+        paving ? '#aba79d' : '#777975', plot.material);
+    }
+  }
   for (const house of plan.buildings) {
     for (let i = 0; i < house.poly.length; i++)
       gradedStrip(house.poly[i], house.poly[(i + 1) % house.poly.length], 1.35, 0.015, '#777a6e', 'sidewalk');
@@ -191,10 +207,13 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
     if (!drives.has(l.blockId)) drives.set(l.blockId, []);
     drives.get(l.blockId)!.push(l);
   }
-  function footpath(l: Link, local: Link[], landing?: { poly: P[]; bearing: number }) {
+  function footpath(l: Link & { blockId: number }, local: Link[], landing?: { poly: P[]; bearing: number }) {
     const near = local.filter(s => segmentDistance(l.a, l.b, s.a, s.b) < 4.7);
     const length = dist(l.a, l.b);
-    if (!near.length || length < 0.01) {
+    if (length < 0.01) return;
+    const bearing = landing?.bearing ?? Math.atan2(l.b.z - l.a.z, l.b.x - l.a.x);
+    meetSidewalk(landing?.poly ?? l, l.blockId, near.length ? 0.051 : 0.105, '#b2aa95', bearing);
+    if (!near.length) {
       if (landing) gradedPolygon(landing.poly, 0.105, '#b2aa95', 'sidewalk', landing.bearing);
       else gradedStrip(l.a, l.b, footWidth, 0.105, '#b2aa95', 'sidewalk');
       return;
@@ -214,9 +233,9 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
     for (let i = 1; i <= steps; i++) {
       const to = mix(l.a, l.b, i / steps), h1 = height(to);
       if (h1 !== h0 || i === steps) {
-        if (dist(from, previous) > 0.001) gradedStrip(from, previous, 1.45, h0, '#b2aa95', 'sidewalk');
+        if (dist(from, previous) > 0.001) gradedStrip(from, previous, footWidth, h0, '#b2aa95', 'sidewalk');
         const run = dist(previous, to);
-        gradedStrip(previous, to, 1.45, p => h0 + (h1 - h0) * dist(previous, project(p, previous, to)) / run,
+        gradedStrip(previous, to, footWidth, p => h0 + (h1 - h0) * dist(previous, project(p, previous, to)) / run,
           '#b2aa95', 'sidewalk');
         from = to;
       }
@@ -278,32 +297,10 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
         depth => r.riseM * (1 - (depth - back) / run), '#81817a');
     }
   }
-  // Meet the built back of the sidewalk at its actual elevation, including at a
-  // lowered driveway. Sampling after the curb pass avoids a second 18 cm step.
-  for (const frontage of plan.frontages) for (const p of frontage.pavements) {
-    const [a,b,c,d] = p.poly, rise = p.kind === 'landing' ? 0.035 : 0.022;
-    const finish = (poly: P[], height: (pt: P) => number) => {
-      for (const cell of groundFacets(poly))
-        surfaces.polygon(cell, height, '#ada89a', 'sidewalk', 'sidewalk', p.bearing);
-    };
-    if (!p.joinsSidewalk) {
-      finish(p.poly, surface(rise));
-      continue;
-    }
-    const slopeStart = (inner: P, edge: P) => mix(edge, inner, Math.min(1, 1.5 / Math.max(0.01, dist(inner,edge))));
-    const u = slopeStart(a,d), v = slopeStart(b,c);
-    finish([a,b,v,u],surface(rise));
-    const sidewalkRise = (inner: P, edge: P) => {
-      const probe = mix(edge, inner, -0.07/Math.max(0.01,dist(edge,inner)));
-      return Math.max(rise, surfaces.sample(probe.x,probe.z,base(probe)).height-base(probe));
-    };
-    const h0 = sidewalkRise(a,d), h1 = sidewalkRise(b,c), span = dist(d,c);
-    finish([u,v,c,d], pt => {
-      const edge = project(pt,d,c), t = dist(edge,d)/Math.max(span,0.001);
-      const width = dist(mix(u,v,t),edge);
-      const amount = Math.max(0,1-dist(pt,edge)/Math.max(0.001,width));
-      return base(pt) + rise + amount * (h0*(1-t)+h1*t-rise);
-    });
+  for (const [blockId, frontage] of plan.frontages.entries()) for (const p of frontage.pavements) {
+    const rise = p.kind === 'landing' ? 0.035 : 0.022;
+    gradedPolygon(p.poly, rise, '#ada89a', 'sidewalk', p.bearing);
+    meetSidewalk(p.poly, blockId, rise, '#ada89a', p.bearing);
   }
   for (const l of plan.medians)
     gradedStrip(l.a, l.b, l.widthM, 0.046 + l.heightM, '#a2a38d', 'curb', l.streetId);

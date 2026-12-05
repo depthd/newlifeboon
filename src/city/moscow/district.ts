@@ -1,3 +1,4 @@
+import { blockPaving } from './block-paving.ts';
 import { trafficCalming } from './traffic-calming.ts';
 import { cityFringe } from './fringe.ts';
 import { зерно } from '../plan.ts';
@@ -350,6 +351,8 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
     cycling.paths.filter(p => p.blockId === i && (p.kind === 'track' || p.kind === 'crossing')),
     transit.portals.filter(p => p.blockId === i), seed,
   ));
+  const pavedPlots = blocks.map((block, i) => blockPaving(block, fabric[i].buildings,
+    parcels[i].yards, access[i], courts[i], frontages[i].gardens, seed));
   const { buildings, venues } = assignRetail(plan.buildings, blocks, streets, plan.links, transit.portals, traffic.junctions, seed);
   const addresses = assignAddresses(streets, buildings, seed);
   const destinations = destinationSigns(streets, buildings, plan.parking, links, transit.portals);
@@ -357,7 +360,7 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
     .flatMap(approach => approach.heads.map(head => head.pole)));
   const calming = trafficCalming(plan, limits, [...destinations.signs.map(s => s.at), ...signalPoles]);
   return {
-    ...plan, buildings, landscape, frontages, addresses, venues,
+    ...plan, buildings, landscape, frontages, pavedPlots, addresses, venues,
     cityId: ['RU-MOW',mode,seed,site.kind].join('/'),
     places: cityPlaces(buildings,venues,parks,plan.yards,transit,plan.links,addresses,streets,shore),
     destinations, humps: calming.humps, signs: [...plan.signs, ...calming.signs],

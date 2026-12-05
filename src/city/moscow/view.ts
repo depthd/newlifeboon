@@ -141,6 +141,20 @@ function draw() {
         ? ['#eeecdf', '#eeecdf', '#eae8d9', '#f2efdf'][b.id % 4]
         : ['#d7e1c9', '#dce5ce', '#d3dec7', '#dbe4c8'][b.id % 4],
     );
+  if (yards.checked && scale > 0.45) {
+    for (const plots of plan.pavedPlots) for (const plot of plots) {
+      ctx.beginPath();
+      for (const ring of [plot.outline,...plot.holes]) {
+        ring.forEach((v,i) => {
+          if (i) ctx.lineTo(v.x,v.z);
+          else ctx.moveTo(v.x,v.z);
+        });
+        ctx.closePath();
+      }
+      ctx.fillStyle = plot.material === 'asphalt' ? '#b7b6ac' : '#d3cec1';
+      ctx.fill('evenodd');
+    }
+  }
   if (demandLayer.checked) {
     const peak = Math.max(1, ...plan.blocks.map((b) => b.activity.morningArrivals / area(b.poly)));
     for (const b of plan.blocks) {

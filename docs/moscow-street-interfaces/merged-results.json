@@ -1,0 +1,5497 @@
+{
+  "base": "5cb196bcf78e67d6a8526da8614c0a7a89228d1a",
+  "units": "metres, except velocities (peakKmh in km/h, peakSpeed in m/s) and failed/count fields. Residual means difference after subtracting the surveyed terrain under both points.",
+  "conditions": {
+    "frontage": "Absolute rise across the pavement seam over 0.09 m > 0.045 m. Spacing along the edge <= 0.5 m. Depth >= 0.15 m. Exterior footstep is on pavement, a kerb, or asphalt.",
+    "yardPath": "Same rise between points on the path centre line, 0.045 m on each side of the rear edge; both lie inside the link and at least 0.08 m from the ends of the kerb segment.",
+    "entryLip": "Difference at the centre, measured 0.02 m beyond the front of the 0.34 m threshold > 0.10 m.",
+    "driveGarden": "Plant bed intersects a 3.15 m buffer of same-block drive centreline.",
+    "parkingGarden": "Plant bed intersects a 0.50 m buffer of same-block aisle, stall, or parking access.",
+    "blockedDoor": "First approach link from a door. The playable pedestrian circle of radius 0.30 m overlaps a solid at a sample starting 0.8 m from the door and 0.35 m apart, up to 7 m or the link end.",
+    "blockedSign": "0.35 m pedestrian circle is blocked on the walk line 1.2 m inside the kerb opposite a hump or speed limit sign.",
+    "driveStep": "Terrain-relative rise between samples 0.04 m apart > 0.011 m along the centre or either wheel line.",
+    "parkingHeight": "Contact surface differs from terrain + 0.048 m by more than 0.004 m.",
+    "humpHeight": "Terrain-relative contact height differs from the trapezoid, including the gutter fall, by more than 1e-6 m."
+  },
+  "nativeBefore": {
+    "driveStep": {
+      "samples": 206895,
+      "failed": 0,
+      "max": 0.0038709677419532795
+    },
+    "parkingHeight": {
+      "samples": 76720,
+      "failed": 0,
+      "max": 1.899289618634281e-08
+    },
+    "humpHeight": {
+      "samples": 2275,
+      "failed": 0,
+      "max": 5.84671200343223e-14
+    },
+    "frontage": {
+      "samples": 152998,
+      "failed": 14911,
+      "max": 0.1542455209183995
+    },
+    "frontageResidual": {
+      "samples": 152998,
+      "failed": 14965,
+      "max": 0.15218784183990586
+    },
+    "yardPath": {
+      "samples": 5209,
+      "failed": 2608,
+      "max": 0.09633188102056955
+    },
+    "yardPathResidual": {
+      "samples": 5209,
+      "failed": 2611,
+      "max": 0.09300000000001063
+    },
+    "driveGarden": {
+      "samples": 495303,
+      "failed": 0,
+      "max": 0
+    },
+    "parkingGarden": {
+      "samples": 407354,
+      "failed": 0,
+      "max": 0
+    },
+    "entryLip": {
+      "samples": 20779,
+      "failed": 0,
+      "max": 0.07229578916188739
+    },
+    "blockedDoor": {
+      "samples": 41541,
+      "failed": 0,
+      "max": 0
+    },
+    "blockedSign": {
+      "samples": 260,
+      "failed": 0,
+      "max": 0
+    }
+  },
+  "nativeAfter": {
+    "driveStep": {
+      "samples": 206895,
+      "failed": 0,
+      "max": 0.0038709677419532795
+    },
+    "parkingHeight": {
+      "samples": 76720,
+      "failed": 0,
+      "max": 1.899289618634281e-08
+    },
+    "humpHeight": {
+      "samples": 2275,
+      "failed": 0,
+      "max": 5.84671200343223e-14
+    },
+    "frontage": {
+      "samples": 152998,
+      "failed": 0,
+      "max": 0.005769433851991579
+    },
+    "frontageResidual": {
+      "samples": 152998,
+      "failed": 0,
+      "max": 0.002250011158867693
+    },
+    "yardPath": {
+      "samples": 5209,
+      "failed": 0,
+      "max": 0.005767198172392796
+    },
+    "yardPathResidual": {
+      "samples": 5209,
+      "failed": 0,
+      "max": 0.0022500000000107434
+    },
+    "driveGarden": {
+      "samples": 495303,
+      "failed": 0,
+      "max": 0
+    },
+    "parkingGarden": {
+      "samples": 407354,
+      "failed": 0,
+      "max": 0
+    },
+    "entryLip": {
+      "samples": 20779,
+      "failed": 0,
+      "max": 0.0523107264932694
+    },
+    "blockedDoor": {
+      "samples": 41541,
+      "failed": 0,
+      "max": 0
+    },
+    "blockedSign": {
+      "samples": 260,
+      "failed": 0,
+      "max": 0
+    }
+  },
+  "locations": {
+    "before": [
+      {
+        "seed": 2354163086,
+        "edge": {
+          "x": 1234.8695299942874,
+          "z": 708.6083386946688
+        },
+        "court": {
+          "p": {
+            "x": 1234.878492365183,
+            "z": 708.5642402150132
+          },
+          "y": 12.57328514714612,
+          "base": 12.527472988986027
+        },
+        "walk": {
+          "p": {
+            "x": 1234.8605676233917,
+            "z": 708.6524371743243
+          },
+          "y": 12.727530668064519,
+          "base": 12.52953066806452
+        }
+      },
+      {
+        "seed": 2612435707,
+        "edge": {
+          "x": 552.6557646066001,
+          "z": 736.7988247736641
+        },
+        "court": {
+          "p": {
+            "x": 552.6477332205505,
+            "z": 736.7545472755627
+          },
+          "y": 8.971510618325816,
+          "base": 8.866510618325814
+        },
+        "walk": {
+          "p": {
+            "x": 552.6637959926496,
+            "z": 736.8431022717656
+          },
+          "y": 9.067842499346385,
+          "base": 8.869842499346383
+        }
+      }
+    ],
+    "after": [
+      {
+        "seed": 2354163086,
+        "edge": {
+          "x": 1234.8695299942874,
+          "z": 708.6083386946688
+        },
+        "court": {
+          "p": {
+            "x": 1234.878492365183,
+            "z": 708.5642402150132
+          },
+          "y": 12.723222988986024,
+          "base": 12.527472988986027
+        },
+        "walk": {
+          "p": {
+            "x": 1234.8605676233917,
+            "z": 708.6524371743243
+          },
+          "y": 12.727530668064519,
+          "base": 12.52953066806452
+        }
+      },
+      {
+        "seed": 2612435707,
+        "edge": {
+          "x": 552.6557646066001,
+          "z": 736.7988247736641
+        },
+        "court": {
+          "p": {
+            "x": 552.6477332205505,
+            "z": 736.7545472755627
+          },
+          "y": 9.062260618325816,
+          "base": 8.866510618325814
+        },
+        "walk": {
+          "p": {
+            "x": 552.6637959926496,
+            "z": 736.8431022717656
+          },
+          "y": 9.067842499346385,
+          "base": 8.869842499346383
+        }
+      }
+    ]
+  },
+  "physics": [
+    {
+      "seed": 2354163086,
+      "cohort": "fixed",
+      "narrow": 88,
+      "raised": 2,
+      "turns": 605,
+      "lots": 166,
+      "spaces": 897,
+      "humps": 7,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 1993,
+          "metres": 15.0102412141972,
+          "peakKmh": 29.972528107769072
+        },
+        {
+          "kind": "hump",
+          "ticks": 2159,
+          "metres": 15.004093287276977,
+          "peakKmh": 29.848794165503705
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1612,
+          "metres": 4.8044608322241125,
+          "peakKmh": 11.59015857504056
+        },
+        {
+          "kind": "raised drive",
+          "ticks": 2727,
+          "metres": 7.104119039355498,
+          "peakKmh": 11.680823785457601
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 2095,
+          "metres": 8.006906703005917,
+          "peakKmh": 17.25561956730088
+        }
+      ],
+      "poleChecks": 28,
+      "signPassages": 28,
+      "crossRamps": 316,
+      "cycleDrops": 1,
+      "cycleTracks": 4,
+      "bevels": 477,
+      "maxWalkStep": 0.0015000000000071623,
+      "probes": 37236,
+      "wheelTicks": 10586,
+      "minLoaded": 4,
+      "peakSpeed": 8.325702252158075,
+      "maxDriveStep": 0.0038709677419532795,
+      "maxParkingError": 8.840150833577809e-15,
+      "maxHumpError": 6.390721285498557e-14,
+      "hash": "b88e0f76149c6bb8da8c37db50419dacb5c535b24dd66c614902749ecd76f65a",
+      "bad": []
+    },
+    {
+      "seed": 3222181716,
+      "cohort": "fixed",
+      "narrow": 92,
+      "raised": 0,
+      "turns": 532,
+      "lots": 177,
+      "spaces": 927,
+      "humps": 9,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2194,
+          "metres": 15.004464401161552,
+          "peakKmh": 29.84308956631766
+        },
+        {
+          "kind": "hump",
+          "ticks": 1946,
+          "metres": 15.005681479117769,
+          "peakKmh": 30.145811405640234
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1619,
+          "metres": 4.803174042546402,
+          "peakKmh": 11.567968733072227
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 2273,
+          "metres": 8.007119689880977,
+          "peakKmh": 16.535221333720315
+        }
+      ],
+      "poleChecks": 36,
+      "signPassages": 36,
+      "crossRamps": 338,
+      "cycleDrops": 1,
+      "cycleTracks": 6,
+      "bevels": 514,
+      "maxWalkStep": 0.001500000000010715,
+      "probes": 37986,
+      "wheelTicks": 8032,
+      "minLoaded": 4,
+      "peakSpeed": 8.373836501566732,
+      "maxDriveStep": 0.0015000000000071623,
+      "maxParkingError": 8.840150833577809e-15,
+      "maxHumpError": 5.3693161028434133e-14,
+      "hash": "37c5c51077c293df08aacfac7af05c1aaef9de20eefe76119a9c9988c02ca2b6",
+      "bad": []
+    },
+    {
+      "seed": 616422570,
+      "cohort": "fixed",
+      "narrow": 78,
+      "raised": 1,
+      "turns": 572,
+      "lots": 155,
+      "spaces": 795,
+      "humps": 3,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2059,
+          "metres": 15.009028403254456,
+          "peakKmh": 29.849010817550127
+        },
+        {
+          "kind": "hump",
+          "ticks": 2059,
+          "metres": 15.001396194068708,
+          "peakKmh": 29.856351530483597
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1852,
+          "metres": 4.803383637297014,
+          "peakKmh": 10.762069334424055
+        },
+        {
+          "kind": "raised drive",
+          "ticks": 2422,
+          "metres": 7.104419246771016,
+          "peakKmh": 12.626606398392628
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 2037,
+          "metres": 8.006012953172695,
+          "peakKmh": 17.505693142638698
+        }
+      ],
+      "poleChecks": 12,
+      "signPassages": 12,
+      "crossRamps": 296,
+      "cycleDrops": 0,
+      "cycleTracks": 10,
+      "bevels": 448,
+      "maxWalkStep": 0.0015000000000071623,
+      "probes": 32578,
+      "wheelTicks": 10429,
+      "minLoaded": 4,
+      "peakSpeed": 8.293430980689887,
+      "maxDriveStep": 0.0038709677419426214,
+      "maxParkingError": 8.840150833577809e-15,
+      "maxHumpError": 1.6139867220488213e-14,
+      "hash": "dc00003fbd0548c26dc26a8e8916793be94268cd908d01da35ea29aca12d1fe4",
+      "bad": []
+    },
+    {
+      "seed": 306050186,
+      "cohort": "fixed",
+      "narrow": 88,
+      "raised": 1,
+      "turns": 524,
+      "lots": 191,
+      "spaces": 1016,
+      "humps": 6,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2022,
+          "metres": 15.012853352418002,
+          "peakKmh": 29.85050529950813
+        },
+        {
+          "kind": "hump",
+          "ticks": 2103,
+          "metres": 15.009570418625467,
+          "peakKmh": 29.853192608712643
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1641,
+          "metres": 4.803051776195115,
+          "peakKmh": 11.479106906826493
+        },
+        {
+          "kind": "raised drive",
+          "ticks": 2842,
+          "metres": 7.104892345297094,
+          "peakKmh": 11.383234597250354
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 2115,
+          "metres": 8.005302220635958,
+          "peakKmh": 17.18732100549457
+        }
+      ],
+      "poleChecks": 24,
+      "signPassages": 24,
+      "crossRamps": 330,
+      "cycleDrops": 0,
+      "cycleTracks": 5,
+      "bevels": 492,
+      "maxWalkStep": 0.0015000000000071623,
+      "probes": 37478,
+      "wheelTicks": 10723,
+      "minLoaded": 4,
+      "peakSpeed": 8.292553502420178,
+      "maxDriveStep": 0.003870967741946174,
+      "maxParkingError": 8.840150833577809e-15,
+      "maxHumpError": 6.35463903719824e-14,
+      "hash": "dafd381dc52322c74a51e776ad14bb0584366b84b78b659ad0b12f3c4d794afc",
+      "bad": []
+    },
+    {
+      "seed": 3270427717,
+      "cohort": "fixed",
+      "narrow": 93,
+      "raised": 2,
+      "turns": 553,
+      "lots": 164,
+      "spaces": 895,
+      "humps": 6,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2061,
+          "metres": 15.00616654097474,
+          "peakKmh": 29.849946937006077
+        },
+        {
+          "kind": "hump",
+          "ticks": 2053,
+          "metres": 15.00927192259528,
+          "peakKmh": 29.8478544697409
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1739,
+          "metres": 4.805063108202136,
+          "peakKmh": 11.13541740721245
+        },
+        {
+          "kind": "raised drive",
+          "ticks": 2202,
+          "metres": 7.1031163395265215,
+          "peakKmh": 13.385140869690577
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 2203,
+          "metres": 8.007702156685781,
+          "peakKmh": 16.813596242287904
+        }
+      ],
+      "poleChecks": 24,
+      "signPassages": 24,
+      "crossRamps": 352,
+      "cycleDrops": 0,
+      "cycleTracks": 8,
+      "bevels": 522,
+      "maxWalkStep": 0.0015000000000071623,
+      "probes": 38811,
+      "wheelTicks": 10258,
+      "minLoaded": 4,
+      "peakSpeed": 8.291651926946132,
+      "maxDriveStep": 0.003870967741949727,
+      "maxParkingError": 8.840150833577809e-15,
+      "maxHumpError": 5.2888249335580895e-14,
+      "hash": "3c90290969ab74ae7aaf6732b388506a649a0fa2b29cefccd4af0c6e5ac2d094",
+      "bad": []
+    },
+    {
+      "seed": 3974987321,
+      "cohort": "fixed",
+      "narrow": 84,
+      "raised": 2,
+      "turns": 533,
+      "lots": 182,
+      "spaces": 983,
+      "humps": 4,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2030,
+          "metres": 15.006503050108607,
+          "peakKmh": 29.859068507658122
+        },
+        {
+          "kind": "hump",
+          "ticks": 2095,
+          "metres": 15.006243734388116,
+          "peakKmh": 29.848594512397984
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1949,
+          "metres": 4.803473093277825,
+          "peakKmh": 10.467460164896499
+        },
+        {
+          "kind": "raised drive",
+          "ticks": 2287,
+          "metres": 7.101565135300228,
+          "peakKmh": 13.06864031326882
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 2017,
+          "metres": 8.002095383550117,
+          "peakKmh": 17.585052694840815
+        }
+      ],
+      "poleChecks": 16,
+      "signPassages": 16,
+      "crossRamps": 294,
+      "cycleDrops": 1,
+      "cycleTracks": 9,
+      "bevels": 452,
+      "maxWalkStep": 0.0015000000000036096,
+      "probes": 36168,
+      "wheelTicks": 10378,
+      "minLoaded": 4,
+      "peakSpeed": 8.2941856965717,
+      "maxDriveStep": 0.0038709677419443977,
+      "maxParkingError": 8.840150833577809e-15,
+      "maxHumpError": 5.724587470723463e-14,
+      "hash": "6d8614399a6712b287b94f7826a7e92bec71c62525abe1956dd6d68ad23f3593",
+      "bad": []
+    },
+    {
+      "seed": 880720651,
+      "cohort": "independent",
+      "narrow": 84,
+      "raised": 1,
+      "turns": 535,
+      "lots": 183,
+      "spaces": 988,
+      "humps": 6,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2060,
+          "metres": 15.013444314465518,
+          "peakKmh": 29.85365251994443
+        },
+        {
+          "kind": "hump",
+          "ticks": 2060,
+          "metres": 15.013444314465518,
+          "peakKmh": 29.85365251994443
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1700,
+          "metres": 4.801594785946394,
+          "peakKmh": 11.264028549572018
+        },
+        {
+          "kind": "raised drive",
+          "ticks": 2593,
+          "metres": 7.103342148573684,
+          "peakKmh": 11.90335555994954
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 1832,
+          "metres": 8.008157059529053,
+          "peakKmh": 18.47405286355322
+        }
+      ],
+      "poleChecks": 24,
+      "signPassages": 24,
+      "crossRamps": 306,
+      "cycleDrops": 1,
+      "cycleTracks": 4,
+      "bevels": 463,
+      "maxWalkStep": 0.0015000000000071623,
+      "probes": 35923,
+      "wheelTicks": 10245,
+      "minLoaded": 4,
+      "peakSpeed": 8.292681255540119,
+      "maxDriveStep": 0.003870967741946174,
+      "maxParkingError": 8.840150833577809e-15,
+      "maxHumpError": 5.724587470723463e-14,
+      "hash": "91f1166d0341358fd0b41a8b209492f54307b6ca41326c0417393ff30fcfa641",
+      "bad": []
+    },
+    {
+      "seed": 419919375,
+      "cohort": "independent",
+      "narrow": 88,
+      "raised": 2,
+      "turns": 581,
+      "lots": 175,
+      "spaces": 937,
+      "humps": 4,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2014,
+          "metres": 15.00830523498789,
+          "peakKmh": 29.860406234307927
+        },
+        {
+          "kind": "hump",
+          "ticks": 2108,
+          "metres": 15.011175555156749,
+          "peakKmh": 29.860315442601724
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1745,
+          "metres": 4.804065492566427,
+          "peakKmh": 11.11101093575013
+        },
+        {
+          "kind": "raised drive",
+          "ticks": 2961,
+          "metres": 7.102689689542515,
+          "peakKmh": 11.065157437253934
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 1939,
+          "metres": 8.000402531440566,
+          "peakKmh": 17.933152203473963
+        }
+      ],
+      "poleChecks": 16,
+      "signPassages": 16,
+      "crossRamps": 318,
+      "cycleDrops": 0,
+      "cycleTracks": 2,
+      "bevels": 475,
+      "maxWalkStep": 0.0015000000000071623,
+      "probes": 37215,
+      "wheelTicks": 10767,
+      "minLoaded": 4,
+      "peakSpeed": 8.294557287307757,
+      "maxDriveStep": 0.0038709677419426214,
+      "maxParkingError": 8.840150833577809e-15,
+      "maxHumpError": 4.223010829917939e-14,
+      "hash": "93dc9bfa9087015bf972a1286054e3841dad68f6607c9faca2f6e535b7c766a1",
+      "bad": []
+    },
+    {
+      "seed": 3932510201,
+      "cohort": "independent",
+      "narrow": 80,
+      "raised": 0,
+      "turns": 560,
+      "lots": 166,
+      "spaces": 890,
+      "humps": 3,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2059,
+          "metres": 15.00059650134627,
+          "peakKmh": 29.854991327203063
+        },
+        {
+          "kind": "hump",
+          "ticks": 2060,
+          "metres": 15.011987756102936,
+          "peakKmh": 29.850755828674814
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1608,
+          "metres": 4.802978820438588,
+          "peakKmh": 11.60029398239102
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 2374,
+          "metres": 8.00639396441014,
+          "peakKmh": 16.166684542124667
+        }
+      ],
+      "poleChecks": 12,
+      "signPassages": 12,
+      "crossRamps": 304,
+      "cycleDrops": 1,
+      "cycleTracks": 7,
+      "bevels": 452,
+      "maxWalkStep": 0.0015000000000071623,
+      "probes": 33274,
+      "wheelTicks": 8101,
+      "minLoaded": 4,
+      "peakSpeed": 8.293053146445295,
+      "maxDriveStep": 0.0015000000000071623,
+      "maxParkingError": 1.899289618634281e-08,
+      "maxHumpError": 3.867739462037889e-14,
+      "hash": "3a29c192f5d7b09f329936e223f584b41c359aca6564b17495b828b8f204ee74",
+      "bad": []
+    },
+    {
+      "seed": 4043431258,
+      "cohort": "independent",
+      "narrow": 91,
+      "raised": 1,
+      "turns": 530,
+      "lots": 164,
+      "spaces": 886,
+      "humps": 4,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2036,
+          "metres": 15.002225995412804,
+          "peakKmh": 29.845884874949736
+        },
+        {
+          "kind": "hump",
+          "ticks": 2084,
+          "metres": 15.000966084437925,
+          "peakKmh": 29.8564639964647
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 2447,
+          "metres": 4.801586078233626,
+          "peakKmh": 9.2107599532176
+        },
+        {
+          "kind": "raised drive",
+          "ticks": 2808,
+          "metres": 7.102783787548077,
+          "peakKmh": 11.481712412563814
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 2201,
+          "metres": 8.004477107119595,
+          "peakKmh": 16.816821217023513
+        }
+      ],
+      "poleChecks": 16,
+      "signPassages": 16,
+      "crossRamps": 334,
+      "cycleDrops": 0,
+      "cycleTracks": 8,
+      "bevels": 508,
+      "maxWalkStep": 0.0030000000000001137,
+      "probes": 37368,
+      "wheelTicks": 11576,
+      "minLoaded": 4,
+      "peakSpeed": 8.293462221240194,
+      "maxDriveStep": 0.003870967741949727,
+      "maxParkingError": 8.840150833577809e-15,
+      "maxHumpError": 7.856215678003764e-14,
+      "hash": "cbcfda6bbc019d023dda39ae4b2cfc0d8882f9df5d5b9a48b7594ebf8e768408",
+      "bad": []
+    },
+    {
+      "seed": 484051484,
+      "cohort": "independent",
+      "narrow": 82,
+      "raised": 2,
+      "turns": 553,
+      "lots": 177,
+      "spaces": 957,
+      "humps": 6,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2060,
+          "metres": 15.013573762568887,
+          "peakKmh": 29.84680557018527
+        },
+        {
+          "kind": "hump",
+          "ticks": 2063,
+          "metres": 15.004233845363613,
+          "peakKmh": 29.854744399720918
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1952,
+          "metres": 4.8015381405458974,
+          "peakKmh": 10.45530175467959
+        },
+        {
+          "kind": "raised drive",
+          "ticks": 2575,
+          "metres": 7.100214689225218,
+          "peakKmh": 12.11628175127504
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 2017,
+          "metres": 8.00331003347645,
+          "peakKmh": 17.588326155164076
+        }
+      ],
+      "poleChecks": 24,
+      "signPassages": 24,
+      "crossRamps": 312,
+      "cycleDrops": 1,
+      "cycleTracks": 10,
+      "bevels": 456,
+      "maxWalkStep": 0.0015000000000036096,
+      "probes": 35642,
+      "wheelTicks": 10667,
+      "minLoaded": 4,
+      "peakSpeed": 8.292984555478032,
+      "maxDriveStep": 0.0038709677419475064,
+      "maxParkingError": 8.840150833577809e-15,
+      "maxHumpError": 5.821731985378165e-14,
+      "hash": "81bda15537a55fa7edcefdb4847ca7ad694b6dedfc957363ec271dbe8aab4ec8",
+      "bad": []
+    },
+    {
+      "seed": 2612435707,
+      "cohort": "independent",
+      "narrow": 83,
+      "raised": 1,
+      "turns": 535,
+      "lots": 190,
+      "spaces": 993,
+      "humps": 7,
+      "drives": [
+        {
+          "kind": "hump",
+          "ticks": 2070,
+          "metres": 15.009697898855078,
+          "peakKmh": 29.858589199269968
+        },
+        {
+          "kind": "hump",
+          "ticks": 2030,
+          "metres": 15.00237013980404,
+          "peakKmh": 29.84880664703508
+        },
+        {
+          "kind": "lowered drive",
+          "ticks": 1684,
+          "metres": 4.802869372253829,
+          "peakKmh": 11.320737806947815
+        },
+        {
+          "kind": "raised drive",
+          "ticks": 2744,
+          "metres": 7.100585470957376,
+          "peakKmh": 11.627060476175858
+        },
+        {
+          "kind": "parking aisle",
+          "ticks": 2060,
+          "metres": 8.00762473250282,
+          "peakKmh": 17.408531779554696
+        }
+      ],
+      "poleChecks": 28,
+      "signPassages": 28,
+      "crossRamps": 292,
+      "cycleDrops": 1,
+      "cycleTracks": 10,
+      "bevels": 443,
+      "maxWalkStep": 0.0015000000000071623,
+      "probes": 35742,
+      "wheelTicks": 10588,
+      "minLoaded": 4,
+      "peakSpeed": 8.294052555352769,
+      "maxDriveStep": 0.0038709677419479505,
+      "maxParkingError": 8.840150833577809e-15,
+      "maxHumpError": 6.887546089018315e-14,
+      "hash": "07876b9b69e4b3169d3d5ffef10ed691aa2d4c7327eb07a2bdd43710946ecab8",
+      "bad": []
+    }
+  ],
+  "nativeBySeed": [
+    {
+      "seed": 2354163086,
+      "before": {
+        "driveStep": {
+          "samples": 17940,
+          "failed": 0,
+          "max": 0.0038709677419532795,
+          "worst": {
+            "index": 287,
+            "x": 1253.0513308621494,
+            "z": 1028.9752134079008,
+            "wheel": 0,
+            "depth": 0.36
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6145,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 85,
+            "at": {
+              "x": 2007.4038736319826,
+              "z": 1443.531098603826
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 245,
+          "failed": 0,
+          "max": 5.84671200343223e-14,
+          "worst": {
+            "crossing": "x109",
+            "x": 2075.4293743433195,
+            "z": 1207.9672870404984
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 12907,
+          "failed": 1042,
+          "max": 0.1542455209183995,
+          "worst": {
+            "feature": "center-7-10",
+            "edge": {
+              "x": 1234.8695299942874,
+              "z": 708.6083386946688
+            },
+            "footY": 12.57328514714612,
+            "walkY": 12.727530668064519,
+            "residual": -0.15218784183990586,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 992.633680785585,
+              "z": 474.60662480317933
+            },
+            "footY": 5.674562387723675,
+            "walkY": 5.725678234292613,
+            "residual": -0.05280000000001639,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "frontageResidual": {
+          "samples": 12907,
+          "failed": 1061,
+          "max": 0.15218784183990586,
+          "worst": {
+            "feature": "center-7-10",
+            "edge": {
+              "x": 1234.8695299942874,
+              "z": 708.6083386946688
+            },
+            "footY": 12.57328514714612,
+            "walkY": 12.727530668064519,
+            "residual": -0.15218784183990586,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 992.633680785585,
+              "z": 474.60662480317933
+            },
+            "footY": 5.674562387723675,
+            "walkY": 5.725678234292613,
+            "residual": -0.05280000000001639,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPath": {
+          "samples": 479,
+          "failed": 246,
+          "max": 0.09600149190452534,
+          "worst": {
+            "feature": 71,
+            "edge": {
+              "x": 897.6414267540704,
+              "z": 570.331413974286
+            },
+            "footY": 8.35883158155728,
+            "walkY": 8.454833073461804,
+            "residual": -0.0929999999999982,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 22,
+            "edge": {
+              "x": 1015.8345460891103,
+              "z": 480.14096767566286
+            },
+            "footY": 5.817591036572645,
+            "walkY": 5.86850347048975,
+            "residual": -0.052799999999959546,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPathResidual": {
+          "samples": 479,
+          "failed": 248,
+          "max": 0.09300000000000352,
+          "worst": {
+            "feature": 993,
+            "edge": {
+              "x": 1164.38712318444,
+              "z": 801.486873483222
+            },
+            "footY": 14.021128245329272,
+            "walkY": 14.11416225440338,
+            "residual": -0.09300000000000352,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 22,
+            "edge": {
+              "x": 1015.8345460891103,
+              "z": 480.14096767566286
+            },
+            "footY": 5.817591036572645,
+            "walkY": 5.86850347048975,
+            "residual": -0.052799999999959546,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "driveGarden": {
+          "samples": 46723,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 33811,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1836,
+          "failed": 0,
+          "max": 0.05185655996817218,
+          "worst": {
+            "building": "estate-41-3-1",
+            "door": 0,
+            "at": {
+              "x": 24.022999630179253,
+              "z": 1338.9781848773985
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3669,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 28,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      },
+      "after": {
+        "driveStep": {
+          "samples": 17940,
+          "failed": 0,
+          "max": 0.0038709677419532795,
+          "worst": {
+            "index": 287,
+            "x": 1253.0513308621494,
+            "z": 1028.9752134079008,
+            "wheel": 0,
+            "depth": 0.36
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6145,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 85,
+            "at": {
+              "x": 2007.4038736319826,
+              "z": 1443.531098603826
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 245,
+          "failed": 0,
+          "max": 5.84671200343223e-14,
+          "worst": {
+            "crossing": "x109",
+            "x": 2075.4293743433195,
+            "z": 1207.9672870404984
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 12907,
+          "failed": 0,
+          "max": 0.005651759835757275,
+          "worst": {
+            "feature": "center-12-0",
+            "edge": {
+              "x": 638.2581175981564,
+              "z": 654.6509981323535
+            },
+            "footY": 10.564181231163948,
+            "walkY": 10.569832990999705,
+            "residual": -0.0022500000000071907,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "frontageResidual": {
+          "samples": 12907,
+          "failed": 0,
+          "max": 0.002250000000019625,
+          "worst": {
+            "feature": "center-1-4",
+            "edge": {
+              "x": 1096.4665785619286,
+              "z": 591.3851486118002
+            },
+            "footY": 9.280887717150515,
+            "walkY": 9.280602062191422,
+            "residual": -0.002250000000019625,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPath": {
+          "samples": 479,
+          "failed": 0,
+          "max": 0.005599841391696003,
+          "worst": {
+            "feature": 2135,
+            "edge": {
+              "x": 579.1223309787497,
+              "z": 650.9713741986466
+            },
+            "footY": 10.117099503594561,
+            "walkY": 10.122699344986257,
+            "residual": -0.0022500000000018616,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPathResidual": {
+          "samples": 479,
+          "failed": 0,
+          "max": 0.002250000000008967,
+          "worst": {
+            "feature": 4015,
+            "edge": {
+              "x": 2094.02,
+              "z": 1013.8945707886974
+            },
+            "footY": 15.955285313975784,
+            "walkY": 15.957537571199897,
+            "residual": -0.002250000000008967,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "driveGarden": {
+          "samples": 46723,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 33811,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1836,
+          "failed": 0,
+          "max": 0.05185655996817218,
+          "worst": {
+            "building": "estate-41-3-1",
+            "door": 0,
+            "at": {
+              "x": 24.022999630179253,
+              "z": 1338.9781848773985
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3669,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 28,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      }
+    },
+    {
+      "seed": 3222181716,
+      "before": {
+        "driveStep": {
+          "samples": 17940,
+          "failed": 0,
+          "max": 0.0015000000000071623,
+          "worst": {
+            "index": 297,
+            "x": 1967.5521307816387,
+            "z": 1095.5841075802084,
+            "wheel": 0,
+            "depth": 1.3877787807814457e-17
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6405,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 117,
+            "at": {
+              "x": 1802.7301494211208,
+              "z": 1491.5498895318572
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 315,
+          "failed": 0,
+          "max": 2.7727820040013285e-14,
+          "worst": {
+            "crossing": "x110",
+            "x": 1837.034032674368,
+            "z": 424.04513039891805
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 11040,
+          "failed": 944,
+          "max": 0.12024546166618677,
+          "worst": {
+            "feature": "center-1-5",
+            "edge": {
+              "x": 1157.6954882901464,
+              "z": 692.8600004626692
+            },
+            "footY": 11.616941000496103,
+            "walkY": 11.73718646216229,
+            "residual": -0.1232004310763486,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 1155.4585719475492,
+              "z": 632.4756996325509
+            },
+            "footY": 9.46335965159139,
+            "walkY": 9.513101493082774,
+            "residual": -0.05280000000006346,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "frontageResidual": {
+          "samples": 11040,
+          "failed": 986,
+          "max": 0.1232004310763486,
+          "worst": {
+            "feature": "center-1-5",
+            "edge": {
+              "x": 1157.6954882901464,
+              "z": 692.8600004626692
+            },
+            "footY": 11.616941000496103,
+            "walkY": 11.73718646216229,
+            "residual": -0.1232004310763486,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 1155.4585719475492,
+              "z": 632.4756996325509
+            },
+            "footY": 9.46335965159139,
+            "walkY": 9.513101493082774,
+            "residual": -0.05280000000006346,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPath": {
+          "samples": 422,
+          "failed": 235,
+          "max": 0.0960581585086775,
+          "worst": {
+            "feature": 493,
+            "edge": {
+              "x": 1159.3468476669373,
+              "z": 621.1129373494512
+            },
+            "footY": 9.030433416291253,
+            "walkY": 9.12649157479993,
+            "residual": -0.09299999999999997,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 20,
+            "edge": {
+              "x": 1184.766573156292,
+              "z": 657.2913988626244
+            },
+            "footY": 10.582048343399393,
+            "walkY": 10.637919906595329,
+            "residual": -0.05280000000003682,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPathResidual": {
+          "samples": 422,
+          "failed": 236,
+          "max": 0.09300000000000352,
+          "worst": {
+            "feature": 1910,
+            "edge": {
+              "x": 1343.3415913053211,
+              "z": 1175.7494668186848
+            },
+            "footY": 18.079375228038636,
+            "walkY": 18.174118475759293,
+            "residual": -0.09300000000000352,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 20,
+            "edge": {
+              "x": 1184.766573156292,
+              "z": 657.2913988626244
+            },
+            "footY": 10.582048343399393,
+            "walkY": 10.637919906595329,
+            "residual": -0.05280000000003682,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "driveGarden": {
+          "samples": 38277,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 29987,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1741,
+          "failed": 0,
+          "max": 0.05148425370120968,
+          "worst": {
+            "building": "m30-3",
+            "door": 5,
+            "at": {
+              "x": 2023.3589528751395,
+              "z": 561.6953029927581
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3480,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 36,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      },
+      "after": {
+        "driveStep": {
+          "samples": 17940,
+          "failed": 0,
+          "max": 0.0015000000000071623,
+          "worst": {
+            "index": 297,
+            "x": 1967.5521307816387,
+            "z": 1095.5841075802084,
+            "wheel": 0,
+            "depth": 1.3877787807814457e-17
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6405,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 117,
+            "at": {
+              "x": 1802.7301494211208,
+              "z": 1491.5498895318572
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 315,
+          "failed": 0,
+          "max": 2.7727820040013285e-14,
+          "worst": {
+            "crossing": "x110",
+            "x": 1837.034032674368,
+            "z": 424.04513039891805
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 11040,
+          "failed": 0,
+          "max": 0.005361832261383981,
+          "worst": {
+            "feature": "center-6-11",
+            "edge": {
+              "x": 1177.5369420869645,
+              "z": 625.5405891155106
+            },
+            "footY": 9.40434251099642,
+            "walkY": 9.409704343257804,
+            "residual": -0.002250000000008967,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "frontageResidual": {
+          "samples": 11040,
+          "failed": 0,
+          "max": 0.002250000000017849,
+          "worst": {
+            "feature": "center-9-14",
+            "edge": {
+              "x": 1089.3174042086796,
+              "z": 984.7257717486531
+            },
+            "footY": 15.380452488006961,
+            "walkY": 15.382421623187566,
+            "residual": -0.002250000000017849,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPath": {
+          "samples": 422,
+          "failed": 0,
+          "max": 0.00536183226136977,
+          "worst": {
+            "feature": 490,
+            "edge": {
+              "x": 1169.3502073361126,
+              "z": 623.5478556122715
+            },
+            "footY": 9.2781713159608,
+            "walkY": 9.283533148222169,
+            "residual": -0.002249999999998309,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPathResidual": {
+          "samples": 422,
+          "failed": 0,
+          "max": 0.002250000000008967,
+          "worst": {
+            "feature": 3778,
+            "edge": {
+              "x": 2094.02,
+              "z": 682.5901621438682
+            },
+            "footY": 14.452953322922843,
+            "walkY": 14.454943235488846,
+            "residual": -0.002250000000008967,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "driveGarden": {
+          "samples": 38277,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 29987,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1741,
+          "failed": 0,
+          "max": 0.05148425370120968,
+          "worst": {
+            "building": "m30-3",
+            "door": 5,
+            "at": {
+              "x": 2023.3589528751395,
+              "z": 561.6953029927581
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3480,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 36,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      }
+    },
+    {
+      "seed": 616422570,
+      "before": {
+        "driveStep": {
+          "samples": 15600,
+          "failed": 0,
+          "max": 0.0038709677419426214,
+          "worst": {
+            "index": 85,
+            "x": 695.5222781034722,
+            "z": 1088.3261741134852,
+            "wheel": -0.78,
+            "depth": 1.4800000000000006
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 5525,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 23,
+            "at": {
+              "x": 1341.525739786689,
+              "z": 1086.8695094244474
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 105,
+          "failed": 0,
+          "max": 1.2101430968414206e-14,
+          "worst": {
+            "crossing": "x135",
+            "x": 181.85280865540793,
+            "z": 1091.2293134710535
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 10870,
+          "failed": 766,
+          "max": 0.1386495374521992,
+          "worst": {
+            "feature": "center-12-12",
+            "edge": {
+              "x": 612.5291005537741,
+              "z": 865.415843274443
+            },
+            "footY": 15.858478851407995,
+            "walkY": 15.997128388860194,
+            "residual": -0.1381612637100318,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 870.7120929128439,
+              "z": 825.8584705941579
+            },
+            "footY": 13.468874258170906,
+            "walkY": 13.522333897159402,
+            "residual": -0.05279999999996754,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "frontageResidual": {
+          "samples": 10870,
+          "failed": 765,
+          "max": 0.1381612637100318,
+          "worst": {
+            "feature": "center-12-12",
+            "edge": {
+              "x": 612.5291005537741,
+              "z": 865.415843274443
+            },
+            "footY": 15.858478851407995,
+            "walkY": 15.997128388860194,
+            "residual": -0.1381612637100318,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 870.7120929128439,
+              "z": 825.8584705941579
+            },
+            "footY": 13.468874258170906,
+            "walkY": 13.522333897159402,
+            "residual": -0.05279999999996754,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPath": {
+          "samples": 415,
+          "failed": 230,
+          "max": 0.0956692604928353,
+          "worst": {
+            "feature": 4319,
+            "edge": {
+              "x": 1727.192832630874,
+              "z": 554.90751445286
+            },
+            "footY": 13.769583279545135,
+            "walkY": 13.86525254003797,
+            "residual": -0.09300000000000175,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 22,
+            "edge": {
+              "x": 861.7307756155966,
+              "z": 789.6171881595486
+            },
+            "footY": 13.405420262899364,
+            "walkY": 13.458034459936306,
+            "residual": -0.05279999999991425,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPathResidual": {
+          "samples": 415,
+          "failed": 230,
+          "max": 0.0930000000000053,
+          "worst": {
+            "feature": 1162,
+            "edge": {
+              "x": 671.4520510903585,
+              "z": 1069.9604359943773
+            },
+            "footY": 15.524117836636771,
+            "walkY": 15.616385905778152,
+            "residual": -0.0930000000000053,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 22,
+            "edge": {
+              "x": 861.7307756155966,
+              "z": 789.6171881595486
+            },
+            "footY": 13.405420262899364,
+            "walkY": 13.458034459936306,
+            "residual": -0.05279999999991425,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "driveGarden": {
+          "samples": 49027,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 31033,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1789,
+          "failed": 0,
+          "max": 0.04099288945798918,
+          "worst": {
+            "building": "m37-6",
+            "door": 0,
+            "at": {
+              "x": 143.0880950431682,
+              "z": 1403.8636933438816
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3577,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 12,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      },
+      "after": {
+        "driveStep": {
+          "samples": 15600,
+          "failed": 0,
+          "max": 0.0038709677419426214,
+          "worst": {
+            "index": 85,
+            "x": 695.5222781034722,
+            "z": 1088.3261741134852,
+            "wheel": -0.78,
+            "depth": 1.4800000000000006
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 5525,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 23,
+            "at": {
+              "x": 1341.525739786689,
+              "z": 1086.8695094244474
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 105,
+          "failed": 0,
+          "max": 1.2101430968414206e-14,
+          "worst": {
+            "crossing": "x135",
+            "x": 181.85280865540793,
+            "z": 1091.2293134710535
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 10870,
+          "failed": 0,
+          "max": 0.004579572885887728,
+          "worst": {
+            "feature": "center-8-1",
+            "edge": {
+              "x": 1314.6756521767643,
+              "z": 942.5133095669662
+            },
+            "footY": 18.042791489420207,
+            "walkY": 18.047371062306095,
+            "residual": -0.002250000000003638,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "frontageResidual": {
+          "samples": 10870,
+          "failed": 0,
+          "max": 0.002250000000023178,
+          "worst": {
+            "feature": "center-2-10",
+            "edge": {
+              "x": 1045.845778237902,
+              "z": 1028.0388176477022
+            },
+            "footY": 13.652231132408286,
+            "walkY": 13.654836808902015,
+            "residual": -0.002250000000023178,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPath": {
+          "samples": 415,
+          "failed": 0,
+          "max": 0.00491926049283542,
+          "worst": {
+            "feature": 4319,
+            "edge": {
+              "x": 1727.192832630874,
+              "z": 554.90751445286
+            },
+            "footY": 13.860333279545134,
+            "walkY": 13.86525254003797,
+            "residual": -0.0022500000000018616,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPathResidual": {
+          "samples": 415,
+          "failed": 0,
+          "max": 0.0022500000000098552,
+          "worst": {
+            "feature": 4452,
+            "edge": {
+              "x": 2094.02,
+              "z": 310.754257004231
+            },
+            "footY": 6.715218186395043,
+            "walkY": 6.717504577849473,
+            "residual": -0.0022500000000098552,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "driveGarden": {
+          "samples": 49027,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 31033,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1789,
+          "failed": 0,
+          "max": 0.04099288945798918,
+          "worst": {
+            "building": "m37-6",
+            "door": 0,
+            "at": {
+              "x": 143.0880950431682,
+              "z": 1403.8636933438816
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3577,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 12,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      }
+    },
+    {
+      "seed": 306050186,
+      "before": {
+        "driveStep": {
+          "samples": 17550,
+          "failed": 0,
+          "max": 0.003870967741946174,
+          "worst": {
+            "index": 207,
+            "x": 481.8526624577098,
+            "z": 603.7604115210229,
+            "wheel": -0.78,
+            "depth": 1.1600000000000004
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6990,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 35,
+            "at": {
+              "x": 820.4485111655438,
+              "z": 1290.8399580493008
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 210,
+          "failed": 0,
+          "max": 5.1361692676721304e-14,
+          "worst": {
+            "crossing": "x144",
+            "x": 1325.1768099143803,
+            "z": 1473.4202054653092
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 14985,
+          "failed": 1360,
+          "max": 0.10726266940975471,
+          "worst": {
+            "feature": "center-16-9",
+            "edge": {
+              "x": 1310.159551339994,
+              "z": 848.5022786010437
+            },
+            "footY": 14.144488598518073,
+            "walkY": 14.251751267927828,
+            "residual": -0.10879747321205002,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 937.489638277026,
+              "z": 890.4398112740846
+            },
+            "footY": 17.73829107313016,
+            "walkY": 17.793186480745312,
+            "residual": -0.052800000000019054,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "frontageResidual": {
+          "samples": 14985,
+          "failed": 1357,
+          "max": 0.10879747321205002,
+          "worst": {
+            "feature": "center-16-9",
+            "edge": {
+              "x": 1310.159551339994,
+              "z": 848.5022786010437
+            },
+            "footY": 14.144488598518073,
+            "walkY": 14.251751267927828,
+            "residual": -0.10879747321205002,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 937.489638277026,
+              "z": 890.4398112740846
+            },
+            "footY": 17.73829107313016,
+            "walkY": 17.793186480745312,
+            "residual": -0.052800000000019054,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPath": {
+          "samples": 456,
+          "failed": 206,
+          "max": 0.09559478026983825,
+          "worst": {
+            "feature": 1431,
+            "edge": {
+              "x": 622.4046817934699,
+              "z": 580.2645059940075
+            },
+            "footY": 17.247626630740083,
+            "walkY": 17.34322141100992,
+            "residual": -0.09299999999999287,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 18,
+            "edge": {
+              "x": 924.0640341108876,
+              "z": 876.204856785789
+            },
+            "footY": 17.845102936527873,
+            "walkY": 17.94025986641129,
+            "residual": -0.09299999999998931,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPathResidual": {
+          "samples": 456,
+          "failed": 205,
+          "max": 0.09300000000000708,
+          "worst": {
+            "feature": 5854,
+            "edge": {
+              "x": 368.68216597300415,
+              "z": 1317.3577339204703
+            },
+            "footY": 25.61941173355629,
+            "walkY": 25.71176269365822,
+            "residual": -0.09300000000000708,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 18,
+            "edge": {
+              "x": 924.0640341108876,
+              "z": 876.204856785789
+            },
+            "footY": 17.845102936527873,
+            "walkY": 17.94025986641129,
+            "residual": -0.09299999999998931,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "driveGarden": {
+          "samples": 39351,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 36988,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1706,
+          "failed": 0,
+          "max": 0.04672378246592679,
+          "worst": {
+            "building": "m34-4",
+            "door": 0,
+            "at": {
+              "x": 1888.2311459898115,
+              "z": 497.4700926483441
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3409,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 24,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      },
+      "after": {
+        "driveStep": {
+          "samples": 17550,
+          "failed": 0,
+          "max": 0.003870967741946174,
+          "worst": {
+            "index": 207,
+            "x": 481.8526624577098,
+            "z": 603.7604115210229,
+            "wheel": -0.78,
+            "depth": 1.1600000000000004
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6990,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 35,
+            "at": {
+              "x": 820.4485111655438,
+              "z": 1290.8399580493008
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 210,
+          "failed": 0,
+          "max": 5.1361692676721304e-14,
+          "worst": {
+            "crossing": "x144",
+            "x": 1325.1768099143803,
+            "z": 1473.4202054653092
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 14985,
+          "failed": 0,
+          "max": 0.004755332733243023,
+          "worst": {
+            "feature": "center-4-17",
+            "edge": {
+              "x": 743.5224608567943,
+              "z": 683.5022221118137
+            },
+            "footY": 18.578218498049267,
+            "walkY": 18.58297383078251,
+            "residual": -0.002250000000003638,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "frontageResidual": {
+          "samples": 14985,
+          "failed": 0,
+          "max": 0.0022500000000267306,
+          "worst": {
+            "feature": "center-18-10",
+            "edge": {
+              "x": 1213.0780950984345,
+              "z": 1288.6190742767667
+            },
+            "footY": 14.565700279879488,
+            "walkY": 14.566817949642221,
+            "residual": -0.0022500000000267306,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPath": {
+          "samples": 456,
+          "failed": 0,
+          "max": 0.0048447802698419196,
+          "worst": {
+            "feature": 1431,
+            "edge": {
+              "x": 622.4046817934699,
+              "z": 580.2645059940075
+            },
+            "footY": 17.33837663074008,
+            "walkY": 17.34322141100992,
+            "residual": -0.0022499999999965326,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPathResidual": {
+          "samples": 456,
+          "failed": 0,
+          "max": 0.0022500000000107434,
+          "worst": {
+            "feature": 1016,
+            "edge": {
+              "x": 704.8711363678818,
+              "z": 1168.0025678891905
+            },
+            "footY": 25.022212969320126,
+            "walkY": 25.024926623355714,
+            "residual": -0.0022500000000107434,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "driveGarden": {
+          "samples": 39351,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 36988,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1706,
+          "failed": 0,
+          "max": 0.04672378246592679,
+          "worst": {
+            "building": "m34-4",
+            "door": 0,
+            "at": {
+              "x": 1888.2311459898115,
+              "z": 497.4700926483441
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3409,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 24,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      }
+    },
+    {
+      "seed": 3270427717,
+      "before": {
+        "driveStep": {
+          "samples": 18915,
+          "failed": 0,
+          "max": 0.003870967741949727,
+          "worst": {
+            "index": 377,
+            "x": 586.2044163184435,
+            "z": 1200.2892328539865,
+            "wheel": -0.78,
+            "depth": 1.2000000000000004
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6115,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 24,
+            "at": {
+              "x": 1574.073397686603,
+              "z": 891.267862674767
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 210,
+          "failed": 0,
+          "max": 4.4075854077618715e-14,
+          "worst": {
+            "crossing": "x131",
+            "x": 2075.5819130338045,
+            "z": 1127.2955673620572
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 17758,
+          "failed": 1969,
+          "max": 0.1478878721870407,
+          "worst": {
+            "feature": "center-17-12",
+            "edge": {
+              "x": 1481.2286436924433,
+              "z": 330.9195586126186
+            },
+            "footY": 5.961403874483391,
+            "walkY": 6.109291746670432,
+            "residual": -0.14921578812766878,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 1280.7911205260955,
+              "z": 647.0593638196873
+            },
+            "footY": 11.486581725605276,
+            "walkY": 11.54133066985051,
+            "residual": -0.05279999999992313,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "frontageResidual": {
+          "samples": 17758,
+          "failed": 2005,
+          "max": 0.14921578812766878,
+          "worst": {
+            "feature": "center-17-12",
+            "edge": {
+              "x": 1481.2286436924433,
+              "z": 330.9195586126186
+            },
+            "footY": 5.961403874483391,
+            "walkY": 6.109291746670432,
+            "residual": -0.14921578812766878,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 1280.7911205260955,
+              "z": 647.0593638196873
+            },
+            "footY": 11.486581725605276,
+            "walkY": 11.54133066985051,
+            "residual": -0.05279999999992313,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPath": {
+          "samples": 495,
+          "failed": 206,
+          "max": 0.09532179853764333,
+          "worst": {
+            "feature": 1461,
+            "edge": {
+              "x": 738.7380962310358,
+              "z": 478.8235053351821
+            },
+            "footY": 11.139053099637216,
+            "walkY": 11.23437489817486,
+            "residual": -0.09300000000000352,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 19,
+            "edge": {
+              "x": 1263.7727397096755,
+              "z": 659.4072236130239
+            },
+            "footY": 11.627664861814157,
+            "walkY": 11.682350573216807,
+            "residual": -0.05280000000008833,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPathResidual": {
+          "samples": 495,
+          "failed": 207,
+          "max": 0.09300000000000352,
+          "worst": {
+            "feature": 1461,
+            "edge": {
+              "x": 738.7380962310358,
+              "z": 478.8235053351821
+            },
+            "footY": 11.139053099637216,
+            "walkY": 11.23437489817486,
+            "residual": -0.09300000000000352,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 19,
+            "edge": {
+              "x": 1263.7727397096755,
+              "z": 659.4072236130239
+            },
+            "footY": 11.627664861814157,
+            "walkY": 11.682350573216807,
+            "residual": -0.05280000000008833,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "driveGarden": {
+          "samples": 36533,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 29543,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1730,
+          "failed": 0,
+          "max": 0.0391786256393889,
+          "worst": {
+            "building": "m47-3",
+            "door": 4,
+            "at": {
+              "x": 64.34374943010587,
+              "z": 643.6992965057602
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3460,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 24,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      },
+      "after": {
+        "driveStep": {
+          "samples": 18915,
+          "failed": 0,
+          "max": 0.003870967741949727,
+          "worst": {
+            "index": 377,
+            "x": 586.2044163184435,
+            "z": 1200.2892328539865,
+            "wheel": -0.78,
+            "depth": 1.2000000000000004
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6115,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 24,
+            "at": {
+              "x": 1574.073397686603,
+              "z": 891.267862674767
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 210,
+          "failed": 0,
+          "max": 4.4075854077618715e-14,
+          "worst": {
+            "crossing": "x131",
+            "x": 2075.5819130338045,
+            "z": 1127.2955673620572
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 17758,
+          "failed": 0,
+          "max": 0.0044479638582757275,
+          "worst": {
+            "feature": "center-4-6",
+            "edge": {
+              "x": 847.3146684279151,
+              "z": 533.6892641566219
+            },
+            "footY": 10.914819121960281,
+            "walkY": 10.919267085818557,
+            "residual": -0.0022500000000018616,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "frontageResidual": {
+          "samples": 17758,
+          "failed": 0,
+          "max": 0.0022500000000222897,
+          "worst": {
+            "feature": "center-5-2",
+            "edge": {
+              "x": 1286.1433365664354,
+              "z": 460.0104646259413
+            },
+            "footY": 7.661314172643484,
+            "walkY": 7.664846140198227,
+            "residual": -0.0022500000000222897,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPath": {
+          "samples": 495,
+          "failed": 0,
+          "max": 0.004571798537641669,
+          "worst": {
+            "feature": 1461,
+            "edge": {
+              "x": 738.7380962310358,
+              "z": 478.8235053351821
+            },
+            "footY": 11.229803099637218,
+            "walkY": 11.23437489817486,
+            "residual": -0.0022500000000018616,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPathResidual": {
+          "samples": 495,
+          "failed": 0,
+          "max": 0.002250000000008967,
+          "worst": {
+            "feature": 491,
+            "edge": {
+              "x": 1119.2626678223928,
+              "z": 532.8275404513047
+            },
+            "footY": 8.660981500334604,
+            "walkY": 8.663699067299387,
+            "residual": -0.002250000000008967,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "driveGarden": {
+          "samples": 36533,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 29543,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1730,
+          "failed": 0,
+          "max": 0.0391786256393889,
+          "worst": {
+            "building": "m47-3",
+            "door": 4,
+            "at": {
+              "x": 64.34374943010587,
+              "z": 643.6992965057602
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3460,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 24,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      }
+    },
+    {
+      "seed": 3974987321,
+      "before": {
+        "driveStep": {
+          "samples": 17160,
+          "failed": 0,
+          "max": 0.0038709677419443977,
+          "worst": {
+            "index": 130,
+            "x": 815.5295004474631,
+            "z": 837.2572419718379,
+            "wheel": -0.78,
+            "depth": 0.16000000000000003
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6735,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 125,
+            "at": {
+              "x": 720.9377869071691,
+              "z": 1327.754093458798
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 140,
+          "failed": 0,
+          "max": 2.6326163471424024e-14,
+          "worst": {
+            "crossing": "x124",
+            "x": 598.3821520748096,
+            "z": 1361.061946733234
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 9215,
+          "failed": 1133,
+          "max": 0.09943601962609172,
+          "worst": {
+            "feature": "center-10-5",
+            "edge": {
+              "x": 826.4290183840634,
+              "z": 651.937808237243
+            },
+            "footY": 4.513955854359341,
+            "walkY": 4.6133918739854325,
+            "residual": -0.10066266660204981,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 1061.8878016282356,
+              "z": 420.7178964176446
+            },
+            "footY": 4.085431496428644,
+            "walkY": 4.138231496428605,
+            "residual": -0.05279999999996088,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "frontageResidual": {
+          "samples": 9215,
+          "failed": 1133,
+          "max": 0.10066266660204981,
+          "worst": {
+            "feature": "center-10-5",
+            "edge": {
+              "x": 826.4290183840634,
+              "z": 651.937808237243
+            },
+            "footY": 4.513955854359341,
+            "walkY": 4.6133918739854325,
+            "residual": -0.10066266660204981,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 1061.8878016282356,
+              "z": 420.7178964176446
+            },
+            "footY": 4.085431496428644,
+            "walkY": 4.138231496428605,
+            "residual": -0.05279999999996088,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPath": {
+          "samples": 393,
+          "failed": 232,
+          "max": 0.09603552622084877,
+          "worst": {
+            "feature": 2419,
+            "edge": {
+              "x": 1796.6718611290555,
+              "z": 776.1995194232301
+            },
+            "footY": 8.430267845628105,
+            "walkY": 8.526303371848954,
+            "residual": -0.09299999999999997,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 20,
+            "edge": {
+              "x": 1079.4792563397261,
+              "z": 428.48130060370227
+            },
+            "footY": 4.08543149642855,
+            "walkY": 4.138231496428605,
+            "residual": -0.05280000000005458,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPathResidual": {
+          "samples": 393,
+          "failed": 233,
+          "max": 0.09300000000000708,
+          "worst": {
+            "feature": 5703,
+            "edge": {
+              "x": 99.34297206434198,
+              "z": 1102.626669804643
+            },
+            "footY": 15.250147621726867,
+            "walkY": 15.344110271043037,
+            "residual": -0.09300000000000708,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 20,
+            "edge": {
+              "x": 1079.4792563397261,
+              "z": 428.48130060370227
+            },
+            "footY": 4.08543149642855,
+            "walkY": 4.138231496428605,
+            "residual": -0.05280000000005458,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "driveGarden": {
+          "samples": 46104,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 39004,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1670,
+          "failed": 0,
+          "max": 0.0523107264932694,
+          "worst": {
+            "building": "m27-3",
+            "door": 5,
+            "at": {
+              "x": 1849.4290546590344,
+              "z": 843.5949289754004
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3339,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 16,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      },
+      "after": {
+        "driveStep": {
+          "samples": 17160,
+          "failed": 0,
+          "max": 0.0038709677419443977,
+          "worst": {
+            "index": 130,
+            "x": 815.5295004474631,
+            "z": 837.2572419718379,
+            "wheel": -0.78,
+            "depth": 0.16000000000000003
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6735,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 125,
+            "at": {
+              "x": 720.9377869071691,
+              "z": 1327.754093458798
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 140,
+          "failed": 0,
+          "max": 2.6326163471424024e-14,
+          "worst": {
+            "crossing": "x124",
+            "x": 598.3821520748096,
+            "z": 1361.061946733234
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 9215,
+          "failed": 0,
+          "max": 0.005197942501027342,
+          "worst": {
+            "feature": "center-16-20",
+            "edge": {
+              "x": 1412.208267224531,
+              "z": 906.5645958492629
+            },
+            "footY": 11.287935485907065,
+            "walkY": 11.293133428408092,
+            "residual": -0.0022500000000018616,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "frontageResidual": {
+          "samples": 9215,
+          "failed": 0,
+          "max": 0.002250000000023178,
+          "worst": {
+            "feature": "center-8-4",
+            "edge": {
+              "x": 1085.8598003160741,
+              "z": 787.6217579664834
+            },
+            "footY": 7.058939508392539,
+            "walkY": 7.060687695476003,
+            "residual": -0.002250000000023178,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPath": {
+          "samples": 393,
+          "failed": 0,
+          "max": 0.0052855262208435505,
+          "worst": {
+            "feature": 2419,
+            "edge": {
+              "x": 1796.6718611290555,
+              "z": 776.1995194232301
+            },
+            "footY": 8.52101784562811,
+            "walkY": 8.526303371848954,
+            "residual": -0.002249999999994756,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPathResidual": {
+          "samples": 393,
+          "failed": 0,
+          "max": 0.0022500000000098552,
+          "worst": {
+            "feature": 2673,
+            "edge": {
+              "x": 2094.02,
+              "z": 647.4311291601894
+            },
+            "footY": 5.743947600211423,
+            "walkY": 5.7464453974063,
+            "residual": -0.0022500000000098552,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "driveGarden": {
+          "samples": 46104,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 39004,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1670,
+          "failed": 0,
+          "max": 0.0523107264932694,
+          "worst": {
+            "building": "m27-3",
+            "door": 5,
+            "at": {
+              "x": 1849.4290546590344,
+              "z": 843.5949289754004
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3339,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 16,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      }
+    },
+    {
+      "seed": 880720651,
+      "before": {
+        "driveStep": {
+          "samples": 16770,
+          "failed": 0,
+          "max": 0.003870967741946174,
+          "worst": {
+            "index": 49,
+            "x": 1233.1820772010808,
+            "z": 512.385279157011,
+            "wheel": -0.78,
+            "depth": 1.5200000000000007
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6770,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 95,
+            "at": {
+              "x": 2024.3380847007047,
+              "z": 1094.2885920310412
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 210,
+          "failed": 0,
+          "max": 4.7628567756419216e-14,
+          "worst": {
+            "crossing": "x113",
+            "x": 1701.1743440235896,
+            "z": 1579.395742982289
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 9585,
+          "failed": 1000,
+          "max": 0.14617059551774503,
+          "worst": {
+            "feature": "center-3-10",
+            "edge": {
+              "x": 860.2271628951861,
+              "z": 677.1412333884831
+            },
+            "footY": 9.342873932918138,
+            "walkY": 9.489044528435883,
+            "residual": -0.14486388098919534,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 1149.7452945687305,
+              "z": 537.4166340548772
+            },
+            "footY": 5.17785987763434,
+            "walkY": 5.231590791629429,
+            "residual": -0.05280000000009988,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "frontageResidual": {
+          "samples": 9585,
+          "failed": 1001,
+          "max": 0.14486388098919534,
+          "worst": {
+            "feature": "center-3-10",
+            "edge": {
+              "x": 860.2271628951861,
+              "z": 677.1412333884831
+            },
+            "footY": 9.342873932918138,
+            "walkY": 9.489044528435883,
+            "residual": -0.14486388098919534,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 1149.7452945687305,
+              "z": 537.4166340548772
+            },
+            "footY": 5.17785987763434,
+            "walkY": 5.231590791629429,
+            "residual": -0.05280000000009988,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPath": {
+          "samples": 387,
+          "failed": 223,
+          "max": 0.09619358339369022,
+          "worst": {
+            "feature": 6143,
+            "edge": {
+              "x": 451.11242551145546,
+              "z": 643.03522195546
+            },
+            "footY": 6.905858832804283,
+            "walkY": 7.002052416197973,
+            "residual": -0.09299999999999908,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 21,
+            "edge": {
+              "x": 1130.6150391163856,
+              "z": 547.0380841548011
+            },
+            "footY": 5.345686929898555,
+            "walkY": 5.4000217055291975,
+            "residual": -0.052799999999979974,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPathResidual": {
+          "samples": 387,
+          "failed": 223,
+          "max": 0.09300000000001063,
+          "worst": {
+            "feature": 4335,
+            "edge": {
+              "x": 2015.569863531654,
+              "z": 1594.02
+            },
+            "footY": 33.44825718386924,
+            "walkY": 33.541927174716776,
+            "residual": -0.09300000000001063,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 21,
+            "edge": {
+              "x": 1130.6150391163856,
+              "z": 547.0380841548011
+            },
+            "footY": 5.345686929898555,
+            "walkY": 5.4000217055291975,
+            "residual": -0.052799999999979974,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "driveGarden": {
+          "samples": 42036,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 36022,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1725,
+          "failed": 0,
+          "max": 0.0476647212454111,
+          "worst": {
+            "building": "m30-1",
+            "door": 7,
+            "at": {
+              "x": 1913.594570022531,
+              "z": 1395.7564236878504
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3450,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 24,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      },
+      "after": {
+        "driveStep": {
+          "samples": 16770,
+          "failed": 0,
+          "max": 0.003870967741946174,
+          "worst": {
+            "index": 49,
+            "x": 1233.1820772010808,
+            "z": 512.385279157011,
+            "wheel": -0.78,
+            "depth": 1.5200000000000007
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6770,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 95,
+            "at": {
+              "x": 2024.3380847007047,
+              "z": 1094.2885920310412
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 210,
+          "failed": 0,
+          "max": 4.7628567756419216e-14,
+          "worst": {
+            "crossing": "x113",
+            "x": 1701.1743440235896,
+            "z": 1579.395742982289
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 9585,
+          "failed": 0,
+          "max": 0.005702803716070903,
+          "worst": {
+            "feature": "center-7-12",
+            "edge": {
+              "x": 1361.6001707615817,
+              "z": 691.005053988577
+            },
+            "footY": 8.895068413709831,
+            "walkY": 8.900771217425902,
+            "residual": -0.002250000000003638,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "frontageResidual": {
+          "samples": 9585,
+          "failed": 0,
+          "max": 0.0022500000000267306,
+          "worst": {
+            "feature": "center-9-0",
+            "edge": {
+              "x": 1140.3505571202343,
+              "z": 755.8217316018084
+            },
+            "footY": 12.021867767334513,
+            "walkY": 12.021652293981349,
+            "residual": -0.0022500000000267306,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPath": {
+          "samples": 387,
+          "failed": 0,
+          "max": 0.005702803716063798,
+          "worst": {
+            "feature": 671,
+            "edge": {
+              "x": 1355.1475717057735,
+              "z": 689.7874745092361
+            },
+            "footY": 8.876628511132743,
+            "walkY": 8.882331314848807,
+            "residual": -0.0022500000000018616,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPathResidual": {
+          "samples": 387,
+          "failed": 0,
+          "max": 0.0022500000000107434,
+          "worst": {
+            "feature": 4335,
+            "edge": {
+              "x": 2015.569863531654,
+              "z": 1594.02
+            },
+            "footY": 33.53900718386924,
+            "walkY": 33.541927174716776,
+            "residual": -0.0022500000000107434,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "driveGarden": {
+          "samples": 42036,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 36022,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1725,
+          "failed": 0,
+          "max": 0.0476647212454111,
+          "worst": {
+            "building": "m30-1",
+            "door": 7,
+            "at": {
+              "x": 1913.594570022531,
+              "z": 1395.7564236878504
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3450,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 24,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      }
+    },
+    {
+      "seed": 419919375,
+      "before": {
+        "driveStep": {
+          "samples": 17940,
+          "failed": 0,
+          "max": 0.0038709677419426214,
+          "worst": {
+            "index": 377,
+            "x": 222.33214084835313,
+            "z": 1361.8511055423646,
+            "wheel": -0.78,
+            "depth": 0.8000000000000002
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6435,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 98,
+            "at": {
+              "x": 1999.3502694721042,
+              "z": 705.944651585468
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 140,
+          "failed": 0,
+          "max": 3.039235529911366e-14,
+          "worst": {
+            "crossing": "x150",
+            "x": 584.4612329808117,
+            "z": 1406.4292619455873
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 15544,
+          "failed": 1498,
+          "max": 0.13967797856084907,
+          "worst": {
+            "feature": "center-16-14",
+            "edge": {
+              "x": 1294.3569642407708,
+              "z": 739.45126284835
+            },
+            "footY": 12.46032656988687,
+            "walkY": 12.60000454844772,
+            "residual": -0.13981057953004594,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 908.6976791640801,
+              "z": 771.1545077747819
+            },
+            "footY": 14.41472480234823,
+            "walkY": 14.468775385803466,
+            "residual": -0.05280000000006524,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "frontageResidual": {
+          "samples": 15544,
+          "failed": 1499,
+          "max": 0.13981057953004594,
+          "worst": {
+            "feature": "center-16-14",
+            "edge": {
+              "x": 1294.3569642407708,
+              "z": 739.45126284835
+            },
+            "footY": 12.46032656988687,
+            "walkY": 12.60000454844772,
+            "residual": -0.13981057953004594,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 908.6976791640801,
+              "z": 771.1545077747819
+            },
+            "footY": 14.41472480234823,
+            "walkY": 14.468775385803466,
+            "residual": -0.05280000000006524,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPath": {
+          "samples": 493,
+          "failed": 220,
+          "max": 0.09544518781179434,
+          "worst": {
+            "feature": 6961,
+            "edge": {
+              "x": 40.82262841834141,
+              "z": 450.92430516093515
+            },
+            "footY": 10.635323860474102,
+            "walkY": 10.730769048285897,
+            "residual": -0.09299999999999997,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 15,
+            "edge": {
+              "x": 897.4025260926155,
+              "z": 761.6653771070705
+            },
+            "footY": 14.384158050438081,
+            "walkY": 14.438299911789104,
+            "residual": -0.05280000000000662,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPathResidual": {
+          "samples": 493,
+          "failed": 220,
+          "max": 0.0930000000000053,
+          "worst": {
+            "feature": 1387,
+            "edge": {
+              "x": 597.8268801782712,
+              "z": 485.04296067194826
+            },
+            "footY": 10.824009034247622,
+            "walkY": 10.918480917861894,
+            "residual": -0.0930000000000053,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 15,
+            "edge": {
+              "x": 897.4025260926155,
+              "z": 761.6653771070705
+            },
+            "footY": 14.384158050438081,
+            "walkY": 14.438299911789104,
+            "residual": -0.05280000000000662,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "driveGarden": {
+          "samples": 39934,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 31977,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1791,
+          "failed": 0,
+          "max": 0.044836990710562574,
+          "worst": {
+            "building": "m33-1",
+            "door": 0,
+            "at": {
+              "x": 1910.859742199781,
+              "z": 569.4977418141796
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3582,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 16,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      },
+      "after": {
+        "driveStep": {
+          "samples": 17940,
+          "failed": 0,
+          "max": 0.0038709677419426214,
+          "worst": {
+            "index": 377,
+            "x": 222.33214084835313,
+            "z": 1361.8511055423646,
+            "wheel": -0.78,
+            "depth": 0.8000000000000002
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6435,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 98,
+            "at": {
+              "x": 1999.3502694721042,
+              "z": 705.944651585468
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 140,
+          "failed": 0,
+          "max": 3.039235529911366e-14,
+          "worst": {
+            "crossing": "x150",
+            "x": 584.4612329808117,
+            "z": 1406.4292619455873
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 15544,
+          "failed": 0,
+          "max": 0.004111061122632265,
+          "worst": {
+            "feature": "center-17-8",
+            "edge": {
+              "x": 1475.8435452117517,
+              "z": 869.2215020931683
+            },
+            "footY": 16.095103518622864,
+            "walkY": 16.099214579745496,
+            "residual": -0.002250000000014296,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "frontageResidual": {
+          "samples": 15544,
+          "failed": 0,
+          "max": 0.002250000000023178,
+          "worst": {
+            "feature": "center-19-1",
+            "edge": {
+              "x": 1335.2451252564554,
+              "z": 1092.5851389078769
+            },
+            "footY": 14.565311503393872,
+            "walkY": 14.568027261276102,
+            "residual": -0.002250000000023178,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPath": {
+          "samples": 493,
+          "failed": 0,
+          "max": 0.004695187811792678,
+          "worst": {
+            "feature": 6961,
+            "edge": {
+              "x": 40.82262841834141,
+              "z": 450.92430516093515
+            },
+            "footY": 10.726073860474104,
+            "walkY": 10.730769048285897,
+            "residual": -0.002249999999998309,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPathResidual": {
+          "samples": 493,
+          "failed": 0,
+          "max": 0.0022500000000071907,
+          "worst": {
+            "feature": 111,
+            "edge": {
+              "x": 1057.9550615684952,
+              "z": 839.4672162764874
+            },
+            "footY": 13.979069700227003,
+            "walkY": 13.981191640148156,
+            "residual": -0.0022500000000071907,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "driveGarden": {
+          "samples": 39934,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 31977,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1791,
+          "failed": 0,
+          "max": 0.044836990710562574,
+          "worst": {
+            "building": "m33-1",
+            "door": 0,
+            "at": {
+              "x": 1910.859742199781,
+              "z": 569.4977418141796
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3582,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 16,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      }
+    },
+    {
+      "seed": 3932510201,
+      "before": {
+        "driveStep": {
+          "samples": 15600,
+          "failed": 0,
+          "max": 0.0015000000000071623,
+          "worst": {
+            "index": 263,
+            "x": 1498.4856460968729,
+            "z": 1503.6858441851846,
+            "wheel": 0,
+            "depth": 0.20000000000000004
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6110,
+          "failed": 0,
+          "max": 1.899289618634281e-08,
+          "worst": {
+            "index": 11,
+            "at": {
+              "x": 735.9999686968127,
+              "z": 361.6716891952775
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 105,
+          "failed": 0,
+          "max": 3.341771304121721e-14,
+          "worst": {
+            "crossing": "x107",
+            "x": 1879.2584766597754,
+            "z": 860.6970453797913
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 12150,
+          "failed": 1208,
+          "max": 0.13096395356944335,
+          "worst": {
+            "feature": "center-9-2",
+            "edge": {
+              "x": 1137.9583651892035,
+              "z": 980.2170477603097
+            },
+            "footY": 13.93469351404838,
+            "walkY": 14.065657467617823,
+            "residual": -0.1312712294057814,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 1065.6318746151678,
+              "z": 671.2075119185326
+            },
+            "footY": 10.063183773633355,
+            "walkY": 10.118459350347376,
+            "residual": -0.05279999999991247,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "frontageResidual": {
+          "samples": 12150,
+          "failed": 1173,
+          "max": 0.1312712294057814,
+          "worst": {
+            "feature": "center-9-2",
+            "edge": {
+              "x": 1137.9583651892035,
+              "z": 980.2170477603097
+            },
+            "footY": 13.93469351404838,
+            "walkY": 14.065657467617823,
+            "residual": -0.1312712294057814,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 1065.6318746151678,
+              "z": 671.2075119185326
+            },
+            "footY": 10.063183773633355,
+            "walkY": 10.118459350347376,
+            "residual": -0.05279999999991247,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPath": {
+          "samples": 402,
+          "failed": 204,
+          "max": 0.09627470864718113,
+          "worst": {
+            "feature": 1534,
+            "edge": {
+              "x": 1576.0304577857592,
+              "z": 584.645725946742
+            },
+            "footY": 8.33241968786,
+            "walkY": 8.428694396507181,
+            "residual": -0.09300000000000175,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 25,
+            "edge": {
+              "x": 1064.4861210934998,
+              "z": 670.5005432992649
+            },
+            "footY": 10.04211260628944,
+            "walkY": 10.097388183003305,
+            "residual": -0.05279999999975793,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPathResidual": {
+          "samples": 402,
+          "failed": 203,
+          "max": 0.09300000000000352,
+          "worst": {
+            "feature": 3670,
+            "edge": {
+              "x": 1597.822050338613,
+              "z": 996.1647577735604
+            },
+            "footY": 15.06086251070277,
+            "walkY": 15.153792220430887,
+            "residual": -0.09300000000000352,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 25,
+            "edge": {
+              "x": 1064.4861210934998,
+              "z": 670.5005432992649
+            },
+            "footY": 10.04211260628944,
+            "walkY": 10.097388183003305,
+            "residual": -0.05279999999975793,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "driveGarden": {
+          "samples": 45637,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 34656,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1691,
+          "failed": 0,
+          "max": 0.050538700519327406,
+          "worst": {
+            "building": "estate-43-0-3",
+            "door": 1,
+            "at": {
+              "x": 350.6744290362724,
+              "z": 452.4808189910267
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3382,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 12,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      },
+      "after": {
+        "driveStep": {
+          "samples": 15600,
+          "failed": 0,
+          "max": 0.0015000000000071623,
+          "worst": {
+            "index": 263,
+            "x": 1498.4856460968729,
+            "z": 1503.6858441851846,
+            "wheel": 0,
+            "depth": 0.20000000000000004
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6110,
+          "failed": 0,
+          "max": 1.899289618634281e-08,
+          "worst": {
+            "index": 11,
+            "at": {
+              "x": 735.9999686968127,
+              "z": 361.6716891952775
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 105,
+          "failed": 0,
+          "max": 3.341771304121721e-14,
+          "worst": {
+            "crossing": "x107",
+            "x": 1879.2584766597754,
+            "z": 860.6970453797913
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 12150,
+          "failed": 0,
+          "max": 0.005542807773357694,
+          "worst": {
+            "feature": "center-15-10",
+            "edge": {
+              "x": 1581.4810603367887,
+              "z": 583.013377687241
+            },
+            "footY": 8.392727603125975,
+            "walkY": 8.398270410899332,
+            "residual": -0.0022500000000018616,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "frontageResidual": {
+          "samples": 12150,
+          "failed": 0,
+          "max": 0.002250000000019625,
+          "worst": {
+            "feature": "center-7-6",
+            "edge": {
+              "x": 1425.252233449539,
+              "z": 530.041474461982
+            },
+            "footY": 6.0448144847977785,
+            "walkY": 6.047320565149896,
+            "residual": -0.002250000000019625,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPath": {
+          "samples": 402,
+          "failed": 0,
+          "max": 0.005524708647184795,
+          "worst": {
+            "feature": 1534,
+            "edge": {
+              "x": 1576.0304577857592,
+              "z": 584.645725946742
+            },
+            "footY": 8.423169687859996,
+            "walkY": 8.428694396507181,
+            "residual": -0.0022500000000054143,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPathResidual": {
+          "samples": 402,
+          "failed": 0,
+          "max": 0.0022500000000071907,
+          "worst": {
+            "feature": 3680,
+            "edge": {
+              "x": 1617.257538997385,
+              "z": 931.5169984408562
+            },
+            "footY": 15.148939575889177,
+            "walkY": 15.151124405507785,
+            "residual": -0.0022500000000071907,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "driveGarden": {
+          "samples": 45637,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 34656,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1691,
+          "failed": 0,
+          "max": 0.050538700519327406,
+          "worst": {
+            "building": "estate-43-0-3",
+            "door": 1,
+            "at": {
+              "x": 350.6744290362724,
+              "z": 452.4808189910267
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3382,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 12,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      }
+    },
+    {
+      "seed": 4043431258,
+      "before": {
+        "driveStep": {
+          "samples": 18135,
+          "failed": 0,
+          "max": 0.003870967741949727,
+          "worst": {
+            "index": 45,
+            "x": 1175.0456061628843,
+            "z": 642.0646082620078,
+            "wheel": 0,
+            "depth": 0.6
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6070,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 3,
+            "at": {
+              "x": 968.8825629697745,
+              "z": 905.9683935345585
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 140,
+          "failed": 0,
+          "max": 3.749778265671466e-14,
+          "worst": {
+            "crossing": "x145",
+            "x": 2076.945024092958,
+            "z": 1151.82558201279
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 19088,
+          "failed": 1961,
+          "max": 0.1272677460296201,
+          "worst": {
+            "feature": "center-7-7",
+            "edge": {
+              "x": 1092.217344475296,
+              "z": 852.1222621066867
+            },
+            "footY": 26.673988602921924,
+            "walkY": 26.801256348951544,
+            "residual": -0.12595030211249636,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 928.9995059959007,
+              "z": 801.9668006340819
+            },
+            "footY": 27.37087596163174,
+            "walkY": 27.425096954587822,
+            "residual": -0.052799999999891156,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "frontageResidual": {
+          "samples": 19088,
+          "failed": 1913,
+          "max": 0.12595030211249636,
+          "worst": {
+            "feature": "center-7-7",
+            "edge": {
+              "x": 1092.217344475296,
+              "z": 852.1222621066867
+            },
+            "footY": 26.673988602921924,
+            "walkY": 26.801256348951544,
+            "residual": -0.12595030211249636,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 928.9995059959007,
+              "z": 801.9668006340819
+            },
+            "footY": 27.37087596163174,
+            "walkY": 27.425096954587822,
+            "residual": -0.052799999999891156,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPath": {
+          "samples": 513,
+          "failed": 195,
+          "max": 0.09589726942288834,
+          "worst": {
+            "feature": 1400,
+            "edge": {
+              "x": 849.4506298573954,
+              "z": 530.5149637549991
+            },
+            "footY": 19.904469620417693,
+            "walkY": 20.00036688984058,
+            "residual": -0.09299999999999287,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 18,
+            "edge": {
+              "x": 916.451675044209,
+              "z": 789.9806758227172
+            },
+            "footY": 27.13477787391463,
+            "walkY": 27.188991075612424,
+            "residual": -0.05280000000002971,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPathResidual": {
+          "samples": 513,
+          "failed": 194,
+          "max": 0.09300000000000708,
+          "worst": {
+            "feature": 2970,
+            "edge": {
+              "x": 362.037468357459,
+              "z": 848.6023875960632
+            },
+            "footY": 23.57785136570894,
+            "walkY": 23.670462034009724,
+            "residual": -0.09300000000000708,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 18,
+            "edge": {
+              "x": 916.451675044209,
+              "z": 789.9806758227172
+            },
+            "footY": 27.13477787391463,
+            "walkY": 27.188991075612424,
+            "residual": -0.05280000000002971,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "driveGarden": {
+          "samples": 33260,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 30831,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1749,
+          "failed": 0,
+          "max": 0.05097634942187668,
+          "worst": {
+            "building": "center-19-19",
+            "door": 0,
+            "at": {
+              "x": 1358.1621644443733,
+              "z": 694.5509595393042
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3495,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 16,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      },
+      "after": {
+        "driveStep": {
+          "samples": 18135,
+          "failed": 0,
+          "max": 0.003870967741949727,
+          "worst": {
+            "index": 45,
+            "x": 1175.0456061628843,
+            "z": 642.0646082620078,
+            "wheel": 0,
+            "depth": 0.6
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6070,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 3,
+            "at": {
+              "x": 968.8825629697745,
+              "z": 905.9683935345585
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 140,
+          "failed": 0,
+          "max": 3.749778265671466e-14,
+          "worst": {
+            "crossing": "x145",
+            "x": 2076.945024092958,
+            "z": 1151.82558201279
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 19088,
+          "failed": 0,
+          "max": 0.005769433851991579,
+          "worst": {
+            "feature": "center-16-8",
+            "edge": {
+              "x": 1152.4454892635813,
+              "z": 511.6517928596207
+            },
+            "footY": 16.418984510135402,
+            "walkY": 16.424753943987394,
+            "residual": -0.002250000000003638,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "frontageResidual": {
+          "samples": 19088,
+          "failed": 0,
+          "max": 0.002250011158867693,
+          "worst": {
+            "feature": "center-0-8",
+            "edge": {
+              "x": 918.9576355234295,
+              "z": 672.0444101015045
+            },
+            "footY": 24.26340383902406,
+            "walkY": 24.263232614908237,
+            "residual": -0.002250011158867693,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPath": {
+          "samples": 513,
+          "failed": 0,
+          "max": 0.005767198172392796,
+          "worst": {
+            "feature": 1741,
+            "edge": {
+              "x": 1132.1860821352755,
+              "z": 503.4047107765435
+            },
+            "footY": 16.47226294797419,
+            "walkY": 16.478030146146583,
+            "residual": -0.0022499999999965326,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPathResidual": {
+          "samples": 513,
+          "failed": 0,
+          "max": 0.0022500000000107434,
+          "worst": {
+            "feature": 4547,
+            "edge": {
+              "x": 2094.02,
+              "z": 417.49471020237667
+            },
+            "footY": 11.952880928913832,
+            "walkY": 11.955760170072976,
+            "residual": -0.0022500000000107434,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "driveGarden": {
+          "samples": 33260,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 30831,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1749,
+          "failed": 0,
+          "max": 0.05097634942187668,
+          "worst": {
+            "building": "center-19-19",
+            "door": 0,
+            "at": {
+              "x": 1358.1621644443733,
+              "z": 694.5509595393042
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3495,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 16,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      }
+    },
+    {
+      "seed": 484051484,
+      "before": {
+        "driveStep": {
+          "samples": 16770,
+          "failed": 0,
+          "max": 0.0038709677419475064,
+          "worst": {
+            "index": 221,
+            "x": 1832.5378039956495,
+            "z": 173.73068680602168,
+            "wheel": 0.78,
+            "depth": 0.7600000000000001
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6555,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 96,
+            "at": {
+              "x": 1975.9173531884671,
+              "z": 1326.3623633845696
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 210,
+          "failed": 0,
+          "max": 3.00454106039183e-14,
+          "worst": {
+            "crossing": "x102",
+            "x": 1776.32251344171,
+            "z": 973.4680032006045
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 10416,
+          "failed": 974,
+          "max": 0.1307613567183452,
+          "worst": {
+            "feature": "center-9-17",
+            "edge": {
+              "x": 1078.9178775390476,
+              "z": 914.0882549658342
+            },
+            "footY": 12.860053943999684,
+            "walkY": 12.99081530071803,
+            "residual": -0.13057284520422385,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 1060.9415510739998,
+              "z": 635.9249258918378
+            },
+            "footY": 5.34377857411816,
+            "walkY": 5.3981766595632,
+            "residual": -0.052799999999877834,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "frontageResidual": {
+          "samples": 10416,
+          "failed": 1016,
+          "max": 0.13057284520422385,
+          "worst": {
+            "feature": "center-9-17",
+            "edge": {
+              "x": 1078.9178775390476,
+              "z": 914.0882549658342
+            },
+            "footY": 12.860053943999684,
+            "walkY": 12.99081530071803,
+            "residual": -0.13057284520422385,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 1060.9415510739998,
+              "z": 635.9249258918378
+            },
+            "footY": 5.34377857411816,
+            "walkY": 5.3981766595632,
+            "residual": -0.052799999999877834,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPath": {
+          "samples": 423,
+          "failed": 241,
+          "max": 0.09620948265439999,
+          "worst": {
+            "feature": 3021,
+            "edge": {
+              "x": 1771.4441879842743,
+              "z": 690.4068924100602
+            },
+            "footY": 9.699815159043272,
+            "walkY": 9.796024641697672,
+            "residual": -0.0929999999999982,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 22,
+            "edge": {
+              "x": 1045.232726248706,
+              "z": 626.8943243579527
+            },
+            "footY": 5.176071835033538,
+            "walkY": 5.230472200257883,
+            "residual": -0.05280000000000307,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPathResidual": {
+          "samples": 423,
+          "failed": 242,
+          "max": 0.0930000000000053,
+          "worst": {
+            "feature": 898,
+            "edge": {
+              "x": 1077.6973167039946,
+              "z": 970.5595187104499
+            },
+            "footY": 13.45002938844071,
+            "walkY": 13.543287347372729,
+            "residual": -0.0930000000000053,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 22,
+            "edge": {
+              "x": 1045.232726248706,
+              "z": 626.8943243579527
+            },
+            "footY": 5.176071835033538,
+            "walkY": 5.230472200257883,
+            "residual": -0.05280000000000307,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "driveGarden": {
+          "samples": 40604,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 34760,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1765,
+          "failed": 0,
+          "max": 0.07229578916188739,
+          "worst": {
+            "building": "center-6-6",
+            "door": 0,
+            "at": {
+              "x": 1159.1867128953509,
+              "z": 286.95900944531996
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3528,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 24,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      },
+      "after": {
+        "driveStep": {
+          "samples": 16770,
+          "failed": 0,
+          "max": 0.0038709677419475064,
+          "worst": {
+            "index": 221,
+            "x": 1832.5378039956495,
+            "z": 173.73068680602168,
+            "wheel": 0.78,
+            "depth": 0.7600000000000001
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6555,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 96,
+            "at": {
+              "x": 1975.9173531884671,
+              "z": 1326.3623633845696
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 210,
+          "failed": 0,
+          "max": 3.00454106039183e-14,
+          "worst": {
+            "crossing": "x102",
+            "x": 1776.32251344171,
+            "z": 973.4680032006045
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 10416,
+          "failed": 0,
+          "max": 0.005542405435820186,
+          "worst": {
+            "feature": "center-20-15",
+            "edge": {
+              "x": 589.1834407784698,
+              "z": 672.2927253656134
+            },
+            "footY": 8.45143748051481,
+            "walkY": 8.45697988595063,
+            "residual": -0.0022500000000071907,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "frontageResidual": {
+          "samples": 10416,
+          "failed": 0,
+          "max": 0.0022500000000214015,
+          "worst": {
+            "feature": "center-5-7",
+            "edge": {
+              "x": 1089.6615210359073,
+              "z": 451.87066649645504
+            },
+            "footY": 4.202030052191557,
+            "walkY": 4.204280052191578,
+            "residual": -0.0022500000000214015,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPath": {
+          "samples": 423,
+          "failed": 0,
+          "max": 0.00554240543581308,
+          "worst": {
+            "feature": 2065,
+            "edge": {
+              "x": 595.2830635885576,
+              "z": 674.1018494105616
+            },
+            "footY": 8.4772124492367,
+            "walkY": 8.482754854672512,
+            "residual": -0.0022500000000018616,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPathResidual": {
+          "samples": 423,
+          "failed": 0,
+          "max": 0.0022500000000107434,
+          "worst": {
+            "feature": 4051,
+            "edge": {
+              "x": 2094.02,
+              "z": 1049.6260378553886
+            },
+            "footY": 15.393707756483435,
+            "walkY": 15.395891071966682,
+            "residual": -0.0022500000000107434,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "driveGarden": {
+          "samples": 40604,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 34760,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1765,
+          "failed": 0,
+          "max": 0.051819997015346786,
+          "worst": {
+            "building": "estate-16-0-0",
+            "door": 0,
+            "at": {
+              "x": 1478.2161383054329,
+              "z": 701.9113857587454
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3528,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 24,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      }
+    },
+    {
+      "seed": 2612435707,
+      "before": {
+        "driveStep": {
+          "samples": 16575,
+          "failed": 0,
+          "max": 0.0038709677419479505,
+          "worst": {
+            "index": 149,
+            "x": 822.4039577052467,
+            "z": 922.6777239784111,
+            "wheel": -0.78,
+            "depth": 0.36
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6865,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 109,
+            "at": {
+              "x": 1533.748090173763,
+              "z": 1440.2531576119025
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 245,
+          "failed": 0,
+          "max": 3.8746783559417963e-14,
+          "worst": {
+            "crossing": "x36",
+            "x": 1074.79259026537,
+            "z": 1023.5857257062871
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 9440,
+          "failed": 1056,
+          "max": 0.13669401950919813,
+          "worst": {
+            "feature": "center-10-12",
+            "edge": {
+              "x": 1071.2807720231124,
+              "z": 992.1707027250642
+            },
+            "footY": 13.844125375627572,
+            "walkY": 13.98081939513677,
+            "residual": -0.13696683448879732,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 1135.2478434087236,
+              "z": 638.9374473088964
+            },
+            "footY": 7.556074594763809,
+            "walkY": 7.611053636826248,
+            "residual": -0.052799999999794345,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "frontageResidual": {
+          "samples": 9440,
+          "failed": 1056,
+          "max": 0.13696683448879732,
+          "worst": {
+            "feature": "center-10-12",
+            "edge": {
+              "x": 1071.2807720231124,
+              "z": 992.1707027250642
+            },
+            "footY": 13.844125375627572,
+            "walkY": 13.98081939513677,
+            "residual": -0.13696683448879732,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": "center-0-0",
+            "edge": {
+              "x": 1135.2478434087236,
+              "z": 638.9374473088964
+            },
+            "footY": 7.556074594763809,
+            "walkY": 7.611053636826248,
+            "residual": -0.052799999999794345,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPath": {
+          "samples": 331,
+          "failed": 170,
+          "max": 0.09633188102056955,
+          "worst": {
+            "feature": 5604,
+            "edge": {
+              "x": 552.6557646066001,
+              "z": 736.7988247736641
+            },
+            "footY": 8.971510618325816,
+            "walkY": 9.067842499346385,
+            "residual": -0.09299999999999997,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 17,
+            "edge": {
+              "x": 1116.2326020112198,
+              "z": 628.0851085883535
+            },
+            "footY": 7.117382352364761,
+            "walkY": 7.2125646091043905,
+            "residual": -0.09300000000000086,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "yardPathResidual": {
+          "samples": 331,
+          "failed": 170,
+          "max": 0.09300000000000352,
+          "worst": {
+            "feature": 1699,
+            "edge": {
+              "x": 834.2687036545485,
+              "z": 968.0829706905598
+            },
+            "footY": 14.704581229235897,
+            "walkY": 14.797760958164023,
+            "residual": -0.09300000000000352,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": {
+            "feature": 17,
+            "edge": {
+              "x": 1116.2326020112198,
+              "z": 628.0851085883535
+            },
+            "footY": 7.117382352364761,
+            "walkY": 7.2125646091043905,
+            "residual": -0.09300000000000086,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          }
+        },
+        "driveGarden": {
+          "samples": 37817,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 38742,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1586,
+          "failed": 0,
+          "max": 0.04618490975942624,
+          "worst": {
+            "building": "center-12-0",
+            "door": 2,
+            "at": {
+              "x": 799.3406210376502,
+              "z": 672.6810491744783
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3170,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 28,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      },
+      "after": {
+        "driveStep": {
+          "samples": 16575,
+          "failed": 0,
+          "max": 0.0038709677419479505,
+          "worst": {
+            "index": 149,
+            "x": 822.4039577052467,
+            "z": 922.6777239784111,
+            "wheel": -0.78,
+            "depth": 0.36
+          },
+          "firstFailure": null
+        },
+        "parkingHeight": {
+          "samples": 6865,
+          "failed": 0,
+          "max": 8.840150833577809e-15,
+          "worst": {
+            "index": 109,
+            "at": {
+              "x": 1533.748090173763,
+              "z": 1440.2531576119025
+            }
+          },
+          "firstFailure": null
+        },
+        "humpHeight": {
+          "samples": 245,
+          "failed": 0,
+          "max": 3.8746783559417963e-14,
+          "worst": {
+            "crossing": "x36",
+            "x": 1074.79259026537,
+            "z": 1023.5857257062871
+          },
+          "firstFailure": null
+        },
+        "frontage": {
+          "samples": 9440,
+          "failed": 0,
+          "max": 0.005375886033391453,
+          "worst": {
+            "feature": "center-12-1",
+            "edge": {
+              "x": 832.3258912721419,
+              "z": 695.4214551695636
+            },
+            "footY": 8.282478814465168,
+            "walkY": 8.28785470049856,
+            "residual": -0.0022500000000054143,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "frontageResidual": {
+          "samples": 9440,
+          "failed": 0,
+          "max": 0.002250000000023178,
+          "worst": {
+            "feature": "center-1-11",
+            "edge": {
+              "x": 1294.3690583826374,
+              "z": 695.8491452758394
+            },
+            "footY": 9.987863742484627,
+            "walkY": 9.99169939208213,
+            "residual": -0.002250000000023178,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPath": {
+          "samples": 331,
+          "failed": 0,
+          "max": 0.005581881020569668,
+          "worst": {
+            "feature": 5604,
+            "edge": {
+              "x": 552.6557646066001,
+              "z": 736.7988247736641
+            },
+            "footY": 9.062260618325816,
+            "walkY": 9.067842499346385,
+            "residual": -0.0022500000000000853,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "yardPathResidual": {
+          "samples": 331,
+          "failed": 0,
+          "max": 0.002250000000008967,
+          "worst": {
+            "feature": 2844,
+            "edge": {
+              "x": 2094.02,
+              "z": 471.76507749670236
+            },
+            "footY": 4.251011814775868,
+            "walkY": 4.253261814775877,
+            "residual": -0.002250000000008967,
+            "materials": [
+              "sidewalk",
+              "sidewalk"
+            ]
+          },
+          "firstFailure": null
+        },
+        "driveGarden": {
+          "samples": 37817,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "parkingGarden": {
+          "samples": 38742,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "entryLip": {
+          "samples": 1586,
+          "failed": 0,
+          "max": 0.04618490975942624,
+          "worst": {
+            "building": "center-12-0",
+            "door": 2,
+            "at": {
+              "x": 799.3406210376502,
+              "z": 672.6810491744783
+            }
+          },
+          "firstFailure": null
+        },
+        "blockedDoor": {
+          "samples": 3170,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        },
+        "blockedSign": {
+          "samples": 28,
+          "failed": 0,
+          "max": 0,
+          "worst": null,
+          "firstFailure": null
+        }
+      }
+    }
+  ],
+  "generalAcceptance": {
+    "exactBaseHarness": {
+      "cities": 24,
+      "conditions": 80,
+      "checked": 5470412,
+      "failed": 24,
+      "failedSeeds": [
+        31492487,
+        143494502,
+        178944318,
+        479409795,
+        692489156,
+        774072868,
+        805086896,
+        1127628696,
+        1357325418,
+        1562155505,
+        1609289642,
+        2069688390,
+        2213346770,
+        2609323970,
+        3457346787,
+        3475202427,
+        3645620964,
+        3724330785,
+        3847121047,
+        3923534292,
+        3997656267,
+        4098561767,
+        4134654692,
+        4178730575
+      ]
+    },
+    "exception": "TypeError: courtPoles is not iterable at staticCollisions/native-world.ts:96 from arrivals.mjs:13 (confirmed on pristine base on seed 31492487).",
+    "secondaryIntegrationBase": "76545b27da131447cca8f5209f479a2daa08610b",
+    "secondaryIntegrationWithFix": {
+      "cities": 24,
+      "conditions": 90,
+      "checked": 5519414,
+      "failed": 0,
+      "failedSeeds": []
+    },
+    "secondaryNativeSeeds": [
+      2354163086,
+      3270427717
+    ]
+  }
+}
