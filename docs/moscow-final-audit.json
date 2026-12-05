@@ -1,5 +1,5 @@
 {
-  "gameCommit": "903d8958e700fb95d44ae3ad6b4433569dec954c",
+  "gameCommit": "21036debdad71560d4ba788b5479c33c44742e51",
   "sourceBranch": "codex/moscow-city-integration",
   "command": "node tools/moscow-acceptance/run.mjs",
   "node": "v24.22.1",
@@ -571,6 +571,77 @@
           "fringeTrees": 573,
           "trailPoints": 0
         }
+      ],
+      "woodlandOnReviewSeeds": [
+        {
+          "seed": 2354163086,
+          "landform": "river-terrace",
+          "shoreVariant": "interchange",
+          "woodlandLoopLinks": 72,
+          "connectedPathsAtLoopEnds": [
+            [
+              "far-walk-link",
+              "far-walk-west",
+              "far-walk-east"
+            ],
+            [
+              "far-walk-east"
+            ]
+          ]
+        },
+        {
+          "seed": 3222181716,
+          "landform": "river-terrace",
+          "shoreVariant": "crossing",
+          "woodlandLoopLinks": 72,
+          "connectedPathsAtLoopEnds": [
+            [
+              "far-walk-link",
+              "far-walk-west",
+              "far-walk-east"
+            ],
+            [
+              "far-walk-east"
+            ]
+          ]
+        },
+        {
+          "seed": 616422570,
+          "landform": "inland-upland",
+          "shoreVariant": null,
+          "woodlandLoopLinks": 0,
+          "connectedPathsAtLoopEnds": []
+        },
+        {
+          "seed": 306050186,
+          "landform": "inland-upland",
+          "shoreVariant": null,
+          "woodlandLoopLinks": 0,
+          "connectedPathsAtLoopEnds": []
+        },
+        {
+          "seed": 3270427717,
+          "landform": "inland-upland",
+          "shoreVariant": null,
+          "woodlandLoopLinks": 0,
+          "connectedPathsAtLoopEnds": []
+        },
+        {
+          "seed": 3974987321,
+          "landform": "river-terrace",
+          "shoreVariant": "crossing",
+          "woodlandLoopLinks": 72,
+          "connectedPathsAtLoopEnds": [
+            [
+              "far-walk-link",
+              "far-walk-west",
+              "far-walk-east"
+            ],
+            [
+              "far-walk-east"
+            ]
+          ]
+        }
       ]
     },
     "tyres": {
@@ -595,6 +666,237 @@
       ],
       "ticksPerIncline": 2400,
       "totalProvenTyreContacts": 21996
+    },
+    "sixSeedInfrastructure": {
+      "command": "node tools/moscow.ts 2354163086 3222181716 616422570 306050186 3270427717 3974987321",
+      "exitCode": 0,
+      "result": "pass",
+      "testSha256": "f7d12aa0ffc120dd4d1c35383e6a5b24ab2fe52c6db2e11a43ff4db08b0a04ca",
+      "stdoutSha256": "8c78b0ca4ac82b16cf326ae9da439219837e989b5a86c6bd7639eba8e3b27b61",
+      "seeds": [
+        2354163086,
+        3222181716,
+        616422570,
+        306050186,
+        3270427717,
+        3974987321
+      ],
+      "modes": [
+        "center",
+        "micro",
+        "estate",
+        "city"
+      ],
+      "completedPlans": 24,
+      "failedPlans": 0
+    },
+    "cityCrossings": {
+      "result": "pass",
+      "exitCode": 0,
+      "referenceGameCommit": "81c48dc8346bf753713177ac8f56f404fe8ad7fa",
+      "method": "For each city pedestrian crossing link, match its final link index, owner and exactly one zebra. Check sidewalk endpoints, both lowered curbs, 5.19.1 and 5.19.2 in both directions, the 1.14.1/1.14.2 width rule, nonempty paint and a clear median. Compare the street index, endpoints, center, width, paint geometry and sign codes, positions and directions against the reference run.",
+      "reproduceDistrictChecks": "node tools/moscow.ts 2354163086 3222181716 616422570 306050186 3270427717 3974987321 1609289642 2213346770 4098561767 479409795 3724330785 3997656267 31492487 3457346787 3847121047 3645620964 1562155505 2609323970 1127628696 3923534292 2069688390 692489156 4134654692 4178730575 143494502 3475202427 805086896 774072868 178944318 1357325418",
+      "stdoutSha256": "8ac87500aea50b1c67db91a0200c9d50916c056a7a53b361b1d49baeb5e07473",
+      "crossingFingerprintsSha256": "f4b160c5a25b4c32ed1269e5d6dbf55c46b3018bb4a4804a68846c4c173fe324",
+      "referenceFingerprintsSha256": "f4b160c5a25b4c32ed1269e5d6dbf55c46b3018bb4a4804a68846c4c173fe324",
+      "completedCities": 30,
+      "cityCrossingLinks": 4647,
+      "verifiedCrossings": 4647,
+      "failedCrossings": 0,
+      "sixSeedCrossings": 954,
+      "pinnedSampleCrossings": 3693,
+      "perSeed": {
+        "3974987321": 145,
+        "306050186": 165,
+        "3270427717": 174,
+        "3222181716": 167,
+        "616422570": 148,
+        "2354163086": 155,
+        "1609289642": 167,
+        "2213346770": 157,
+        "4098561767": 159,
+        "479409795": 150,
+        "3724330785": 161,
+        "3997656267": 146,
+        "31492487": 163,
+        "3457346787": 160,
+        "3847121047": 153,
+        "3645620964": 156,
+        "1562155505": 144,
+        "2609323970": 149,
+        "1127628696": 155,
+        "3923534292": 138,
+        "2069688390": 148,
+        "692489156": 171,
+        "4134654692": 140,
+        "4178730575": 150,
+        "143494502": 144,
+        "3475202427": 162,
+        "805086896": 161,
+        "774072868": 167,
+        "178944318": 141,
+        "1357325418": 151
+      },
+      "repairedSites": [
+        {
+          "seed": 3974987321,
+          "crossingId": "x64",
+          "linkIndex": 6592,
+          "streetIndex": 48,
+          "at": {
+            "x": 28.727803547791623,
+            "z": 15.08121387656306
+          },
+          "previousAt": {
+            "x": 25.18616713605983,
+            "z": 13.221963617158659
+          },
+          "shiftMeters": 3.999999999999974,
+          "clearanceMeters": 1.8237685812342281,
+          "marking": "1.14.1",
+          "widthMeters": 4,
+          "stripes": 14
+        },
+        {
+          "seed": 2609323970,
+          "crossingId": "x69",
+          "linkIndex": 6245,
+          "streetIndex": 49,
+          "at": {
+            "x": 29.35851854426031,
+            "z": 15.03674630522336
+          },
+          "previousAt": {
+            "x": 25.79831833408059,
+            "z": 13.213295054589981
+          },
+          "shiftMeters": 4.000000000000019,
+          "clearanceMeters": 1.7604569327050132,
+          "marking": "1.14.1",
+          "widthMeters": 4,
+          "stripes": 14
+        }
+      ]
+    },
+    "parkEntrances": {
+      "command": "node tools/moscow-park-entrances.ts",
+      "exitCode": 0,
+      "result": "pass",
+      "testSha256": "a55d7a87f405c077d78fbc89f0747ec2cf61f0517b6d0c101f20fc4670519eda",
+      "stdoutSha256": "7126bb0f040d1ecbb4a0ced37dd017d0109d531fc5b9ad501138d2a8ef4b1d6e",
+      "plans": 22,
+      "gates": 176,
+      "bays": 172,
+      "fixturesChecked": 280,
+      "smallParkFixtures": 2,
+      "pinnedViews": [
+        {
+          "seed": 2354163086,
+          "id": "park/37/2",
+          "at": {
+            "x": 972.2083150579522,
+            "z": 1497.288871893601
+          },
+          "yaw": -3.0870682269962786,
+          "kind": "side",
+          "bays": 0,
+          "items": 0
+        },
+        {
+          "seed": 3222181716,
+          "id": "park/40/0",
+          "at": {
+            "x": 494.20604606643906,
+            "z": 1229.58125794958
+          },
+          "yaw": 0.9058702227640181,
+          "kind": "forecourt",
+          "bays": 2,
+          "items": 2
+        },
+        {
+          "seed": 616422570,
+          "id": "park/26/2",
+          "at": {
+            "x": 1299.9328071001405,
+            "z": 513.99344919423
+          },
+          "yaw": -0.7196708261580019,
+          "kind": "forecourt",
+          "bays": 2,
+          "items": 2
+        },
+        {
+          "seed": 306050186,
+          "id": "park/30/2",
+          "at": {
+            "x": 1578.6785964911371,
+            "z": 399.0899294489889
+          },
+          "yaw": -2.2446079251674003,
+          "kind": "forecourt",
+          "bays": 2,
+          "items": 2
+        },
+        {
+          "seed": 3270427717,
+          "id": "park/24/1",
+          "at": {
+            "x": 848.6718033085433,
+            "z": 1222.3260090087226
+          },
+          "yaw": -1.0357400599889752,
+          "kind": "promenade",
+          "bays": 1,
+          "items": 2
+        },
+        {
+          "seed": 3974987321,
+          "id": "park/32/1",
+          "at": {
+            "x": 1136.675621992056,
+            "z": 1340.367446087261
+          },
+          "yaw": 1.524531251736576,
+          "kind": "sport",
+          "bays": 1,
+          "items": 3
+        }
+      ],
+      "matchedPoses": 6,
+      "poseReferences": [
+        "docs/moscow-park-entrances/before/views.json",
+        "docs/moscow-park-entrances/after/views.json"
+      ],
+      "poseComparison": "Recomputed place ID, world coordinates and facing yaw on the game commit; exact coordinates and yaw tolerance 1e-8 rad."
+    },
+    "grassWindow": {
+      "command": "CHROMIUM_PATH=/usr/bin/chromium node tools/moscow-grass-window.mjs /path/to/903d895",
+      "exitCode": 0,
+      "result": "pass",
+      "testSha256": "71459e3191bc7d6480b812d2850bdba1e6ed2bd55f3d2dc13f6a66558bb96c5d",
+      "stdoutSha256": "12a749259629e61cbd1fcb5da766efc18ff21355d87e9e8faaa69bd3b8a9393e",
+      "baselineGameCommit": "903d8958e700fb95d44ae3ad6b4433569dec954c",
+      "browser": "Chromium 156.0.8078.79 built on Debian GNU/Linux 13 (trixie)",
+      "seed": 2354163086,
+      "compared": [
+        "raw heights",
+        "growth mask",
+        "tile positions and visibility",
+        "instance counts",
+        "bounding spheres",
+        "blade IDs",
+        "height and mask textures",
+        "trample texture",
+        "height reference"
+      ],
+      "waypoints": 34,
+      "repeated": 23,
+      "meanOverlap": 0.598697164784307
     }
+  },
+  "supplementaryTotals": {
+    "suitesRun": 8,
+    "suitesFailed": 0
   }
 }

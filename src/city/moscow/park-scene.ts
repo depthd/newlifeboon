@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { center, dist, inside, mix, type P } from './geometry.ts';
 import { TERRAIN_STEP } from './terrain.ts';
 import type { Park } from './park.ts';
-import type { ParkAvenues } from './park-avenues.ts';
+import type { EntranceItem, ParkAvenues } from './park-avenues.ts';
 import type { YardEquipment } from './courtyard.ts';
 import type { Instances, Surfaces } from './scene-geometry.ts';
 
@@ -548,14 +548,17 @@ const mainPaving = {
 };
 const trail = { surface: '#a88f72', shoulder: '#98866c', edge: '#817864', joint: '', pitch: 0 };
 const parkWalk = { surface: '#baa789', shoulder: '#a18f75', edge: '#807664', joint: '', pitch: 0 };
-function pathStyle(p: Park, role: Park['paths'][number]['role']) {
+function pathStyle(p: Park, role: Park['paths'][number]['role'], entrance?: ParkAvenues['entrances'][number]['kind']) {
+  if (entrance === 'side') return { ...trail, surface: '#c4b397', lift: 0.151 };
+  if (entrance === 'sport') return { ...trail, surface: '#a5a59e', shoulder: '#91928b', edge: '#777a73', lift: 0.151 };
+  if (entrance === 'forecourt') return { ...mainPaving[p.type], surface: '#d1c7b2', pitch: 2.2, lift: 0.151 };
   if (role === 'avenue' || role === 'entry') return { ...mainPaving[p.type], lift: 0.151 };
   if (role === 'walk') return { ...parkWalk, lift: 0.143 };
   return { ...trail, lift: 0.136 };
 }
 function pathEdges(
   path: Park['paths'][number], style: ReturnType<typeof pathStyle>, pave: Pavement,
-  bays: ParkAvenues['restBays'],
+  bays: Pick<ParkAvenues['restBays'][number], 'path' | 'poly'>[],
 ) {
   if (path.role === 'approach') return;
   const len = dist(path.a, path.b), half = path.widthM / 2;
@@ -568,8 +571,8 @@ function pathEdges(
   });
   const shoulder = path.role === 'avenue' ? 0.36 : 0.19;
   for (const sign of [-1, 1]) {
-    const mouths = bays.filter(({ path: own, bench: { at } }) =>
-      own === path && ((at.z - path.a.z) * x - (at.x - path.a.x) * z) * sign > 0)
+    const mouths = bays.filter(({ path: own, poly }) =>
+      own === path && ((poly[2].z - path.a.z) * x - (poly[2].x - path.a.x) * z) * sign > 0)
       .map(({ poly }) => {
         const stations = poly.map(along);
         return { a: Math.min(...stations) - 0.09, b: Math.max(...stations) + 0.09 };
@@ -615,9 +618,12 @@ function groundCover(p: Park, pave: Pavement, avenues?: ParkAvenues) {
     );
     if (zone.kind === 'court') courtLines(pave, zone.poly);
   }
+  const entrances = avenues?.entrances ?? [];
+  const profile = new Map(entrances.map(e => [e.path, e.kind]));
+  const styleFor = (path: Park['paths'][number]) => pathStyle(p, path.role, profile.get(path));
   const joins = new Map<string, { at: P; degree: number; path: Park['paths'][number] }>();
   for (const path of p.paths) {
-    const style = pathStyle(p, path.role);
+    const style = styleFor(path);
     pave.strip(path.a, path.b, path.widthM, style.lift, style.surface, 'sidewalk', style.pitch > 0);
     for (const at of [path.a, path.b]) {
       const key = at.x + ',' + at.z,
@@ -629,20 +635,20 @@ function groundCover(p: Park, pave: Pavement, avenues?: ParkAvenues) {
       join.degree++;
       if (
         path.widthM > join.path.widthM ||
-        (path.widthM === join.path.widthM && style.lift > pathStyle(p, join.path.role).lift)
+        (path.widthM === join.path.widthM && style.lift > styleFor(join.path).lift)
       )
         join.path = path;
     }
   }
   for (const { at, degree, path } of joins.values()) {
     if (degree < 2) continue;
-    const style = pathStyle(p, path.role);
+    const style = styleFor(path);
     pave.disk(at, path.widthM / 2, style.lift, style.surface, 'sidewalk', 16,
       style.pitch > 0 ? Math.atan2(path.b.z-path.a.z,path.b.x-path.a.x) : undefined);
   }
   if (!avenues) return;
   for (const { poly, path } of avenues.restBays) {
-    const lift = pathStyle(p, path.role).lift;
+    const lift = styleFor(path).lift;
     pave.patch(poly, lift - 0.0015, p.type === 'district' ? '#c1ab90' : '#cbb89c', 'sidewalk', 'sidewalk', Math.atan2(path.b.z-path.a.z,path.b.x-path.a.x));
     // The edge stones stop at the mouth, leaving a continuous step-free floor.
     for (let i = 1; i < poly.length; i++) {
@@ -655,10 +661,63 @@ function groundCover(p: Park, pave: Pavement, avenues?: ParkAvenues) {
       pave.strip(v, poly[(i + 1) % poly.length], 0.097, 0.055, '#a6987b');
     });
   }
-  for (const path of p.paths) pathEdges(path, pathStyle(p, path.role), pave, avenues.restBays);
+  const mouths: Pick<ParkAvenues['restBays'][number], 'path' | 'poly'>[] = [...avenues.restBays];
+  for (const { path, bays } of entrances) {
+    const style = styleFor(path);
+    for (const { poly } of bays) {
+      const bearing = style.pitch > 0 ? Math.atan2(path.b.z - path.a.z, path.b.x - path.a.x) : undefined;
+      pave.patch(poly, style.lift - 0.0015, style.surface, 'sidewalk', 'sidewalk', bearing);
+      mouths.push({ path, poly });
+    }
+  }
+  for (const path of p.paths) pathEdges(path, styleFor(path), pave, mouths);
+}
+
+function entranceObject(f: Frame, item: EntranceItem, park: Park) {
+  switch (item.kind) {
+    case 'gate-wing': {
+      // Short masonry wings mark the sides of the forecourt. The full route stays open.
+      for (const x of [-1.04, 1.04]) {
+        f.box(x, 1.05, 0, 0.5, 2.2, 0.56, '#b6a48b');
+        f.box(x, 2.19, 0, 0.57, 0.12, 0.64, '#d7c9b0');
+      }
+      for (const h of [0.46, 1.32]) f.box(0, h, 0, 2.08, 0.07, 0.07, iron);
+      for (const x of [-0.66,-0.44,-0.22,0,0.22,0.44,0.66])
+        f.box(x, 0.93, 0, 0.045, 1.27, 0.045, iron);
+      break;
+    }
+    case 'seat':
+      bench(f, 2.05);
+      break;
+    case 'cycle-stand':
+      for (const x of [-0.5, 0.5]) f.leg(x, 0, [x, 0.73, 0], 0.07, iron);
+      f.rod([-0.5,0.73,0],[-0.4,0.83,0],0.07,iron);
+      f.rod([-0.4,0.83,0],[0.4,0.83,0],0.07,iron);
+      f.rod([0.4,0.83,0],[0.5,0.73,0],0.07,iron);
+      break;
+    case 'directory': {
+      for (const x of [-0.48,0.48]) f.leg(x, 0, [x, 1.97, 0], 0.073, iron);
+      f.box(0, 1.45, 0, 1.1, 1.09, 0.1, '#425a50');
+      const xs = park.boundary.map(p => p.x), zs = park.boundary.map(p => p.z);
+      const minX = Math.min(...xs), maxX = Math.max(...xs), minZ = Math.min(...zs), maxZ = Math.max(...zs);
+      const scale = 0.76 / Math.max(maxX-minX, maxZ-minZ, 1);
+      const map = (p: P, face: number): XYZ => [
+        (p.x - (minX + maxX) / 2) * scale * face, 1.39 - (p.z - (minZ + maxZ) / 2) * scale, 0.065 * face,
+      ];
+      for (const face of [-1, 1]) {
+        f.box(0,1.42,face * 0.055,0.98,0.89,0.012,'#b3c09d');
+        for (const p of park.paths) f.rod(map(p.a,face),map(p.b,face),p.role === 'avenue' ? 0.024 : 0.014,'#efe3c6');
+        const [x,y,z] = map(item.at,face);
+        f.box(x,y,z,0.037,0.037,0.015,'#b35b42');
+      }
+      break;
+    }
+  }
 }
 
 function parkObjects(park: Park, props: Instances, pave: Pavement, avenues?: ParkAvenues) {
+  for (const entrance of avenues?.entrances ?? []) for (const bay of entrance.bays)
+    for (const item of bay.items) entranceObject(new Frame(props, pave.ground, item.at, item.angle, 0.1495), item, park);
   const bays = new Map(avenues?.restBays.map(({ bench, path }) => [bench, pathStyle(park, path.role).lift]));
   for (const item of park.furniture) {
     const zone = park.zones.find(z => inside(item.at, z.poly));

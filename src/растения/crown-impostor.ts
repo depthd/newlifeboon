@@ -14,12 +14,17 @@ float cardShare(vec3 eye, vec3 root) {
 export function crownLevels(roots: THREE.Box3, eye: THREE.Vector3, fullyDetailed: number) {
   const dx = Math.max(roots.min.x - eye.x, 0, eye.x - roots.max.x);
   const dz = Math.max(roots.min.z - eye.z, 0, eye.z - roots.max.z);
+  const maxH = Math.max(eye.y - roots.min.y, roots.max.y - eye.y);
+  // One horizontal component already bounds both radial distances from below.
+  // Beyond both transitions, even the steepest root can only use the card.
+  const lower = Math.max(dx, dz);
+  if (lower >= CARD_END && lower > fullyDetailed && maxH <= TILT_LOW * lower &&
+      Number.isFinite(lower) && !roots.isEmpty()) return 2;
   const near = Math.hypot(dx, dz);
   const far = Math.hypot(Math.max(eye.x - roots.min.x, roots.max.x - eye.x),
     Math.max(eye.z - roots.min.z, roots.max.z - eye.z));
   if (far <= fullyDetailed) return 0;
   const minH = Math.max(roots.min.y - eye.y, 0, eye.y - roots.max.y);
-  const maxH = Math.max(eye.y - roots.min.y, roots.max.y - eye.y);
   const model = near < CARD_END || maxH > TILT_LOW * near;
   const card = far > CARD_START && minH < TILT_HIGH * far;
   return Number(model) | (Number(card) << 1);

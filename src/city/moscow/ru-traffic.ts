@@ -104,6 +104,7 @@ export const trafficSources = {
 } as const;
 
 const eps = 1e-6;
+const minimumCrossingWidth = 4;
 const right = (u: P): P => ({ x: -u.z, z: u.x }); // z grows downwards on the map.
 const minus = (a: P, b: P): P => ({ x: a.x - b.x, z: a.z - b.z });
 const scale = (u: P, k: number): P => ({ x: u.x * k, z: u.z * k });
@@ -287,9 +288,11 @@ function teeth(at: P, arm: Arm) {
     ];
   });
 }
+type Pavement = Pick<Edge, 'a' | 'b' | 'len' | 'u' | 'half'>;
+
 // Separating axes for the two oriented rectangles. A segment ends at its junction,
 // so a round cap behind it must not occupy the next section of the same street.
-function overlapsPavement(center: P, u: P, lengthHalf: number, widthHalf: number, road: Edge) {
+function overlapsPavement(center: P, u: P, lengthHalf: number, widthHalf: number, road: Pavement) {
   const offset = minus(center, mix(road.a, road.b, 0.5));
   const cosine = Math.abs(dot(u, road.u)),
     sine = Math.abs(det(u, road.u));
@@ -302,6 +305,24 @@ function overlapsPavement(center: P, u: P, lengthHalf: number, widthHalf: number
     Math.abs(det(road.u, offset)) <= width + lengthHalf * sine + widthHalf * cosine
   );
 }
+function crossingOverlapsRoad(at: P, road: Pavement, width: number, other: Pavement) {
+  // Posts stand 0.75 m beyond the stripes and 1.25 m outside the curb. Allow 5 cm around them.
+  return overlapsPavement(at, road.u, width / 2 + 0.75 + 0.05, road.half + 1.3, other);
+}
+
+export function crossingSiteCheck(streets: Street[]) {
+  const roads = streets.map(({ a, b, width }) => {
+    const len = dist(a, b);
+    return { a, b, len, u: scale(minus(b, a), 1 / (len || 1)), half: width / 2 };
+  });
+  return (streetIndex: number, at: P) => {
+    const road = roads[streetIndex];
+    return !roads.some(other =>
+      other !== road && other.len > eps && crossingOverlapsRoad(at, road, minimumCrossingWidth, other),
+    );
+  };
+}
+
 function isSeam(n: Node, e: Edge) {
   return (
     n.arms.length === 2 &&
@@ -398,7 +419,7 @@ export function russianTraffic(streets: Street[], crossings: Link[]) {
     const fail = (reason: string) => {
       issues.push({ linkIndex, reason });
     };
-    const width = Math.max(4, l.width ?? 4, (l.pedestriansPerHour ?? 0) / 500);
+    const width = Math.max(minimumCrossingWidth, l.width ?? minimumCrossingWidth, (l.pedestriansPerHour ?? 0) / 500);
     if (!Number.isFinite(width)) return fail('invalid-width');
     const ray = minus(l.b, l.a),
       len = dist(l.b, l.a);
@@ -423,7 +444,7 @@ export function russianTraffic(streets: Street[], crossings: Link[]) {
     function obstructed(probe: P, occupied: Set<Edge>) {
       for (const section of occupied) {
         for (const other of neighbours.get(section)!) {
-          if (!occupied.has(other) && overlapsPavement(probe, e.u, margin + 0.05, e.half + 1.3, other))
+          if (!occupied.has(other) && crossingOverlapsRoad(probe, e, width, other))
             return true;
         }
       }
