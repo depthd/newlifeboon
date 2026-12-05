@@ -7,11 +7,12 @@ const views = JSON.parse(
 );
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({
+  channel: 'chromium',
   executablePath: process.env.CHROMIUM_PATH,
   args: ['--use-gl=angle', '--ignore-gpu-blocklist'],
 });
 try {
-  for (const { seed, fabric, building, door, place, turn } of views) {
+  for (const { seed, fabric, building, door, place, turn, walkM } of views) {
     if (process.env.PHOTO_SEED && seed !== Number(process.env.PHOTO_SEED)) continue;
     if (process.env.PHOTO_FABRIC && fabric !== process.env.PHOTO_FABRIC) continue;
     const page = await browser.newPage({ viewport: { width: 1040, height: 660 } });
@@ -33,6 +34,25 @@ try {
       await page.evaluate(async () => {
         for (let i = 0; i < 10; i++) await new Promise(requestAnimationFrame);
       });
+      if (walkM) {
+        const origin = await page.evaluate(() => window.__walker());
+        await page.keyboard.down('Shift');
+        await page.keyboard.down('w');
+        try {
+          await page.waitForFunction(
+            ({ origin, walkM }) => {
+              const w = window.__walker();
+              return Math.hypot(w.x - origin.x, w.z - origin.z) >= walkM;
+            },
+            { origin, walkM },
+            { timeout: 180000 },
+          );
+        } finally {
+          await page.keyboard.up('w');
+          await page.keyboard.up('Shift');
+        }
+        await page.waitForFunction(() => window.__walker().speed < 0.05, null, { timeout: 30000 });
+      }
       await page.waitForFunction(() => window.__walker().lids < 0.04);
       const measured = await page.evaluate(() => ({
         walker: window.__walker(),

@@ -1,0 +1,152 @@
+{
+  "sourceBuild": "21036debdad71560d4ba788b5479c33c44742e51",
+  "testedBuild": "3e065c6636b70106ed6a8d6b2529860928dbbe2d",
+  "views": [
+    {
+      "file": "44-center.jpg",
+      "position": {
+        "x": 1156.1405938841606,
+        "z": 876.5442384201613
+      },
+      "eyeYawRad": 0.2212016211371606,
+      "positionDeltaM": 0.0,
+      "viewDeltaDeg": 0.0785,
+      "beforeGrassBlades": 39936,
+      "afterGrassBlades": 20401
+    },
+    {
+      "file": "44-micro.jpg",
+      "position": {
+        "x": 604.6190282260893,
+        "z": 1449.3021321863473
+      },
+      "eyeYawRad": 2.7233190689432845,
+      "positionDeltaM": 0.0,
+      "viewDeltaDeg": 0.0472,
+      "beforeGrassBlades": 40636,
+      "afterGrassBlades": 36076
+    },
+    {
+      "file": "44-estate.jpg",
+      "position": {
+        "x": 689.4958222960493,
+        "z": 20.905079059141883
+      },
+      "eyeYawRad": -1.1879535921011264,
+      "positionDeltaM": 0.0,
+      "viewDeltaDeg": 0.0274,
+      "beforeGrassBlades": 6235,
+      "afterGrassBlades": 6235
+    },
+    {
+      "file": "170121-center.jpg",
+      "position": {
+        "x": 1351.9862562502326,
+        "z": 845.3499721445489
+      },
+      "eyeYawRad": -0.9060339386767635,
+      "positionDeltaM": 0.0,
+      "viewDeltaDeg": 0.0544,
+      "beforeGrassBlades": 25562,
+      "afterGrassBlades": 9074
+    },
+    {
+      "file": "170121-micro.jpg",
+      "position": {
+        "x": 1663.7923431167126,
+        "z": 781.5333733015452
+      },
+      "eyeYawRad": 2.3488440642578547,
+      "positionDeltaM": 0.0,
+      "viewDeltaDeg": 0.0638,
+      "beforeGrassBlades": 39797,
+      "afterGrassBlades": 39470
+    },
+    {
+      "file": "170121-estate.jpg",
+      "position": {
+        "x": 1640.4052653892531,
+        "z": 1202.0502606657549
+      },
+      "eyeYawRad": -1.6488205096371733,
+      "positionDeltaM": 0.0,
+      "viewDeltaDeg": 0.0324,
+      "beforeGrassBlades": 44880,
+      "afterGrassBlades": 35839
+    },
+    {
+      "file": "3911727596-estate.jpg",
+      "position": {
+        "x": 733.4804704021027,
+        "z": 402.8189794379271
+      },
+      "eyeYawRad": 2.095373503133006,
+      "positionDeltaM": 0.0,
+      "viewDeltaDeg": 0.0165,
+      "beforeGrassBlades": 42200,
+      "afterGrassBlades": 35913
+    },
+    {
+      "file": "3911727596-park.jpg",
+      "position": {
+        "x": 593.1403580234622,
+        "z": 171.81079891728052
+      },
+      "eyeYawRad": 1.9872859447232023,
+      "positionDeltaM": 0.0,
+      "viewDeltaDeg": 0.0577,
+      "beforeGrassBlades": 41309,
+      "afterGrassBlades": 41309
+    },
+    {
+      "file": "44-pitch.jpg",
+      "position": {
+        "x": 736.1691581829455,
+        "z": 168.41495438331918
+      },
+      "eyeYawRad": 2.931650152665431,
+      "positionDeltaM": 0.0,
+      "viewDeltaDeg": 0.0,
+      "beforeGrassBlades": 20966,
+      "afterGrassBlades": 20823
+    },
+    {
+      "file": "3911727596-park-bed.jpg",
+      "position": {
+        "x": 931.9221511911325,
+        "z": 1408.6691819820337
+      },
+      "eyeYawRad": 1.5511137805240558,
+      "positionDeltaM": 1.6340780920580608e-05,
+      "viewDeltaDeg": 0.0,
+      "beforeGrassBlades": 69328,
+      "afterGrassBlades": 69328
+    }
+  ],
+  "entries": [
+    {
+      "seed": 44,
+      "building": "center-8-13",
+      "door": 0,
+      "walkedOut": 2.3583926986307104,
+      "back": 0.7314608544928378,
+      "inside": true
+    },
+    {
+      "seed": 44,
+      "building": "m40-10",
+      "door": 1,
+      "walkedOut": 2.3770689329992782,
+      "back": 0.7182857730235658,
+      "inside": true
+    },
+    {
+      "seed": 44,
+      "building": "estate-26-2-3",
+      "door": 3,
+      "walkedOut": 2.353853629822518,
+      "back": 0.8348698674468247,
+      "inside": true
+    }
+  ]
+}

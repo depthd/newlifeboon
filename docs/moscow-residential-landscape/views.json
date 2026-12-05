@@ -59,5 +59,12 @@
     "fabric": "pitch",
     "place": "yard/26/79",
     "turn": 0
+  },
+  {
+    "seed": 3911727596,
+    "fabric": "park-bed",
+    "place": "park/36/2",
+    "turn": -40.58213,
+    "walkM": 25.7
   }
 ]

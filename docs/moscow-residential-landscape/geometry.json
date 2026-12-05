@@ -1,0 +1,412 @@
+[
+  {
+    "seed": 44,
+    "fixed": true,
+    "doors": 1740,
+    "minM": {
+      "foot": 1.4117993414985461,
+      "drive": 3.247588719343071,
+      "door": 3.1862831010440797
+    },
+    "parks": 2,
+    "parkBeds": 78,
+    "fabrics": {
+      "center": {
+        "gardens": 15,
+        "rails": 0,
+        "landings": 449,
+        "frontageM2": 12772,
+        "woodyPlants": 30,
+        "trees": 367,
+        "meanCrownM": 5.68
+      },
+      "micro": {
+        "gardens": 487,
+        "rails": 318,
+        "landings": 883,
+        "frontageM2": 0,
+        "woodyPlants": 974,
+        "trees": 3779,
+        "meanCrownM": 7.01
+      },
+      "estate": {
+        "gardens": 140,
+        "rails": 0,
+        "landings": 377,
+        "frontageM2": 0,
+        "woodyPlants": 417,
+        "trees": 715,
+        "meanCrownM": 4.12
+      }
+    }
+  },
+  {
+    "seed": 170121,
+    "fixed": true,
+    "doors": 1667,
+    "minM": {
+      "foot": 1.4251868987322074,
+      "drive": 3.221735908130707,
+      "door": 3.1862831010440726
+    },
+    "parks": 2,
+    "parkBeds": 86,
+    "fabrics": {
+      "center": {
+        "gardens": 21,
+        "rails": 0,
+        "landings": 457,
+        "frontageM2": 13022,
+        "woodyPlants": 42,
+        "trees": 335,
+        "meanCrownM": 5.6
+      },
+      "micro": {
+        "gardens": 548,
+        "rails": 336,
+        "landings": 874,
+        "frontageM2": 0,
+        "woodyPlants": 1096,
+        "trees": 3792,
+        "meanCrownM": 7.04
+      },
+      "estate": {
+        "gardens": 134,
+        "rails": 0,
+        "landings": 301,
+        "frontageM2": 0,
+        "woodyPlants": 396,
+        "trees": 574,
+        "meanCrownM": 4.14
+      }
+    }
+  },
+  {
+    "seed": 3911727596,
+    "fixed": false,
+    "doors": 1582,
+    "minM": {
+      "foot": 1.3821442868324927,
+      "drive": 3.263465006877102,
+      "door": 3.1058587991654405
+    },
+    "parks": 2,
+    "parkBeds": 74,
+    "fabrics": {
+      "center": {
+        "gardens": 14,
+        "rails": 0,
+        "landings": 304,
+        "frontageM2": 8661,
+        "woodyPlants": 28,
+        "trees": 247,
+        "meanCrownM": 5.56
+      },
+      "micro": {
+        "gardens": 631,
+        "rails": 400,
+        "landings": 1006,
+        "frontageM2": 0,
+        "woodyPlants": 1262,
+        "trees": 4399,
+        "meanCrownM": 7.07
+      },
+      "estate": {
+        "gardens": 79,
+        "rails": 0,
+        "landings": 243,
+        "frontageM2": 0,
+        "woodyPlants": 231,
+        "trees": 435,
+        "meanCrownM": 4.04
+      }
+    }
+  },
+  {
+    "seed": 1731380363,
+    "fixed": false,
+    "doors": 1688,
+    "minM": {
+      "foot": 1.4053551779783267,
+      "drive": 3.212894233429644,
+      "door": 3.1862831010440975
+    },
+    "parks": 2,
+    "parkBeds": 96,
+    "fabrics": {
+      "center": {
+        "gardens": 6,
+        "rails": 0,
+        "landings": 295,
+        "frontageM2": 9233,
+        "woodyPlants": 12,
+        "trees": 205,
+        "meanCrownM": 5.8
+      },
+      "micro": {
+        "gardens": 595,
+        "rails": 371,
+        "landings": 953,
+        "frontageM2": 0,
+        "woodyPlants": 1190,
+        "trees": 3986,
+        "meanCrownM": 7.03
+      },
+      "estate": {
+        "gardens": 150,
+        "rails": 0,
+        "landings": 408,
+        "frontageM2": 0,
+        "woodyPlants": 442,
+        "trees": 692,
+        "meanCrownM": 4.13
+      }
+    }
+  },
+  {
+    "seed": 655482730,
+    "fixed": false,
+    "doors": 1814,
+    "minM": {
+      "foot": 1.3848929041938987,
+      "drive": 3.2132918413136196,
+      "door": 3.186283101044032
+    },
+    "parks": 2,
+    "parkBeds": 86,
+    "fabrics": {
+      "center": {
+        "gardens": 10,
+        "rails": 0,
+        "landings": 385,
+        "frontageM2": 12537,
+        "woodyPlants": 20,
+        "trees": 296,
+        "meanCrownM": 5.56
+      },
+      "micro": {
+        "gardens": 525,
+        "rails": 336,
+        "landings": 829,
+        "frontageM2": 0,
+        "woodyPlants": 1050,
+        "trees": 3455,
+        "meanCrownM": 7.05
+      },
+      "estate": {
+        "gardens": 205,
+        "rails": 0,
+        "landings": 558,
+        "frontageM2": 0,
+        "woodyPlants": 609,
+        "trees": 982,
+        "meanCrownM": 4.12
+      }
+    }
+  },
+  {
+    "seed": 3659113256,
+    "fixed": false,
+    "doors": 1724,
+    "minM": {
+      "foot": 1.3849591119549916,
+      "drive": 3.2714418402790386,
+      "door": 3.1862831010440202
+    },
+    "parks": 2,
+    "parkBeds": 90,
+    "fabrics": {
+      "center": {
+        "gardens": 3,
+        "rails": 0,
+        "landings": 194,
+        "frontageM2": 5834,
+        "woodyPlants": 6,
+        "trees": 168,
+        "meanCrownM": 5.69
+      },
+      "micro": {
+        "gardens": 564,
+        "rails": 346,
+        "landings": 929,
+        "frontageM2": 0,
+        "woodyPlants": 1128,
+        "trees": 3954,
+        "meanCrownM": 7.05
+      },
+      "estate": {
+        "gardens": 215,
+        "rails": 0,
+        "landings": 572,
+        "frontageM2": 0,
+        "woodyPlants": 630,
+        "trees": 833,
+        "meanCrownM": 4.11
+      }
+    }
+  },
+  {
+    "seed": 2634654805,
+    "fixed": false,
+    "doors": 1623,
+    "minM": {
+      "foot": 1.3885167889335204,
+      "drive": 3.23014574548814,
+      "door": 3.1862831010440757
+    },
+    "parks": 2,
+    "parkBeds": 73,
+    "fabrics": {
+      "center": {
+        "gardens": 7,
+        "rails": 0,
+        "landings": 220,
+        "frontageM2": 8010,
+        "woodyPlants": 14,
+        "trees": 191,
+        "meanCrownM": 5.5
+      },
+      "micro": {
+        "gardens": 579,
+        "rails": 347,
+        "landings": 955,
+        "frontageM2": 0,
+        "woodyPlants": 1158,
+        "trees": 4137,
+        "meanCrownM": 6.96
+      },
+      "estate": {
+        "gardens": 170,
+        "rails": 0,
+        "landings": 413,
+        "frontageM2": 0,
+        "woodyPlants": 508,
+        "trees": 887,
+        "meanCrownM": 4.15
+      }
+    }
+  },
+  {
+    "seed": 2263649685,
+    "fixed": false,
+    "doors": 1639,
+    "minM": {
+      "foot": 1.4213042259047124,
+      "drive": 3.243614355923431,
+      "door": 3.1862831010440873
+    },
+    "parks": 2,
+    "parkBeds": 81,
+    "fabrics": {
+      "center": {
+        "gardens": 8,
+        "rails": 0,
+        "landings": 354,
+        "frontageM2": 9110,
+        "woodyPlants": 16,
+        "trees": 258,
+        "meanCrownM": 5.67
+      },
+      "micro": {
+        "gardens": 613,
+        "rails": 353,
+        "landings": 898,
+        "frontageM2": 0,
+        "woodyPlants": 1226,
+        "trees": 3986,
+        "meanCrownM": 7.03
+      },
+      "estate": {
+        "gardens": 120,
+        "rails": 0,
+        "landings": 359,
+        "frontageM2": 0,
+        "woodyPlants": 354,
+        "trees": 845,
+        "meanCrownM": 4.19
+      }
+    }
+  },
+  {
+    "seed": 139958717,
+    "fixed": false,
+    "doors": 1597,
+    "minM": {
+      "foot": 1.3984466356248129,
+      "drive": 3.210455227996688,
+      "door": 3.1862831010439545
+    },
+    "parks": 2,
+    "parkBeds": 94,
+    "fabrics": {
+      "center": {
+        "gardens": 11,
+        "rails": 0,
+        "landings": 326,
+        "frontageM2": 8758,
+        "woodyPlants": 22,
+        "trees": 235,
+        "meanCrownM": 5.6
+      },
+      "micro": {
+        "gardens": 607,
+        "rails": 351,
+        "landings": 992,
+        "frontageM2": 0,
+        "woodyPlants": 1214,
+        "trees": 4076,
+        "meanCrownM": 6.98
+      },
+      "estate": {
+        "gardens": 84,
+        "rails": 0,
+        "landings": 247,
+        "frontageM2": 0,
+        "woodyPlants": 246,
+        "trees": 495,
+        "meanCrownM": 4.13
+      }
+    }
+  },
+  {
+    "seed": 3176873915,
+    "fixed": false,
+    "doors": 1638,
+    "minM": {
+      "foot": 1.3910335479833473,
+      "drive": 3.342439454424548,
+      "door": 3.186283101044051
+    },
+    "parks": 2,
+    "parkBeds": 105,
+    "fabrics": {
+      "center": {
+        "gardens": 8,
+        "rails": 0,
+        "landings": 364,
+        "frontageM2": 9834,
+        "woodyPlants": 16,
+        "trees": 264,
+        "meanCrownM": 5.66
+      },
+      "micro": {
+        "gardens": 574,
+        "rails": 359,
+        "landings": 920,
+        "frontageM2": 0,
+        "woodyPlants": 1148,
+        "trees": 4082,
+        "meanCrownM": 7.06
+      },
+      "estate": {
+        "gardens": 106,
+        "rails": 0,
+        "landings": 327,
+        "frontageM2": 0,
+        "woodyPlants": 315,
+        "trees": 579,
+        "meanCrownM": 4.12
+      }
+    }
+  }
+]
