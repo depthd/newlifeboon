@@ -214,6 +214,7 @@ export function generateDistrict(mode: Mode, seed: number) {
     links,
     shore?.bikeParkAnchor ?? null,
     зерно(seed ^ 0x68bb),
+    transit.portals,
   );
   const plan = {
     version: 2,

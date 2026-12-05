@@ -191,7 +191,7 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   const height = (p: P) => base(p.x, p.z);
   surfaces.coloured(() => parkScene(plan.parks, plan.equipment, plan.estateItems, surfaces, props, height));
   const rails = plan.shore ? waterfrontScene(plan.shore, surfaces, props, plan.shoreFurniture) : [];
-  group.add(transitScene(plan.transit, props, height, obstacles(plan, rails)));
+  group.add(transitScene(plan.transit, props, height, obstacles(plan, rails), { plan, surfaces }));
   const roads = surfaces.compileSampler();
   sampleSurface = roads;
   const species = { linden: 'липа', maple: 'клён', birch: 'берёза', rowan: 'рябина' } as const;
