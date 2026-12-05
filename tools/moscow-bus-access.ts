@@ -74,7 +74,9 @@ for (const [mode, seed] of [
     assert.deepEqual(portals.map((p) => p.direction).sort(), [-1, 1]);
     const forward = portals.find((p) => p.direction === 1)!;
     const platform = forward.platform!;
-    assert.ok(dist(stop.at, project(forward.at, platform.a, platform.b)) > 36, 'Нужна дальняя площадка');
+    // The serviced drive now stays behind the boulevard sidewalk; the curb at
+    // the stop is free here. Test the occupied-curb fallback explicitly below.
+    assert.ok(dist(stop.at, project(forward.at, platform.a, platform.b)) < 36, 'Доступна ближняя площадка');
     assert.ok(dist(stop.at, mix(platform.a, platform.b, 0.5)) < 100);
     const drives = plan.links.filter((l) => l.blockId === forward.blockIndex && l.kind === 'drive');
     assert.ok(drives.length && Math.min(...drives.map((l) => segmentDistance(platform.a, platform.b, l.a, l.b))) >= 9.99);
@@ -130,6 +132,24 @@ assert.deepEqual(probe.issues.map(({ placeId, direction, reason }) => [placeId, 
 assert.deepEqual(probe.places.map((p) => p.id), ['west', 'east']);
 assert.ok(probe.portals.every((p) => p.placeId !== 'middle'));
 assert.deepEqual(probe.runs.map((r) => r.calls.map((c) => c.placeId)), [['west', 'east'], ['east', 'west']]);
+
+// Two-way service must still find a far-side berth when several real driveway
+// mouths occupy the preferred curb. The opposing curb is available at the stop.
+const mouths: Link[] = [520, 550, 580].map((x) => ({ a: at(x, 0), b: at(x, 12), kind: 'drive' }));
+const remote = connectTransit(blueprint, [
+  [walkLink(0, 1100, side), ...mouths], [walkLink(0, 1100, -side)],
+], [wireCrossing(200), wireCrossing(475), wireCrossing(625), wireCrossing(900)]);
+const middle = remote.portals.filter((p) => p.placeId === 'middle');
+assert.deepEqual(middle.map((p) => p.direction).sort(), [-1, 1]);
+const far = middle.find((p) => p.direction === 1)!.platform!;
+const near = middle.find((p) => p.direction === -1)!.platform!;
+const location = at(550);
+const farOffset = dist(location, mix(far.a, far.b, 0.5));
+assert.ok(farOffset > 36 && farOffset < 100);
+assert.ok(dist(location, mix(near.a, near.b, 0.5)) < 36);
+assert.ok(mouths.every((d) => segmentDistance(far.a, far.b, d.a, d.b) >= 9.99));
+assert.deepEqual(remote.runs.map((r) => r.calls.map((c) => c.placeId)),
+  [['west', 'middle', 'east'], ['east', 'middle', 'west']]);
 
 // Curb geometry alone cannot join two sidewalks across an inaccessible road.
 const disconnected = connectTransit(blueprint, [

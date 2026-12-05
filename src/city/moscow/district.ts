@@ -1,3 +1,4 @@
+import { trafficCalming } from './traffic-calming.ts';
 import { cityFringe } from './fringe.ts';
 import { зерно } from '../plan.ts';
 import type { Road } from '../../world/road.ts';
@@ -17,7 +18,7 @@ import {
   type Yard,
 } from './geometry.ts';
 
-import { blockCurbs, carriageways, drivewayEntries, junctionLimits } from './street-surface.ts';
+import { blockCurbs, carriageways, drivewayEntries, junctionLimits, streetLights } from './street-surface.ts';
 import { buildingDetails } from './buildings-detail.ts';
 import { moscowSite, elevation, type Site, type Landform } from './terrain.ts';
 import { landUse, type Fabric } from './land-use.ts';
@@ -254,6 +255,7 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
     ...roads,
     curbs,
     ramps,
+    streetLights: streetLights(streets, ramps),
     entries,
     fences: fabric.flatMap((f, i) =>
       f.fences.map((v) => ({ ...v, blockId: blocks[i].id, yardIndex: v.yardIndex + offsets[i].yard })),
@@ -350,11 +352,15 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
   ));
   const { buildings, venues } = assignRetail(plan.buildings, blocks, streets, plan.links, transit.portals, traffic.junctions, seed);
   const addresses = assignAddresses(streets, buildings, seed);
+  const destinations = destinationSigns(streets, buildings, plan.parking, links, transit.portals);
+  const signalPoles = control.signals.flatMap(junction => [...junction.approaches, ...junction.crossings]
+    .flatMap(approach => approach.heads.map(head => head.pole)));
+  const calming = trafficCalming(plan, limits, [...destinations.signs.map(s => s.at), ...signalPoles]);
   return {
     ...plan, buildings, landscape, frontages, addresses, venues,
     cityId: ['RU-MOW',mode,seed,site.kind].join('/'),
     places: cityPlaces(buildings,venues,parks,plan.yards,transit,plan.links,addresses,streets,shore),
-    destinations: destinationSigns(streets, buildings, plan.parking, links, transit.portals),
+    destinations, humps: calming.humps, signs: [...plan.signs, ...calming.signs],
   };
 }
 export type District = ReturnType<typeof generateDistrict>;

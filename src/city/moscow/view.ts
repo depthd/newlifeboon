@@ -1,3 +1,4 @@
+import { humpFaces } from './traffic-calming.ts';
 import type { District, Mode } from './district.ts';
 import LayoutWorker from './layout-worker.ts?worker&inline';
 import { area, center, dist, inside, mix, project, type P } from './geometry.ts';
@@ -187,6 +188,8 @@ function draw() {
     }
   }
   if (signs.checked) {
+    for (const h of plan.humps) if (detailed && onScreen(h.at))
+      for (const square of humpFaces(h).paint) polygon(square, '#fffcf2');
     for (const marking of plan.markings) {
       if (!onScreen(marking.polygons[0]?.[0] ?? { x: 0, z: 0 }, 40)) continue;
       for (const shape of marking.polygons) polygon(shape, '#fffcf2');
@@ -713,6 +716,8 @@ canvas.onpointerup = (e) => {
             '2.1': 'Главная дорога',
             '2.2': 'Конец главной дороги',
             '2.4': 'Уступите дорогу',
+            '3.24': 'Ограничение скорости 30 км/ч',
+            '5.20': 'Искусственная неровность',
             '5.19.1': 'Пешеходный переход',
             '5.19.2': 'Пешеходный переход',
           }[sign.code] +
