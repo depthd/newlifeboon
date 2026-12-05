@@ -73,11 +73,12 @@ export function residentialLandscape(
     return exclusions.every((o) => !conflict(patch, o));
   };
 
+  const driveEdges = links.filter((l) => l.kind === 'drive').map((l) => shape([l.a, l.b], 2.4));
   // Work from an actual street-facing wall to the back of the sidewalk. A long
   // facade can have a paved apron at one end and a retained tree at the other.
   if (block.fabric === 'center')
     for (const [index, house] of details.buildings.entries()) {
-      const exclusions = [...occupied, ...walls.filter((_, j) => j !== index)];
+      const exclusions = [...occupied, ...driveEdges, ...walls.filter((_, j) => j !== index)];
       house.poly.forEach((a, i) => {
         const b = house.poly[(i + 1) % house.poly.length],
           length = dist(a, b);
@@ -103,8 +104,19 @@ export function residentialLandscape(
           // Merge adjacent runs of the same depth so paving and collision data
           // follow changes in use, without a separate polygon for every slab bay.
           for (let k = 0; k <= bays; k++) {
-            const choices = depth > 3.2 ? [1, 2.6 / depth] : [1];
-            const reach = k === bays ? 0 : (choices.find((r) => clear(outline(k, k + 1, r), exclusions)) ?? 0);
+            // A driveway may run parallel to the street, between its sidewalk and
+            // the building. End the apron at its usable edge, retaining asphalt.
+            let reach = 0;
+            if (k < bays) {
+              if (clear(outline(k, k + 1, 1), exclusions)) reach = 1;
+              else
+                for (let metres = Math.floor(depth * 2) / 2; metres >= 1.5; metres -= 0.5) {
+                  if (clear(outline(k, k + 1, metres / depth), exclusions)) {
+                    reach = metres / depth;
+                    break;
+                  }
+                }
+            }
             if (reach === previousReach) continue;
             if (previousReach) {
               const poly = outline(firstBay, k, previousReach);
