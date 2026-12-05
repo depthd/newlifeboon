@@ -17,6 +17,54 @@ function segmentDist(p: P, l: Line) {
     z = l.b.z - l.a.z;
   return dist(p, mix(l.a, l.b, limit(((p.x - l.a.x) * x + (p.z - l.a.z) * z) / (x * x + z * z || 1), 0, 1)));
 }
+function wallOnEdge(wall: Line, a: P, b: P): Line | undefined {
+  const len = dist(a, b);
+  if (len < 1e-4) return;
+  const x = (b.x - a.x) / len, z = (b.z - a.z) / len;
+  const across = (p: P) => (p.x - a.x) * z - (p.z - a.z) * x;
+  if (Math.abs(across(wall.a)) > 1e-4 || Math.abs(across(wall.b)) > 1e-4) return;
+  const along = (p: P) => (p.x - a.x) * x + (p.z - a.z) * z;
+  const left = along(wall.a), right = along(wall.b);
+  const lo = Math.max(0, Math.min(left, right)), hi = Math.min(len, Math.max(left, right));
+  if (hi - lo >= 0.72) return { a: mix(a, b, lo / len), b: mix(a, b, hi / len) };
+}
+function directoryWalls(start: Space, reference: Portal, spaces: Map<string, Space>, portals: Portal[], walls: Line[]) {
+  const origin = middle(reference);
+  const connected = new Set([start.id]);
+  for (const id of connected) {
+    const owner = spaces.get(id)!;
+    // Clip the rendered solid wall to this room. A single wall can continue
+    // past a room boundary, and the window cuts must stay clear of fittings.
+    const hosts = walls.flatMap(w => owner.poly.flatMap((a, i) => {
+      const piece = wallOnEdge(w, a, owner.poly[(i + 1) % owner.poly.length]);
+      return piece ? [piece] : [];
+    }));
+    if (hosts.length) {
+      const len = dist(reference.a, reference.b);
+      const x = (reference.b.x - reference.a.x) / len, z = (reference.b.z - reference.a.z) / len;
+      const forward = (p: P) => (p.z - origin.z) * x - (p.x - origin.x) * z;
+      const side = Math.sign(forward(owner.center)) || 1;
+      function score(w: Line) {
+        const dx = w.b.x - w.a.x, dz = w.b.z - w.a.z, length = dist(w.a, w.b);
+        const t = ((origin.x - w.a.x) * dx + (origin.z - w.a.z) * dz) / length;
+        const p = mix(w.a, w.b, limit(t, 0.36, length - 0.36) / length);
+        const depth = side * forward(p);
+        const lateral = Math.abs((p.x - origin.x) * x + (p.z - origin.z) * z);
+        const ahead = depth > 0.35 && lateral <= depth;
+        return dist(p, origin) + (ahead ? 0 : 4);
+      }
+      return { owner, hosts: hosts.sort((a, b) => score(a) - score(b)) };
+    }
+    // An entrance can end in a 10 cm strip sharing an open passage with the
+    // actual lobby. Continue along public openings until there is a mount.
+    for (const p of portals) {
+      if (p.kind !== 'passage') continue;
+      const next = spaces.get(p.from === id ? p.to : p.to === id ? p.from : '');
+      if (next && ['vestibule', 'lobby', 'landing', 'hall'].includes(next.role)) connected.add(next.id);
+    }
+  }
+}
+const flatRange = (first: number, last: number) => 'КВ. ' + first + (last > first ? '–' + last : '');
 function inside(p: P, poly: P[]) {
   let sign = 0;
   for (let i = 0; i < poly.length; i++) {
@@ -384,6 +432,7 @@ function makeDeck(
       }
     }
   }
+  const solidWalls: Line[] = [];
   function wall(a: P, b: P) {
     beam(a, b, 0, cap, 0.1, decor.paint);
     const dado = modern ? 0.24 : historic ? 1.17 : 1.24;
@@ -393,6 +442,7 @@ function makeDeck(
     if (historic) beam(a, b, cap - 0.09, cap - 0.037, 0.14, decor.base);
     const len = dist(a, b);
     if (len < 0.002) return;
+    solidWalls.push({ a, b });
     const nx = (a.z - b.z) / len,
       nz = (b.x - a.x) / len,
       c = mix(a, b, 0.5);
@@ -690,18 +740,12 @@ function makeDeck(
   if (approach && entryRoom)
     label(approach.a, approach.b, Math.min(head + 0.215, cap - 0.11), 'ПОДЪЕЗД ' + entranceNumber,
       entryRoom.center, 0.76, 0.17);
-  const owner = firstHall || entryRoom || (coreDoor && spaces.get(coreDoor.from));
+  const start = firstHall || entryRoom || (coreDoor && spaces.get(coreDoor.from));
   const reference = approach || entry || coreDoor;
-  if (owner && reference) {
+  const mount = start && reference && directoryWalls(start, reference, spaces, plan.portals, solidWalls);
+  if (mount && reference) {
+    const { owner, hosts } = mount;
     const origin = middle(reference);
-    const hosts = plan.walls.filter((wall) =>
-      dist(wall.a, wall.b) >= 0.72 &&
-      !plan.windows.some((win) => segmentDist(middle(win), wall) < 0.04) &&
-      owner.poly.some((v, i) => {
-        const edge = { a: v, b: owner.poly[(i + 1) % owner.poly.length] };
-        return segmentDist(wall.a, edge) < 1e-4 && segmentDist(wall.b, edge) < 1e-4;
-      }),
-    ).sort((a, b) => segmentDist(origin, a) - segmentDist(origin, b));
     const host = hosts[0];
     if (host) {
       const len = dist(host.a, host.b);
@@ -729,11 +773,9 @@ function makeDeck(
           panelBox(u, y, 0.132, width / n - 0.014, 0.151, 0.055, modern ? decor.wood : decor.metal);
           panelBox(u, y + 0.031, 0.162, width / n * 0.56, 0.013, 0.008, '#313e3b');
         }
-        const first = plan.apartmentNumbers?.first ?? 1;
-        const last = first + plan.apartmentCountInSection - 1;
-        const text = plan.apartmentCountInSection
-          ? 'КВ. ' + first + (last > first ? '–' + last : '')
-          : 'ПОДЪЕЗД ' + entranceNumber;
+        const range = plan.apartmentNumbers;
+        const text = range?.first != null && range.last != null ? flatRange(range.first, range.last)
+          : plan.apartmentCountInSection ? flatRange(1, plan.apartmentCountInSection) : 'ПОДЪЕЗД ' + entranceNumber;
         const backing = (p: P) => ({ x: p.x + nx * 0.024, z: p.z + nz * 0.024 });
         label(backing(anchor(0)), backing(anchor(1)), 1.65, text, owner.center, width, 0.22);
         if (modern && plan.profile.hall > 1.65) {
@@ -761,7 +803,7 @@ function makeDeck(
         }
       } else {
         const flats = plan.apartments;
-        const text = flats.length ? 'КВ. ' + flats[0].number + '–' + flats.at(-1)!.number : owner.label.toUpperCase();
+        const text = flats.length ? flatRange(flats[0].number, flats.at(-1)!.number) : owner.label.toUpperCase();
         label(anchor(0), anchor(1), 1.67, text, owner.center, width, 0.215);
         label(anchor(0), anchor(1), 1.99, 'ЭТАЖ ' + plan.floorNumber, owner.center, width, 0.26);
       }
