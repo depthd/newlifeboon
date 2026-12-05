@@ -1,0 +1,289 @@
+{
+  "gameCommit": "1b66590f43c1686d20523ae5b2f67c891e4b7b5b",
+  "sourceBranch": "codex/moscow-city-integration",
+  "command": "node tools/moscow-acceptance/run.mjs",
+  "node": "v24.22.1",
+  "exitCode": 1,
+  "result": "fail",
+  "sampleFile": "tools/moscow-acceptance/sample.json",
+  "sampleSha256": "2de8d55007590367259332f2c860ede97f2c3a8e58861bb56b4ddecdb6aac50e",
+  "seeds": [
+    1609289642,
+    2213346770,
+    4098561767,
+    479409795,
+    3724330785,
+    3997656267,
+    31492487,
+    3457346787,
+    3847121047,
+    3645620964,
+    1562155505,
+    2609323970,
+    1127628696,
+    3923534292,
+    2069688390,
+    692489156,
+    4134654692,
+    4178730575,
+    143494502,
+    3475202427,
+    805086896,
+    774072868,
+    178944318,
+    1357325418
+  ],
+  "runnerSha256": "9a87a2c8f7aea702a52316bd76f786d94eb6133efa2e67a8805e9510295f1904",
+  "rawSummarySha256": "795220031ea6fc366163f439ae193a72cbc9a25bfa45817c2d642a4fa457f949",
+  "completedCities": 24,
+  "failedSeeds": [
+    2069688390,
+    3724330785,
+    4098561767
+  ],
+  "conditionCount": 90,
+  "totals": {
+    "checked": 5441121,
+    "failed": 3
+  },
+  "housing": {
+    "emptyHouses": 0,
+    "housesChecked": 14905,
+    "unavailableGroundFloorEntrances": 0,
+    "entrancesChecked": 34300,
+    "openEntrancesWithoutFlats": 3,
+    "openEntrancesChecked": 34300,
+    "sampledHousesWithClashingNumbers": 0,
+    "sampledEntrancesWithClashingNumbers": 0
+  },
+  "conditions": {
+    "actualWalk_bus": {"checked": 24, "failed": 0},
+    "actualWalk_court": {"checked": 24, "failed": 0},
+    "actualWalk_home": {"checked": 24, "failed": 0},
+    "actualWalk_metro": {"checked": 24, "failed": 0},
+    "actualWalk_nursery": {"checked": 24, "failed": 0},
+    "actualWalk_park": {"checked": 24, "failed": 0},
+    "actualWalk_retail": {"checked": 24, "failed": 0},
+    "actualWalk_school": {"checked": 24, "failed": 0},
+    "actualWalk_street": {"checked": 24, "failed": 0},
+    "actualWalk_waterfront": {"checked": 17, "failed": 0},
+    "advertisedShop": {"checked": 4106, "failed": 0},
+    "arrival_bus": {"checked": 1082, "failed": 0},
+    "arrival_court": {"checked": 3318, "failed": 0},
+    "arrival_home": {"checked": 34300, "failed": 0},
+    "arrival_metro": {"checked": 96, "failed": 0},
+    "arrival_nursery": {"checked": 196, "failed": 0},
+    "arrival_park": {"checked": 192, "failed": 0},
+    "arrival_retail": {"checked": 4106, "failed": 0},
+    "arrival_school": {"checked": 84, "failed": 0},
+    "arrival_street": {"checked": 1074, "failed": 0},
+    "arrival_waterfront": {"checked": 306, "failed": 0},
+    "buildingAddress": {"checked": 16479, "failed": 0},
+    "buildingDry": {"checked": 11428, "failed": 0},
+    "busOnStreet": {"checked": 793, "failed": 0},
+    "busPlannedStop": {"checked": 1082, "failed": 0},
+    "catalog_bus": {"checked": 1082, "failed": 0},
+    "catalog_court": {"checked": 3318, "failed": 0},
+    "catalog_home": {"checked": 34300, "failed": 0},
+    "catalog_metro": {"checked": 96, "failed": 0},
+    "catalog_nursery": {"checked": 196, "failed": 0},
+    "catalog_park": {"checked": 192, "failed": 0},
+    "catalog_retail": {"checked": 4106, "failed": 0},
+    "catalog_school": {"checked": 84, "failed": 0},
+    "catalog_waterfront": {"checked": 306, "failed": 0},
+    "catchment": {"checked": 1098, "failed": 0},
+    "cityHousing": {"checked": 24, "failed": 0},
+    "commercialResidentialOverlap": {"checked": 7600, "failed": 0},
+    "consecutiveHouseNumber": {"checked": 1338851, "failed": 0},
+    "cycleBank": {"checked": 17, "failed": 0},
+    "cycleCity": {"checked": 24, "failed": 0},
+    "cycleContinuity": {"checked": 192, "failed": 0},
+    "cycleMetro": {"checked": 96, "failed": 0},
+    "cyclePark": {"checked": 48, "failed": 0},
+    "entranceInterior": {"checked": 34300, "failed": 0},
+    "exportApartmentNumber": {"checked": 1338851, "failed": 0},
+    "exportFloorCount": {"checked": 320373, "failed": 0},
+    "exportUnitRange": {"checked": 34300, "failed": 0},
+    "exteriorLink": {"checked": 39484, "failed": 0},
+    "flatDetailedAddress": {"checked": 290863, "failed": 0},
+    "flatFootprintOverlap": {"checked": 290863, "failed": 0},
+    "flatId": {"checked": 290863, "failed": 0},
+    "flatInternalAccess": {"checked": 290863, "failed": 0},
+    "flatNumberWithinEntrance": {"checked": 290863, "failed": 0},
+    "flatPostalNumber": {"checked": 290863, "failed": 0},
+    "floorAvailable": {"checked": 68022, "failed": 0},
+    "generation": {"checked": 24, "failed": 0},
+    "greenCity": {"checked": 24, "failed": 0},
+    "houseHasFlats": {"checked": 14905, "failed": 0},
+    "lineService": {"checked": 96, "failed": 0},
+    "metroPlannedStation": {"checked": 48, "failed": 0},
+    "openEntranceHasFlats": {"checked": 34300, "failed": 3},
+    "parkActive": {"checked": 48, "failed": 0},
+    "parkZoneWalk": {"checked": 288, "failed": 0},
+    "placeAttachment": {"checked": 44754, "failed": 0},
+    "placeId": {"checked": 44754, "failed": 0},
+    "ride_bus": {"checked": 24, "failed": 0},
+    "ride_metro": {"checked": 24, "failed": 0},
+    "shoreDemand": {"checked": 17, "failed": 0},
+    "shoreLandform": {"checked": 24, "failed": 0},
+    "shoreModel": {"checked": 17, "failed": 0},
+    "shoreRoadJoin": {"checked": 40, "failed": 0},
+    "storesDisjoint": {"checked": 4106, "failed": 0},
+    "streetName": {"checked": 1074, "failed": 0},
+    "transitCall": {"checked": 1178, "failed": 0},
+    "transportModes": {"checked": 24, "failed": 0},
+    "treeRoad": {"checked": 187722, "failed": 0},
+    "venueDoor": {"checked": 4106, "failed": 0},
+    "venueFloor": {"checked": 4106, "failed": 0},
+    "walk_bus": {"checked": 1082, "failed": 0},
+    "walk_court": {"checked": 3318, "failed": 0},
+    "walk_home": {"checked": 34300, "failed": 0},
+    "walk_metro": {"checked": 96, "failed": 0},
+    "walk_nursery": {"checked": 196, "failed": 0},
+    "walk_park": {"checked": 192, "failed": 0},
+    "walk_retail": {"checked": 4106, "failed": 0},
+    "walk_school": {"checked": 84, "failed": 0},
+    "walk_street": {"checked": 1074, "failed": 0},
+    "walk_waterfront": {"checked": 306, "failed": 0},
+    "yardEdgeLink": {"checked": 3318, "failed": 0},
+    "zebraDismount": {"checked": 333, "failed": 0}
+  },
+  "failures": [
+    {
+      "seed": 2069688390,
+      "name": "openEntranceHasFlats",
+      "details": {
+        "b": "center-21-0",
+        "door": 1,
+        "at": {
+          "x": 412.24756449016684,
+          "z": 688.8708591149845
+        },
+        "floor": 1,
+        "status": "partial",
+        "notes": [
+          "Часть секции отделена выемкой или узкой перемычкой.",
+          "Целая квартира в доступных пролётах не помещается.",
+          "Косые остатки и свободная площадь за ядром включены в площадь секции."
+        ]
+      },
+      "placeId": "center-21-0/door/1",
+      "reproduction": {
+        "gameQuery": "?mode=city&seed=2069688390&building=center-21-0&door=1",
+        "entranceNumber": 2,
+        "apartmentsByFloorFromFirst": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "statusOnEveryFloor": "partial",
+        "exportedRangesByExteriorDoor": [
+          {
+            "door": 0,
+            "first": 1,
+            "last": 5,
+            "count": 5
+          },
+          {
+            "door": 1,
+            "first": null,
+            "last": null,
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "seed": 3724330785,
+      "name": "openEntranceHasFlats",
+      "details": {
+        "b": "center-18-0",
+        "door": 1,
+        "at": {
+          "x": 1242.5176641458904,
+          "z": 1113.6369960204609
+        },
+        "floor": 1,
+        "status": "partial",
+        "notes": [
+          "Часть секции отделена выемкой или узкой перемычкой.",
+          "Целая квартира в доступных пролётах не помещается.",
+          "Косые остатки и свободная площадь за ядром включены в площадь секции."
+        ]
+      },
+      "placeId": "center-18-0/door/1",
+      "reproduction": {
+        "gameQuery": "?mode=city&seed=3724330785&building=center-18-0&door=1",
+        "entranceNumber": 2,
+        "apartmentsByFloorFromFirst": [
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "statusOnEveryFloor": "partial",
+        "exportedRangesByExteriorDoor": [
+          {
+            "door": 0,
+            "first": 1,
+            "last": 5,
+            "count": 5
+          },
+          {
+            "door": 1,
+            "first": null,
+            "last": null,
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "seed": 4098561767,
+      "name": "openEntranceHasFlats",
+      "details": {
+        "b": "center-0-0",
+        "door": 0,
+        "at": {
+          "x": 1123.0635858726198,
+          "z": 714.8615052586279
+        },
+        "floor": 1,
+        "status": "partial",
+        "notes": [
+          "Целая квартира в доступных пролётах не помещается.",
+          "Косые остатки и свободная площадь за ядром включены в площадь секции."
+        ]
+      },
+      "placeId": "center-0-0/door/0",
+      "reproduction": {
+        "gameQuery": "?mode=city&seed=4098561767&building=center-0-0&door=0",
+        "entranceNumber": 1,
+        "apartmentsByFloorFromFirst": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "statusOnEveryFloor": "partial",
+        "exportedRangesByExteriorDoor": [
+          {
+            "door": 0,
+            "first": null,
+            "last": null,
+            "count": 0
+          },
+          {
+            "door": 1,
+            "first": 1,
+            "last": 4,
+            "count": 4
+          }
+        ]
+      }
+    }
+  ]
+}
