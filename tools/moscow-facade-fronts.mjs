@@ -81,6 +81,52 @@ try {
     assert.ok(result.disposed);
   }
   console.log('Facade geometry OK: both ring windings, party wall, street/shop door, neighbouring entrance, two-sided sign.');
+  const portals = await page.evaluate(async () => {
+    const { cityFacades } = await import('/src/city/moscow/facades-3d.ts');
+    const types = ['pre1917', '1917-1955', '1971-1991', 'standard', 'comfort', 'business', 'premium'];
+    const houses = types.map((type, i) => {
+      const x = 10 + i * 18, at = { x, z: 0 };
+      return { id: 'entry-' + i, blockId: 1, kind: 'house', floors: 3, heightM: 13, eavesM: 12.5,
+        groundFloorHeight: 4.2, roof: 'flat', era: i < 3 ? type : 'post1991', housingClass: i < 3 ? undefined : type,
+        poly: [{ x:x-8, z:0 }, { x:x+8, z:0 }, { x:x+8, z:12 }, { x:x-8, z:12 }],
+        doors: [at], entrances: [{ at, widthM: 1.25, kind: 'stairwell' }] };
+    });
+    const city = cityFacades(houses, 42);
+    const skins = city.children.filter(mesh => mesh.material.name === 'city-entrance-panels');
+    const detail = city.children.filter(mesh => mesh.name.endsWith('/detail'));
+    const profiles = houses.map(({ doors: [door] }) => {
+      const profile = { clearance: true, depths: [], crown: [], glazedWidth: 0, glazedHead: 0 };
+      for (const mesh of detail) {
+        const pos = mesh.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i += 4) {
+          const points = [0,1,2,3].map(j => [pos.getX(i+j) - door.x, pos.getY(i+j), -pos.getZ(i+j)]);
+          if (points.some(([x,,d]) => Math.abs(x) > 2.5 || d < -0.01)) continue;
+          const xs = points.map(p => p[0]), ys = points.map(p => p[1]), ds = points.map(p => p[2]);
+          const lo = Math.min(...xs), hi = Math.max(...xs), bottom = Math.min(...ys), top = Math.max(...ys);
+          const depth = Math.max(...ds);
+          // A person can get from the approach to the handle without crossing a porch cheek or jamb.
+          if (depth > 0.235 && lo < 0.62 && hi > -0.62 && bottom < 2.05 && top > 0.23) profile.clearance = false;
+          if (bottom < 0.1 && top > 1.9) profile.depths.push(depth);
+          if (bottom > 2.18 && depth > 0.20 && hi - lo < 0.5) profile.crown.push(Math.round(top * 100));
+          if (mesh.material.name === 'city-entrance-panels' && mesh.geometry.attributes.uv.getX(i+1) - mesh.geometry.attributes.uv.getX(i) > 0.45) {
+            profile.glazedWidth = hi - lo; profile.glazedHead = top;
+          }
+        }
+      }
+      return profile;
+    });
+    const batches = skins.length;
+    city.userData.dispose();
+    return { batches, profiles };
+  });
+  assert.equal(portals.batches, 1, 'Seven houses in the same detail tile must share their entrance draw');
+  assert.ok(portals.profiles.every(p => p.clearance), 'Keep 1.25 m door approaches clear of projecting architecture');
+  const [historic, later, panel, ...estates] = portals.profiles;
+  assert.ok(new Set(historic.crown).size >= 4 && new Set(later.crown).size <= 2, 'Curved and straight masonry heads');
+  assert.ok(panel.depths.some(d => Math.abs(d - 0.77) < 0.001), 'Concrete side walls must project from the panel facade');
+  assert.ok(estates.every((p, i) => !i || p.glazedWidth > estates[i-1].glazedWidth + 0.4), 'Glazing widens by housing class');
+  assert.ok(estates[2].glazedHead > estates[0].glazedHead + 0.25, 'Business vestibules have taller transoms');
+  console.log('Residential entrances OK: masonry profiles, panel porch, four estate classes, clearance, shared tile.');
   // Examine the rendered vertices against independently sampled pavement in the audited city.
   const audit = await page.evaluate(async () => {
     const { cityFacades } = await import('/src/city/moscow/facades-3d.ts');
@@ -110,7 +156,7 @@ try {
         map.get(cell).push({x, z, y, width});
       }
       for (const mesh of facades.children) {
-        if (!mesh.name.endsWith('/detail') || !mesh.material.isMeshLambertMaterial || mesh.material.map) continue;
+        if (!mesh.name.endsWith('/detail') || mesh.material.name !== 'city-entrance-panels') continue;
         const pos = mesh.geometry.attributes.position, norm = mesh.geometry.attributes.normal;
         for (let i = 0; i < pos.count; i += 4) {
           const width = Math.hypot(pos.getX(i+1) - pos.getX(i), pos.getZ(i+1) - pos.getZ(i));
