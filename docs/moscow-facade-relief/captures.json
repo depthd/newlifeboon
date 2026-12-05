@@ -1,0 +1,493 @@
+[
+  {
+    "case": "3270427717-drive",
+    "positionDifferenceM": 0.00043595644326382407,
+    "yawDifferenceDeg": 1.6867028658428429e-06,
+    "before": {
+      "name": "3270427717-drive",
+      "turn": -23.61,
+      "id": "center-4-7",
+      "era": "pre1917",
+      "street": "city-12",
+      "target": {
+        "x": 993.3679211762378,
+        "z": 618.8402187261297
+      },
+      "along": 0.84,
+      "direction": 1,
+      "mode": "drive",
+      "seed": 3270427717,
+      "url": "http://127.0.0.1:4201/moscow-game.html?mode=city&seed=3270427717&street=city-12&along=0.84&direction=1",
+      "pose": {
+        "x": 1001.4532936822391,
+        "y": 11.85313071085357,
+        "z": 658.3861013667151,
+        "yaw": -1.35792670222047,
+        "pitch": -0.01824952768213326,
+        "roll": 0.0036878619531596196,
+        "speed": 0.2615720846111454,
+        "sim": 0.833333333333339,
+        "view": "из салона"
+      },
+      "build": "2cc47cc1dd2fc6e5744403791f3f0d15e8fdb437",
+      "gpu": {
+        "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+        "multiDraw": true
+      },
+      "distance": 40.363970101858875,
+      "renderScale": 0.68
+    },
+    "after": {
+      "name": "3270427717-drive",
+      "turn": -23.61,
+      "id": "center-4-7",
+      "era": "pre1917",
+      "street": "city-12",
+      "target": {
+        "x": 993.3679211762378,
+        "z": 618.8402187261297
+      },
+      "along": 0.84,
+      "direction": 1,
+      "mode": "drive",
+      "seed": 3270427717,
+      "url": "http://127.0.0.1:4202/moscow-game.html?mode=city&seed=3270427717&street=city-12&along=0.84&direction=1",
+      "pose": {
+        "x": 1001.4532000076638,
+        "y": 11.853133892374496,
+        "z": 658.3865271402399,
+        "yaw": -1.3579266727819514,
+        "pitch": -0.018249218875037797,
+        "roll": 0.00368557544868986,
+        "speed": 0.2613805556594419,
+        "sim": 0.8316666666666723,
+        "view": "из салона"
+      },
+      "build": "facade-relief-review",
+      "gpu": {
+        "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+        "multiDraw": true
+      },
+      "distance": 40.36436848218767,
+      "renderScale": 0.68
+    }
+  },
+  {
+    "case": "3270427717-walk",
+    "positionDifferenceM": 0.0,
+    "yawDifferenceDeg": 0.0,
+    "before": {
+      "name": "3270427717-walk",
+      "turn": -8.93,
+      "id": "center-3-5",
+      "era": "pre1917",
+      "street": true,
+      "target": {
+        "x": 1055.9737492857826,
+        "z": 682.5377303745281
+      },
+      "place": "street/0",
+      "mode": "walk",
+      "seed": 3270427717,
+      "url": "http://127.0.0.1:4201/moscow-game.html?mode=city&seed=3270427717&place=street%2F0",
+      "pose": {
+        "x": 1083.1723750937997,
+        "z": 687.1112274862253,
+        "body": -2.81919415780544,
+        "neck": -0.12371746698115696,
+        "eyeYaw": -0.03211022817010421,
+        "speed": 0,
+        "walked": 0,
+        "lids": 0
+      },
+      "build": "2cc47cc1dd2fc6e5744403791f3f0d15e8fdb437",
+      "gpu": {
+        "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+        "multiDraw": true
+      },
+      "distance": 27.580466306341496,
+      "renderScale": 0.68
+    },
+    "after": {
+      "name": "3270427717-walk",
+      "turn": -8.93,
+      "id": "center-3-5",
+      "era": "pre1917",
+      "street": true,
+      "target": {
+        "x": 1055.9737492857826,
+        "z": 682.5377303745281
+      },
+      "place": "street/0",
+      "mode": "walk",
+      "seed": 3270427717,
+      "url": "http://127.0.0.1:4202/moscow-game.html?mode=city&seed=3270427717&place=street%2F0",
+      "pose": {
+        "x": 1083.1723750937997,
+        "z": 687.1112274862253,
+        "body": -2.81919415780544,
+        "neck": -0.12371746698115696,
+        "eyeYaw": -0.03211022817010421,
+        "speed": 0,
+        "walked": 0,
+        "lids": 0
+      },
+      "build": "facade-relief-review",
+      "gpu": {
+        "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+        "multiDraw": true
+      },
+      "distance": 27.580466306341496,
+      "renderScale": 0.68
+    }
+  },
+  {
+    "case": "3974987321-drive",
+    "positionDifferenceM": 0.0463975226375093,
+    "yawDifferenceDeg": 0.0004021612347329208,
+    "before": {
+      "name": "3974987321-drive",
+      "turn": -23.89,
+      "id": "estate-41-2-4",
+      "era": "post1991",
+      "street": "city-103",
+      "target": {
+        "x": 303.64139471573765,
+        "z": 712.824281193831
+      },
+      "along": 0.36,
+      "direction": -1,
+      "mode": "drive",
+      "seed": 3974987321,
+      "url": "http://127.0.0.1:4201/moscow-game.html?mode=city&seed=3974987321&quality=high&street=city-103&along=0.36&direction=-1",
+      "pose": {
+        "x": 293.5705715390801,
+        "y": 7.731409289402633,
+        "z": 688.972581857797,
+        "yaw": 1.5808372575239698,
+        "pitch": 0.03289151931385875,
+        "roll": -0.0018295207325227968,
+        "speed": -0.47429856220988803,
+        "sim": 0.8500000000000061,
+        "view": "из салона"
+      },
+      "build": "2cc47cc1dd2fc6e5744403791f3f0d15e8fdb437",
+      "gpu": {
+        "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+        "multiDraw": true
+      },
+      "distance": 25.890636158118408,
+      "renderScale": 0.6800000071525574
+    },
+    "after": {
+      "name": "3974987321-drive",
+      "turn": -23.89,
+      "id": "estate-41-2-4",
+      "era": "post1991",
+      "street": "city-103",
+      "target": {
+        "x": 303.64139471573765,
+        "z": 712.824281193831
+      },
+      "along": 0.36,
+      "direction": -1,
+      "mode": "drive",
+      "seed": 3974987321,
+      "url": "http://127.0.0.1:4202/moscow-game.html?mode=city&seed=3974987321&quality=high&street=city-103&along=0.36&direction=-1",
+      "pose": {
+        "x": 293.57005167746246,
+        "y": 7.733668331424893,
+        "z": 689.0189764679451,
+        "yaw": 1.5808302384862998,
+        "pitch": 0.0329956428202799,
+        "roll": -0.0017486302207797243,
+        "speed": -0.4532340814015404,
+        "sim": 0.7500000000000038,
+        "view": "из салона"
+      },
+      "build": "facade-relief-review",
+      "gpu": {
+        "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+        "multiDraw": true
+      },
+      "distance": 25.848104063681326,
+      "renderScale": 0.6800000071525574
+    }
+  },
+  {
+    "case": "3974987321-walk",
+    "positionDifferenceM": 0.0,
+    "yawDifferenceDeg": 0.0,
+    "before": {
+      "name": "3974987321-walk",
+      "turn": 5.2,
+      "id": "m35-9",
+      "era": "1956-1970",
+      "street": false,
+      "target": {
+        "x": 467.22494325794906,
+        "z": 1303.144990111716
+      },
+      "place": "yard/35/170",
+      "mode": "walk",
+      "seed": 3974987321,
+      "url": "http://127.0.0.1:4201/moscow-game.html?mode=city&seed=3974987321&quality=high&place=yard%2F35%2F170",
+      "pose": {
+        "x": 470.64585610720155,
+        "z": 1269.8937744000882,
+        "body": 1.582576494384599,
+        "neck": 0.07205228043488456,
+        "eyeYaw": 0.018700796430732494,
+        "speed": 0,
+        "walked": 0,
+        "lids": 0
+      },
+      "build": "2cc47cc1dd2fc6e5744403791f3f0d15e8fdb437",
+      "gpu": {
+        "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+        "multiDraw": true
+      },
+      "distance": 33.42672570000511,
+      "renderScale": 0.6800000071525574
+    },
+    "after": {
+      "name": "3974987321-walk",
+      "turn": 5.2,
+      "id": "m35-9",
+      "era": "1956-1970",
+      "street": false,
+      "target": {
+        "x": 467.22494325794906,
+        "z": 1303.144990111716
+      },
+      "place": "yard/35/170",
+      "mode": "walk",
+      "seed": 3974987321,
+      "url": "http://127.0.0.1:4202/moscow-game.html?mode=city&seed=3974987321&quality=high&place=yard%2F35%2F170",
+      "pose": {
+        "x": 470.64585610720155,
+        "z": 1269.8937744000882,
+        "body": 1.582576494384599,
+        "neck": 0.07205228043488456,
+        "eyeYaw": 0.018700796430732494,
+        "speed": 0,
+        "walked": 0,
+        "lids": 0
+      },
+      "build": "facade-relief-review",
+      "gpu": {
+        "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+        "multiDraw": true
+      },
+      "distance": 33.42672570000511,
+      "renderScale": 0.6800000071525574
+    }
+  },
+  {
+    "case": "117640133-drive",
+    "positionDifferenceM": 0.007957861492967044,
+    "yawDifferenceDeg": 0.0008831598760825593,
+    "before": {
+      "name": "117640133-drive",
+      "turn": 24.82,
+      "id": "center-4-4",
+      "era": "pre1917",
+      "street": "city-2",
+      "target": {
+        "x": 962.0280546865489,
+        "z": 431.1911821779345
+      },
+      "along": 0.16,
+      "direction": -1,
+      "mode": "drive",
+      "seed": 117640133,
+      "url": "http://127.0.0.1:4201/moscow-game.html?mode=city&seed=117640133&street=city-2&along=0.16&direction=-1",
+      "pose": {
+        "x": 979.7571914378955,
+        "y": 5.856172406712589,
+        "z": 457.50612372592303,
+        "yaw": -2.598212654320718,
+        "pitch": -0.006637151827376061,
+        "roll": 0.017907931916991922,
+        "speed": 0.09709835695884272,
+        "sim": 0.8816666666666735,
+        "view": "из салона"
+      },
+      "build": "2cc47cc1dd2fc6e5744403791f3f0d15e8fdb437",
+      "gpu": {
+        "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+        "multiDraw": true
+      },
+      "distance": 31.73008727725157,
+      "renderScale": 0.68
+    },
+    "after": {
+      "name": "117640133-drive",
+      "turn": 24.82,
+      "id": "center-4-4",
+      "era": "pre1917",
+      "street": "city-2",
+      "target": {
+        "x": 962.0280546865489,
+        "z": 431.1911821779345
+      },
+      "along": 0.16,
+      "direction": -1,
+      "mode": "drive",
+      "seed": 117640133,
+      "url": "http://127.0.0.1:4202/moscow-game.html?mode=city&seed=117640133&street=city-2&along=0.16&direction=-1",
+      "pose": {
+        "x": 979.7638089908243,
+        "y": 5.856154059704999,
+        "z": 457.51054363008217,
+        "yaw": -2.5981972402730587,
+        "pitch": -0.006625247696362281,
+        "roll": 0.017414535579703593,
+        "speed": 0.09361132646676028,
+        "sim": 0.7983333333333382,
+        "view": "из салона"
+      },
+      "build": "facade-relief-review",
+      "gpu": {
+        "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+        "multiDraw": true
+      },
+      "distance": 31.737450559085868,
+      "renderScale": 0.68
+    }
+  },
+  {
+    "case": "117640133-walk",
+    "positionDifferenceM": 0.0,
+    "yawDifferenceDeg": 0.0,
+    "before": {
+      "name": "117640133-walk",
+      "turn": -6.08,
+      "id": "estate-23-4-0",
+      "era": "post1991",
+      "street": false,
+      "target": {
+        "x": 792.4738939190189,
+        "z": 80.02653040766323
+      },
+      "place": "yard/23/104",
+      "mode": "walk",
+      "seed": 117640133,
+      "url": "http://127.0.0.1:4201/moscow-game.html?mode=city&seed=117640133&place=yard%2F23%2F104",
+      "pose": {
+        "x": 759.6148718178096,
+        "z": 84.03325713206928,
+        "body": -0.015285370162870293,
+        "neck": -0.08421122714620653,
+        "eyeYaw": -0.021856588112663305,
+        "speed": 0,
+        "walked": 0,
+        "lids": 0
+      },
+      "build": "2cc47cc1dd2fc6e5744403791f3f0d15e8fdb437",
+      "gpu": {
+        "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+        "multiDraw": true
+      },
+      "distance": 33.10240463307514,
+      "renderScale": 0.68
+    },
+    "after": {
+      "name": "117640133-walk",
+      "turn": -6.08,
+      "id": "estate-23-4-0",
+      "era": "post1991",
+      "street": false,
+      "target": {
+        "x": 792.4738939190189,
+        "z": 80.02653040766323
+      },
+      "place": "yard/23/104",
+      "mode": "walk",
+      "seed": 117640133,
+      "url": "http://127.0.0.1:4202/moscow-game.html?mode=city&seed=117640133&place=yard%2F23%2F104",
+      "pose": {
+        "x": 759.6148718178096,
+        "z": 84.03325713206928,
+        "body": -0.015285370162870293,
+        "neck": -0.08421122714620653,
+        "eyeYaw": -0.021856588112663305,
+        "speed": 0,
+        "walked": 0,
+        "lids": 0
+      },
+      "build": "facade-relief-review",
+      "gpu": {
+        "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+        "multiDraw": true
+      },
+      "distance": 33.10240463307514,
+      "renderScale": 0.68
+    }
+  },
+  {
+    "case": "3270427717-service",
+    "positionDifferenceM": 0.0,
+    "yawDifferenceDeg": 0.27343053758150865,
+    "before": {
+      "name": "3270427717-walk",
+      "seed": 3270427717,
+      "place": "center-17-1/door/1",
+      "id": "center-17-0",
+      "target": {
+        "x": 1423.8863428453774,
+        "z": 453.76079813020726
+      },
+      "turn": 135.22860772478842,
+      "mode": "walk",
+      "url": "http://127.0.0.1:4201/moscow-game.html?mode=city&seed=3270427717&quality=high&place=center-17-1%2Fdoor%2F1",
+      "pose": {
+        "x": 1448.3610186583041,
+        "z": 446.9966619363903,
+        "body": 1.4113942248879785,
+        "neck": 1.3990459340542478,
+        "eyeYaw": 0.06401351423628905,
+        "speed": 0,
+        "walked": 0,
+        "lids": 0
+      },
+      "build": "2cc47cc1dd2fc6e5744403791f3f0d15e8fdb437",
+      "gpu": {
+        "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+        "multiDraw": true
+      },
+      "distance": 25.39218963768912,
+      "renderScale": 0.6800000071525574
+    },
+    "after": {
+      "name": "3270427717-walk",
+      "seed": 3270427717,
+      "place": "center-17-1/door/1",
+      "id": "center-17-0",
+      "target": {
+        "x": 1423.8863428453774,
+        "z": 453.76079813020726
+      },
+      "turn": 135.22860772478842,
+      "mode": "walk",
+      "url": "http://127.0.0.1:4202/moscow-game.html?mode=city&seed=3270427717&quality=high&place=center-17-1%2Fdoor%2F1",
+      "pose": {
+        "x": 1448.3610186583041,
+        "z": 446.9966619363903,
+        "body": 1.046565135993222,
+        "neck": 1.3159759963631985,
+        "eyeYaw": 0.5071402776657998,
+        "speed": 0,
+        "walked": 0,
+        "lids": 0
+      },
+      "build": "facade-relief-review",
+      "gpu": {
+        "renderer": "ANGLE (Mesa, llvmpipe (LLVM 19.1.7 256 bits), OpenGL ES 3.2)",
+        "multiDraw": true
+      },
+      "distance": 25.39218963768912,
+      "renderScale": 0.6800000071525574
+    }
+  }
+]

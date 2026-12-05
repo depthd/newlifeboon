@@ -18,6 +18,10 @@ export function prepareStaticBatches(root: THREE.Object3D, multiDraw: boolean) {
     const byMaterial = new Map<THREE.Material, THREE.Mesh[]>();
     for (const mesh of group.children) {
       if (!(mesh instanceof THREE.Mesh) || Array.isArray(mesh.material)) continue;
+      if (mesh instanceof THREE.InstancedMesh) {
+        track(mesh, v => { mesh.visible = v; });
+        continue;
+      }
       const tiles = byMaterial.get(mesh.material);
       if (tiles) tiles.push(mesh);
       else byMaterial.set(mesh.material, [mesh]);

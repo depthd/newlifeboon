@@ -137,6 +137,63 @@ try {
   assert.ok(estates.every((p, i) => !i || p.glazedWidth > estates[i-1].glazedWidth + 0.4), 'Glazing widens by housing class');
   assert.ok(estates[2].glazedHead > estates[0].glazedHead + 0.25, 'Business vestibules have taller transoms');
   console.log('Residential entrances OK: masonry profiles, panel porch, four estate classes, clearance, shared tile.');
+  const relief = await page.evaluate(async () => {
+    const { cityFacades } = await import('/src/city/moscow/facades-3d.ts');
+    const { sidewalkWidth } = await import('/src/city/moscow/geometry.ts');
+    const rect = (left, near, right, far) => [
+      { x: left, z: near }, { x: right, z: near }, { x: right, z: far }, { x: left, z: far },
+    ];
+    const front = 4 + sidewalkWidth(4) + 0.2, back = front + 14;
+    const casing = { poly: rect(0, 0, 68, 61), widths: [4, 4, 4, 4] };
+    const base = {
+      kind: 'house', id: 'masonry', blockId: 1, poly: rect(15, front, 45, back), doors: [],
+      streetBlock: casing, roof: 'flat', era: 'pre1917', eavesM: 13.45, heightM: 14, floors: 4, groundFloorHeight: 4.2,
+    };
+    function wallPanels(city, z) {
+      const spans = [];
+      for (const mesh of city.children.filter(m => m.material.name.startsWith('city-wall-'))) {
+        const { position: p, uv } = mesh.geometry.attributes;
+        for (let i = 0; i < p.count; i += 4) {
+          if (![i, i+1, i+2, i+3].every(j => Math.abs(p.getZ(j) - z) < 1e-4)) continue;
+          spans.push({ lo: Math.min(p.getX(i), p.getX(i+1)), hi: Math.max(p.getX(i), p.getX(i+1)),
+            bottom: p.getY(i), top: p.getY(i+2), uSpan: uv.getX(i+1) - uv.getX(i) });
+        }
+      }
+      return spans;
+    }
+    const blocker = { ...base, id: 'service', kind: 'service', poly: rect(13, 1, 47, front - 0.37) };
+    const city = cityFacades([base], 44);
+    const street = wallPanels(city, front - 0.52);
+    const yard = wallPanels(city, back + 0.52);
+    const streetGround = wallPanels(city, front).some(s => s.bottom < 1 && s.top > 4);
+    city.userData.dispose();
+    const blocked = cityFacades([base, blocker], 44);
+    const short = cityFacades([base, { ...blocker, heightM: 2, eavesM: 1.8, floors: 1 }], 44);
+    const terrace = cityFacades([base], 44, (_x, z) => z < front - 0.55 ? 2 : 0);
+    const panel = cityFacades([{ ...base, era: '1971-1991', id: 'panel', floors: 7, heightM: 21, eavesM: 20.5,
+      doors: [{ x: 30, z: back }] }], 44);
+    const result = {
+      street, yard, streetGround,
+      blocked: wallPanels(blocked, front - 0.52).length,
+      overLowRoof: wallPanels(short, front - 0.52).length,
+      terrace: wallPanels(terrace, front - 0.52).length,
+      stair: wallPanels(panel, back + 0.42),
+      panelStreet: wallPanels(panel, front - 0.42).length,
+    };
+    [blocked, short, terrace, panel].forEach(city => city.userData.dispose());
+    return result;
+  });
+  assert.ok(relief.street.length > 0 && Math.abs(relief.street.reduce((u, span) => u + span.uSpan, 0) - 0.5) < 0.001,
+    'Two whole historic window bays and their UVs must move together');
+  assert.ok(relief.streetGround && relief.street.every(s => s.bottom > 4.19 && s.top > 13.4));
+  assert.deepEqual(relief.yard, [], 'The historic courtyard keeps its flat wall');
+  assert.equal(relief.blocked, 0, 'Relief cannot intersect a nearby wall of comparable height');
+  assert.ok(relief.overLowRoof > 0, 'Clear height above a lower neighbour permits relief');
+  assert.equal(relief.terrace, 0, 'A higher approach keeps its headroom');
+  assert.ok(relief.stair.length > 0 && relief.stair.every(s => s.lo > 29.07 && s.hi < 30.93 && s.uSpan < 0.04),
+    'The courtyard relief belongs to the actual stair axis and keeps atlas windows off the shaft');
+  assert.equal(relief.panelStreet, 0, 'No invented stair shaft on the other elevation');
+  console.log('Exterior relief OK: original UVs, courtyard stair axis, doors, headroom and nearby walls.');
   const axes = await page.evaluate(async () => {
     const { cityFacades } = await import('/src/city/moscow/facades-3d.ts');
     const doors = [{ x: 8.25, z: 0 }, { x: 14.19, z: 0 }, { x: 21.63, z: 0 }];

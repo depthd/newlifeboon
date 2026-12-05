@@ -5,6 +5,7 @@ import type { EstateSection } from './estate.ts';
 import type { CityAddress } from './addresses.ts';
 import { addressMountHeightM, housePlate, streetPlate } from './address-plates.ts';
 import { cross, sidewalkWidth, type Block } from './geometry.ts';
+import { clipGround } from './terrain.ts';
 
 // Moscow visual references (street photographs, not texture assets):
 // Pyatnitskaya 8, sign band and masonry piers: https://www.mos.ru/upload/content/files/pyatnitskaya_u.pdf#page=120
@@ -284,8 +285,7 @@ class Batch {
     }
     this.ix.push(n, n + 1, n + 2);
   }
-  finish(group: THREE.Group, name: string) {
-    if (!this.ix.length) return;
+  geometry() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(this.rgb, 3));
@@ -293,7 +293,11 @@ class Batch {
     g.setIndex(this.ix);
     g.computeVertexNormals();
     g.computeBoundingSphere();
-    const mesh = new THREE.Mesh(g, this.material);
+    return g;
+  }
+  finish(group: THREE.Group, name: string) {
+    if (!this.ix.length) return;
+    const mesh = new THREE.Mesh(this.geometry(), this.material);
     mesh.name = name;
     if (name.endsWith('/detail')) mesh.userData.detailRange = 220;
     mesh.receiveShadow = true;
@@ -1116,6 +1120,90 @@ function windowBays(e: Side, target: number, rhythm: readonly number[], stairs: 
   return bays;
 }
 
+interface WallRelief {
+  lo: number;
+  hi: number;
+  depth: number;
+  kind: 'bay' | 'risalit' | 'stair' | 'section';
+}
+type ReliefClearance = (lo: number, hi: number, depth: number, bottom: number) => boolean;
+
+function wallRelief(b: FacadeBuilding, style: Style, street: boolean, bays: WindowBay[], variant: number,
+  groundTop: number, clear: ReliefClearance): WallRelief | undefined {
+  if (b.kind !== 'house' || b.floors < 2) return;
+  const end = bays[bays.length - 1].hi;
+  if (style === 'panel') {
+    if (street || b.floors < 4) return;
+    const shafts = bays.filter(bay => bay.stair);
+    shafts.sort((a, b) => Math.abs(a.lo + a.hi - end) - Math.abs(b.lo + b.hi - end));
+    const shaft = shafts.find(bay => clear(bay.lo, bay.hi, 0.46, groundTop));
+    if (shaft) return { lo: shaft.lo, hi: shaft.hi, depth: 0.42, kind: 'stair' };
+    return;
+  }
+  if (!street) return;
+  const historic = style === 'plaster' || style === 'brick';
+  if (end < (historic ? 13 : 11) || (!historic && b.floors < 4)) return;
+  const kind = historic ? (b.era === 'pre1917' ? 'bay' : 'risalit') : 'section';
+  const width = kind === 'risalit' && bays.length >= 7 ? 3 : 2;
+  if (bays.length < width + 2) return;
+  const depth = kind === 'bay' ? 0.52 : kind === 'risalit' ? 0.36 : 0.56;
+  const axis = end * (kind === 'bay' ? [0.50, 0.50, 0.64][variant] :
+    kind === 'section' ? [0.37, 0.50, 0.63][variant] : 0.50);
+  const candidates = bays.slice(1, -width).map((first, i) => ({ lo: first.lo, hi: bays[i + width].hi }));
+  candidates.sort((a, b) => Math.abs(a.lo + a.hi - 2 * axis) - Math.abs(b.lo + b.hi - 2 * axis));
+  const group = candidates.find(({ lo, hi }) => clear(lo - 0.1, hi + 0.1, depth + 0.34, groundTop));
+  if (group) return { ...group, depth, kind };
+}
+
+// The front takes its original window UVs to the new plane. Four dry returns
+// close the volume without windows at the sides, roof junction or soffit.
+function wallReturns(g: Batch, e: Side, { lo, hi, depth }: WallRelief,
+  bottom: number, top: number, color: THREE.Color) {
+  const l = at(e, lo, bottom), r = at(e, hi, bottom);
+  const tl = at(e, lo, top), tr = at(e, hi, top);
+  const f = at(e, lo, bottom, depth), k = at(e, hi, bottom, depth);
+  const tf = at(e, lo, top, depth), tk = at(e, hi, top, depth);
+  g.quad([l, f, tf, tl], color);
+  g.quad([k, r, tr, tk], color);
+  g.quad([l, r, k, f], color);
+  g.quad([tf, tk, tr, tl], color);
+}
+
+function reliefClearance(e: Side, b: FacadeBuilding, neighbours: FacadeBuilding[], ground?: FacadeGround): ReliefClearance {
+  const along = (p: P) => (p.x - e.a.x) * e.dx + (p.z - e.a.z) * e.dz;
+  const out = (p: P) => (p.z - e.a.z) * e.dx - (p.x - e.a.x) * e.dz;
+  return (lo, hi, depth, bottom) => {
+    const y = bottom + (b.baseM ?? 0);
+    if (ground) for (const s of [lo, (lo + hi) / 2, hi]) {
+      const [x, , z] = at(e, s, 0, depth);
+      if (y - ground(x, z) < 2.75) return false;
+    }
+    return !neighbours.some(other => {
+      if (other === b || other.heightM + (other.baseM ?? 0) <= y) return false;
+      const poly = other.poly;
+      if (poly.every(p => out(p) <= 0.005) || poly.every(p => out(p) >= depth + 0.10) ||
+        poly.every(p => along(p) <= lo - 0.10) || poly.every(p => along(p) >= hi + 0.10)) return false;
+      let overlap = clipGround([...poly], p => out(p) - 0.005);
+      overlap = clipGround(overlap, p => depth + 0.10 - out(p));
+      overlap = clipGround(overlap, p => along(p) - lo + 0.10);
+      return clipGround(overlap, p => hi + 0.10 - along(p)).length >= 3;
+    });
+  };
+}
+
+const condenserPaint = new THREE.Color('#a5a49d');
+const pipePaint = new THREE.Color('#68726e');
+function condenserGeometry(base: THREE.Material) {
+  const parts = new Batch(base), e = side({ x: 0, z: 0 }, { x: 1, z: 0 });
+  ledge(parts, e, -0.39, 0.39, 0.10, 0.51, 0.095, 0.36, condenserPaint);
+  ledge(parts, e, -0.29, -0.225, 0.015, 0.085, 0.015, 0.29, pipePaint);
+  ledge(parts, e, 0.225, 0.29, 0.015, 0.085, 0.015, 0.29, pipePaint);
+  face(parts, e, -0.32, 0.16, 0.17, 0.54, 0.364, pipePaint);
+  for (const y of [0.23, 0.32, 0.41, 0.50])
+    face(parts, e, -0.30, 0.14, y, y + 0.018, 0.368, condenserPaint);
+  return parts.geometry();
+}
+
 // Each bay samples the actual ground. Merge adjacent bays with the same cap:
 // the top edge steps in masonry courses, while the buried skirt closes the shell.
 function steppedPlinth(e: Side, bays: WindowBay[], baseY: number, grade?: EdgeGround): PlinthRun[] {
@@ -1521,6 +1609,13 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
   let displays: THREE.MeshLambertMaterial | undefined, entrancePanels: THREE.MeshLambertMaterial | undefined;
   const tiles = new Map<string, Map<THREE.Material, Batch>>();
   const partyNeighbours = new Map(buildings.filter(b => b.partyNeighbour).map(b => [b.id, b]));
+  const blocks = new Map<number, FacadeBuilding[]>();
+  const condensers = new Map<string, THREE.Matrix4[]>();
+  for (const b of buildings) {
+    const block = blocks.get(b.blockId);
+    if (block) block.push(b);
+    else blocks.set(b.blockId, [b]);
+  }
   let foundation = 0;
   function batch(tile: string, material: THREE.Material) {
     let parts = tiles.get(tile);
@@ -1613,6 +1708,10 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
       const bays = windowBays(e, targetBay, rhythm, stairs);
       return { bays, street, entries, blindEnd, runs: adjoining[i] ? [] : steppedPlinth(e, bays, baseY, grade) };
     });
+    const wetWall = elevations.reduce((best, { street, bays, blindEnd }, i) => {
+      if (street || adjoining[i] || shopDoor?.i === i || blindEnd || bays.length < 4) return best;
+      return best < 0 || edges[i].len > edges[best].len ? i : best;
+    }, -1);
     let groundTop = nominalGroundTop;
     if (groundAt && n > 1) {
       // Keep the upper rows horizontal between a common first-floor datum and
@@ -1638,6 +1737,9 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
         if (b.eavesM > start) face(shell, e, 0, e.len, start, b.eavesM, 0, tint);
         continue;
       }
+      const clear = reliefClearance(e, b, blocks.get(b.blockId)!, groundAt);
+      const relief = wallRelief(b, style, street, bays, rhythmVariant, groundTop, clear);
+      const depthAt = (s: number) => relief && s > relief.lo && s < relief.hi ? relief.depth : 0;
       const residential = entries.filter(d => residentialDoor(b, d, shopDoor));
       const position = plaque && plaque.normal.x * -e.dz + plaque.normal.z * e.dx > 0.99 ? near(plaque.at, e) : undefined;
       const address = plaque && position && position.d < 0.18 && plaqueAboveBase < groundTop + 0.14
@@ -1659,14 +1761,15 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
           return;
         }
         const v0 = v + (floor ? 0 : 0.25), v1 = v + (floor ? 0.25 : n / 4);
-        let span: { lo: number; hi: number; u0: number; u1: number; slope: number } | undefined;
+        let span: { lo: number; hi: number; u0: number; u1: number; slope: number; depth: number } | undefined;
         function flush() {
-          if (span) face(wall, e, span.lo, span.hi, bottom, top, 0, tint, [span.u0, v0, span.u1, v1]);
+          if (span) face(wall, e, span.lo, span.hi, bottom, top, span.depth, tint, [span.u0, v0, span.u1, v1]);
           span = undefined;
         }
         for (const [k, bay] of bays.entries()) {
           const a = Math.max(bay.lo, lo), b = Math.min(bay.hi, hi), width = bay.hi - bay.lo;
           if (b - a < 1e-6) continue;
+          const depth = floor ? 0 : depthAt((a + b) / 2);
           if (blindEnd || bay.stair || (floor && blankGround[k])) {
             flush();
             // Sample the window-free edge with a nonzero span and full storey height.
@@ -1674,18 +1777,18 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
             const strips = masonry ? Math.ceil((b - a) / 0.43) : 1;
             const blank = blindEnd ? 0 : u + 1 / 512;
             for (let j = 0; j < strips; j++)
-              face(wall, e, a + (b - a) * j / strips, a + (b - a) * (j + 1) / strips, bottom, top, 0, tint,
+              face(wall, e, a + (b - a) * j / strips, a + (b - a) * (j + 1) / strips, bottom, top, depth, tint,
                 [blank, v0, blank + (blindEnd ? 14 : 16) / 512, v1]);
             continue;
           }
           const slope = 0.25 / width;
           const u0 = u + k / 4 + (a - bay.lo) * slope, u1 = u + k / 4 + (b - bay.lo) * slope;
-          if (span && Math.abs(span.hi - a) < 1e-6 && Math.abs(span.slope - slope) < 1e-6) {
+          if (span && span.depth === depth && Math.abs(span.hi - a) < 1e-6 && Math.abs(span.slope - slope) < 1e-6) {
             span.hi = b;
             span.u1 = u1;
           } else {
             flush();
-            span = { lo: a, hi: b, u0, u1, slope };
+            span = { lo: a, hi: b, u0, u1, slope, depth };
           }
         }
         flush();
@@ -1704,8 +1807,27 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
         if (groundTop > start) wallRows(run.lo, run.hi, start, groundTop, true);
       }
       if (n > 1) wallRows(0, e.len, groundTop, b.eavesM, false);
+      if (relief) {
+        wallReturns(shell, e, relief, groundTop, b.eavesM, trim);
+        const { lo, hi, depth, kind } = relief;
+        if (kind !== 'stair') {
+          const lip = kind === 'section' ? 0.035 : 0.09;
+          ledge(shell, e, lo, hi, groundTop, kind === 'section' ? 0.25 : 0.17, 0, depth + lip, trim);
+        }
+        if (kind === 'section')
+          ledge(shell, e, lo - 0.06, hi + 0.06, b.eavesM - 0.25, 0.25, 0, depth + 0.12, trim);
+      }
       if (e.len > 2 && classic) {
-        ledge(solid, e, 0, e.len, b.eavesM - 0.21, 0.16, 0, 0.18, trim);
+        const crown = street && n > 1 && e.len >= 10;
+        const project = crown && clear(0.10, e.len - 0.10, 0.34, b.eavesM - 0.3);
+        if (relief) {
+          ledge(shell, e, relief.lo - 0.08, relief.hi + 0.08, b.eavesM - 0.29, 0.15, 0, relief.depth + 0.22, trim);
+          ledge(shell, e, relief.lo - 0.10, relief.hi + 0.10, b.eavesM - 0.14, 0.10, 0, relief.depth + 0.31, sill);
+        }
+        for (const [lo, hi] of relief ? [[0, relief.lo], [relief.hi, e.len]] : [[0, e.len]]) {
+          ledge(shell, e, lo, hi, b.eavesM - 0.21, 0.16, 0, project ? 0.28 : 0.14, trim);
+          if (project) ledge(shell, e, lo, hi, b.eavesM - 0.10, 0.07, 0.08, 0.34, trim);
+        }
         if (n > 1) ledge(solid, e, 0, e.len, groundTop - 0.06, 0.12, 0, 0.10, sill);
         if (entries.length && bays.length >= 3 && n > 1) {
           const pier = Math.min(0.44, pitch * 0.13);
@@ -1715,42 +1837,72 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
           }
         }
       }
-      if (classic && e.len >= 14 && e.len > 0.72 * edges[major].len) {
-        const pipe = Math.max(0.35, Math.min(pitch * 0.12, 0.66));
-        const bottom = (grade?.(e, pipe) ?? 0) + 0.28;
-        ledge(solid, e, pipe, pipe + 0.1, bottom, b.eavesM - bottom - 0.24, 0.01, 0.11, metal);
+      if (i === wetWall && n > 1 && (classic || style === 'panel')) {
+        const piers = bays.slice(1).flatMap(({ lo, hi, stair }, k) => {
+          const previous = bays[k];
+          return stair || previous.stair || Math.min(hi - lo, previous.hi - previous.lo) < 2.65 ||
+            (address !== undefined && Math.abs(address - lo) < 0.65) ||
+            entries.some(d => Math.abs(lo - d.s) < 2.4) ? [] : [lo];
+        });
+        const foot = (s: number) => (grade?.(e, s) ?? 0) + 0.24;
+        const pipe = classic ? piers.find(s => clear(s - 0.10, s + 0.10, 0.23, groundTop)) : undefined;
+        if (pipe !== undefined) {
+          // Above the first storey the pipe has a real return. At foot level
+          // it hugs the wall and keeps the adjacent courtyard route clear.
+          face(solid, e, pipe - 0.058, pipe + 0.058, foot(pipe), groundTop, 0.012, pipePaint);
+          ledge(solid, e, pipe - 0.058, pipe + 0.058, groundTop, b.eavesM - groundTop - 0.24, 0.015, 0.16, pipePaint);
+          ledge(solid, e, pipe - 0.066, pipe + 0.066, b.eavesM - 0.33, 0.12, 0.02, 0.23, pipePaint);
+        }
+        if (rhythmVariant === 2 && b.kind === 'house') {
+          const y = groundTop + 0.12;
+          const mount = piers.find(s => s !== pipe && clear(s - 0.40, s + 0.40, 0.37, y));
+          if (mount !== undefined) {
+            const [x, , z] = at(e, mount, 0);
+            const matrix = new THREE.Matrix4().makeRotationY(Math.atan2(-e.dz, e.dx)).setPosition(x, foundation + y, z);
+            const instances = condensers.get(detailTile);
+            if (instances) instances.push(matrix);
+            else condensers.set(detailTile, [matrix]);
+          }
+        }
       }
       if (classic && street && b.kind === 'house' && bays.length >= 3 && n > 1) {
         for (const { lo, hi } of bays) {
           const mid = (lo + hi) / 2, half = (hi - lo) * 0.25;
+          const depth = depthAt(mid);
           for (let floor = 0; floor < Math.min(n - 1, 2); floor++) {
             const y = groundTop + (floor + 0.19) * upperH;
-            ledge(solid, e, mid - half, mid + half, y, 0.075, 0, 0.13, sill);
+            ledge(depth ? shell : solid, e, mid - half, mid + half, y, 0.075, depth, depth + 0.13, sill);
+            if (depth && relief?.kind === 'bay')
+              ledge(shell, e, mid - half, mid + half, y + 0.67 * upperH, 0.10, depth, depth + 0.16, trim);
           }
         }
       }
       for (const { lo, hi, stair } of bays) {
         if (!stair) continue;
         const x = stair.s;
-        face(solid, e, lo, hi, groundTop - 0.025, b.eavesM, 0.026, trim);
+        const depth = depthAt(x);
+        face(solid, e, lo, hi, groundTop - (depth ? 0 : 0.025), b.eavesM, depth + 0.026, trim);
         for (let j = 1; j < n; j++) {
           const y = groundTop + (j - 0.79) * upperH;
-          face(solid, e, x - 0.54, x + 0.54, y, y + 0.91, 0.038, frame);
-          face(solid, e, x - 0.46, x + 0.46, y + 0.07, y + 0.84, 0.053, glass);
-          face(solid, e, x - 0.023, x + 0.023, y + 0.07, y + 0.84, 0.062, metal);
+          face(solid, e, x - 0.54, x + 0.54, y, y + 0.91, depth + 0.038, frame);
+          face(solid, e, x - 0.46, x + 0.46, y + 0.07, y + 0.84, depth + 0.053, glass);
+          face(solid, e, x - 0.023, x + 0.023, y + 0.07, y + 0.84, depth + 0.062, metal);
         }
       }
       if (modern && b.kind === 'house' && n >= 3 && e.len >= 10) {
         // Express the section with either tall piers, paired openings or
         // continuous spandrels. The plinth remains shared along each section.
         if (rhythmVariant === 1) {
-          for (let j = 1; j < n; j++)
-            face(solid, e, 0.08, e.len - 0.08, groundTop + j * upperH - 0.08,
+          const flanks = relief ? [[0.08, relief.lo], [relief.hi, e.len - 0.08]] : [[0.08, e.len - 0.08]];
+          for (let j = 1; j < n; j++) for (const [lo, hi] of flanks)
+            face(solid, e, lo, hi, groundTop + j * upperH - 0.08,
               groundTop + j * upperH + (j + 1 < n ? 0.065 : 0), 0.10, trim);
         } else {
           for (let k = rhythmVariant === 0 ? 1 : 2; k < bays.length; k += rhythmVariant === 0 ? 1 : 3) {
             const x = bays[k].lo;
-            ledge(solid, e, x - 0.12, x + 0.12, groundTop, b.eavesM - groundTop - 0.04, 0, 0.13, trim);
+            if (x === relief?.lo || x === relief?.hi) continue;
+            const depth = depthAt(x);
+            ledge(solid, e, x - 0.12, x + 0.12, groundTop, b.eavesM - groundTop - 0.04, depth, depth + 0.13, trim);
           }
         }
         if (!(shopDoor?.i === i)) {
@@ -1805,6 +1957,18 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
       materials.add(mat);
     }
   tiles.clear();
+  if (condensers.size) {
+    const geometry = condenserGeometry(base);
+    for (const [tile, matrices] of condensers) {
+      const mesh = new THREE.InstancedMesh(geometry, base, matrices.length);
+      matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix));
+      mesh.name = tile + '/condenser';
+      mesh.userData.detailRange = 70;
+      mesh.receiveShadow = true;
+      mesh.computeBoundingSphere();
+      group.add(mesh);
+    }
+  }
   if (displays) {
     displays.defines ??= {};
     displays.onBeforeCompile = shader => {
@@ -1826,9 +1990,12 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
     }
   };
   group.userData.dispose = () => {
+    const geometries = new Set<THREE.BufferGeometry>();
     group.traverse((o) => {
-      if (o instanceof THREE.Mesh) o.geometry.dispose();
+      if (o instanceof THREE.Mesh) geometries.add(o.geometry);
+      if (o instanceof THREE.InstancedMesh) o.dispose();
     });
+    geometries.forEach(geometry => geometry.dispose());
     const maps = new Set<THREE.Texture>();
     for (const m of materials) {
       if (m instanceof THREE.MeshLambertMaterial) {

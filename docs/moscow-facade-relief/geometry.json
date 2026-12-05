@@ -1,0 +1,113 @@
+[
+  {
+    "seed": 3270427717,
+    "before": {
+      "meshes": 600,
+      "triangles": 943968,
+      "uniqueTriangles": 943968,
+      "materials": 13,
+      "instanceGroups": 0,
+      "instances": 0
+    },
+    "after": {
+      "meshes": 684,
+      "triangles": 986538,
+      "uniqueTriangles": 977098,
+      "materials": 13,
+      "instanceGroups": 84,
+      "instances": 237
+    },
+    "packedMeshesBefore": 13,
+    "packedMeshesAfter": 97,
+    "detailRangeCheck": {
+      "near": true,
+      "far": false,
+      "intact": true
+    },
+    "types": {
+      "section": 112,
+      "drain": 540,
+      "risalit": 65,
+      "cornice": 320,
+      "condenser": 237,
+      "bay": 225,
+      "stair": 212
+    },
+    "allReliefOnIntendedSide": true,
+    "planSha256BeforeAndAfter": "018e1e1cab165be64ee2277d2dd1ce926bac7459a8533ec0688b0220830c5598"
+  },
+  {
+    "seed": 3974987321,
+    "before": {
+      "meshes": 565,
+      "triangles": 887713,
+      "uniqueTriangles": 887713,
+      "materials": 13,
+      "instanceGroups": 0,
+      "instances": 0
+    },
+    "after": {
+      "meshes": 634,
+      "triangles": 915025,
+      "uniqueTriangles": 909465,
+      "materials": 13,
+      "instanceGroups": 69,
+      "instances": 140
+    },
+    "packedMeshesBefore": 13,
+    "packedMeshesAfter": 82,
+    "detailRangeCheck": {
+      "near": true,
+      "far": false,
+      "intact": true
+    },
+    "types": {
+      "drain": 251,
+      "bay": 116,
+      "cornice": 162,
+      "condenser": 140,
+      "risalit": 22,
+      "stair": 241,
+      "section": 201
+    },
+    "allReliefOnIntendedSide": true,
+    "planSha256BeforeAndAfter": "ac29bb64ea9f31d8085bf8bba33de5324565df5e24ddc4f907b6b2c85ade1924"
+  },
+  {
+    "seed": 117640133,
+    "before": {
+      "meshes": 554,
+      "triangles": 951354,
+      "uniqueTriangles": 951354,
+      "materials": 13,
+      "instanceGroups": 0,
+      "instances": 0
+    },
+    "after": {
+      "meshes": 623,
+      "triangles": 982662,
+      "uniqueTriangles": 976182,
+      "materials": 13,
+      "instanceGroups": 69,
+      "instances": 163
+    },
+    "packedMeshesBefore": 13,
+    "packedMeshesAfter": 82,
+    "detailRangeCheck": {
+      "near": true,
+      "far": false,
+      "intact": true
+    },
+    "types": {
+      "drain": 309,
+      "bay": 133,
+      "cornice": 192,
+      "condenser": 163,
+      "risalit": 36,
+      "section": 203,
+      "stair": 276
+    },
+    "allReliefOnIntendedSide": true,
+    "planSha256BeforeAndAfter": "e582fc3ae3432231bce16382c9603f95f3b448d474400607f40897bc1e36f8b6"
+  }
+]
