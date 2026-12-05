@@ -18,6 +18,7 @@ import { obstacles } from '../src/city/moscow/drive-space.ts';
 import { waterfrontScene } from '../src/city/moscow/waterfront-scene.ts';
 import { interiorTarget } from '../src/city/moscow/interior-target.ts';
 import { residentialInterior } from '../src/city/moscow/interiors.ts';
+import { isShoreWalkLink } from '../src/city/moscow/shore-routing.ts';
 import { publicJourney } from '../src/city/moscow/transit.ts';
 import { зерно } from '../src/city/plan.ts';
 import { roadWidth } from '../src/world/road.ts';
@@ -65,7 +66,18 @@ for (const mode of ['center', 'micro', 'estate', 'city'] as Mode[]) {
       const door = key(p.buildings[0].doors[0]);
       p.links = p.links.filter((l) => key(l.a) !== door && key(l.b) !== door);
     }
-    const reachable = connected(p.links);
+    // City edges meet at endpoints. The shore landing can fall inside an indexed sidewalk.
+    const cityLinks = p.links.filter(l => !('shorePathId' in l));
+    const networkEdges: { a: P; b: P }[] = [...p.links];
+    for (const l of p.links.filter(isShoreWalkLink)) {
+      for (const at of [l.a, l.b]) {
+        if (at.shoreNode !== undefined) continue;
+        const sidewalk = cityLinks.find(v => v.kind === 'sidewalk' && dist(at, project(at, v.a, v.b)) < 0.0001);
+        assert.ok(sidewalk, 'Береговой подход не попал на городской тротуар');
+        networkEdges.push({ a: sidewalk.a, b: at });
+      }
+    }
+    const reachable = connected(networkEdges);
     for (const b of p.buildings) {
       assert.ok(b.doors.length > 0 && area(b.poly) > 20);
       for (const d of b.doors) {
@@ -97,7 +109,7 @@ for (const mode of ['center', 'micro', 'estate', 'city'] as Mode[]) {
         );
       }
     }
-    const crossings = p.links.filter((l) => l.kind === 'crossing');
+    const crossings = cityLinks.filter((l) => l.kind === 'crossing');
     assert.equal(p.crossings.length, crossings.length, 'Разметка требуется на каждом переходе');
     assert.equal(
       p.ramps.filter((r) => r.kind === 'crossing').length,
@@ -233,7 +245,7 @@ for (const mode of ['center', 'micro', 'estate', 'city'] as Mode[]) {
       .slice(0, 12)
       .flatMap((b) => {
         const door = b.entrances.find((e) => e.kind === 'stairwell');
-        const target = door && interiorTarget(b, door.doorIndex, seed);
+        const target = door && interiorTarget(b, door.doorIndex, seed,p.venues);
         if (!target) return [];
         const bld = target.building,
           floor = residentialInterior(bld, target.housingClass, зерно(target.seed), target.doorIndex, 1);

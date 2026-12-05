@@ -228,6 +228,7 @@ export interface Viewer {
   /** Белые линии разметки на асфальте: середина, куда вытянута, длина, высота полотна. */
   setРазметка(линии: readonly { x: number; z: number; курс: number; длина: number; y: number }[]): void;
   /** Позвать это каждый кадр: сюда main двигает физику. */
+  pauseForMap(on: boolean): void;
   onFrame(cb: (dt: number, elapsed: number) => void): void;
   /**
    * Слежка за жителем: камера идёт за ним сзади-сверху, как оператор.
@@ -1256,6 +1257,7 @@ export function show(
    */
   const рвано = Number(new URLSearchParams(location.search).get('рвано') ?? 0);
   let показов = 0;
+  let mapPaused = false;
   const clock = new THREE.Clock();
   // Keep the HUD and steering coordinates in CSS pixels. Only the 3D buffer
   // changes if sustained frame times on this device miss the driving budget.
@@ -1264,6 +1266,7 @@ export function show(
   let frameSum = 0, frameCount = 0, spareWindows = 0;
   let прошлыйПоказ: number | null = null;
   renderer.setAnimationLoop((когда: number) => {
+    if (mapPaused) { прошлыйПоказ=null; return; }
     if (рвано > 0 && ++показов % рвано === 0) return;
     renderer.info.reset();
     const dt = поЧасам ? clock.getDelta() : прошлыйПоказ === null ? 0 : (когда - прошлыйПоказ) / 1000;
@@ -2013,6 +2016,7 @@ export function show(
       слежка = цель;
       if (цель === null) { слежкаГлаз.сброс(); слежкаЦель.сброс(); }
     },
+    pauseForMap(on: boolean) { mapPaused=on; if (!on) clock.getDelta(); },
     onFrame(cb) {
       onFrameCb = cb;
     },

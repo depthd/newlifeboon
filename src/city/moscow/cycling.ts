@@ -12,6 +12,7 @@ import {
   type Street,
 } from './geometry.ts';
 import type { Link } from './access.ts';
+import type { TransitPortal } from './transit.ts';
 
 type RoadLink = Link & { widthM?: number; role?: string; blockId?: number; cycleCrossing?: boolean };
 type Park = { blockId: number; entries: P[]; paths: RoadLink[] };
@@ -30,7 +31,8 @@ type Mode = 'track' | 'crossing' | 'shared' | 'dismount';
 type Basis = { kind: Mode; facility: Facility; widthM: number; blockId: number | null };
 export type CyclePath = Basis & { a: P; b: P; lengthM: number };
 export type CycleStop = {
-  kind: 'waterfront' | 'park-entry' | 'park-alley' | 'frontage';
+  kind: 'waterfront' | 'park-entry' | 'park-alley' | 'frontage' | 'metro-entrance';
+  portalId?: string;
   at: P;
   blockId: number | null;
   landUse?: string;
@@ -345,6 +347,7 @@ export function cycleNetwork(
   links: RoadLink[],
   waterfrontAnchor: P | null,
   random: Random,
+  portals: readonly TransitPortal[] = [],
 ): CycleNetwork {
   const { g, waterfront, entries } = makeGraph(blocks, streets, parks, links, waterfrontAnchor);
   const out: CycleNetwork = {
@@ -510,6 +513,22 @@ export function cycleNetwork(
       }
     });
     if (root >= 0) frontage(stop(root, 'frontage', ownerOf(g.nodes[root])));
+  }
+  // connectTransit already split the sidewalk at each entrance. Only route to that
+  // exact graph vertex. A station across the road still needs a legal crossing.
+  const hubs = [...new Set(stopNodes)];
+  if (hubs.length && portals.length) {
+    const reach = shortest(g, hubs);
+    for (const p of portals) {
+      if (p.kind !== 'metro-entrance') continue;
+      const n = g.nearby(p.at, p.at).find(i => g.nodes[i].public && dist(p.at, g.nodes[i].p) <= EPS);
+      if (n === undefined || !Number.isFinite(reach.d[n])) continue;
+      const walk = reach.walk(n);
+      const from = stopNodes.indexOf(walk.from);
+      const to = stop(n, 'metro-entrance', p.blockId);
+      out.destinations[to].portalId = p.id;
+      trips.push({ from, to, walk });
+    }
   }
   out.parksWithoutRoute = [...parksById].filter((id) => !served.has(id));
   renderNetwork(g, trips, stopNodes, out);

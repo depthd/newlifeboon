@@ -18,16 +18,21 @@ import {
 
 import { blockCurbs, carriageways, drivewayEntries, junctionLimits } from './street-surface.ts';
 import { buildingDetails } from './buildings-detail.ts';
-import { moscowSite, elevation, type Site } from './terrain.ts';
+import { moscowSite, elevation, type Site, type Landform } from './terrain.ts';
 import { landUse, storefront, streetBusiness, localSeed, type Fabric } from './land-use.ts';
+import { buildJunctionSignals } from './junction-signals.ts';
 import { russianTraffic } from './ru-traffic.ts';
 import { cycleNetwork } from './cycling.ts';
 import { planTransit, connectTransit } from './transit.ts';
 import { destinationSigns } from './destination-signs.ts';
 import { shorePlanting } from './shore-planting.ts';
+import { shoreWalkLinks } from './shore-routing.ts';
 import { waterfront } from './waterfront.ts';
 import { estateFabric, estatePlay, type EstateBuilding } from './estate.ts';
 import { generatePark } from './park.ts';
+import { cityPlaces } from './places.ts';
+import { assignAddresses } from './addresses.ts';
+import { commercialVenues } from './commerce.ts';
 import { courtyardDetails } from './courtyard.ts';
 export type { Fabric } from './land-use.ts';
 export type Mode = Fabric | 'city';
@@ -38,8 +43,8 @@ function layout(mode: Mode, seed: number, site: Site) {
   const { blocks, streets } = districtStreets(mode === 'estate' ? 'micro' : mode, random);
   return { width: 1200, height: 900, streets, blocks: blocks.map((b) => ({ ...b, fabric: mode })) };
 }
-export function generateDistrict(mode: Mode, seed: number) {
-  const site = moscowSite(зерно(seed ^ 0x5591), mode === 'city' ? 2100 : 1200, mode === 'city' ? 1600 : 900);
+export function generateDistrict(mode: Mode, seed: number, landscape: Landform = 'auto', signalsEnabled=true) {
+  const site = moscowSite(зерно(seed ^ 0x5591), mode === 'city' ? 2100 : 1200, mode === 'city' ? 1600 : 900, landscape);
   const { streets, blocks: initial, width, height } = layout(mode, seed, site);
   const zones = landUse(initial, site, mode, зерно(seed ^ 0x767f));
   const transitPlan = planTransit(
@@ -214,12 +219,18 @@ export function generateDistrict(mode: Mode, seed: number) {
     links,
     shore?.bikeParkAnchor ?? null,
     зерно(seed ^ 0x68bb),
+    transit.portals,
   );
+  const roads = carriageways(streets, crossings, limits, extraOpenings);
+  const curbs = edges.flatMap((b) => b.curbs), ramps = edges.flatMap((b) => b.ramps);
+  const control = buildJunctionSignals(streets, traffic, limits, {
+    curbs, ramps, medians: roads.medians, trees: courts.flatMap((c) => c.trees),
+  }, signalsEnabled);
   const plan = {
     version: 2,
-    ...carriageways(streets, crossings, limits, extraOpenings),
-    curbs: edges.flatMap((b) => b.curbs),
-    ramps: edges.flatMap((b) => b.ramps),
+    ...roads,
+    curbs,
+    ramps,
     entries,
     fences: fabric.flatMap((f, i) =>
       f.fences.map((v) => ({ ...v, blockId: blocks[i].id, yardIndex: v.yardIndex + offsets[i].yard })),
@@ -228,10 +239,21 @@ export function generateDistrict(mode: Mode, seed: number) {
       f.gates.map((v) => ({ ...v, blockId: blocks[i].id, yardIndex: v.yardIndex + offsets[i].yard })),
     ),
     signs: traffic.signs,
-    markings: traffic.markings,
-    junctions: traffic.junctions,
+    markings: control.markings,
+    signalsEnabled,
+    signals: control.signals,
+    junctions: traffic.junctions.map((j) => {
+      const signalId = control.byJunction.get(j.id);
+      return { ...j, signalId, control: signalsEnabled && signalId ? 'signal' as const : j.rule };
+    }),
     groups: traffic.groups,
-    crossings: traffic.crossings.map((c) => ({ ...c, linkIndex: c.linkIndex + crossingOffset })),
+    crossings: traffic.crossings.map((c) => {
+      const signalId = control.byCrossing.get(c.id);
+      return {
+        ...c, linkIndex: c.linkIndex + crossingOffset, signalId,
+        control: signalsEnabled && signalId ? 'signal' as const : c.rule,
+      };
+    }),
     trafficIssues: traffic.issues.map((i) => ({
       ...i,
       linkIndex: i.linkIndex === undefined ? undefined : i.linkIndex + crossingOffset,
@@ -313,10 +335,14 @@ export function generateDistrict(mode: Mode, seed: number) {
       }),
     ),
     yards: parcels.flatMap((p, i) => p.yards.map((y) => ({ ...y, blockId: blocks[i].id }))),
-    links,
+    links: shore ? [...links, ...shoreWalkLinks(shore, links)] : links,
   };
+  const addresses = assignAddresses(streets,plan.buildings,seed);
+  const venues = commercialVenues(plan.buildings,seed);
   return {
-    ...plan,
+    ...plan, landscape, addresses, venues,
+    cityId: ['RU-MOW',mode,seed,site.kind].join('/'),
+    places: cityPlaces(plan.buildings,venues,parks,plan.yards,transit,plan.links,addresses),
     destinations: destinationSigns(streets, plan.buildings, plan.parking, links, transit.portals),
   };
 }

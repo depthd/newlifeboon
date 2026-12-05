@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import type { Building, P } from './geometry.ts';
+import type { P } from './geometry.ts';
+import { twoStoreyHeights, type InteriorHouse } from './interior-profile.ts';
 import { residentialInterior, type InteriorPlan, type HousingClass } from './interiors.ts';
 
-type House = Building & { era: string; roof: string; heightM: number };
 type Space = InteriorPlan['spaces'][number];
 type Portal = InteriorPlan['portals'][number];
 type Core = InteriorPlan['vertical'][number];
@@ -34,7 +34,7 @@ function rng(seed: number) {
   return () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
 }
 const yawTo = (a: P, b: P) => Math.atan2(a.x - b.x, a.z - b.z);
-const publicSpace = (s: Space) => !s.apartment && s.role !== 'service';
+const liftName = (core: Core) => core.car === 'service' ? 'Грузопассажирский лифт' : 'Пассажирский лифт';
 
 const css = `
 *{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden}body{color:#efeee8;background:#1f2726;font:15px/1.35 system-ui,sans-serif;user-select:none}button,select{font:inherit;color:inherit}button{cursor:pointer;border:1px solid #ffffff36;background:#2c3533;color:#f9f8f2;padding:9px 13px;border-radius:6px;min-height:40px}button:hover,select:hover{background:#46524e}button:focus-visible,select:focus-visible,canvas:focus-visible{outline:2px solid #e8ba70;outline-offset:2px}button:disabled{opacity:.4;cursor:default}[hidden]{display:none!important}.scene{position:absolute;inset:0;width:100%;height:100%;outline:0;touch-action:none}.bar{position:absolute;top:0;left:0;right:0;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:20px;pointer-events:none;background:linear-gradient(#151b1b9c,transparent)}.bar button{pointer-events:auto;background:#202927ef}.info{filter:drop-shadow(0 1px 3px #000);text-shadow:0 1px 6px #0009}.info small{font-weight:550;font-size:13px}.info strong{display:block;font-size:clamp(21px,3vw,32px);line-height:1.15;letter-spacing:-.025em}.status{max-width:38ch;color:#fff4d5}.mapbox{position:absolute;right:20px;bottom:20px;width:min(254px,37vw);background:#f4f1e8;color:#243330;border:1px solid #29352d77;box-shadow:0 3px 20px #0003;border-radius:8px;overflow:hidden}.mapbox.large{width:min(510px,85vw)}.mapbox button{background:transparent;color:inherit;border:0;border-radius:0;font-size:13px;font-weight:650;width:100%;display:flex;justify-content:space-between}.mapbox button:hover{background:#e2e0d5}.mapbox canvas{display:block;width:100%;height:clamp(110px,21vh,180px);touch-action:manipulation;cursor:crosshair}.large canvas{height:min(38vh,330px)}.mapbox p{margin:0;padding:4px 12px 9px;color:#52605a;font-size:11px}.actions{position:absolute;left:20px;bottom:20px;max-width:calc(100% - min(254px,37vw) - 60px);display:flex;flex-direction:column;align-items:flex-start;gap:7px}.actions>small{background:#17201fdf;border-radius:5px;padding:6px 10px}.actions button,.actions select{background:#23312eed}.commands{display:flex;gap:5px;flex-wrap:wrap;align-items:center}.commands select{border:1px solid #ffffff48;border-radius:5px;padding:9px;min-height:40px}.commands button.hot,.sheet .hot{background:#e1ba76;color:#232c26;border-color:#e1ba76;font-weight:650}.aim{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:5px;background:#fff9;box-shadow:0 0 2px #000;pointer-events:none}.shade{position:absolute;inset:0;background:#172422ba;display:grid;place-items:center;padding:18px}.sheet{width:min(430px,100%);background:#f5f2e9;color:#23312c;border-radius:10px;padding:24px;box-shadow:0 8px 40px #0004}.sheet h2{margin:0;font-size:22px}.sheet p{white-space:pre-line}.sheet .buttons{display:flex;gap:8px;flex-wrap:wrap}.pad{display:none;position:absolute;left:15px;bottom:15px;width:92px;height:92px;border-radius:100%;border:1px solid #fffc;background:#23312e80;touch-action:none}.pad i{position:absolute;left:31px;top:31px;width:28px;height:28px;border-radius:50%;background:#fffc}.pad:before{content:'▲';position:absolute;top:3px;left:38px;color:#fff;font-size:12px}
@@ -56,6 +56,13 @@ type DoorBody = {
   target: number;
   slider: boolean;
   leaf: THREE.Group;
+  secondLeaf?: THREE.Group;
+  indicator?: THREE.Mesh;
+};
+type Cabin = {
+  group: THREE.Group;
+  shutters: THREE.Group[];
+  display?: THREE.Mesh;
 };
 type Fitting = { pos: P; ux: number; uz: number; w: number; d: number };
 function hitsFitting(p: P, f: Fitting, r: number) {
@@ -67,7 +74,7 @@ type Deck = {
   fittings: Fitting[];
   group: THREE.Group;
   doors: DoorBody[];
-  cabins: Map<string, THREE.Group>;
+  cabins: Map<string, Cabin>;
   down: THREE.Group;
   above: THREE.Group;
   dispose: () => void;
@@ -76,20 +83,12 @@ class Assets {
   readonly cube = new THREE.BoxGeometry(1, 1, 1);
   readonly mats = new Map<string, THREE.Material>();
   readonly textures: THREE.Texture[] = [];
-  readonly old: boolean;
-  readonly panel: boolean;
-  readonly paint: string;
-  readonly base: string;
-  readonly wood: string;
+  readonly decor: InteriorPlan['profile']['decor'];
   constructor(
     readonly doc: Document,
-    plan: InteriorPlan,
+    readonly plan: InteriorPlan,
   ) {
-    this.old = plan.finish.title === 'Лестничный подъезд';
-    this.panel = plan.finish.title === 'Секционный подъезд';
-    this.paint = this.old ? '#e4d7b8' : this.panel ? '#e7e4d4' : '#e9e3d3';
-    this.base = this.old ? '#8a9b87' : this.panel ? '#8eaca5' : '#bfae92';
-    this.wood = this.old ? '#785039' : this.panel ? '#676054' : '#946c4f';
+    this.decor = plan.profile.decor;
   }
   mat(color: string) {
     let m = this.mats.get(color);
@@ -98,6 +97,14 @@ class Assets {
       this.mats.set(color, m);
     }
     return m;
+  }
+  light() {
+    let material = this.mats.get('lamp');
+    if (!material) {
+      material = new THREE.MeshBasicMaterial({ color: '#fff3d4' });
+      this.mats.set('lamp', material);
+    }
+    return material;
   }
   glass() {
     let mat = this.mats.get('glazing');
@@ -139,22 +146,26 @@ class Assets {
             g.fillRect(x + pattern() * 80, row * 24 + 2 + pattern() * 19, 6 + pattern() * 25, 0.6);
         }
     } else {
-      g.fillStyle = this.old ? '#bfad8c' : this.panel ? '#aaa89c' : '#c2bbab';
+      const { tile, tileAccent, paving } = this.decor;
+      g.fillStyle = tile;
       g.fillRect(0, 0, 192, 192);
-      for (let i = 0; i < 2000; i++) {
-        g.fillStyle = pattern() < 0.45 ? '#ffffff30' : '#534f4934';
-        g.fillRect(pattern() * 192, pattern() * 192, 1 + pattern() * 1.7, 1);
+      const n = paving === 'terrazzo' ? 3500 : paving === 'pattern' ? 1000 : 210;
+      for (let i = 0; i < n; i++) {
+        g.fillStyle = pattern() < 0.45 ? '#ffffff35' : '#534f4934';
+        g.fillRect(pattern() * 192, pattern() * 192, 1 + pattern() * 2.8, 1.4);
       }
-      g.fillStyle = '#807c6e';
-      g.fillRect(0, 0, 192, 2);
-      g.fillRect(0, 0, 2, 192);
-      if (this.old) {
-        g.fillStyle = '#5e6558';
-        g.beginPath();
-        g.moveTo(0, 16);
-        g.lineTo(16, 0);
-        g.lineTo(0, 0);
-        g.fill();
+      g.fillStyle = tileAccent;
+      g.fillRect(0, 0, 192, paving === 'slabs' ? 2 : 3);
+      g.fillRect(0, 0, paving === 'slabs' ? 2 : 3, 192);
+      if (paving === 'pattern') {
+        for (const x of [0, 192]) for (const y of [0, 192]) {
+          g.beginPath();
+          g.moveTo(x, y - 45);
+          g.lineTo(x + 45, y);
+          g.lineTo(x, y + 45);
+          g.lineTo(x - 45, y);
+          g.fill();
+        }
       }
     }
     const tx = new THREE.CanvasTexture(c);
@@ -190,7 +201,15 @@ class Assets {
     for (const t of this.textures) t.dispose();
   }
 }
-function makeDeck(plan: InteriorPlan, lower: InteriorPlan | undefined, h: number, assets: Assets): Deck {
+function makeDeck(
+  plan: InteriorPlan, lower: InteriorPlan | undefined, nextHeight: number | undefined,
+  assets: Assets, entranceNumber: number,
+): Deck {
+  const h = plan.storeyHeightM;
+  const { decor } = assets;
+  const historic = plan.profile.family === 'historic';
+  const modern = plan.profile.family === 'modern';
+  const flatNumbers = new Map(plan.apartments.map((a) => [a.id, a.number]));
   const group = new THREE.Group(),
     down = new THREE.Group(),
     above = new THREE.Group();
@@ -252,6 +271,7 @@ function makeDeck(plan: InteriorPlan, lower: InteriorPlan | undefined, h: number
     mesh.rotation.y = -Math.atan2(dz, dx) + (sign < 0 ? Math.PI : 0);
     mesh.position.set(c.x - ((sign * dz) / len) * 0.078, y, c.z + ((sign * dx) / len) * 0.078);
     parent.add(mesh);
+    return mesh;
   };
   const cap = h - 0.08,
     head = Math.min(2.16, cap - 0.12);
@@ -272,7 +292,7 @@ function makeDeck(plan: InteriorPlan, lower: InteriorPlan | undefined, h: number
         3,
       ),
     );
-    const rate = s.apartment && s.role !== 'bath' ? 1.9 : assets.old ? 0.38 : 0.66;
+    const rate = s.apartment && s.role !== 'bath' ? 1.9 : decor.tileSize;
     geo.setAttribute(
       'uv',
       new THREE.Float32BufferAttribute([0, 0, w / rate, 0, w / rate, depth / rate, 0, depth / rate], 2),
@@ -288,9 +308,12 @@ function makeDeck(plan: InteriorPlan, lower: InteriorPlan | undefined, h: number
         w >= depth
           ? mix(mix(a, d, 0.5), mix(b, s.poly[2], 0.5), (i + 0.5) / lights)
           : mix(mix(a, b, 0.5), mix(d, s.poly[2], 0.5), (i + 0.5) / lights);
-      const lamp = Math.min(assets.old ? 0.4 : 1.05, Math.max(w, depth) * 0.45);
-      box(p.x, cap - 0.035, p.z, lamp, 0.055, 0.18, ang + (w < depth ? Math.PI / 2 : 0), '#6b716c');
-      box(p.x, cap - 0.069, p.z, lamp * 0.92, 0.015, 0.145, ang + (w < depth ? Math.PI / 2 : 0), '#fff7dd');
+      const lamp = Math.min(historic ? 0.44 : 1.05, Math.max(w, depth) * 0.45);
+      const wide = modern && s.role === 'lobby' && plan.profile.hall > 1.85;
+      const breadth = wide ? 0.34 : historic ? 0.28 : 0.18;
+      const angle = ang + (w < depth ? Math.PI / 2 : 0);
+      box(p.x, cap - 0.035, p.z, lamp, 0.055, breadth, angle, decor.metal);
+      box(p.x, cap - 0.069, p.z, lamp * 0.92, 0.015, breadth * 0.79, angle, assets.light());
     }
   }
   const fittings: Fitting[] = [];
@@ -362,10 +385,12 @@ function makeDeck(plan: InteriorPlan, lower: InteriorPlan | undefined, h: number
     }
   }
   function wall(a: P, b: P) {
-    beam(a, b, 0, cap, 0.1, assets.paint);
-    beam(a, b, 0.07, Math.min(1.02, cap * 0.42), 0.108, assets.base);
-    beam(a, b, 0, 0.09, 0.133, '#6e6c61');
-    beam(a, b, Math.min(1.02, cap * 0.42), Math.min(1.05, cap * 0.42 + 0.03), 0.12, '#827c68');
+    beam(a, b, 0, cap, 0.1, decor.paint);
+    const dado = modern ? 0.24 : historic ? 1.17 : 1.24;
+    beam(a, b, 0.08, dado, 0.108, decor.base);
+    beam(a, b, 0, 0.085, 0.128, decor.trim);
+    if (!modern) beam(a, b, dado - 0.025, dado, 0.12, decor.trim);
+    if (historic) beam(a, b, cap - 0.09, cap - 0.037, 0.14, decor.base);
     const len = dist(a, b);
     if (len < 0.002) return;
     const nx = (a.z - b.z) / len,
@@ -403,8 +428,8 @@ function makeDeck(plan: InteriorPlan, lower: InteriorPlan | undefined, h: number
       const a = mix(seg.a, seg.b, Math.max(lo, cursor)),
         b = mix(seg.a, seg.b, hi);
       if (hi > cursor) {
-        beam(a, b, 0, 0.85, 0.11, assets.paint);
-        beam(a, b, head, cap, 0.11, assets.paint);
+        beam(a, b, 0, 0.85, 0.11, decor.paint);
+        beam(a, b, head, cap, 0.11, decor.paint);
         beam(a, b, 0.85, head, 0.035, '#c7dee1');
         beam(a, b, 0.82, 0.9, 0.19, '#f3eddf');
         const m = mix(a, b, 0.5),
@@ -428,7 +453,7 @@ function makeDeck(plan: InteriorPlan, lower: InteriorPlan | undefined, h: number
     if (cursor < 1) wall(mix(seg.a, seg.b, cursor), seg.b);
   }
   const doors: DoorBody[] = [],
-    cabins = new Map<string, THREE.Group>();
+    cabins = new Map<string, Cabin>();
   const spaces = new Map(plan.spaces.map((s) => [s.id, s]));
   for (const p of plan.portals) {
     if (p.kind === 'passage') continue;
@@ -439,7 +464,7 @@ function makeDeck(plan: InteriorPlan, lower: InteriorPlan | undefined, h: number
       from = spaces.get(p.from),
       lift = p.kind === 'lift',
       outer = p.kind === 'entrance';
-    beam(p.a, p.b, head, cap, 0.1, assets.paint);
+    beam(p.a, p.b, head, cap, 0.1, decor.paint);
     beam(p.a, p.b, head - 0.055, head, 0.145, '#514f45');
     for (const end of [p.a, p.b]) box(end.x, head / 2, end.z, 0.055, head, 0.145, a, '#514f45');
     const root = new THREE.Group(),
@@ -451,39 +476,52 @@ function makeDeck(plan: InteriorPlan, lower: InteriorPlan | undefined, h: number
     const nx = -(p.b.z - p.a.z) / w,
       nz = (p.b.x - p.a.x) / w,
       sign = nx * (target.center.x - c.x) + nz * (target.center.z - c.z) >= 0 ? 1 : -1;
-    const doorColor = lift
-      ? '#8a9899'
-      : outer
-        ? '#78969a'
-        : p.kind === 'apartment'
-          ? assets.wood
-          : publicSpace(target)
-            ? '#7e9086'
-            : '#bbab96';
-    const glazed =
-      !lift &&
-      (outer || target.role === 'vestibule' || from?.role === 'vestibule' || target.role === 'stairs');
+    const doorColor = lift ? decor.cabin : p.kind === 'apartment' ? decor.wood : decor.door;
+    const vestibuleDoor = target.role === 'vestibule' || from?.role === 'vestibule';
+    const glazed = !lift && ((outer && plan.profile.glazedEntry) || vestibuleDoor || (modern && target.role === 'stairs'));
     if (glazed) {
-      const metal = outer ? '#424e4b' : '#57645d';
-      for (const x of [0.046, w - 0.046]) box(x, head / 2, 0, 0.066, head - 0.04, 0.068, 0, metal, leaf);
+      for (const x of [0.046, w - 0.046]) box(x, head / 2, 0, 0.066, head - 0.04, 0.068, 0, decor.door, leaf);
       for (const y of [0.13, 1.02, head - 0.06])
-        box(w / 2, y, 0, w - 0.05, y === 0.13 ? 0.24 : 0.08, 0.068, 0, metal, leaf);
+        box(w / 2, y, 0, w - 0.05, y === 0.13 ? 0.24 : 0.08, 0.068, 0, decor.door, leaf);
       box(w / 2, head / 2, 0, w - 0.15, head - 0.23, 0.016, 0, assets.glass(), leaf);
-    } else box(w / 2, head / 2, 0, w - 0.045, head - 0.04, 0.042, 0, doorColor, leaf);
+    } else if (!lift) {
+      box(w / 2, head / 2, 0, w - 0.045, head - 0.04, 0.042, 0, doorColor, leaf);
+      if (historic && (outer || p.kind === 'apartment')) for (const side of [-1, 1]) {
+        for (const y of [0.43, 1.51]) {
+          box(w / 2, y, 0.025 * side, w * 0.77, 0.67, 0.022, 0, decor.wood, leaf);
+          box(w / 2, y, 0.038 * side, w * 0.66, 0.55, 0.012, 0, doorColor, leaf);
+        }
+      }
+    }
+    let secondLeaf: THREE.Group | undefined;
+    let indicator: THREE.Mesh | undefined;
     if (lift) {
-      box(w / 2, head / 2, 0.024, 0.016, head - 0.06, 0.011, 0, '#495657', leaf);
+      secondLeaf = new THREE.Group();
+      root.add(secondLeaf);
+      for (const [part, x] of [[leaf, w * 0.25], [secondLeaf, w * 0.75]] as const) {
+        box(x, head / 2, 0, w / 2 - 0.012, head - 0.04, 0.04, 0, doorColor, part);
+      }
+      const core = plan.vertical.find((core) => core.spaceId === p.to)!;
+      const labelA = mix(p.a, p.b, 0.08), labelB = mix(p.a, p.b, 0.92);
+      indicator = label(labelA, labelB, Math.min(head + 0.18, cap - 0.13),
+        '—', from!.center, 0.25, 0.15);
+      const buttonPoint = {
+        x: p.b.x - nx * sign * 0.081 + (p.b.x - p.a.x) / w * 0.13,
+        z: p.b.z - nz * sign * 0.081 + (p.b.z - p.a.z) / w * 0.13,
+      };
+      box(buttonPoint.x, 1.11, buttonPoint.z, 0.104, 0.23, 0.035, a, decor.metal);
+      box(buttonPoint.x - nx * sign * 0.025, 1.11, buttonPoint.z - nz * sign * 0.025,
+        0.029, 0.031, 0.015, a, '#d7e1d6');
+      label(labelA, labelB, Math.min(head + 0.38, cap - 0.32), core.car === 'service' ? 'ГРУЗОПАСС.' : 'ПАССАЖИРСКИЙ',
+        from!.center, Math.min(0.81, w * 0.85), 0.13);
     } else {
       for (const side of [-1, 1]) box(w * 0.82, 0.96, 0.04 * side, 0.12, 0.026, 0.057, 0, '#cab995', leaf);
     }
-    if (from && (p.kind === 'apartment' || lift || target.role === 'stairs')) {
-      const text = lift
-        ? 'ЛИФТ'
-        : target.role === 'stairs'
-          ? 'ЛЕСТНИЦА'
-          : 'КВ. ' + target.apartment?.split('-').at(-1);
+    if (from && (p.kind === 'apartment' || target.role === 'stairs')) {
+      const text = target.role === 'stairs' ? 'ЛЕСТНИЦА' : 'КВ. ' + flatNumbers.get(target.apartment!);
       label(p.a, p.b, Math.min(head + 0.16, cap - 0.105), text, from.center, Math.min(w, 0.57), 0.18);
     }
-    doors.push({ portal: p, root, leaf, yaw: a, inward: sign, open: 0, target: 0, slider: lift });
+    doors.push({ portal: p, root, leaf, yaw: a, inward: sign, open: 0, target: 0, slider: lift, secondLeaf, indicator });
   }
   function stairs(path: Point3[], parent: THREE.Group | undefined) {
     const rel = (p: Point3) => p.yM - plan.floorElevationM;
@@ -512,11 +550,11 @@ function makeDeck(plan: InteriorPlan, lower: InteriorPlan | undefined, h: number
         );
       for (let j = 0; j <= 4; j++) {
         const v = railP(j / 4);
-        box(v.x, v.y - 0.44, v.z, 0.035, 0.88, 0.035, 0, '#64706a', parent);
+        box(v.x, v.y - 0.44, v.z, 0.035, 0.88, 0.035, 0, decor.metal, parent);
       }
       const va = railP(0),
         vb = railP(1),
-        m = new THREE.Mesh(assets.cube, assets.mat(assets.old ? '#795038' : '#57635d'));
+        m = new THREE.Mesh(assets.cube, assets.mat(historic ? decor.wood : decor.metal));
       m.position.copy(va).lerp(vb, 0.5);
       m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), vb.clone().sub(va).normalize());
       m.scale.set(0.055, va.distanceTo(vb), 0.055);
@@ -544,44 +582,57 @@ function makeDeck(plan: InteriorPlan, lower: InteriorPlan | undefined, h: number
         box(centre.x, level, centre.z, dist(v0, v1), 0.1, dist(v0, v3), ang, colour, parent);
       if (core.pathUp.length) {
         stairs(core.pathUp, undefined);
+        const aboveHeight = nextHeight ?? h;
         for (let i = 0; i < 4; i++)
-          beam(s.poly[i], s.poly[(i + 1) % 4], h - 0.08, 2 * h - 0.06, 0.1, assets.paint, above);
-        full(2 * h - 0.04, '#e5e3d8', above);
+          beam(s.poly[i], s.poly[(i + 1) % 4], h - 0.08, h + aboveHeight - 0.06, 0.1, decor.paint, above);
+        full(h + aboveHeight - 0.04, '#e5e3d8', above);
       } else full(h - 0.04, '#e5e3d8', above);
       if (low?.length) {
         stairs(low, down);
-        full(-h - 0.055, '#b1b1a6', down);
-        for (let i = 0; i < 4; i++) beam(s.poly[i], s.poly[(i + 1) % 4], -h, -0.06, 0.1, assets.paint, down);
+        const lowerHeight = lower!.storeyHeightM;
+        full(-lowerHeight - 0.055, '#b1b1a6', down);
+        for (let i = 0; i < 4; i++)
+          beam(s.poly[i], s.poly[(i + 1) % 4], -lowerHeight, -0.06, 0.1, decor.paint, down);
       } else full(-0.061, '#aea99b', down);
     } else {
-      const cabin = new THREE.Group();
+      const cabin = new THREE.Group(), shutters: THREE.Group[] = [];
       group.add(cabin);
-      cabins.set(s.id, cabin);
+      const car: Cabin = { group: cabin, shutters };
+      cabins.set(s.id, car);
       const [a, b, , d] = s.poly,
         w = dist(a, b),
         depth = dist(a, d),
         ang = -Math.atan2(b.z - a.z, b.x - a.x);
       box(p.x, -0.04, p.z, w, 0.08, depth, ang, '#757d77', cabin);
-      box(p.x, head + 0.03, p.z, w, 0.06, depth, ang, '#e1e2d9', cabin);
+      // A cab keeps its physical height through the tall entrance storey.
+      const cabHead = Math.min(2.16, head);
+      box(p.x, cabHead + 0.032, p.z, w, 0.064, depth, ang, '#dedbcf', cabin);
+      box(p.x, cabHead - 0.014, p.z, w * 0.47, 0.016, depth * 0.44, ang, assets.light(), cabin);
       const portal = doors.find((d) => d.portal.to === s.id)?.portal;
       if (portal) {
-        const shut = new THREE.Group();
-        cabin.add(shut);
-        shut.name = 'rideDoors';
-        shut.visible = false;
-        const c = middle(portal),
-          n = dist(c, p) || 1,
-          off = { x: ((p.x - c.x) * 0.09) / n, z: ((p.z - c.z) * 0.09) / n };
-        const aa = { x: portal.a.x + off.x, z: portal.a.z + off.z },
-          bb = { x: portal.b.x + off.x, z: portal.b.z + off.z };
-        beam(aa, bb, 0, head, 0.045, '#97a39f', shut);
-        const seam = mix(aa, bb, 0.5);
-        box(seam.x, head / 2, seam.z, 0.032, head, 0.032, 0, '#63716f', shut);
+        const c = middle(portal), w = dist(portal.a, portal.b);
+        const ux = (portal.b.x - portal.a.x) / w, uz = (portal.b.z - portal.a.z) / w;
+        const sign = -uz * (p.x - c.x) + ux * (p.z - c.z) < 0 ? -1 : 1;
+        const nx = -uz * sign, nz = ux * sign;
+        const origin = { x: c.x + nx * 0.132, z: c.z + nz * 0.132 };
+        const fa = { x: origin.x - ux * w / 2, z: origin.z - uz * w / 2 };
+        const fb = { x: origin.x + ux * w / 2, z: origin.z + uz * w / 2 };
+        const coords = (v: P) => (v.x - c.x) * ux + (v.z - c.z) * uz;
+        const low = Math.min(...s.poly.map(coords)) + 0.13;
+        const high = Math.max(...s.poly.map(coords)) - 0.13;
+        beam({ x: origin.x + low * ux, z: origin.z + low * uz }, fa, 0, cabHead, 0.08, decor.cabin, cabin);
+        beam(fb, { x: origin.x + high * ux, z: origin.z + high * uz }, 0, cabHead, 0.08, decor.cabin, cabin);
+        for (const [a, b] of [[fa, origin], [origin, fb]]) {
+          const shutter = new THREE.Group();
+          cabin.add(shutter);
+          shutters.push(shutter);
+          beam(a, b, 0, cabHead, 0.04, decor.cabin, shutter);
+        }
       }
       const rails = plan.marks.filter((m) => m.kind === 'cabin' && inside(middle(m), s.poly));
       for (const m of rails) {
-        beam(m.a, m.b, 0, head, 0.065, '#99a5a2', cabin);
-        beam(m.a, m.b, 0.85, 0.9, 0.1, '#657571', cabin);
+        beam(m.a, m.b, 0, cabHead, 0.065, decor.cabin, cabin);
+        beam(m.a, m.b, 0.85, 0.9, 0.1, decor.metal, cabin);
       }
       if (rails.length) {
         const m = rails[0],
@@ -603,7 +654,7 @@ function makeDeck(plan: InteriorPlan, lower: InteriorPlan | undefined, h: number
           '#4b5656',
           cabin,
         );
-        label(a, b, 1.5, String(plan.floorNumber), p, 0.17, 0.1, cabin);
+        car.display = label(a, b, 1.5, String(plan.floorNumber), p, 0.17, 0.1, cabin);
         for (let j = 0; j < 4; j++)
           box(
             c.x + (dx * 0.078) / len,
@@ -619,66 +670,141 @@ function makeDeck(plan: InteriorPlan, lower: InteriorPlan | undefined, h: number
       }
     }
   }
-  for (const mark of plan.marks) {
-    const c = middle(mark),
-      a = -Math.atan2(mark.b.z - mark.a.z, mark.b.x - mark.a.x),
-      w = dist(mark.a, mark.b);
-    if (mark.kind === 'doormat') {
-      box(c.x, 0.012, c.z, w, 0.02, 0.28, a, '#4e5249');
-      continue;
-    }
-    if (mark.kind !== 'mailboxes' && mark.kind !== 'floorSign') continue;
-    const owner = plan.spaces.find((s) => inside(c, s.poly));
-    if (!owner) continue;
-    // The generator marks a room, but an opening can cut the suggested wall.
-    // Mount fittings on a sufficiently long solid interval of the same room.
-    const host = plan.walls
-      .filter(
-        (line) =>
-          dist(line.a, line.b) > 0.65 &&
-          owner.poly.some((v, i) => {
-            const edge = { a: v, b: owner.poly[(i + 1) % 4] };
-            return segmentDist(line.a, edge) < 1e-4 && segmentDist(line.b, edge) < 1e-4;
-          }),
-      )
-      .sort((a, b) => segmentDist(c, a) - segmentDist(c, b))[0];
-    if (!host) continue;
-    const width = Math.min(w, dist(host.a, host.b) - 0.1),
-      ang = -Math.atan2(host.b.z - host.a.z, host.b.x - host.a.x);
-    const centre = middle(host),
-      nx = Math.sin(ang),
-      nz = Math.cos(ang);
-    const sign = nx * (owner.center.x - centre.x) + nz * (owner.center.z - centre.z) > 0 ? 1 : -1;
-    const along = (f: number) => mix(host.a, host.b, 0.5 + ((f - 0.5) * width) / dist(host.a, host.b));
-    if (mark.kind === 'mailboxes') {
-      const n = Math.max(1, Math.floor(width / 0.22));
-      for (let j = 0; j < n; j++)
-        for (let row = 0; row < 3; row++) {
-          const p = along((j + 0.5) / n),
-            y = 0.88 + row * 0.19;
-          box(
-            p.x + sign * nx * 0.11,
-            y,
-            p.z + sign * nz * 0.11,
-            width / n - 0.012,
-            0.18,
-            0.09,
-            ang,
-            '#b4b8aa',
-          );
-          box(
-            p.x + sign * nx * 0.159,
-            y + 0.03,
-            p.z + sign * nz * 0.159,
-            (width / n) * 0.62,
-            0.016,
-            0.009,
-            ang,
-            '#47554e',
-          );
+  const mat = plan.marks.find((mark) => mark.kind === 'doormat');
+  if (mat) {
+    const c = middle(mat);
+    box(c.x, 0.012, c.z, dist(mat.a, mat.b), 0.02, 0.37,
+      -Math.atan2(mat.b.z - mat.a.z, mat.b.x - mat.a.x), '#454945');
+  }
+
+  // Put the entry directory and mailboxes on solid wall segments close to
+  // the threshold. On upper floors, use the wall that actually hosts the core.
+  const entry = plan.portals.find((p) => p.kind === 'entrance');
+  const coreDoor = plan.portals.find((p) => p.kind === 'lift') ??
+    plan.portals.find((p) => spaces.get(p.to)?.role === 'stairs');
+  const entryRoom = entry && spaces.get(entry.to);
+  const approach = entryRoom?.role === 'vestibule' && plan.portals.find(
+    (p) => p !== entry && (p.from === entryRoom.id || p.to === entryRoom.id),
+  );
+  const firstHall = approach && spaces.get(approach.from === entryRoom?.id ? approach.to : approach.from);
+  if (approach && entryRoom)
+    label(approach.a, approach.b, Math.min(head + 0.215, cap - 0.11), 'ПОДЪЕЗД ' + entranceNumber,
+      entryRoom.center, 0.76, 0.17);
+  const owner = firstHall || entryRoom || (coreDoor && spaces.get(coreDoor.from));
+  const reference = approach || entry || coreDoor;
+  if (owner && reference) {
+    const origin = middle(reference);
+    const hosts = plan.walls.filter((wall) =>
+      dist(wall.a, wall.b) >= 0.72 &&
+      !plan.windows.some((win) => segmentDist(middle(win), wall) < 0.04) &&
+      owner.poly.some((v, i) => {
+        const edge = { a: v, b: owner.poly[(i + 1) % owner.poly.length] };
+        return segmentDist(wall.a, edge) < 1e-4 && segmentDist(wall.b, edge) < 1e-4;
+      }),
+    ).sort((a, b) => segmentDist(origin, a) - segmentDist(origin, b));
+    const host = hosts[0];
+    if (host) {
+      const len = dist(host.a, host.b);
+      const ux = (host.b.x - host.a.x) / len, uz = (host.b.z - host.a.z) / len;
+      const side = -uz * (owner.center.x - host.a.x) + ux * (owner.center.z - host.a.z) < 0 ? -1 : 1;
+      const nx = -uz * side, nz = ux * side, angle = -Math.atan2(uz, ux);
+      const width = Math.min(len - 0.14, modern ? 1.45 : 1.16);
+      const start = limit((origin.x - host.a.x) * ux + (origin.z - host.a.z) * uz - width / 2,
+        0.07, len - width - 0.07);
+      const anchor = (u: number) => mix(host.a, host.b, (start + width * u) / len);
+      const panelBox = (u: number, y: number, offset: number, w: number, t: number, d: number, color: string) => {
+        const p = anchor(u);
+        box(p.x + nx * offset, y, p.z + nz * offset, w, t, d, angle, color);
+      };
+      if (entryRoom) {
+        if (modern && plan.profile.hall > 1.65 && len >= 1.55) {
+          const slats = Math.ceil(width / 0.075);
+          for (let i = 0; i < slats; i++)
+            panelBox((i + 0.5) / slats, 1.15, 0.065, 0.023, 2.12, 0.039, decor.wood);
         }
-    } else
-      label(along(0), along(1), 1.57, 'ЭТАЖ ' + plan.floorNumber, owner.center, Math.min(width, 0.8), 0.28);
+        const n = Math.max(2, Math.floor(width / 0.22));
+        panelBox(0.5, 1.16, 0.097, width + 0.045, 0.55, 0.027, decor.trim);
+        for (let col = 0; col < n; col++) for (let row = 0; row < 3; row++) {
+          const u = (col + 0.5) / n, y = 0.991 + row * 0.165;
+          panelBox(u, y, 0.132, width / n - 0.014, 0.151, 0.055, modern ? decor.wood : decor.metal);
+          panelBox(u, y + 0.031, 0.162, width / n * 0.56, 0.013, 0.008, '#313e3b');
+        }
+        const text = plan.apartmentCountInSection > 1
+          ? 'КВ. 1–' + plan.apartmentCountInSection
+          : 'ПОДЪЕЗД ' + entranceNumber;
+        const backing = (p: P) => ({ x: p.x + nx * 0.024, z: p.z + nz * 0.024 });
+        label(backing(anchor(0)), backing(anchor(1)), 1.65, text, owner.center, width, 0.22);
+        if (modern && plan.profile.hall > 1.65) {
+          const approaches = plan.portals.filter((p) => p.from === owner.id || p.to === owner.id).map(middle);
+          for (const wall of hosts.slice(1)) {
+            const w = Math.min(1.42, dist(wall.a, wall.b) - 0.26);
+            if (w < 1.04) continue;
+            const c = middle(wall), len = dist(wall.a, wall.b);
+            const ux = (wall.b.x - wall.a.x) / len, uz = (wall.b.z - wall.a.z) / len;
+            const side = -uz * (owner.center.x - c.x) + ux * (owner.center.z - c.z) < 0 ? -1 : 1;
+            const nx = -uz * side, nz = ux * side, d = 0.37;
+            const pos = { x: c.x + nx * 0.25, z: c.z + nz * 0.25 };
+            const bench = { pos, ux, uz, w, d };
+            if (!inside(pos, owner.poly) || hitsFitting(owner.center, bench, 0.27) ||
+              approaches.some((p) => hitsFitting(p, bench, 0.85) ||
+                Array.from({ length: 11 }, (_, i) => mix(p, owner.center, i / 10)).some((q) =>
+                  hitsFitting(q, bench, 0.26)))) continue;
+            const angle = -Math.atan2(uz, ux);
+            box(pos.x, 0.455, pos.z, w, 0.086, d, angle, decor.wood);
+            for (const u of [-0.4, 0.4])
+              box(pos.x + ux * w * u, 0.225, pos.z + uz * w * u, 0.055, 0.45, d * 0.77, angle, decor.metal);
+            fittings.push(bench);
+            break;
+          }
+        }
+      } else {
+        const flats = plan.apartments;
+        const text = flats.length ? 'КВ. ' + flats[0].number + '–' + flats.at(-1)!.number : owner.label.toUpperCase();
+        label(anchor(0), anchor(1), 1.67, text, owner.center, width, 0.215);
+        label(anchor(0), anchor(1), 1.99, 'ЭТАЖ ' + plan.floorNumber, owner.center, width, 0.26);
+      }
+    }
+  }
+  if (entry && entryRoom && (firstHall || entryRoom).role !== 'vestibule') {
+    const source = middle(entry), n = plan.inward, right = { x: -n.z, z: n.x };
+    const relative = (p: P, axis: P) => (p.x - source.x) * axis.x + (p.z - source.z) * axis.z;
+    // The first wall straight ahead of the threshold is visible through a
+    // glazed vestibule. Its sign points to the actual portal in the plan.
+    const facing = plan.walls.flatMap((w) => {
+      const alongA = relative(w.a, right), alongB = relative(w.b, right), len = dist(w.a, w.b);
+      if (len < 0.9 || Math.abs(alongA - alongB) < len * 0.97 || alongA * alongB > 0) return [];
+      const c = mix(w.a, w.b, alongA / (alongA - alongB));
+      const depth = relative(c, n);
+      if (depth < 2.25 || depth > 10 || plan.windows.some((v) => segmentDist(c, v) < 0.53)) return [];
+      return [{ w, c, depth }];
+    }).sort((a, b) => a.depth - b.depth)[0];
+    if (facing) {
+      const { w, c } = facing, len = dist(w.a, w.b);
+      const width = Math.min(1.05, len - 0.12);
+      const t = limit(dist(w.a, c), width / 2 + 0.04, len - width / 2 - 0.04);
+      const a = mix(w.a, w.b, (t - width / 2) / len), b = mix(w.a, w.b, (t + width / 2) / len);
+      const serves = new Map<string, Portal>();
+      const reached = new Set([entryRoom.id]);
+      for (const id of reached) {
+        for (const p of plan.portals) {
+          const other = p.from === id ? p.to : p.to === id ? p.from : '';
+          if (!other || reached.has(other) || other === 'outside') continue;
+          const s = spaces.get(other)!;
+          if (s.apartment || s.role === 'service') continue;
+          reached.add(other);
+          if ((s.role === 'stairs' || s.role === 'lift') && !serves.has(s.role))
+            serves.set(s.role, p);
+        }
+      }
+      let y = 1.65;
+      for (const [role, portal] of serves) {
+        const lateral = relative(middle(portal), right);
+        const arrow = Math.abs(lateral) < 0.44 ? '↑' : lateral < 0 ? '←' : '→';
+        const text = role === 'stairs' ? 'ЛЕСТНИЦА' : 'ЛИФТ';
+        label(a, b, y, lateral < -0.44 ? arrow + ' ' + text : text + ' ' + arrow, source, width, 0.21);
+        y -= 0.24;
+      }
+    }
   }
   for (const [mat, matrices] of batches) {
     const mesh = new THREE.InstancedMesh(assets.cube, mat, matrices.length);
@@ -707,7 +833,7 @@ let closeCurrent: (() => void) | undefined;
 /** Opens an isolated first-person interior. Returned disposer and street exit both
  * call onClose exactly once. Keyboard events stay in the focused same-origin frame. */
 export function openInterior(
-  building: House,
+  building: InteriorHouse,
   housingClass: HousingClass,
   doorIndex: number,
   seed: number,
@@ -778,14 +904,13 @@ export function openInterior(
     focusMap = false;
   const pressed = new Set<string>(),
     pad = { x: 0, z: 0 };
-  const height = building.heightM / building.floors,
-    eye = Math.min(1.59, height * 0.66);
+  const storeys = twoStoreyHeights(building);
+  const eye = Math.min(1.59, storeys.first * 0.66, storeys.upper * 0.66);
   type WalkPoint = Point3 & { door?: DoorBody };
-  let walk: WalkPoint[] = [],
-    horizontalTrip = false,
-    destination = '',
-    stopAt = 1;
-  let ride: { kind: Core['kind']; id: string; to: InteriorPlan; cabin?: THREE.Group } | undefined;
+  const cars = new Map<string, number>();
+  const calls = new Map<string, { to: number; remaining: number }>();
+  let walk: WalkPoint[] = [], horizontalTrip = false, destination = '';
+  let ride: { kind: Core['kind']; id: string; to: InteriorPlan; cabin?: Cabin; closing: number } | undefined;
   let mapScale = 1,
     mapLeft = 0,
     mapTop = 0,
@@ -969,7 +1094,7 @@ export function openInterior(
       for (const flat of plan.apartments) {
         const p = mix(flat.poly[0], flat.poly[2], 0.5);
         if (dist(flat.poly[0], flat.poly[1]) * mapScale > 20)
-          ctx.fillText(flat.id.split('-').at(-1)!, px(p), pz(p));
+          ctx.fillText(String(flat.number), px(p), pz(p));
       }
     }
     if (deck) {
@@ -994,7 +1119,8 @@ export function openInterior(
     el('#level').textContent =
       'Подъезд ' + entranceNumber + ' · Этаж ' + plan.floorNumber + ' из ' + building.floors;
     el('#place').textContent =
-      (room?.label || 'План секции') + (room?.apartment ? ' · кв. ' + room.apartment.split('-').at(-1) : '');
+      (room?.role === 'lift' ? liftName(coreHere()!) : room?.label || 'План секции') +
+      (room?.apartment ? ' · кв. ' + flatNumber(room) : '');
   }
   function locate(p: P) {
     return room && inside(p, room.poly) ? room : plan.spaces.find((s) => inside(p, s.poly));
@@ -1028,6 +1154,28 @@ export function openInterior(
     return best;
   }
   const coreHere = () => plan?.vertical.find((c) => c.spaceId === room?.id);
+  function callLift(d: DoorBody) {
+    const id = d.portal.to;
+    if (calls.has(id)) return;
+    const here = plan.floorNumber, from = cars.get(id) ?? 1;
+    if (from === here) {
+      d.target = 1;
+      return;
+    }
+    const route = Math.abs(plan.floorElevationM - load(from).floorElevationM);
+    calls.set(id, { to: here, remaining: 0.5 + route / 3.2 });
+    status('Лифт вызван на этаж ' + here);
+    controlKey = '';
+  }
+  function showCar(d: DoorBody, cabin: Cabin, openness: number) {
+    const { a, b } = d.portal, w = dist(a, b);
+    d.leaf.position.x = -w * openness / 2;
+    d.secondLeaf!.position.x = w * openness / 2;
+    cabin.shutters.forEach((part, i) => {
+      const offset = (i === 0 ? -1 : 1) * openness / 2;
+      part.position.set((b.x - a.x) * offset, 0, (b.z - a.z) * offset);
+    });
+  }
   function toggle(d: DoorBody) {
     if (d.portal.kind === 'entrance') {
       close();
@@ -1042,9 +1190,12 @@ export function openInterior(
       status('Отойдите от проёма, чтобы закрыть дверь.');
       return;
     }
-    d.target = d.target ? 0 : 1;
+    if (d.slider && !d.target) callLift(d);
+    else {
+      d.target = d.target ? 0 : 1;
+      status('');
+    }
     controlKey = '';
-    status('');
   }
   function floorChange(core: Core, to: number) {
     if (
@@ -1058,54 +1209,47 @@ export function openInterior(
     )
       return;
     if (core.kind === 'stairs' && Math.abs(to - plan.floorNumber) !== 1) return;
-    stopAt = to;
-    const step = plan.floorNumber + Math.sign(to - plan.floorNumber);
+    const isLift = core.kind === 'lift';
+    if (isLift && (cars.get(core.spaceId) ?? 1) !== plan.floorNumber) return;
     let next: InteriorPlan;
     try {
-      next = load(step);
+      next = load(to);
     } catch {
       status('План этажа недоступен.');
       return;
     }
     const nc = next.vertical.find((c) => c.spaceId === core.spaceId);
-    const lower = step > plan.floorNumber ? plan : next;
+    const lower = to > plan.floorNumber ? plan : next;
     const points = lower.vertical.find((c) => c.spaceId === core.spaceId)?.pathUp;
-    if (next.status === 'unavailable' || !nc || !points?.length) {
-      ask(
-        'Переход недоступен',
-        next.notes.join('\n') || 'На соседнем этаже отсутствует связанная площадка.',
-        [
-          { text: 'Остаться на этаже', run: () => {} },
-          { text: 'Выйти на улицу', run: close },
-        ],
-      );
+    if (next.status === 'unavailable' || !nc || (!isLift && !points?.length)) {
+      status('На этаже ' + to + ' нет связанной площадки.');
       return;
     }
-    const route = step > plan.floorNumber ? [...points] : [...points].reverse();
-    nextDeck = makeDeck(next, step > 1 ? load(step - 1) : undefined, height, assets);
+    const arrival = next.spaces.find((s) => s.id === core.spaceId)!;
+    const cabin = isLift ? deck.cabins.get(core.spaceId) : undefined;
+    nextDeck = buildDeck(next);
     scene.add(nextDeck.group);
-    (step > plan.floorNumber ? nextDeck : deck).down.visible = false;
-    (step > plan.floorNumber ? deck : nextDeck).above.visible = false;
-    const cabin = core.kind === 'lift' ? deck.cabins.get(core.spaceId) : undefined;
+    let closing = 0;
     if (cabin) {
-      const front = cabin.getObjectByName('rideDoors');
-      if (front) front.visible = true;
-      const other = nextDeck.cabins.get(core.spaceId);
-      if (other) other.visible = false;
+      nextDeck.group.visible = false;
+      const door = deck.doors.find((d) => d.portal.to === core.spaceId)!;
+      door.target = 0;
+      closing = door.open / 3.2 + 0.14;
+      // Stand inside the car before the floor moves, clear of the closing leaves.
+      pos = { ...room.center };
+      walk = [{ ...arrival.center, yM: next.floorElevationM }];
+    } else {
+      (to > plan.floorNumber ? nextDeck : deck).down.visible = false;
+      (to > plan.floorNumber ? deck : nextDeck).above.visible = false;
+      walk = to > plan.floorNumber ? [...points!] : [...points!].reverse();
     }
-    // Doors shut before the car moves. The cab travels with the camera.
-    for (const d of deck.doors)
-      if (d.portal.to === core.spaceId && cabin) {
-        d.open = d.target = 0;
-      }
     pressed.clear();
     pad.x = pad.z = 0;
     horizontalTrip = false;
     destination = '';
-    walk = route;
-    ride = { kind: core.kind, id: core.spaceId, to: next, cabin };
+    ride = { kind: core.kind, id: core.spaceId, to: next, cabin, closing };
     controlKey = '';
-    status((cabin ? 'Лифт' : 'Лестница') + ' · этаж ' + step);
+    status((isLift ? liftName(core) : 'Лестница') + ' · этаж ' + to);
   }
   function finishRide() {
     if (!ride || !nextDeck || !deck) return;
@@ -1115,8 +1259,8 @@ export function openInterior(
     nextDeck = undefined;
     deck.down.visible = true;
     deck.above.visible = true;
-    const c = deck.cabins.get(id);
-    if (c) c.visible = true;
+    deck.group.visible = true;
+    if (kind === 'lift') cars.set(id, to.floorNumber);
     plan = to;
     room = plan.spaces.find((s) => s.id === id)!;
     pos = { ...room.center };
@@ -1126,10 +1270,6 @@ export function openInterior(
     controlKey = '';
     lastMap = '';
     const d = deck.doors.find((d) => d.portal.to === id);
-    if (kind === 'lift' && stopAt !== plan.floorNumber) {
-      floorChange(coreHere()!, stopAt);
-      return;
-    }
     if (d) {
       d.target = 1;
       yaw = yawTo(pos, middle(d.portal));
@@ -1184,11 +1324,12 @@ export function openInterior(
     if (!deck || !room) return;
     const core = coreHere(),
       d = doorNear(),
-      key = [room.id, plan.floorNumber, d?.portal.from, d?.portal.to, d?.target, !!ride, horizontalTrip].join(
+      key = [room.id, plan.floorNumber, d?.portal.from, d?.portal.to, d?.target, d && calls.has(d.portal.to), !!ride, horizontalTrip].join(
         '|',
       );
     if (key === controlKey) return;
     controlKey = key;
+    const selectedFloor = commands.querySelector('select')?.value;
     commands.replaceChildren();
     if (ride) return;
     if (horizontalTrip) {
@@ -1217,7 +1358,8 @@ export function openInterior(
         opt.disabled = f === plan.floorNumber;
         sel.append(opt);
       }
-      sel.value = String(plan.floorNumber === core.last ? core.last - 1 : plan.floorNumber + 1);
+      sel.value = selectedFloor && Number(selectedFloor) !== plan.floorNumber && Number(selectedFloor) <= core.last
+        ? selectedFloor : String(plan.floorNumber === core.last ? core.last - 1 : plan.floorNumber + 1);
       commands.append(sel);
       button(commands, 'Поехать', () => floorChange(core, Number(sel.value)), true);
     }
@@ -1225,11 +1367,15 @@ export function openInterior(
       const target = plan.spaces.find((s) => s.id === d.portal.to);
       const what =
         d.portal.kind === 'apartment'
-          ? 'квартиру ' + target?.apartment?.split('-').at(-1)
+          ? 'квартиру ' + flatNumber(target!)
           : d.slider
             ? 'лифт'
             : 'дверь';
-      button(commands, (d.target ? 'Закрыть ' : 'Открыть ') + what, () => toggle(d), !core);
+      if (d.slider && !d.target && (cars.get(d.portal.to) ?? 1) !== plan.floorNumber) {
+        const pending = calls.has(d.portal.to);
+        const call = button(commands, pending ? 'Лифт едет' : 'Вызвать лифт', () => toggle(d), true);
+        call.disabled = pending;
+      } else button(commands, (d.target ? 'Закрыть ' : 'Открыть ') + what, () => toggle(d), !core);
     }
   }
   function blocked(p: P) {
@@ -1297,7 +1443,8 @@ export function openInterior(
     if (!p) return;
     const delta = Math.hypot(pos.x - p.x, pos.z - p.z, baseY - p.yM);
     if (p.door && delta < 1.6) {
-      p.door.target = 1;
+      if (p.door.slider) callLift(p.door);
+      else p.door.target = 1;
       if (delta < 0.4 && p.door.open < 0.9) return;
     }
     const t = Math.min(1, ((ride?.kind === 'lift' ? 2.9 : ride ? 1.85 : 2.8) * dt) / (delta || 1));
@@ -1309,7 +1456,12 @@ export function openInterior(
     if (ride) pos = q;
     else setPos(q);
     baseY += (p.yM - baseY) * t;
-    if (ride?.cabin) ride.cabin.position.y = baseY - plan.floorElevationM;
+    if (ride?.cabin) {
+      ride.cabin.group.position.y = baseY - plan.floorElevationM;
+      const { first, upper } = storeys;
+      const level = baseY < first ? 1 : Math.floor((baseY - first + 1e-6) / upper) + 2;
+      if (ride.cabin.display) ride.cabin.display.material = assets!.plaque(String(level));
+    }
     if (delta < 0.004 || t >= 1) {
       walk.shift();
       if (!walk.length) {
@@ -1344,12 +1496,35 @@ export function openInterior(
     resize();
     if (shade.hidden) {
       if (!ride) manual(dt);
-      if (walk.length) advance(dt);
+      for (const [id, call] of calls) {
+        call.remaining -= dt;
+        if (call.remaining > 0) continue;
+        calls.delete(id);
+        cars.set(id, call.to);
+        if (call.to === plan.floorNumber) {
+          const door = deck.doors.find((d) => d.portal.to === id);
+          if (door) door.target = 1;
+          if (!horizontalTrip && !ride) status('Лифт прибыл');
+        }
+        controlKey = '';
+      }
+      const closing = ride && ride.closing > 0;
       for (const d of deck.doors) {
         d.open += limit(d.target - d.open, -dt * 3.2, dt * 3.2);
-        if (d.slider) d.leaf.position.x = -dist(d.portal.a, d.portal.b) * d.open;
-        else d.root.rotation.y = d.yaw - d.inward * d.open * Math.PI * 0.48;
+        if (d.slider) {
+          const id = d.portal.to, car = deck.cabins.get(id)!;
+          car.group.visible = (cars.get(id) ?? 1) === plan.floorNumber || ride?.id === id;
+          showCar(d, car, d.open);
+          if (d.indicator) {
+            const floor = cars.get(id) ?? 1;
+            const call = calls.get(id);
+            const text = call ? (floor < call.to ? '↑' : '↓') : String(floor);
+            d.indicator.material = assets!.plaque(text);
+          }
+        } else d.root.rotation.y = d.yaw - d.inward * d.open * Math.PI * 0.48;
       }
+      if (closing) ride!.closing -= dt;
+      else if (walk.length) advance(dt);
     }
     camera.rotation.order = 'YXZ';
     camera.rotation.set(pitch, yaw, 0, 'YXZ');
@@ -1363,7 +1538,7 @@ export function openInterior(
       viewSize,
       plan.floorNumber,
     ].join('/');
-    const moving = walk.length > 0 || !!ride || deck.doors.some((d) => Math.abs(d.open - d.target) > 0.001);
+    const moving = walk.length > 0 || !!ride || calls.size > 0 || deck.doors.some((d) => Math.abs(d.open - d.target) > 0.001);
     if (signature !== drawState || moving || ms - lastDraw > 450) {
       renderer.render(scene, camera);
       drawState = signature;
@@ -1371,6 +1546,14 @@ export function openInterior(
     }
     refreshControls();
     drawMap();
+  }
+  function buildDeck(floor: InteriorPlan) {
+    const n = floor.floorNumber;
+    return makeDeck(floor, n > 1 ? load(n - 1) : undefined,
+      n < floor.floors ? load(n + 1).storeyHeightM : undefined, assets!, entranceNumber);
+  }
+  function flatNumber(s: Space) {
+    return plan.apartments.find((flat) => flat.id === s.apartment)?.number;
   }
   function start() {
     if (dead || renderer) return;
@@ -1384,21 +1567,22 @@ export function openInterior(
         !!info && /swiftshader|llvmpipe|software/i.test(gl.getParameter(info.UNMASKED_RENDERER_WEBGL));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       assets = new Assets(doc, plan);
-      deck = makeDeck(plan, undefined, height, assets);
+      deck = buildDeck(plan);
       scene.add(deck.group);
       room = plan.spaces.find((s) => s.id === threshold.to)!;
-      const p = middle(threshold),
-        len = dist(p, room.center);
-      pos = mix(p, room.center, Math.min(0.28 / (len || 1), 0.7));
-      yaw = yawTo(p, room.center);
-      pitch = -0.07;
+      const p = middle(threshold), n = plan.inward;
+      const forward = { x: p.x + 0.36 * n.x, z: p.z + 0.36 * n.z };
+      pos = inside(forward, room.poly) ? forward : mix(p, room.center, 0.36);
+      yaw = yawTo(p, { x: p.x + n.x, z: p.z + n.z });
+      pitch = -0.04;
       if (room.role === 'vestibule') {
         const inner = deck.doors.find(
           (d) => d.portal.kind === 'door' && (d.portal.to === room.id || d.portal.from === room.id),
         );
         if (inner) {
-          inner.target = 1;
-          inner.open = 1;
+          const c = middle(inner.portal);
+          const onward = (c.x - pos.x) * n.x + (c.z - pos.z) * n.z;
+          if (onward > 0) yaw = yawTo(pos, c);
         }
       }
       baseY = plan.floorElevationM;
@@ -1435,7 +1619,7 @@ export function openInterior(
         z: minZ + (e.clientY - r.top - mapTop) / mapScale,
       };
       const s = plan.spaces.find((s) => inside(p, s.poly));
-      map.title = s ? s.label + (s.apartment ? ' · кв. ' + s.apartment.split('-').at(-1) : '') : 'План этажа';
+      map.title = s ? s.label + (s.apartment ? ' · кв. ' + flatNumber(s) : '') : 'План этажа';
     },
     { signal },
   );
@@ -1642,21 +1826,6 @@ export function openInterior(
           },
         });
       ask('Вход недоступен', plan.notes.join('\n'), options);
-    } else if (
-      plan.status === 'partial' &&
-      (plan.areas.coverage < 0.8 ||
-        !plan.apartments.length ||
-        plan.notes.some((n) => /лифта|отделена/.test(n)))
-    ) {
-      drawMap();
-      ask(
-        'Доступна часть секции',
-        'Покрытие этажа — ' + Math.round(100 * plan.areas.coverage) + '%. ' + plan.notes.join(' '),
-        [
-          { text: 'Осмотреть доступную часть', run: start },
-          { text: 'Вернуться на улицу', run: close },
-        ],
-      );
     } else start();
   } catch (error) {
     ask('Вход недоступен', error instanceof Error ? error.message : 'Некорректный план дома.', [

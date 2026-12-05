@@ -86,14 +86,56 @@ export function waterfrontScene(
   for (const s of w.banks) {
     const [a, b, c, d] = s.points;
     if (Math.abs(a.z - d.z) < 0.001 && Math.abs(a.x - d.x) < 0.001) {
-      mesh.quad(a, b, c, d, '#727a76');
-      const aTop = a.y > d.y ? a : d,
-        bTop = b.y > c.y ? b : c;
-      verticalBeam(aTop, bTop, 0.55, 0.18, '#b4aea2');
-      verticalBeam(up(aTop, -1.7), up(bTop, -1.7), 0.12, 0.1, '#7f8480');
+      const palette = ['#7f7974', '#8e817a', '#8c827a', '#9c8c84', '#a1938a'];
+      const courses = Math.max(2, Math.ceil(Math.max(a.y - d.y, b.y - c.y) / 0.56));
+      const blocks = Math.ceil(dist(a, b) / 1.75);
+      for (let row = 0; row < courses; row++) {
+        const coursesAt = (t: number, rise: number) => lerp(lerp(d, c, t), lerp(a, b, t), rise / courses);
+        for (let block = 0; block <= blocks; block++) {
+          const x = Math.max(0, (block - (row % 2) * 0.5) / blocks);
+          const next = Math.min(1, (block + 1 - (row % 2) * 0.5) / blocks);
+          if (next <= x) continue;
+          mesh.quad(coursesAt(x, row), coursesAt(next, row),
+            coursesAt(next, row + 1), coursesAt(x, row + 1), palette[(block * 7 + row * 3) % palette.length]);
+        }
+      }
+      verticalBeam(a, b, 0.46, 0.16, '#b4a69e');
+    } else if (s.finish === 'revetment' || s.finish === 'granite' || s.finish === 'terrace') {
+      const color = s.finish === 'terrace' ? '#aca59a' : s.finish === 'granite' ? '#978c83' : '#777b70';
+      surfaces.coloured(() => top(a, b, c, d, color, 'sidewalk'));
+      if (s.finish === 'terrace') {
+        const n = Math.ceil(dist(a, b) / 2.3);
+        for (let i = 0; i < n; i++) {
+          const x = i / n;
+          verticalBeam(up(lerp(a, b, x), 0.01), up(lerp(d, c, x), 0.01), 0.028, 0.008, '#969184');
+        }
+        verticalBeam(up(a, 0.013), up(b, 0.013), 0.32, 0.015, '#bbafa2');
+      }
+      if (s.finish !== 'revetment') continue;
+      const n = Math.ceil(dist(a, b) / 4.6);
+      for (let i = 0; i < n; i++) {
+        const x = (i + 0.22 + 0.56 * ((i * 0.618) % 1)) / n;
+        const p = lerp(lerp(a, b, x), lerp(d, c, x), 0.38 + 0.22 * (i % 3));
+        const size = 0.35 + 0.18 * ((i * 3) % 4);
+        box(up(p, -0.07), size, 0.23 + size * 0.31, size * 0.87, i % 2 ? '#8a8b7f' : '#6a7066', i * 0.73);
+      }
     } else {
-      const urban = s.id.startsWith('bank-0-');
-      top(a, b, c, d, urban ? '#859071' : '#89936e', 'grass');
+      top(a, b, c, d, '#89936e', 'grass');
+      if (s.id.startsWith('bank-7-')) {
+        const phase = a.x * 0.173;
+        if (Math.sin(phase * 0.57) < -0.31) continue;
+        for (let i = 0; i < 3; i++) {
+          const x = 0.17 + i * 0.27;
+          const fraction = 0.25 + 0.42 * (0.5 + 0.5 * Math.sin(phase + i * 2.39));
+          // Interpolate on the drawn diagonal so roots follow the bank face.
+          const p = fraction < x
+            ? lerp(lerp(a, b, (x - fraction) / (1 - fraction)), c, fraction)
+            : lerp(lerp(a, d, (fraction - x) / (1 - x)), c, x);
+          const size = 0.57 + 1.15 * Math.abs(Math.sin(phase + i));
+          props.add('crown', up(p, size * 0.24), { x: size * 1.28, y: size * 0.85, z: size },
+            i === 1 ? '#75875d' : '#687b56', phase);
+        }
+      }
     }
   }
   const water = w.water.points,
@@ -131,9 +173,31 @@ export function waterfrontScene(
   for (const c of w.piers) {
     const height = c.topY - c.baseY,
       p = { x: c.at.x, y: c.baseY + height / 2, z: c.at.z };
-    box(p, c.widthM, height, c.depthM, '#8e938f');
-    box({ ...p, y: c.topY - 0.28 }, c.widthM + 1.25, 0.56, c.depthM + 0.6, '#a2a5a0');
-    box({ ...p, y: c.baseY + 0.4 }, c.widthM + 0.75, 0.8, c.depthM + 0.65, '#727a77');
+    if (c.kind === 'abutment') {
+      box(p, c.widthM, height, c.depthM, '#888986');
+      box(up(p, height / 2 - 0.18), c.widthM + 0.16, 0.36, c.depthM + 0.18, '#aaa8a1');
+      continue;
+    }
+    const shaft = c.widthM * 0.34;
+    for (const side of [-1, 1]) {
+      const foot = { ...p, x: p.x + side * c.widthM * 0.29 };
+      box(foot, shaft, height, c.depthM, '#898d89');
+      box({ ...foot, y: c.topY - 0.12 }, shaft * 0.84, 0.24, c.depthM + 0.25, '#484f4c');
+    }
+    box({ ...p, y: c.topY - 0.49 }, c.widthM + 1.7, 0.62, c.depthM + 0.65, '#a1a39d');
+    const wet = inside(c.at, water);
+    box({ ...p, y: wet ? water[0].y - 0.12 : c.baseY + 0.32 },
+      c.widthM + 0.45, 0.68, c.depthM + 0.6, '#737b77');
+    if (!wet && c.topY > 1.65) {
+      for (const side of [-1, 1]) {
+        const x = p.x + side * c.widthM * 0.29, z = p.z;
+        const a = { x: x - shaft / 2, z: z - c.depthM / 2, y: 0 };
+        const b = { ...a, x: x + shaft / 2 };
+        const d = { ...a, z: z + c.depthM / 2 };
+        const e = { ...b, z: d.z };
+        railSegments.push({ a, b }, { a: b, b: e }, { a: e, b: d }, { a: d, b: a });
+      }
+    }
   }
   const crossed = new Set(w.crossings.map((c) => c.pathId));
   const roadShapes = w.roads.map((r) => ({ r, ss: sections(r.points) }));
@@ -180,6 +244,13 @@ export function waterfrontScene(
       mesh.quad(u, y, z, v, '#68706e');
       mesh.quad(l, u, v, L, '#969d99');
       mesh.quad(r, R, z, y, '#8b9390');
+      if (depth >= 0.5) {
+        for (const side of [-1, 1]) {
+          const run = side * half * 0.72;
+          verticalBeam(offset(a, run, -depth + 0.07), offset(b, run, -depth + 0.07),
+            Math.min(0.52, half * 0.23), depth * 0.32, '#656d69');
+        }
+      }
       if (i === 1) mesh.quad(l, r, y, u, '#818987');
       if (i === ss.length - 1) mesh.quad(L, v, z, R, '#818987');
     }
@@ -200,8 +271,15 @@ export function waterfrontScene(
       if (previous) {
         railSegments.push({ a: previous, b: p });
         verticalBeam(up(previous, height - 0.09), up(p, height - 0.09), 0.11, 0.095, '#a4aaa4');
-        verticalBeam(up(previous, cycle ? 0.61 : 0.51), up(p, cycle ? 0.61 : 0.51), 0.1, 0.1, '#87928c');
-        if (!cycle) verticalBeam(previous, p, 0.24, 0.24, '#aaa99d');
+        if (cycle) {
+          verticalBeam(up(previous, 0.2), up(p, 0.2), 0.072, 0.075, '#828b86');
+          for (let i = 1; i < 9; i++)
+            box(up(lerp(previous, p, i / 9), 0.7), 0.035, 0.94, 0.035, '#727e76');
+        } else {
+          verticalBeam(up(previous, 0.55), up(p, 0.55), 0.13, 0.26, '#87928c');
+          verticalBeam(up(previous, 0.62), up(p, 0.62), 0.16, 0.05, '#a4aba4');
+          verticalBeam(previous, p, 0.24, 0.24, '#aaa99d');
+        }
       }
       previous = p;
     }
@@ -251,7 +329,17 @@ export function waterfrontScene(
   }
   for (const { r, ss } of roadShapes) {
     pavement(r, ss, '#4e5353', 'asphalt', r.deckDepthM);
-    if (r.kind === 'bridge')
+    if (r.kind === 'bridge') {
+      for (const bearing of w.piers.filter((p) => p.roadId === r.id && p.kind === 'abutment')) {
+        const s = ss.findIndex(({ p }) => p.z <= bearing.at.z);
+        if (s <= 0) continue;
+        const a = ss[s - 1], b = ss[s];
+        const m = a.m + (b.m - a.m) * (a.p.z - bearing.at.z) / (a.p.z - b.p.z);
+        const from = here(ss, m - 0.11), to = here(ss, m + 0.11), edge = r.widthM / 2 - 0.095;
+        // The elastomer and steel joint sits flush in the asphalt, under the lane paint.
+        top(offset(from, -edge, 0.003), offset(to, -edge, 0.003),
+          offset(to, edge, 0.003), offset(from, edge, 0.003), '#3a403f');
+      }
       for (let m = 30; m < ss[ss.length - 1].m - 12; m += 42)
         for (const side of [-1, 1]) {
           const arm = here(ss, m),
@@ -262,6 +350,7 @@ export function waterfrontScene(
           verticalBeam(up(at, 7.87), head, 0.1, 0.08, '#747c77');
           box(head, 0.54, 0.11, 0.34, '#d7cba7');
         }
+    }
     if (r.centerMark === 'double-solid')
       for (const s of [-0.15, 0.15]) laneMark(r, ss, s, 0.13, 0, 0, '#e1dfd3');
     if (r.centerMark === 'broken') laneMark(r, ss, 0, 0.12, 3, 6, '#dfdfd5');
@@ -269,7 +358,7 @@ export function waterfrontScene(
       for (const side of [-1, 1]) laneMark(r, ss, (side * r.widthM) / 4, 0.12, 3, 6, '#dfdfd5');
     for (const side of [-1, 1]) {
       laneMark(r, ss, side * (r.widthM / 2 - 0.23), 0.13, 0, 0, '#d4d4c8');
-      if (r.deckDepthM) railing(r.id, ss, side * (r.widthM / 2 + 0.13), r.deckDepthM, false);
+      if (r.deckDepthM) railing(r.id, ss, side * (r.widthM / 2 - 0.12), r.deckDepthM, false);
     }
   }
   for (const p of w.paths) {
@@ -283,7 +372,7 @@ export function waterfrontScene(
       for (let m = 2; m < end - 2; m += 7) stripe(ss, 0, 0.075, m, Math.min(m + 1.3, end - 1), '#d0b8a6');
     if (p.deckDepthM)
       for (const side of [-1, 1])
-        railing('path:' + p.id, ss, side * (p.widthM / 2 + 0.12), p.deckDepthM, true);
+        railing('path:' + p.id, ss, side * (p.widthM / 2 - 0.1), p.deckDepthM, true);
   }
   for (const c of w.crossings) {
     const ss = sections([c.a, c.b]),
@@ -322,7 +411,7 @@ export function waterfrontScene(
     }
   }
 
-  // Metal parapets on a granite plinth. Break them at bridge landings and service mouths.
+  // Metal parapets on a granite plinth. Break them at low bridge landings.
   const barriers = [...w.roads, ...w.paths.filter((p) => p.deckDepthM)];
   function occupied(p: P3, clearTop: number) {
     for (const b of barriers)
@@ -350,20 +439,12 @@ export function waterfrontScene(
       }
     return false;
   }
-  for (const id of ['bank-1-', 'bank-3-']) {
-    const lip = w.banks
-      .filter((b) => b.id.startsWith(id))
-      .map((b) => {
-        const [a, c, d, e] = b.points;
-        return a.y > e.y ? [a, c] : [e, d];
-      });
-    if (!lip.length) continue;
-    const ss = sections([lip[0][0], ...lip.map((edge) => edge[1])]);
+  function quayRailing(ss: Section[], isExposed: (p: P3) => boolean, baseRise: number) {
     let previous: P3 | undefined;
     const end = ss[ss.length - 1].m;
     for (let m = 0.65; m < end; m += 3.8) {
-      const p = up(here(ss, m).p, 0.16);
-      if (occupied(p, 2)) {
+      const p = up(here(ss, m).p, baseRise);
+      if (!isExposed(p)) {
         previous = undefined;
         continue;
       }
@@ -377,12 +458,24 @@ export function waterfrontScene(
       previous = p;
     }
   }
+  quayRailing(sections(w.quayEdge), (p) => !occupied(p, 2), 0.16);
+  const terraces = w.banks.filter((b) => b.finish === 'granite' && b.id.startsWith('bank-1-'));
+  if (terraces.length) {
+    const upperEdge = sections([terraces[0].points[3], ...terraces.map((s) => s.points[2])]);
+    const lowerEdge = sections([terraces[0].points[0], ...terraces.map((s) => s.points[1])]);
+    quayRailing(upperEdge, (p) => {
+      const from = upperEdge[0].p.x, to = upperEdge.at(-1)!.p.x;
+      const low = here(lowerEdge, (p.x - from) / (to - from) * lowerEdge.at(-1)!.m);
+      return p.y - low.p.y > 0.46;
+    }, 0.03);
+  }
   // Promenade luminaires occupy the verge and clear the whole bridge soffit.
   for (const path of w.paths) {
-    if (path.kind !== 'walk' || (!path.id.startsWith('walk-bank-') && path.id !== 'far-walk')) continue;
+    const onFarBank = path.id === 'far-walk-west' || path.id === 'far-walk-east';
+    if (path.kind !== 'walk' || (!path.id.startsWith('walk-bank-') && !onFarBank)) continue;
     const ss = sections(path.points),
       finish = ss[ss.length - 1].m;
-    const side = path.id === 'far-walk' ? 1 : -1;
+    const side = onFarBank ? 1 : -1;
     for (let m = 16; m < finish - 7; m += 34) {
       const s = here(ss, m),
         p = offset(s, side * (path.widthM / 2 + 1.2));

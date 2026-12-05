@@ -1,7 +1,12 @@
 import type { P, Random } from './geometry.ts';
 
-export function moscowSite(random: Random, width: number, height: number) {
-  const river = random() < 0.74;
+export type Landform = 'auto' | 'river-terrace' | 'inland-upland';
+export function landform(value: string | null): Landform {
+  return value === 'river-terrace' || value === 'inland-upland' ? value : 'auto';
+}
+export function moscowSite(random: Random, width: number, height: number, preset: Landform = 'auto') {
+  const naturalRiver = random() < 0.74;
+  const river = preset === 'auto' ? naturalRiver : preset === 'river-terrace';
   return {
     kind: river ? ('river-terrace' as const) : ('inland-upland' as const),
     width,

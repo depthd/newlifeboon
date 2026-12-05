@@ -137,6 +137,7 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
     }
   }
   for (const l of plan.links) {
+    if ('shorePathId' in l) continue; // waterfrontScene draws these at their surveyed height.
     if (l.kind === 'drive') gradedStrip(l.a, l.b, 4.8, 0.074, '#81817a', 'asphalt');
     if (l.kind === 'foot') gradedStrip(l.a, l.b, 1.45, 0.105, '#b2aa95', 'sidewalk');
   }

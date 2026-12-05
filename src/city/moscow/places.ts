@@ -1,0 +1,169 @@
+import { center, dist, mix, project, type Yard, type P } from './geometry.ts';
+import type { Link } from './access.ts';
+import type { Venue } from './commerce.ts';
+import type { ConnectedTransit } from './transit.ts';
+import { isShoreWalkLink } from './shore-routing.ts';
+import type { Park } from './park.ts';
+import type { CityAddress } from './addresses.ts';
+import type { DetailedBuilding } from './buildings-detail.ts';
+
+export interface CityPlace {
+  id: string;
+  kind: 'home' | 'school' | 'nursery' | 'retail' | 'park' | 'court' | 'waterfront' | 'metro' | 'bus';
+  label: string;
+  at: P;
+  facing: P;
+  approach?: P;
+  level?: number;
+  linkIndex: number;
+  buildingId?: string;
+  doorIndex?: number;
+}
+
+export function cityPlaces(
+  buildings: DetailedBuilding[],
+  venues: Venue[],
+  parks: (Park & { blockId: number })[],
+  yards: (Yard & { blockId: number })[],
+  transit: ConnectedTransit,
+  links: (Link & { blockId: number })[],
+  book: { names: string[]; buildings: Record<string, CityAddress> },
+) {
+  const places: CityPlace[] = [];
+  function address(id: string) {
+    const a = book.buildings[id];
+    return a ? book.names[a.streetId] + ', ' + a.number : '';
+  }
+  for (const b of buildings)
+    for (const e of b.entrances) {
+      if (e.linkIndex === null) continue;
+      const kind =
+        b.kind === 'house' && e.kind === 'stairwell'
+          ? 'home'
+          : (b.kind === 'school' || b.kind === 'nursery') && e.kind === 'public'
+            ? b.kind
+            : undefined;
+      if (!kind) continue;
+      const title =
+        kind === 'home'
+          ? 'Подъезд ' + b.entrances.slice(0, e.doorIndex + 1).filter((d) => d.kind === 'stairwell').length
+          : kind === 'school'
+            ? 'Школа'
+            : 'Детский сад';
+      places.push({
+        id: b.id + '/door/' + e.doorIndex,
+        kind,
+        label: title + ' · ' + address(b.id),
+        at: e.at,
+        facing: { x: -e.outward.x, z: -e.outward.z },
+        linkIndex: e.linkIndex,
+        buildingId: b.id,
+        doorIndex: e.doorIndex,
+      });
+    }
+  for (const v of venues)
+    places.push({
+      id: v.id,
+      kind: 'retail',
+      label: v.name + ' · ' + address(v.buildingId),
+      at: v.origin,
+      facing: v.inward,
+      linkIndex: v.linkIndex,
+      buildingId: v.buildingId,
+      doorIndex: v.doorIndex,
+    });
+  for (const p of parks)
+    for (const [i, a] of p.anchors.entries()) {
+      const path = p.paths.find((l) => dist(l.a, a.at) < 0.04 || dist(l.b, a.at) < 0.04);
+      const to = path ? (dist(path.a, a.at) < 0.04 ? path.b : path.a) : p.boundary[0];
+      places.push({
+        id: 'park/' + p.blockId + '/' + i,
+        kind: 'park',
+        label: p.name + ' · вход ' + (i + 1),
+        at: a.at,
+        facing: { x: to.x - a.at.x, z: to.z - a.at.z },
+        linkIndex: a.linkIndex,
+      });
+    }
+  for (const [i, yard] of yards.entries()) {
+    if (yard.kind === 'garden') continue;
+    const target = center(yard.poly);
+    let at: P | undefined,
+      nearest = Infinity,
+      linkIndex = -1;
+    for (const [index, l] of links.entries()) {
+      if (l.blockId !== yard.blockId || l.kind !== 'foot') continue;
+      const p = project(target, l.a, l.b),
+        distance = dist(p, target);
+      if (distance < nearest) {
+        nearest = distance;
+        at = p;
+        linkIndex = index;
+      }
+    }
+    if (!at) continue;
+    const link = links[linkIndex],
+      far = dist(link.a, target) > dist(link.b, target) ? link.a : link.b;
+    const approach = mix(at, far, Math.min(1, 8 / Math.max(0.01, dist(at, far))));
+    places.push({
+      id: 'yard/' + yard.blockId + '/' + i,
+      kind: 'court',
+      label:
+        (yard.kind === 'play' ? 'Детская площадка' : 'Спортивный двор') + ' · квартал ' + (yard.blockId + 1),
+      at,
+      approach,
+      facing: { x: target.x - approach.x, z: target.z - approach.z },
+      linkIndex,
+    });
+  }
+  for (const p of transit.portals) {
+    const linkIndex = links.findIndex(
+      (l) => l.blockId === p.blockId && l.kind === 'sidewalk' && dist(p.at, project(p.at, l.a, l.b)) < 0.04,
+    );
+    if (linkIndex < 0) continue;
+    const kind = p.kind === 'bus-stop' ? 'bus' : 'metro';
+    const l = links[linkIndex],
+      far = dist(p.at, l.a) > dist(p.at, l.b) ? l.a : l.b;
+    const approach = mix(p.at, far, Math.min(1, 5.5 / Math.max(0.01, dist(p.at, far))));
+    places.push({
+      id: 'transport/' + p.id,
+      kind,
+      label:
+        p.name +
+        ' · ' +
+        (kind === 'metro' ? 'вход метро' : 'остановка') +
+        (p.direction ? ' · ' + (p.direction === 1 ? 'прямое направление' : 'обратное направление') : ''),
+      at: p.at,
+      approach,
+      facing: { x: p.at.x - approach.x, z: p.at.z - approach.z },
+      linkIndex,
+    });
+  }
+  const bankPaths = new Map<string, { index: number; length: number }>();
+  for (const [index, l] of links.entries()) {
+    if (!isShoreWalkLink(l) || l.kind === 'crossing') continue;
+    const length = dist(l.a, l.b),
+      previous = bankPaths.get(l.shorePathId);
+    if (!previous || length > previous.length) bankPaths.set(l.shorePathId, { index, length });
+  }
+  for (const [id, { index }] of bankPaths) {
+    const l = links[index];
+    if (!isShoreWalkLink(l)) continue;
+    const at = mix(l.a, l.b, 0.5),
+      label = id.includes('terrace')
+        ? 'Нижняя терраса'
+        : id.includes('bridge')
+          ? 'Пешеходный мост'
+          : 'Набережная';
+    places.push({
+      id: 'shore/' + id,
+      kind: 'waterfront',
+      label: label + ' · ' + (places.filter((p) => p.kind === 'waterfront').length + 1),
+      at,
+      level: (l.a.y + l.b.y) / 2,
+      facing: { x: l.b.x - l.a.x, z: l.b.z - l.a.z },
+      linkIndex: index,
+    });
+  }
+  return places;
+}

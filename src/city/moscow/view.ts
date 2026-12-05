@@ -2,6 +2,7 @@ import type { District, Mode } from './district.ts';
 import LayoutWorker from './layout-worker.ts?worker&inline';
 import { area, center, dist, inside, mix, project, type P } from './geometry.ts';
 
+import { isShoreWalkLink, shoreWalkAnchor } from './shore-routing.ts';
 import { publicJourney, type TransitJourney } from './transit.ts';
 import { interiorTarget } from './interior-target.ts';
 import { openInterior } from './interior-view.ts';
@@ -23,9 +24,13 @@ let route: TransitJourney | null = null,
   from: P | undefined;
 const cycles = el<HTMLInputElement>('cycles');
 const params = new URLSearchParams(location.search);
+const landscape=el<HTMLSelectElement>('landscape'), placeKind=el<HTMLSelectElement>('placeKind'), placeTarget=el<HTMLSelectElement>('placeTarget');
+landscape.value=['river-terrace','inland-upland'].includes(params.get('landscape')??'')?params.get('landscape')!:'auto';
+const kinds={home:'Подъезды',school:'Школы',nursery:'Детские сады',retail:'Магазины, кафе и услуги',park:'Парки',court:'Дворовые площадки',waterfront:'Набережная и мосты',metro:'Входы в метро',bus:'Автобусные остановки'};
 mode.value = ['center', 'micro', 'estate'].includes(params.get('mode') ?? '') ? params.get('mode')! : 'city';
 if (params.has('seed') && /^\d{1,10}$/.test(params.get('seed')!))
   seed.value = String(Number(params.get('seed')) >>> 0);
+let playerPosition:P|null=null;
 let plan: District,
   selected: District['buildings'][number] | undefined,
   zoom = 1,
@@ -168,7 +173,7 @@ function draw() {
   if (routes.checked) {
     for (const l of plan.links)
       if (l.kind === 'drive') segment(l.a, l.b, 4.8, detailed ? '#b8b7aa' : '#c3bdad');
-    for (const l of plan.links) if (l.kind === 'foot') segment(l.a, l.b, 1.35, '#c4b397');
+    for (const l of plan.links) if (l.kind === 'foot' && !('shorePathId' in l)) segment(l.a, l.b, 1.35, '#c4b397');
     if (detailed) {
       for (const curb of plan.curbs) segment(curb.a, curb.b, 0.32, '#676e66');
       for (const ramp of plan.ramps) polygon(ramp.poly, '#ddd7c3', '#aaa692', 0.12);
@@ -238,6 +243,12 @@ function draw() {
           ctx.fill();
         }
     }
+  if (signs.checked) {
+    for (const signal of plan.signals) if (onScreen(signal.at)) {
+      disc(signal.at, 4 / scale, '#303c3d');
+      disc(signal.at, 1.8 / scale, plan.signalsEnabled ? '#ebbc60' : '#979c97');
+    }
+  }
   if (signs.checked && detailed) {
     for (const s of plan.destinations.signs)
       if (onScreen(s.at)) drawSign(ctx, s.code, s.at.x, s.at.z, Math.max(0.5, 5 / scale));
@@ -267,6 +278,19 @@ function draw() {
   ctx.setLineDash([]);
   if (cycles.checked && detailed)
     for (const sign of plan.cycling.signs) drawSign(ctx, sign.code, sign.at.x, sign.at.z, 4.2 / scale);
+  if (fabric.checked && scale>1.65) {
+    ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle='#41494b';ctx.font='600 '+(11/scale)+'px sans-serif';
+    for(const [i,s] of plan.streets.entries()) {
+      const p=mix(s.a,s.b,.5), name=plan.addresses.names[plan.addresses.segments[i].streetId];
+      if(!onScreen(p)||dist(s.a,s.b)<ctx.measureText(name).width+14) continue;
+      let angle=Math.atan2(s.b.z-s.a.z,s.b.x-s.a.x);
+      if(angle>Math.PI/2)angle-=Math.PI; if(angle< -Math.PI/2)angle+=Math.PI;
+      ctx.save();ctx.translate(p.x,p.z);ctx.rotate(angle);
+      ctx.strokeStyle='#eeeae1';ctx.lineWidth=2.8/scale;ctx.strokeText(name,0,0);ctx.fillText(name,0,0);ctx.restore();
+    }
+    ctx.restore();
+  }
   if (transitLayer.checked) {
     for (const line of plan.transit.lines) {
       ctx.setLineDash(line.kind === 'metro' ? [5 / scale, 3 / scale] : []);
@@ -302,6 +326,10 @@ function draw() {
         segment(leg.polyline[i - 1], leg.polyline[i], 3.2 / scale, color);
     }
   if (from) disc(from, 3.8 / scale, '#954b25');
+  if (playerPosition) {
+    disc(playerPosition,6.6/scale,'#fafbf8');
+    disc(playerPosition,4.1/scale,'#236899');
+  }
   ctx.restore();
   const bar = [5, 10, 20, 50, 100, 200, 500].filter((n) => n * scale < 105).pop() ?? 5;
   document.querySelector<HTMLElement>('.scale span')!.textContent = bar + ' м';
@@ -338,7 +366,8 @@ function regenerate() {
     return;
   }
   worker?.terminate();
-  const key = mode.value + '/' + seed.value;
+  playerPosition=null;
+  const key = mode.value + '/' + seed.value + '/' + landscape.value;
   const cached = recent.get(key);
   if (cached) {
     present(key, cached);
@@ -362,7 +391,7 @@ function regenerate() {
       finish();
       el('message').textContent = 'Не удалось построить район. ' + e.message;
     };
-    active.postMessage({ mode: mode.value as Mode, seed: Number(seed.value) >>> 0 });
+    active.postMessage({ mode: mode.value as Mode, seed: Number(seed.value) >>> 0, landscape:landscape.value,signalsEnabled:params.get('signals')!=='0' });
   } catch (e) {
     el('message').textContent = 'Не удалось запустить генератор. ' + String(e);
   }
@@ -414,8 +443,14 @@ function present(key: string, result: District) {
     const gameURL = new URL('./index.html', location.href);
     gameURL.searchParams.set('mode', plan.mode);
     gameURL.searchParams.set('seed', String(plan.seed));
+    if(!plan.signalsEnabled)gameURL.searchParams.set('signals','0');
+    if (landscape.value!=='auto') gameURL.searchParams.set('landscape',landscape.value);
     el<HTMLAnchorElement>('playCity').href = gameURL.href;
+    placeKind.replaceChildren(new Option('Выберите тип места',''));
+    for(const [kind,label] of Object.entries(kinds)) if(plan.places.some(p=>p.kind===kind))placeKind.add(new Option(label,kind));
+    placeTarget.hidden=true; el('visitPlace').hidden=true;
     const url = new URL(location.href);
+    if (landscape.value==='auto') url.searchParams.delete('landscape'); else url.searchParams.set('landscape',landscape.value);
     url.searchParams.set('mode', plan.mode);
     url.searchParams.set('seed', String(plan.seed));
     try {
@@ -431,6 +466,23 @@ function present(key: string, result: District) {
     console.error(e);
   }
 }
+landscape.addEventListener('change',regenerate);
+placeKind.onchange=()=>{
+  const options=plan.places.filter(p=>p.kind===placeKind.value).sort((a,b)=>a.label.localeCompare(b.label,'ru'));
+  placeTarget.hidden=!options.length; el('visitPlace').hidden=true;
+  placeTarget.replaceChildren(new Option('Выберите адрес',''),...options.map(p=>new Option(p.label,p.id)));
+};
+placeTarget.onchange=()=>{
+  const place=plan.places.find(p=>p.id===placeTarget.value), visit=el<HTMLAnchorElement>('visitPlace');
+  visit.hidden=!place;
+  if (!place) return;
+  x=place.at.x; z=place.at.z;
+  const base=Math.min((canvas.clientWidth-24)/(plan.bounds.maxX-plan.bounds.minX),(canvas.clientHeight-24)/(plan.bounds.maxZ-plan.bounds.minZ));
+  zoom=Math.min(36,Math.max(2,3/base));selected=plan.buildings.find(b=>b.id===place.buildingId);
+  const url=new URL(el<HTMLAnchorElement>('playCity').href);url.searchParams.set('place',place.id);visit.href=url.href;
+  if (routeStep) selectJourney(place.at);
+  invalidate();
+};
 mode.addEventListener('change', regenerate);
 seed.addEventListener('change', regenerate);
 el('next').onclick = () => {
@@ -484,7 +536,7 @@ canvas.addEventListener(
 let chosenDoor = 0;
 el('housePlan').onclick = () => {
   if (!selected) return;
-  const t = interiorTarget(selected, chosenDoor, plan.seed);
+  const t = interiorTarget(selected, chosenDoor, plan.seed,plan.venues);
   if (t)
     openInterior(t.building, t.housingClass, t.doorIndex, t.seed, () => canvas.focus(), t.entranceNumber);
 };
@@ -505,19 +557,19 @@ el('journey').onclick = () => {
   from = undefined;
   route = null;
   fabric.checked = true;
-  el('itinerary').textContent = 'Выберите здание отправления.';
+  el('itinerary').textContent = plan.shore
+    ? 'Откуда идти? Выберите здание или дорожку набережной.' : 'Выберите здание отправления.';
   invalidate();
 };
-function selectJourney(b: District['buildings'][number], p: P) {
-  const door = b.doors.slice().sort((a, c) => dist(a, p) - dist(c, p))[0];
+function selectJourney(at:P) {
   if (routeStep === 1) {
-    from = door;
+    from = at;
     routeStep = 2;
-    el('itinerary').textContent = 'Теперь выберите здание назначения.';
+    el('itinerary').textContent = 'Теперь выберите место назначения на карте или в списке.';
     return;
   }
   if (!from) return;
-  route = publicJourney(plan.transit, plan.links, from, door, {
+  route = publicJourney(plan.transit, plan.links, from, at, {
     requireTransit: el<HTMLInputElement>('useTransit').checked,
   });
   routeStep = 0;
@@ -543,8 +595,11 @@ canvas.onpointerup = (e) => {
       ? plan.buildings.find((b) => inside(spot(e.offsetX, e.offsetY), b.poly))
       : undefined;
     const p = spot(e.offsetX, e.offsetY);
-    if (routeStep && selected) {
-      selectJourney(selected, p);
+    if (routeStep) {
+      const at = selected
+        ? selected.doors.slice().sort((a, b) => dist(a, p) - dist(b, p))[0]
+        : shoreWalkAnchor(p, plan.links.filter(isShoreWalkLink), Math.max(2.1, Math.min(6, 3 / scale)))?.point;
+      if (at) selectJourney(at);
       drag = undefined;
       invalidate();
       return;
@@ -561,15 +616,16 @@ canvas.onpointerup = (e) => {
     if (sign || facility) selected = undefined;
     chosenDoor =
       selected?.entrances
-        .filter((e) => e.kind === 'stairwell')
+        .filter((e) => e.kind === 'stairwell' || plan.venues.some(v => v.buildingId===selected!.id && v.doorIndex===e.doorIndex))
         .sort((a, b) => dist(a.at, p) - dist(b.at, p))[0]?.doorIndex ?? 0;
-    el('housePlan').hidden = !selected || !interiorTarget(selected, chosenDoor, plan.seed);
+    el('housePlan').hidden = !selected || !interiorTarget(selected, chosenDoor, plan.seed,plan.venues);
     const visit = el<HTMLAnchorElement>('visit'),
       walkURL = new URL(el<HTMLAnchorElement>('playCity').href);
     if (selected) {
       walkURL.searchParams.set('building', selected.id);
       walkURL.searchParams.set('door', String(chosenDoor));
-      visit.textContent = 'Подойти в 3D';
+      const shop = plan.venues.find(v=>v.buildingId===selected!.id && v.doorIndex===chosenDoor);
+      visit.textContent = shop ? 'Подойти к входу · '+shop.name : 'Подойти в 3D';
       visit.hidden = false;
     } else {
       let at: string | undefined,
@@ -610,6 +666,10 @@ canvas.onpointerup = (e) => {
     );
     el('selection').textContent = selected
       ? [
+          ...(() => {
+            const a = plan.addresses.buildings[selected!.id];
+            return a ? [plan.addresses.names[a.streetId]+', '+a.number] : [];
+          })(),
           names[selected.kind],
           selected.floors + ' эт.',
           selected.heightM.toLocaleString('ru-RU') + ' м до кровли',
@@ -665,4 +725,22 @@ el('openData').onclick = () => {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 };
 new ResizeObserver(invalidate).observe(canvas);
-regenerate();
+if (params.get('embedded')==='1' && parent!==window) {
+  const parentOrigin=location.protocol==='file:'?'*':location.origin;
+  const post=(type:string,extra:Record<string,unknown>={})=>parent.postMessage({type,...extra},parentOrigin);
+  window.addEventListener('message',event=>{
+    if(event.source!==parent||(parentOrigin!=='*'&&event.origin!==location.origin)||event.data?.type!=='city-map-plan')return;
+    const city=event.data.plan as District;
+    if(city.seed!==(Number(seed.value)>>>0)||city.mode!==mode.value||city.landscape!==landscape.value)return;
+    playerPosition=event.data.position;
+    present(mode.value+'/'+seed.value+'/'+landscape.value,city);
+    if(playerPosition){x=playerPosition.x;z=playerPosition.z;zoom=2.4;invalidate();}
+  });
+  document.addEventListener('click',e=>{
+    const a=(e.target as Element).closest?.('a');
+    if(!a||!['visit','visitPlace','playCity'].includes(a.id)||e.ctrlKey||e.metaKey||e.shiftKey)return;
+    e.preventDefault();post('city-map-visit',{search:new URL(a.href).search});
+  });
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();post('city-map-close');}});
+  post('city-map-ready');
+} else regenerate();

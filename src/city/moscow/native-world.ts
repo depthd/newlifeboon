@@ -6,6 +6,7 @@ import type { Material, Surface, SurfaceGroup } from '../../surface/index.ts';
 import { коробка, глубинаКруга, собратьТвердь, type Твердь, type Форма } from '../твердь.ts';
 import type { District, Mode } from './district.ts';
 import { obstacleOutlines, obstacles, selectedSpawn, spawnPoint } from './drive-space.ts';
+import { addressPlates } from './address-plates.ts';
 import { cityFacades } from './facades-3d.ts';
 import { facadeLights } from './facade-lights.ts';
 import { dist, inside, mix, project, type P } from './geometry.ts';
@@ -13,12 +14,13 @@ import { interiorTarget } from './interior-target.ts';
 import LayoutWorker from './layout-worker.ts?worker&inline';
 import { parkScene } from './park-scene.ts';
 import { Instances, Surfaces, type Point3 } from './scene-geometry.ts';
-import { elevation } from './terrain.ts';
+import { signalScene } from './signal-scene.ts';
+import { elevation, type Landform } from './terrain.ts';
 import { transitScene } from './transit-scene.ts';
 import { urbanScene } from './urban-scene.ts';
 import { waterfrontScene } from './waterfront-scene.ts';
 
-export function loadMoscowPlan(mode: Mode, seed: number): Promise<District> {
+export function loadMoscowPlan(mode: Mode, seed: number, landscape: Landform='auto',signalsEnabled=true): Promise<District> {
   const worker = new LayoutWorker();
   return new Promise((resolve, reject) => {
     worker.onerror = (error) => {
@@ -30,7 +32,7 @@ export function loadMoscowPlan(mode: Mode, seed: number): Promise<District> {
       if ('error' in data) reject(new Error(data.error));
       else resolve(data.plan);
     };
-    worker.postMessage({ mode, seed });
+    worker.postMessage({ mode, seed, landscape, signalsEnabled });
   });
 }
 
@@ -183,15 +185,16 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
     for (const [a, c, d] of THREE.ShapeUtils.triangulateShape(outline, []))
       extraCover.triangle(roof[a], roof[c], roof[d], 'sidewalk');
   }
-  const buildings = cityFacades(facades, plan.seed);
+  const thresholdGround = (x:number,z:number) => sample(x,z).height;
+  const buildings = cityFacades(facades, plan.seed,thresholdGround);
   buildings.traverse((o) => {
     if (o instanceof THREE.Mesh) o.castShadow = true;
   });
-  group.add(buildings);
+  group.add(buildings, addressPlates(plan.addresses));
   const height = (p: P) => base(p.x, p.z);
   surfaces.coloured(() => parkScene(plan.parks, plan.equipment, plan.estateItems, surfaces, props, height));
   const rails = plan.shore ? waterfrontScene(plan.shore, surfaces, props, plan.shoreFurniture) : [];
-  group.add(transitScene(plan.transit, props, height, obstacles(plan, rails)));
+  group.add(transitScene(plan.transit, props, height, obstacles(plan, rails), { plan, surfaces }));
   const roads = surfaces.compileSampler();
   sampleSurface = roads;
   const species = { linden: 'липа', maple: 'клён', birch: 'берёза', rowan: 'рябина' } as const;
@@ -231,8 +234,9 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   const { solid, solidAt } = staticCollisions(plan, rails);
   const blocked = (p: P, radius: number, referenceY = base(p.x, p.z)) =>
     глубинаКруга(solidAt(referenceY), p.x, p.z, radius) > 0;
-  const lights = facadeLights(plan);
+  const lights = facadeLights(plan,thresholdGround);
   lights.visible = false;
+  const signals = signalScene(plan.signals, plan.signalsEnabled, props, (pole) => sample(pole.x, pole.z).height);
   const furniture = props.build(),
     painted = surfaces.paint.build();
   painted.name = 'city-paint';
@@ -241,7 +245,7 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
     mesh.receiveShadow = true;
     mesh.castShadow = true;
   }
-  group.add(painted, furniture, lights);
+  group.add(painted, furniture, lights, signals.group);
   const picked = selectedSpawn(
     plan,
     params.get('street'),
@@ -250,31 +254,48 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   );
   const origin = picked ?? spawnPoint(plan);
   const spawn = { ...origin, y: sample(origin.x, origin.z, picked?.y).height };
-  const house = plan.buildings.find((b) => b.id === params.get('building'));
-  const entry = house?.entrances[Number(params.get('door')) || 0] ?? house?.entrances[0];
-  const walkSpawn = entry
+  function pedestrianStart(params:URLSearchParams) {
+  const place = plan.places.find(p=>p.id===params.get('place'));
+  const house = plan.buildings.find((b) => b.id === (place?.buildingId ?? params.get('building')));
+  const entry = house?.entrances[place?.doorIndex ?? (Number(params.get('door')) || 0)] ?? house?.entrances[0];
+  return entry
     ? (() => {
         const x = entry.at.x + entry.outward.x * 1.35,
           z = entry.at.z + entry.outward.z * 1.35;
         const sign = params.get('look') === 'out' ? 1 : -1;
         return { x, z, y: sample(x, z).height, yaw: Math.atan2(sign * entry.outward.z, sign * entry.outward.x) };
       })()
-    : undefined;
+    : place ? (() => {
+        const link=plan.links[place.linkIndex], yaw=Math.atan2(place.facing.z,place.facing.x);
+        const candidates=[place.approach??place.at, place.at, ...(link ? [.25,.5,.75].map(t=>mix(link.a,link.b,t)).sort((a,b)=>dist(a,place.at)-dist(b,place.at)) : [])];
+        const p=candidates.find(p=>!blocked(p,.36,place.level));
+        return p ? {...p,y:sample(p.x,p.z,place.level).height,yaw} : undefined;
+      })() : undefined;
+  }
+  const walkSpawn = pedestrianStart(params);
+  const shops = new Map(plan.venues.map(v => [v.id,v]));
+  type Door = { b: District['buildings'][number]; index: number; venue?: District['venues'][number] };
+  const doorCells = new Map<string, Door[]>();
+  for (const b of plan.buildings) for (const [index, e] of b.entrances.entries()) {
+    const venue = shops.get(b.id+'/shop/'+index);
+    if (!venue && (b.kind !== 'house' || e.kind !== 'stairwell')) continue;
+    const key = Math.floor(e.at.x/8)+','+Math.floor(e.at.z/8);
+    const cell = doorCells.get(key) ?? [];
+    cell.push({b,index,venue}); doorCells.set(key,cell);
+  }
   function nearestDoor(p: P) {
-    let closest: { building: District['buildings'][number]; index: number } | undefined;
-    let distance = 3;
-    for (const b of plan.buildings) {
-      if (b.kind !== 'house') continue;
-      for (let i = 0; i < b.entrances.length; i++) {
-        const door = b.entrances[i],
-          d = dist(door.at, p);
-        if (door.kind === 'stairwell' && d < distance) {
-          closest = { building: b, index: i };
-          distance = d;
+    let best: Door | undefined, nearest = 3;
+    for (let x=Math.floor((p.x-3)/8); x<=Math.floor((p.x+3)/8); x++)
+      for (let z=Math.floor((p.z-3)/8); z<=Math.floor((p.z+3)/8); z++)
+        for (const door of doorCells.get(x+','+z) ?? []) {
+          const e = door.b.entrances[door.index], d=dist(e.at,p);
+          if (d>=nearest || (p.x-e.at.x)*e.outward.x+(p.z-e.at.z)*e.outward.z < -.15) continue;
+          nearest=d; best=door;
         }
-      }
-    }
-    if (closest) return interiorTarget(closest.building, closest.index, plan.seed);
+    if (!best) return;
+    if (best.venue) return {kind:'shop' as const,venue:best.venue};
+    const home=interiorTarget(best.b,best.index,plan.seed,plan.venues);
+    if (home) return {kind:'home' as const,...home};
   }
   return {
     plan,
@@ -285,11 +306,13 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
     lights,
     spawn,
     walkSpawn,
+    pedestrianStart,
     sample,
     singlePlane: roads.singlePlane,
     blocked,
     solid,
     solidAt,
     nearestDoor,
+    updateSignals: signals.update,
   };
 }

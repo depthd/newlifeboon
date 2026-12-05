@@ -21,6 +21,10 @@ import { type DrivingView, type View, show, viewFromQuery } from './render.ts';
 import { createBuilder } from './build.ts';
 import { GroundIndex } from './car/ground.ts';
 import { loadMoscowPlan, buildMoscowWorld } from './city/moscow/native-world.ts';
+import { installCityMap } from './city/moscow/city-map.ts';
+import { landform } from './city/moscow/terrain.ts';
+import { furnishVenue } from './city/moscow/commerce-view.ts';
+import { venuePoint, type Venue } from './city/moscow/commerce.ts';
 import { openInterior } from './city/moscow/interior-view.ts';
 import { type Плита, крыльцо, площадкаПодСледом } from './city/площадка.ts';
 import { LOGAN, МАШИНЫ, type Passport, SETUPS } from './car/passport.ts';
@@ -65,7 +69,7 @@ import type { Вещь } from './city/двор.ts';
 await new Promise<void>((дальше) => requestAnimationFrame(() => requestAnimationFrame(() => дальше())));
 
 const query = new URLSearchParams(location.search);
-const cityKeys = new Set(['seed', 'mode', 'building', 'door', 'street', 'along', 'direction', 'light', 'full', 'quality', 'look']);
+const cityKeys = new Set(['seed', 'mode', 'building', 'door', 'street', 'along', 'direction', 'light', 'full', 'quality', 'look', 'place', 'landscape', 'signals']);
 let cityAddress = true;
 query.forEach((_value, key) => { if (!cityKeys.has(key)) cityAddress = false; });
 const isMoscow = query.get('scene') === 'Москва' || cityAddress;
@@ -79,9 +83,15 @@ async function loadCity() {
   url.searchParams.set('seed', String(seed));
   try { history.replaceState(null, '', url.href); } catch { /* Offline viewers may restrict history. */ }
   const link = document.querySelector<HTMLAnchorElement>('#moscow-map');
-  if (link) link.href = './moscow.html?mode=' + mode + '&seed=' + seed;
+  const landscape=landform(query.get('landscape'));
+  if (link) {
+    const map=new URL('./moscow.html',location.href);
+    map.search=new URLSearchParams({mode,seed:String(seed),...(landscape==='auto'?{}:{landscape})}).toString();
+    if(query.get('signals')==='0')map.searchParams.set('signals','0');
+    link.href=map.href;
+  }
   try {
-    const plan = await loadMoscowPlan(mode, seed);
+    const plan = await loadMoscowPlan(mode, seed, landscape,query.get('signals')!=='0');
     return buildMoscowWorld(plan, query);
   } catch (error) {
     const message = document.querySelector('#загрузка p');
@@ -1125,6 +1135,7 @@ function spawnCar(): Car {
 }
 
 function seat(on: boolean): void {
+  if (on && visit) { explainAction('Сначала выйдите на улицу через входную дверь.'); return; }
   if (moscow && on && walker && car && (
     Math.hypot(walker.x - car.x, walker.z - car.z) > 4 ||
     Math.abs(walker.ground - (car.y - МАШИНА.cgHeight)) > 1.2
@@ -1396,10 +1407,31 @@ let следКолёс: ({ x: number; z: number } | null)[] = [];
 const doorButton = document.getElementById('moscow-door');
 let doorCheckX = Infinity, doorCheckZ = Infinity;
 let indoors = false;
+let visit: { place: Venue; room: ReturnType<typeof furnishVenue>; street: {x:number;z:number;y:number} } | undefined;
 function enterMoscowDoor() {
+  if (!walker || !moscow || indoors) return;
+  if (visit) {
+    if (Math.hypot(walker.x-visit.place.origin.x,walker.z-visit.place.origin.z)>2.0) return;
+    const {room,place,street}=visit;
+    room.dispose(); visit=undefined;
+    walker=createPerson(street.x,street.z,{sample:()=>({height:street.y,nx:0,ny:1,nz:0})},Math.atan2(-place.inward.z,-place.inward.x));
+    viewer.setWalk(eyesOf(walker)); doorCheckX=Infinity; следНог=null; afootKeys.clear(); canvas?.focus();
+    return;
+  }
   const door = moscow && walker && !indoors ? moscow.nearestDoor(walker) : undefined;
   if (!door) return;
   afootKeys.clear();
+  if (door.kind==='shop') {
+    const place=door.venue;
+    const street={x:walker.x,z:walker.z,y:walker.ground};
+    const room=furnishVenue(place,(x,z)=>moscow.sample(x,z,place.base).height);
+    moscow.group.add(room.room);
+    visit={place,room,street};
+    const spawn=venuePoint(place.origin,place.inward,0,.98);
+    walker=createPerson(spawn.x,spawn.z,{sample:()=>({height:room.floor,nx:0,ny:1,nz:0})},Math.atan2(place.inward.z,place.inward.x));
+    viewer.setWalk(eyesOf(walker)); doorCheckX=Infinity; следНог=null; canvas?.focus();
+    return;
+  }
   aim.give();
   indoors = true;
   try {
@@ -1413,10 +1445,26 @@ function enterMoscowDoor() {
     throw error;
   }
 }
+let moscowSignalTime = 0;
 if (moscow) {
   const tools = document.getElementById('moscow-tools');
   if (tools) tools.hidden = false;
   doorButton?.addEventListener('click', enterMoscowDoor);
+  const mapLink=document.querySelector<HTMLAnchorElement>('#moscow-map');
+  if(mapLink) installCityMap(mapLink,{
+    plan:moscow.plan,
+    where:()=>walker?{x:walker.x,z:walker.z}:car?{x:car.x,z:car.z}:null,
+    pause(on){viewer.pauseForMap(on);afootKeys.clear();if(on){driver.release();aim.give();}else canvas?.focus();},
+    walk(params){
+      const start=moscow.pedestrianStart(params);
+      if(!start)return false;
+      if(visit){visit.room.dispose();visit=undefined;}
+      if(driving)seat(false);
+      doorCheckX=Infinity;следНог=null;
+      afoot(true,{x:start.x,z:start.z,курс:start.yaw,y:start.y});
+      return true;
+    },
+  });
   const lightButton = document.getElementById('moscow-light');
   const updateLight = () => {
     moscow.lights.visible = evening;
@@ -1426,17 +1474,24 @@ if (moscow) {
   lightButton?.addEventListener('click', () => { evening = !evening; updateLight(); });
   updateLight();
   Object.assign(window, { __moscow: () => ({
-    seed: moscow.plan.seed, mode: moscow.plan.mode, buildings: moscow.plan.buildings.length, driving, indoors,
+    seed: moscow.plan.seed, mode: moscow.plan.mode, buildings: moscow.plan.buildings.length, driving, indoors: indoors || !!visit, venue: visit?.place.id,
+    signalTime:moscowSignalTime,signals:moscow.plan.signals.length,signalsEnabled:moscow.plan.signalsEnabled,
   }) });
 }
 const footGround = moscow ? { sample: (x: number, z: number) => moscow.sample(x, z, walker?.ground) } : ground;
 viewer.onFrame((dt, elapsed) => {
+  if (moscow) {
+    moscowSignalTime += elapsed;
+    moscow.updateSignals(moscowSignalTime);
+  }
   if (indoors) return;
   if (doorButton && moscow) {
     if (!walker) { doorButton.hidden = true; doorCheckX = Infinity; }
     else if (Math.hypot(walker.x - doorCheckX, walker.z - doorCheckZ) > 0.25) {
       doorCheckX = walker.x; doorCheckZ = walker.z;
-      doorButton.hidden = !moscow.nearestDoor(walker);
+      const door=visit ? undefined : moscow.nearestDoor(walker);
+      doorButton.hidden=visit ? Math.hypot(walker.x-visit.place.origin.x,walker.z-visit.place.origin.z)>2.0 : !door;
+      doorButton.textContent=visit ? 'Выйти на улицу · F' : door?.kind==='shop' ? 'Войти · '+door.venue.name+' · F' : 'Войти в подъезд · F';
     }
   }
   if (eyePending) {
@@ -1573,8 +1628,8 @@ viewer.onFrame((dt, elapsed) => {
     }
     // своя машина, брошенная у тротуара, тоже твёрдая
     const своя = car === null ? [] : [коробка(car.x, car.z, car.yaw, МАШИНА.length, МАШИНА.width)];
-    const walkingSolid = moscow?.solidAt(walker.ground) ?? твердь;
-    stepPerson(walker, moscow ? footGround : ground, wish, Math.min(dt, 0.1), {
+    const walkingSolid = visit?.room.solid ?? moscow?.solidAt(walker.ground) ?? твердь;
+    stepPerson(walker, visit ? {sample:()=>({height:visit!.room.floor,nx:0,ny:1,nz:0})} : footGround, wish, Math.min(dt, 0.1), {
       упор: (x0, z0, x1, z1) => пройти(walkingSolid, x0, z0, x1, z1, ПЛЕЧИ, [...машиныРядом, ...своя]),
     });
     // нога раздвигает траву в стороны и немного по ходу

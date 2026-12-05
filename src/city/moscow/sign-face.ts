@@ -172,6 +172,10 @@ export function drawSign(ctx: CanvasRenderingContext2D, code: string, x: number,
       '#fff',
     );
     if (code === '5.19.2') ctx.scale(-1, 1);
+    // The crossing bars remain visible at map and street-sign sizes.
+    for (const centre of [-0.46, -0.15, 0.16, 0.47])
+      polygon([[centre - 0.07, 0.49], [centre + 0.06, 0.49],
+        [centre + 0.12, 0.61], [centre - 0.06, 0.61]], '#293538');
     ctx.fillStyle = '#293538';
     ctx.beginPath();
     ctx.arc(0.16, -0.33, 0.115, 0, Math.PI * 2);

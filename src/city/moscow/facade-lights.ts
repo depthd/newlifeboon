@@ -2,9 +2,10 @@ import * as THREE from 'three';
 import type { District } from './district.ts';
 import { dist, mix } from './geometry.ts';
 import { localSeed } from './land-use.ts';
+import { facadeThreshold, type FacadeGround } from './facades-3d.ts';
 
 /** Short strips below cornices and downlights at residential and commercial entrances. */
-export function facadeLights(plan: District) {
+export function facadeLights(plan: District, groundAt?: FacadeGround) {
   const pos: number[] = [],
     colors: number[] = [];
   const point = (x: number, y: number, z: number, c: THREE.Color) => {
@@ -15,9 +16,10 @@ export function facadeLights(plan: District) {
     pearl = new THREE.Color('#dce9ed');
   for (const b of plan.buildings) {
     for (const entry of b.entrances) {
+      const threshold = groundAt ? facadeThreshold(groundAt, entry.at, entry.outward, entry.widthM / 2).top : b.baseM;
       const x = entry.at.x + entry.outward.x * 0.28,
         z = entry.at.z + entry.outward.z * 0.28,
-        y = b.baseM + 2.42;
+        y = threshold + 2.42;
       const half = entry.kind === 'public' ? 0.43 : 0.23;
       point(x - entry.outward.z * half, y, z + entry.outward.x * half, gold);
       point(x + entry.outward.z * half, y, z - entry.outward.x * half, gold);

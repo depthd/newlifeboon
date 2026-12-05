@@ -11,15 +11,17 @@
  * https://russiainphoto.ru/photos/333891/
  * https://www.mos.ru/upload/documents/files/6729/MN_4_17_screen.pdf#page=18
  * Assumptions: section ownership by nearest projected entrance; rectangles
- * inscribed in its connected wings; equal storey heights. Class controls
+ * inscribed in its connected wings. Era and class control
  * finishes, corridor width and target flat area. This is a game layout.
  * Roof voids, duplexes, building services and statutory design checks are
  * outside this model. Non-rectangular clearance appears in areas.coverage.
  */
-import type { Building, P, Random } from './geometry.ts';
+import type { P, Random } from './geometry.ts';
+import { interiorProfile, twoStoreyHeights, type InteriorHouse } from './interior-profile.ts';
+import { cutShop, partitionShops, shopOutline, type Rect } from './interior-footprint.ts';
+import type { HousingClass } from './land-use.ts';
 
-type House = Building & { era: string; roof: string; heightM: number };
-export type HousingClass = 'standard' | 'comfort' | 'business' | 'premium';
+export type { HousingClass } from './land-use.ts';
 type Role =
   | 'vestibule'
   | 'lobby'
@@ -42,7 +44,6 @@ type Portal = Line & {
   kind: 'entrance' | 'passage' | 'apartment' | 'door' | 'lift';
 };
 type Segment = { x: number; z: number; X: number; Z: number };
-type Rect = Segment;
 type LocalSpace = Segment & { id: string; role: Role; apartment?: string };
 type LocalPortal = Segment & Pick<Portal, 'from' | 'to' | 'kind'>;
 type Cell = { box: Rect; swap: boolean; ports: { x: number; z: number; entry?: boolean }[] };
@@ -54,6 +55,10 @@ const mid = (r: Rect): P => ({ x: (r.x + r.X) / 2, z: (r.z + r.Z) / 2 });
 const distance = (a: P, b: P) => Math.hypot(a.x - b.x, a.z - b.z);
 const transpose = (r: Rect): Rect => ({ x: r.z, z: r.x, X: r.Z, Z: r.X });
 const boxOf = (b: Bay): Rect => oriented(b.cell, b.u, b.v, b.U, b.V);
+function asCells(boxes: Rect[]): Cell[] {
+  return boxes.filter(r => Math.min(r.X - r.x, r.Z - r.z) >= 1.25 - eps)
+    .map(box => ({ box, swap: box.Z - box.z > box.X - box.x + eps, ports: [] }));
+}
 function oriented(c: Cell, x: number, z: number, X: number, Z: number): Rect {
   return c.swap ? transpose({ x, z, X, Z }) : { x, z, X, Z };
 }
@@ -112,18 +117,20 @@ function nearestSection(poly: P[], others: P[]): P[] {
 }
 // Exact trapezoids supply the denominator. Only inscribed rectangles become
 // habitable. This keeps even the middle of every wall out of courtyard voids.
-function cellsOf(poly: P[]): { cells: Cell[]; section: P[][] } {
+function cellsOf(poly: P[], refine: boolean): { cells: Cell[]; section: P[][] } {
   const edges = poly.map((p, i) => [p, poly[(i + 1) % poly.length]]);
-  const xs = poly
-    .map((p) => p.x)
-    .sort((a, b) => a - b)
+  const xs = poly.map((p) => p.x);
+  // A diagonal facade or section seam can leave the coarse rectangle
+  // short of the street door. Keep a slice centered on the opening.
+  if (refine && Math.min(...xs) < -1.25 && Math.max(...xs) > 1.25) xs.push(-1.25, 1.25);
+  const cutsX = xs.sort((a, b) => a - b)
     .filter((n, i, arr) => !i || n - arr[i - 1] > eps);
   const boxes: Rect[] = [],
     section: P[][] = [];
   const ordinate = ([a, b]: P[], x: number) => a.z + ((b.z - a.z) * (x - a.x)) / (b.x - a.x);
-  for (let i = 1; i < xs.length; i++) {
-    const left = xs[i - 1],
-      right = xs[i],
+  for (let i = 1; i < cutsX.length; i++) {
+    const left = cutsX[i - 1],
+      right = cutsX[i],
       xMid = (left + right) / 2;
     const cuts = edges
       .filter(([a, b]) => a.x < xMid !== b.x < xMid)
@@ -143,7 +150,7 @@ function cellsOf(poly: P[]): { cells: Cell[]; section: P[][] } {
         Math.abs(sectionPiece[0].z - sectionPiece[1].z),
         Math.abs(sectionPiece[2].z - sectionPiece[3].z),
       );
-      const n = Math.max(1, Math.min(Math.ceil(drift / 2.5), Math.floor((right - left) / 7)));
+      const n = Math.max(1, Math.min(Math.ceil(drift / 2.5), Math.floor((right - left) / (refine ? 3.2 : 7))));
       for (let k = 0; k < n; k++) {
         const x = left + ((right - left) * k) / n,
           X = left + ((right - left) * (k + 1)) / n;
@@ -162,9 +169,7 @@ function cellsOf(poly: P[]): { cells: Cell[]; section: P[][] } {
     }
   }
   return {
-    cells: boxes
-      .filter((r) => r.X - r.x >= 1.25)
-      .map((box) => ({ box, swap: box.Z - box.z > box.X - box.x + eps, ports: [] })),
+    cells: asCells(boxes),
     section,
   };
 }
@@ -182,9 +187,8 @@ function common(a: Rect, b: Rect): Segment | undefined {
     return { x, X, z: y, Z: y };
   }
 }
-function connectCells(cells: Cell[], start: Cell) {
-  const reached = [start];
-  start.ports.push({ x: 0, z: 0, entry: true });
+function connectCells(cells: Cell[], roots: Cell[]) {
+  const reached = [...roots];
   for (let i = 0; i < reached.length; i++) {
     for (const cell of cells) {
       if (reached.includes(cell)) continue;
@@ -197,45 +201,6 @@ function connectCells(cells: Cell[], start: Cell) {
     }
   }
   return reached;
-}
-function style(era: string, tier: HousingClass) {
-  const old =
-    /historic|pre.?war|pre.?rev|imperial|constructiv|old|stalin|истор|дорев|довоен|стар|сталин|доходн|конструктив/i.test(
-      era,
-    );
-  const panel = /panel|soviet|khrush|brezh|панел|хрущ|бреж|совет/i.test(era);
-  const modern = /modern|contempor|new|современ|новостр|монолит|постсовет/i.test(era);
-  const rich = tier === 'business' || tier === 'premium';
-  const family = old ? 'historic' : modern ? 'modern' : panel ? 'panel' : 'unspecified';
-  const finish =
-    family === 'historic'
-      ? {
-          title: 'Лестничный подъезд',
-          floor: 'метлахская плитка',
-          wall: 'окрашенная штукатурка',
-          rail: 'металл и деревянный поручень',
-        }
-      : family === 'panel'
-        ? {
-            title: 'Секционный подъезд',
-            floor: 'мозаичный бетон',
-            wall: 'двухцветная окраска',
-            rail: 'крашеная сталь',
-          }
-        : family === 'modern' && rich
-          ? {
-              title: 'Жилое лобби',
-              floor: 'светлый камень',
-              wall: 'шпон и штукатурка',
-              rail: 'сатинированный металл',
-            }
-          : {
-              title: 'Жилой подъезд',
-              floor: 'керамогранит',
-              wall: 'окраска с акцентной стеной',
-              rail: 'металл',
-            };
-  return { family, rich, finish };
 }
 const publicArea = (s: LocalSpace) => ['vestibule', 'lobby', 'landing', 'hall'].includes(s.role);
 const labels: Record<Role, string> = {
@@ -257,35 +222,45 @@ export interface InteriorPlan {
   status: 'ok' | 'partial' | 'unavailable';
   notes: string[];
   buildingId: string;
+  /** Exterior door in the city plan. localDoorIndex selects the door in this section's footprint. */
   doorIndex: number;
+  localDoorIndex: number;
+  sectionIndex: number;
+  apartmentCountInSection: number;
   floorNumber: number;
   floors: number;
   floorElevationM: number;
+  storeyHeightM: number;
   entrance: P;
+  inward: P;
   section: P[][];
   spaces: (Space & { label: string })[];
-  apartments: { id: string; poly: P[]; areaM2: number; rooms: string[] }[];
+  apartments: { id: string; number: number; poly: P[]; areaM2: number; rooms: string[] }[];
   walls: Line[];
   portals: Portal[];
   windows: (Line & { spaceId: string })[];
   vertical: {
     spaceId: string;
     kind: 'stairs' | 'lift';
+    car?: 'passenger' | 'service';
     first: number;
     last: number;
     pathUp: (P & { yM: number })[];
   }[];
-  marks: (Line & { kind: 'step' | 'handrail' | 'cabin' | 'mailboxes' | 'floorSign' | 'doormat' })[];
-  finish: ReturnType<typeof style>['finish'];
+  marks: (Line & { kind: 'step' | 'handrail' | 'cabin' | 'doormat' })[];
+  finish: ReturnType<typeof interiorProfile>['finish'];
+  profile: ReturnType<typeof interiorProfile>;
   areas: { footprintM2: number; sectionM2: number; plannedM2: number; apartmentM2: number; coverage: number };
 }
 // Subdivide a convex cell along its long axis. The through hall and its branches
 // run to the actual edge openings. The strips left beside it become apartments.
-function layCell(cell: Cell, tier: HousingClass, floor: number, add: (r: Rect, role: Role) => void): Bay[] {
+function layCell(
+  cell: Cell, profile: ReturnType<typeof interiorProfile>, floor: number, add: (r: Rect, role: Role) => void,
+): Bay[] {
   const b = cell.swap ? transpose(cell.box) : cell.box;
   const depth = b.Z - b.z,
     span = b.X - b.x;
-  const width = Math.min(depth, span, tier === 'premium' ? 2.15 : tier === 'business' ? 1.95 : 1.55);
+  const width = Math.min(depth, span, profile.hall);
   const free = depth - width;
   // A shallow wing has a single bank of flats. Its smaller side can take
   // utility rooms. The symmetric option would leave two uninhabitable strips.
@@ -305,7 +280,7 @@ function layCell(cell: Cell, tier: HousingClass, floor: number, add: (r: Rect, r
       // lands exactly at a corner of the passage.
       const margin = 0.55;
       if ((side < 0 && y >= v0 + margin) || (side > 0 && y <= v1 - margin)) continue;
-      const w = Math.min(span, p.entry ? width + 0.65 : width);
+      const w = Math.min(span, p.entry ? width + (profile.glazedEntry ? 0.75 : 0.5) : width);
       const left = clamp(u - w / 2, b.x, b.X - w);
       bands.push({ u: left, U: left + w, entry: !!p.entry });
     }
@@ -326,8 +301,8 @@ function layCell(cell: Cell, tier: HousingClass, floor: number, add: (r: Rect, r
       const exteriorAtEnd = cell.ports.some(
         (p) => p.entry && Math.abs((cell.swap ? p.x : p.z) - (side < 0 ? v : V)) < eps,
       );
-      if (band.entry && exteriorAtEnd && V - v > 3.1) {
-        const cut = side < 0 ? v + 1.6 : V - 1.6;
+      if (band.entry && exteriorAtEnd && V - v > profile.vestibule + 1.15) {
+        const cut = side < 0 ? v + profile.vestibule : V - profile.vestibule;
         const near: Role = floor === 1 ? 'vestibule' : 'hall';
         const far: Role = floor === 1 ? 'lobby' : 'hall';
         add(oriented(cell, band.u, v, band.U, cut), side < 0 ? near : far);
@@ -339,14 +314,11 @@ function layCell(cell: Cell, tier: HousingClass, floor: number, add: (r: Rect, r
   }
   return bays;
 }
-function reserve(bays: Bay[], along: number, across: number, target: P) {
+function reserve(bays: Bay[], along: number, across: number, target: P, rotate = true) {
   let best: { i: number; rect: Rect; start: boolean; n: number; score: number } | undefined;
   for (let i = 0; i < bays.length; i++) {
     const b = bays[i];
-    for (const [n, d] of [
-      [along, across],
-      [across, along],
-    ]) {
+    for (const [n, d] of rotate ? [[along, across], [across, along]] : [[along, across]]) {
       if (b.U - b.u + eps < n || b.V - b.v + eps < d) continue;
       for (const start of [true, false]) {
         const u = start ? b.u : b.U - n,
@@ -361,7 +333,7 @@ function reserve(bays: Bay[], along: number, across: number, target: P) {
   const b = bays[best.i];
   if (best.start) b.u += best.n;
   else b.U -= best.n;
-  return best.rect;
+  return { rect: best.rect, cell: b.cell };
 }
 // Rectangular clear floor areas. A private entry reaches the bathroom and each
 // habitable room directly. The wider flats get a separate kitchen or bedroom.
@@ -409,7 +381,7 @@ function opening(edge: Segment, width: number, at?: number): Segment {
   const c = clamp(at ?? (lo + hi) / 2, lo + half, hi - half);
   return horizontal ? { ...edge, x: c - half, X: c + half } : { ...edge, z: c - half, Z: c + half };
 }
-function doorsFor(spaces: LocalSpace[]) {
+function doorsFor(spaces: LocalSpace[], coreHalls: Set<string>) {
   const doors: LocalPortal[] = [];
   const join = (a: LocalSpace, b: LocalSpace, edge: Segment, kind: Portal['kind'], w: number) =>
     doors.push({ ...opening(edge, w), from: a.id, to: b.id, kind });
@@ -432,6 +404,7 @@ function doorsFor(spaces: LocalSpace[]) {
     let best: { b: LocalSpace; edge: Segment; length: number } | undefined;
     for (const b of spaces) {
       if (internal ? b.apartment !== a.apartment || b.role !== 'entry' : !publicArea(b)) continue;
+      if ((a.role === 'stairs' || a.role === 'lift') && !coreHalls.has(b.id)) continue;
       const edge = common(a, b);
       if (!edge) continue;
       const length = Math.max(edge.X - edge.x, edge.Z - edge.z);
@@ -451,7 +424,7 @@ function doorsFor(spaces: LocalSpace[]) {
       );
     }
   }
-  const candidates = spaces.filter((s) => publicArea(s) && Math.abs(s.z) < eps && s.x <= eps && s.X >= -eps);
+  const candidates = spaces.filter((s) => coreHalls.has(s.id) && Math.abs(s.z) < eps && s.x <= eps && s.X >= -eps);
   const a = candidates.sort((a, b) => b.X - b.x - (a.X - a.x))[0];
   if (a)
     doors.push({
@@ -512,16 +485,51 @@ function wallLines(rooms: LocalSpace[], doors: LocalPortal[]): Segment[] {
 /** Build one floor of one entrance on demand. doorIndex is zero-based;
  * floorNumber starts at 1 (street). Spaces and portals share world coordinates.
  * To walk a portal use center -> midpoint(a,b) -> center (both directions).
- * Across floors keep doorIndex and vertical.spaceId, change floorNumber.
+ * Across floors keep localDoorIndex and vertical.spaceId, change floorNumber.
  * 'outside' is the street node on level 1. The supplied PRNG varies only a doormat.
  * Input: finite simple single-ring metre footprint, facade door anchors, no holes. */
 export function residentialInterior(
-  building: House,
+  building: InteriorHouse,
   housingClass: HousingClass,
   random: Random,
   doorIndex: number,
   floorNumber: number,
 ): InteriorPlan {
+  // Keep the familiar room grid in ordinary sections. For acute sections,
+  // use a finer inscribed grid if the first pass cannot reach or fit the core.
+  const attempt = (level: number, draw: Random, refine: boolean) =>
+    buildInteriorFloor(building, housingClass, draw, doorIndex, level, refine, false) ??
+    buildInteriorFloor(building, housingClass, draw, doorIndex, level, refine, true)!;
+  function stack(refine: boolean) {
+    const plan = attempt(floorNumber, random, refine);
+    if (plan.status === 'unavailable' || building.floors === 1 || !building.shops?.some(s => s.buildingId === building.id))
+      return plan;
+    // Both floor types must accept the same refinement. A disconnected upper
+    // floor must not leave the street pointing at a different stair or lift.
+    const other = attempt(floorNumber === 1 ? 2 : 1, () => 0.5, refine);
+    const sameCore = plan.vertical.length === other.vertical.length && plan.vertical.every(v => {
+      const a = plan.spaces.find(s => s.id === v.spaceId)!;
+      const b = other.spaces.find(s => s.id === v.spaceId);
+      return b && distance(a.center, b.center) < eps && a.poly.every((p, i) => distance(p, b.poly[i]) < eps);
+    });
+    if (other.status !== 'unavailable' && sameCore && plan.apartmentCountInSection === other.apartmentCountInSection)
+      return plan;
+    return {
+      ...plan, status: 'unavailable' as const, apartmentCountInSection: 0,
+      notes: [...plan.notes, 'Нет общей доступной лестничной группы на первом и верхних этажах.'],
+      spaces: [], apartments: [], walls: [], portals: [], windows: [], vertical: [], marks: [],
+      areas: { ...plan.areas, plannedM2: 0, apartmentM2: 0, coverage: 0 },
+    };
+  }
+  const floor = stack(false);
+  if (floor.status !== 'unavailable' || !floor.section.length) return floor;
+  const refined = stack(true);
+  return refined.status === 'unavailable' ? floor : refined;
+}
+function buildInteriorFloor(
+  building: InteriorHouse, housingClass: HousingClass, random: Random,
+  doorIndex: number, floorNumber: number, refine: boolean, replanCore: boolean,
+): InteriorPlan | undefined {
   const { poly, doors, floors } = building;
   if (!Number.isInteger(doorIndex) || doorIndex < 0 || doorIndex >= doors.length)
     throw new RangeError('doorIndex');
@@ -535,17 +543,27 @@ export function residentialInterior(
     building.heightM <= 0
   )
     throw new RangeError('Некорректные координаты или высота корпуса');
-  const { family, rich, finish } = style(building.era, housingClass);
+  const profile = interiorProfile(building.era, housingClass);
+  const { family, finish } = profile;
+  const rich = housingClass === 'business' || housingClass === 'premium';
+  const { first, upper } = twoStoreyHeights(building);
+  if (!Number.isFinite(first) || first <= 0 || !Number.isFinite(upper) || upper <= 0)
+    throw new RangeError('Некорректная высота этажа');
   const footprintM2 = Math.abs(signedArea(poly));
   const plan: InteriorPlan = {
     status: 'unavailable',
     notes: [],
     buildingId: building.id,
-    doorIndex,
+    doorIndex: building.exteriorDoorIndex ?? doorIndex,
+    localDoorIndex: doorIndex,
+    sectionIndex: building.sectionIndex ?? doorIndex,
+    apartmentCountInSection: 0,
     floorNumber,
     floors,
-    floorElevationM: ((floorNumber - 1) * building.heightM) / floors,
+    floorElevationM: floorNumber === 1 ? 0 : first + (floorNumber - 2) * upper,
+    storeyHeightM: floorNumber === 1 ? first : upper,
     entrance: doors[doorIndex],
+    inward: { x: 0, z: 0 },
     section: [],
     spaces: [],
     apartments: [],
@@ -555,9 +573,11 @@ export function residentialInterior(
     vertical: [],
     marks: [],
     finish,
+    profile,
     areas: { footprintM2, sectionM2: 0, plannedM2: 0, apartmentM2: 0, coverage: 0 },
   };
   const unavailable = (why: string) => {
+    plan.apartmentCountInSection = 0;
     plan.notes.push(why);
     return plan;
   };
@@ -570,6 +590,7 @@ export function residentialInterior(
   plan.entrance = at;
   const sign = Math.sign(signedArea(poly));
   const normal = { x: -dir.z * sign, z: dir.x * sign };
+  plan.inward = normal;
   const local = (p: P) => ({
     x: (p.x - at.x) * dir.x + (p.z - at.z) * dir.z,
     z: (p.x - at.x) * normal.x + (p.z - at.z) * normal.z,
@@ -584,7 +605,14 @@ export function residentialInterior(
     poly.map(local),
     projected.filter((_, i) => i !== doorIndex).map((q) => local(q.at)),
   );
-  const { cells, section } = cellsOf(outline);
+  const grid = cellsOf(outline, refine);
+  let section = grid.section;
+  const shops = (building.shops ?? []).filter(s => s.buildingId === building.id).map(s => shopOutline(s, local));
+  const partition = partitionShops(grid.cells.map(c => c.box), replanCore ? shops : [], refine);
+  const cells = asCells(partition.free);
+  if (floorNumber === 1) {
+    for (const shop of shops) section = section.flatMap(piece => cutShop(piece, shop).outside);
+  }
   plan.section = section.map((p) => p.map((q) => world(q.x, q.z)));
   plan.areas.sectionM2 = section.reduce((n, p) => n + Math.abs(signedArea(p)), 0);
   const entry = cells
@@ -597,55 +625,104 @@ export function residentialInterior(
     spaces.push(s);
     return s;
   };
-  const connected = connectCells(cells, entry);
-  const bays = connected.flatMap((c) => layCell(c, housingClass, floorNumber, add));
-  const core = (r: Rect, role: 'stairs' | 'lift', id: string) => {
+  entry.ports.push({ x: 0, z: 0, entry: true });
+  const connected = connectCells(cells, [entry]);
+  // Extra rooms above the shops attach to the same core. Reserve their future
+  // access points on both floors before fixing any stair or lift footprint.
+  const upperCells = partition.above.length
+    ? connectCells([...cells, ...asCells(partition.above)], connected).slice(connected.length)
+    : [];
+  const bays = connected.flatMap((c) => layCell(c, profile, floorNumber, add));
+  const coreHalls = new Set(spaces.map(s => s.id));
+  const core = (r: Rect, role: 'stairs' | 'lift', id: string, car?: 'passenger' | 'service') => {
     add(r, role, undefined, id);
-    plan.vertical.push({ spaceId: id, kind: role, first: 1, last: floors, pathUp: [] });
+    plan.vertical.push({ spaceId: id, kind: role, car, first: 1, last: floors, pathUp: [] });
   };
-  const stair = floors > 1 ? reserve(bays, 4.8, 2.65, { x: 0, z: 0 }) : undefined;
+  const maxRise = Math.max(first, upper);
+  const stairLength = maxRise > 4.35 ? 5.3 : maxRise > 3.5 ? 4.95 : 4.8;
+  const origin = { x: 0, z: 0 };
+  const stair = floors > 1
+    ? reserve(bays, stairLength, 2.65, origin) ?? reserve(bays, Math.max(4.25, stairLength - 0.45), 2.35, origin)
+    : undefined;
   if (floors > 1 && !stair) return unavailable('Доступной площади для лестничной клетки недостаточно.');
-  if (stair) core(stair, 'stairs', 'stairs');
-  const liftCount = floors >= 16 ? 2 : floors > 5 || (family === 'modern' && floors >= 4) ? 1 : 0;
-  for (let i = 0; i < liftCount; i++) {
-    const shaft = reserve(bays, i === 0 ? 2.15 : 2.55, 2.0, stair ? mid(stair) : { x: 0, z: 0 });
-    if (shaft) core(shaft, 'lift', 'lift-' + (i + 1));
-    else {
-      plan.notes.push('Для предусмотренного типологией лифта недостаточно места.');
-      break;
+  if (stair) core(stair.rect, 'stairs', 'stairs');
+  const liftCount = floors >= profile.sharedAt ? 2 : floors >= profile.passengerAt ? 1 : 0;
+  const shaftNear = stair ? mid(stair.rect) : origin;
+  // A pair shares a landing when the bank fits along the corridor. A
+  // narrow legacy section can place its two shafts on separate walls.
+  const bank = liftCount === 2 ? reserve(bays, 4.8, 2.35, shaftNear, false) : undefined;
+  if (bank) {
+    const rect = bank.cell.swap ? transpose(bank.rect) : bank.rect;
+    const split = rect.x + 2.15;
+    core(oriented(bank.cell, rect.x, rect.z, split, rect.Z), 'lift', 'lift-1', 'passenger');
+    core(oriented(bank.cell, split, rect.z, rect.X, rect.Z), 'lift', 'lift-2', 'service');
+  } else {
+    for (let i = 0; i < liftCount; i++) {
+      const shaft = reserve(bays, i === 0 ? 2.15 : 2.55, i === 0 ? 2 : 2.3, shaftNear);
+      if (shaft) core(shaft.rect, 'lift', 'lift-' + (i + 1), i === 0 ? 'passenger' : 'service');
+      else {
+        plan.notes.push('Для предусмотренного типологией лифта недостаточно места.');
+        break;
+      }
     }
   }
-  const target = { standard: 46, comfort: 56, business: 72, premium: 92 }[housingClass];
+  const target = profile.flats;
+  let groundBays = bays;
+  if (!replanCore && shops.length) {
+    // Keep an existing viable stair, lobby and shaft stack in its original
+    // position. Only replan the core if a shop physically occupies that space.
+    const publicBoxes = spaces.map(s => ({ x: s.x, z: s.z, X: s.X, Z: s.Z }));
+    if (partitionShops(publicBoxes, shops, false).above.length) return undefined;
+    groundBays = bays.flatMap(b => {
+      const { free } = partitionShops([boxOf(b)], shops, refine);
+      return free.flatMap(piece => {
+        const r = b.cell.swap ? transpose(piece) : piece;
+        // A surviving private bay needs a door on its original corridor.
+        if (b.side < 0 ? Math.abs(r.Z - b.V) > eps : Math.abs(r.z - b.v) > eps) return [];
+        return [{ ...b, u: r.x, U: r.X, v: r.z, V: r.Z }];
+      });
+    });
+  }
+  const flatCount = (b: Bay) => {
+    const w = b.U - b.u, d = b.V - b.v;
+    if (d < 4.2 || w < 4.4 || d * w < 22) return 0;
+    return Math.max(1, Math.min(Math.floor(w / 4.4), Math.floor(d * w / 22), Math.round(d * w / target)));
+  };
+  const groundCount = groundBays.reduce((n, b) => n + flatCount(b), 0);
+  const extra = upperCells.flatMap(c => layCell(c, profile, 2, floorNumber === 1 ? () => {} : add));
+  const upperBays = [...bays, ...extra];
+  const upperCount = upperBays.reduce((n, b) => n + flatCount(b), 0);
+  plan.apartmentCountInSection = groundCount + (floors - 1) * upperCount;
+  const preceding = floorNumber === 1 ? 0 : groundCount + (floorNumber - 2) * upperCount;
   let pattern = doorIndex + 1;
   for (const ch of building.id) pattern = (Math.imul(pattern, 31) + ch.charCodeAt(0)) | 0;
-  for (const b of bays) {
+  for (const b of floorNumber === 1 ? groundBays : upperBays) {
     const d = b.V - b.v,
       w = b.U - b.u;
     if (w < eps || d < eps) continue;
-    if (d < 4.2 || w < 4.4 || d * w < 22) {
+    const count = flatCount(b);
+    if (!count) {
       if (w >= 1.1 && d >= 1.1) add(boxOf(b), 'service');
       continue;
     }
-    const count = Math.max(
-      1,
-      Math.min(Math.floor(w / 4.4), Math.floor((d * w) / 22), Math.round((d * w) / target)),
-    );
     for (let j = 0; j < count; j++) {
       const part = { ...b, u: b.u + (w * j) / count, U: b.u + (w * (j + 1)) / count };
-      const r = boxOf(part),
-        id = 'S' + (doorIndex + 1) + '-F' + floorNumber + '-' + (plan.apartments.length + 1);
+      const r = boxOf(part), number = preceding + plan.apartments.length + 1;
+      const id = encodeURIComponent(plan.buildingId) + '/D' + plan.doorIndex +
+        '/S' + (plan.sectionIndex + 1) + '/F' + floorNumber + '/A' + number;
       const n = spaces.length;
       pattern = (Math.imul(pattern, 1664525) + 1013904223) | 0;
       furnish(part, id, family, pattern < 0, add);
       plan.apartments.push({
         id,
+        number,
         poly: corners(r),
         areaM2: size(r),
         rooms: spaces.slice(n).map((s) => s.id),
       });
     }
   }
-  const allDoors = doorsFor(spaces);
+  const allDoors = doorsFor(spaces, coreHalls);
   // A candidate can be geometrically feasible while its branch opens onto
   // a clipped sliver. Only deliver floors with a continuous route from entry.
   const neighbors = new Map<string, string[]>([
@@ -665,7 +742,7 @@ export function residentialInterior(
   }
   const portals = allDoors.filter((d) => floorNumber === 1 || d.kind !== 'entrance');
   const facade = poly.map(local);
-  const rise = building.heightM / floors;
+  const rise = plan.storeyHeightM;
   for (const s of spaces) {
     plan.spaces.push({
       id: s.id,
@@ -675,8 +752,6 @@ export function residentialInterior(
       poly: corners(s),
       center: world(mid(s).x, mid(s).z),
     });
-    const mark = (kind: InteriorPlan['marks'][number]['kind'], x: number, z: number, X: number, Z: number) =>
-      plan.marks.push({ ...line({ x, z, X, Z }), kind });
     if (s.role === 'stairs') {
       const swap = s.Z - s.z > s.X - s.x,
         r = swap ? transpose(s) : s,
@@ -705,7 +780,7 @@ export function residentialInterior(
           xyz(u, y, rise),
         ];
       const run = r.X - r.x - 1.6;
-      const treads = Math.max(6, Math.ceil(building.heightM / floors / 0.34));
+      const treads = Math.max(6, Math.ceil(rise / 0.34));
       for (let t = 0; t <= Math.min(treads, 24); t++) {
         const x = r.x + 0.8 + (run * t) / Math.min(treads, 24);
         draw('step', x, r.z + 0.1, x, y - 0.07);
@@ -760,23 +835,12 @@ export function residentialInterior(
         plan.windows.push({ ...line(opening(edge, rich ? 1.8 : 1.45)), spaceId: s.id });
       }
     }
-    if (s.role === 'landing' || s.role === 'lobby') {
-      const w = Math.min(s.X - s.x - 0.3, rich ? 1.2 : 0.85);
-      if (w > 0.3)
-        mark(
-          floorNumber === 1 ? 'mailboxes' : 'floorSign',
-          s.x + 0.15,
-          s.z + 0.14,
-          s.x + 0.15 + w,
-          s.z + 0.14,
-        );
-    }
   }
   const e = portals.find((p) => p.kind === 'entrance');
   if (e) {
-    const p = mid(e),
-      width = (e.X - e.x) * (0.32 + 0.1 * clamp(random(), 0, 1));
-    plan.marks.push({ ...line({ x: p.x - width, X: p.x + width, z: 0.18, Z: 0.18 }), kind: 'doormat' });
+    const p = mid(e);
+    const width = (e.X - e.x) * (0.32 + 0.1 * clamp(random(), 0, 1));
+    plan.marks.push({ ...line({ x: p.x - width, X: p.x + width, z: 0.39, Z: 0.39 }), kind: 'doormat' });
   }
   plan.portals = portals.map((p) => ({ ...line(p), from: p.from, to: p.to, kind: p.kind }));
   plan.walls = wallLines(spaces, portals).map(line);
