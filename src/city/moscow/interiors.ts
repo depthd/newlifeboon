@@ -46,7 +46,9 @@ type Portal = Line & {
 type Segment = { x: number; z: number; X: number; Z: number };
 type LocalSpace = Segment & { id: string; role: Role; apartment?: string };
 type LocalPortal = Segment & Pick<Portal, 'from' | 'to' | 'kind'>;
-type Cell = { box: Rect; swap: boolean; ports: { x: number; z: number; entry?: boolean }[] };
+type HallSide = 'balanced' | 'near' | 'far';
+type BayGrid = { width: number; phase: number; across: boolean; hallSide: HallSide };
+type Cell = { hallSide?: HallSide; box: Rect; swap: boolean; ports: { x: number; z: number; entry?: boolean }[] };
 type Bay = { cell: Cell; u: number; U: number; v: number; V: number; side: number };
 const eps = 1e-6;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -117,7 +119,7 @@ function nearestSection(poly: P[], others: P[]): P[] {
 }
 // Exact trapezoids supply the denominator. Only inscribed rectangles become
 // habitable. This keeps even the middle of every wall out of courtyard voids.
-function cellsOf(poly: P[], refine: boolean): { cells: Cell[]; section: P[][] } {
+function cellsOf(poly: P[], refine: boolean, band?: BayGrid): { cells: Cell[]; section: P[][] } {
   const edges = poly.map((p, i) => [p, poly[(i + 1) % poly.length]]);
   const xs = poly.map((p) => p.x);
   // A diagonal facade or section seam can leave the coarse rectangle
@@ -146,6 +148,7 @@ function cellsOf(poly: P[], refine: boolean): { cells: Cell[]; section: P[][] } 
         { x: left, z: ordinate(high, left) },
       ];
       section.push(sectionPiece);
+      if (band) continue;
       const drift = Math.max(
         Math.abs(sectionPiece[0].z - sectionPiece[1].z),
         Math.abs(sectionPiece[2].z - sectionPiece[3].z),
@@ -169,9 +172,37 @@ function cellsOf(poly: P[], refine: boolean): { cells: Cell[]; section: P[][] } 
     }
   }
   return {
-    cells: asCells(boxes),
+    cells: asCells(band ? bandBoxes(section, band.width, band.phase) : boxes),
     section,
   };
+}
+// Intersect the clear depth across a whole band. Each trapezoid has straight
+// walls, so the two ends of each interval give its exact limiting depths.
+function bandBoxes(section: P[][], width: number, phase: number): Rect[] {
+  const edges = [...new Set(section.flatMap(([a, b]) => [a.x, b.x]))].sort((a, b) => a - b);
+  const boxes: Rect[] = [];
+  const offset = -phase * width;
+  const max = edges.at(-1)!;
+  let left = edges[0];
+  const height = (a: P, b: P, x: number) => a.z + (b.z - a.z) * (x - a.x) / (b.x - a.x);
+  for (let k = Math.floor((left - offset) / width) + 1; left < max - eps; k++) {
+    const right = Math.min(max, offset + k * width);
+    const cuts = [left, ...edges.filter(x => x > left + eps && x < right - eps), right];
+    let clear = [[-Infinity, Infinity]];
+    for (let i = 1; i < cuts.length && clear.length; i++) {
+      const l = cuts[i - 1], r = cuts[i], mid = (l + r) / 2;
+      const spans = section.filter(([a, b]) => a.x < mid && mid < b.x).map(([a, b, c, d]) => [
+        Math.max(height(a, b, l), height(a, b, r)),
+        Math.min(height(d, c, l), height(d, c, r)),
+      ]);
+      clear = clear.flatMap(([low, high]) => spans
+        .map(([z, Z]) => [Math.max(low, z), Math.min(high, Z)])
+        .filter(([z, Z]) => Z - z >= 1.25 - eps));
+    }
+    for (const [z, Z] of clear) boxes.push({ x: left, X: right, z, Z });
+    left = right;
+  }
+  return boxes;
 }
 function common(a: Rect, b: Rect): Segment | undefined {
   const z = Math.max(a.z, b.z),
@@ -187,14 +218,40 @@ function common(a: Rect, b: Rect): Segment | undefined {
     return { x, X, z: y, Z: y };
   }
 }
-function connectCells(cells: Cell[], roots: Cell[]) {
+function hallOf(cell: Cell, hallWidth: number) {
+  const b = cell.swap ? transpose(cell.box) : cell.box;
+  const depth = b.Z - b.z, span = b.X - b.x;
+  const width = Math.min(depth, span, hallWidth);
+  const free = depth - width;
+  // Leave one habitable bank in a shallow wing. A narrow, skewed section
+  // can instead run its hall against a wall to keep a full stair or flat.
+  let margin = free < 8.4 && free >= 4.2 ? Math.min(free - 4.2, free * 0.2) : free / 2;
+  if (cell.hallSide === 'near') margin = 0;
+  if (cell.hallSide === 'far') margin = free;
+  const v0 = b.z + margin;
+  return { b, span, width, v0, v1: v0 + width };
+}
+function corridor(cell: Cell, width: number) {
+  const { b, v0, v1 } = hallOf(cell, width);
+  return oriented(cell, b.x, v0, b.X, v1);
+}
+function connectCells(cells: Cell[], roots: Cell[], hallWidth?: number) {
   const reached = [...roots];
   for (let i = 0; i < reached.length; i++) {
     for (const cell of cells) {
       if (reached.includes(cell)) continue;
-      const edge = common(reached[i].box, cell.box);
+      const parent = reached[i];
+      const edge = common(parent.box, cell.box);
       if (!edge || Math.max(edge.X - edge.x, edge.Z - edge.z) < 1.25) continue;
-      const p = mid(edge);
+      // Prefer the existing halls on a shared edge. A new passage across
+      // the middle of a narrow bay can consume the only feasible apartment.
+      let opening = edge;
+      if (hallWidth) {
+        const a = corridor(parent, hallWidth), b = corridor(cell, hallWidth);
+        opening = [common(a, b), common(a, cell.box), common(parent.box, b)]
+          .find(s => s && Math.max(s.X - s.x, s.Z - s.z) >= 1.25) ?? edge;
+      }
+      const p = mid(opening);
       cell.ports.push(p);
       reached[i].ports.push(p);
       reached.push(cell);
@@ -257,15 +314,7 @@ export interface InteriorPlan {
 function layCell(
   cell: Cell, profile: ReturnType<typeof interiorProfile>, floor: number, add: (r: Rect, role: Role) => void,
 ): Bay[] {
-  const b = cell.swap ? transpose(cell.box) : cell.box;
-  const depth = b.Z - b.z,
-    span = b.X - b.x;
-  const width = Math.min(depth, span, profile.hall);
-  const free = depth - width;
-  // A shallow wing has a single bank of flats. Its smaller side can take
-  // utility rooms. The symmetric option would leave two uninhabitable strips.
-  const v0 = b.z + (free < 8.4 && free >= 4.2 ? Math.min(free - 4.2, free * 0.2) : free / 2);
-  const v1 = v0 + width;
+  const { b, span, width, v0, v1 } = hallOf(cell, profile.hall);
   add(oriented(cell, b.x, v0, b.X, v1), floor === 1 && cell.ports.some((p) => p.entry) ? 'lobby' : 'landing');
   const bays: Bay[] = [];
   for (const side of [-1, 1]) {
@@ -424,7 +473,9 @@ function doorsFor(spaces: LocalSpace[], coreHalls: Set<string>) {
       );
     }
   }
-  const candidates = spaces.filter((s) => coreHalls.has(s.id) && Math.abs(s.z) < eps && s.x <= eps && s.X >= -eps);
+  // The full 1.2 m opening must straddle the actual exterior door anchor.
+  const candidates = spaces.filter(s =>
+    coreHalls.has(s.id) && Math.abs(s.z) < eps && s.x <= -0.6 + eps && s.X >= 0.6 - eps);
   const a = candidates.sort((a, b) => b.X - b.x - (a.X - a.x))[0];
   if (a)
     doors.push({
@@ -497,16 +548,16 @@ export function residentialInterior(
 ): InteriorPlan {
   // Keep the familiar room grid in ordinary sections. For acute sections,
   // use a finer inscribed grid if the first pass cannot reach or fit the core.
-  const attempt = (level: number, draw: Random, refine: boolean) =>
-    buildInteriorFloor(building, housingClass, draw, doorIndex, level, refine, false) ??
-    buildInteriorFloor(building, housingClass, draw, doorIndex, level, refine, true)!;
-  function stack(refine: boolean) {
-    const plan = attempt(floorNumber, random, refine);
+  const attempt = (level: number, draw: Random, refine: boolean, band?: BayGrid) =>
+    buildInteriorFloor(building, housingClass, draw, doorIndex, level, refine, false, band) ??
+    buildInteriorFloor(building, housingClass, draw, doorIndex, level, refine, true, band)!;
+  function stack(refine: boolean, band?: BayGrid) {
+    const plan = attempt(floorNumber, random, refine, band);
     if (plan.status === 'unavailable' || building.floors === 1 || !building.shops?.some(s => s.buildingId === building.id))
       return plan;
     // Both floor types must accept the same refinement. A disconnected upper
     // floor must not leave the street pointing at a different stair or lift.
-    const other = attempt(floorNumber === 1 ? 2 : 1, () => 0.5, refine);
+    const other = attempt(floorNumber === 1 ? 2 : 1, () => 0.5, refine, band);
     const sameCore = plan.vertical.length === other.vertical.length && plan.vertical.every(v => {
       const a = plan.spaces.find(s => s.id === v.spaceId)!;
       const b = other.spaces.find(s => s.id === v.spaceId);
@@ -521,14 +572,48 @@ export function residentialInterior(
       areas: { ...plan.areas, plannedM2: 0, apartmentM2: 0, coverage: 0 },
     };
   }
-  const floor = stack(false);
-  if (floor.status !== 'unavailable' || !floor.section.length) return floor;
-  const refined = stack(true);
-  return refined.status === 'unavailable' ? floor : refined;
+  const first = stack(false);
+  if (!first.section.length) return first;
+  const requiredShafts = Number(first.floors > 1) + Number(first.floors >= first.profile.passengerAt) +
+    Number(first.floors >= first.profile.sharedAt);
+  const complete = (p: InteriorPlan) => p.status !== 'unavailable' &&
+    p.apartmentCountInSection > 0 && p.vertical.length === requiredShafts;
+  if (complete(first)) return first;
+
+  let best = first;
+  // Rank whole sections using counts common to every storey. A floor with a
+  // different number of ground-floor flats must still select the same grid.
+  function consider(p: InteriorPlan) {
+    if (p.status === 'unavailable') return;
+    const hasHome = p.apartmentCountInSection > 0, hadHome = best.apartmentCountInSection > 0;
+    if ((hadHome && !hasHome) || p.vertical.length < best.vertical.length) return;
+    if (best.status === 'unavailable' || hasHome !== hadHome || p.vertical.length > best.vertical.length) best = p;
+  }
+  consider(stack(true));
+  if (complete(best)) return best;
+  for (const band of entranceGrids()) {
+    const plan = stack(true, band);
+    if (complete(plan)) return plan;
+    consider(plan);
+  }
+  return best;
 }
+// Fit bands on either axis of the doorway, first with a central hall, then
+// a single bank along either wall. Half-metre spans and quarter-bay offsets
+// allow the stair to clear a section seam or an oblique shop wall.
+function* entranceGrids(): Generator<BayGrid> {
+  for (const hallSide of ['balanced', 'near', 'far'] as const) {
+    for (const across of [true, false]) {
+      for (const phase of [0, 0.5, 0.25, 0.75]) {
+        for (let width = 5; width <= 13; width += 0.5) yield { width, phase, across, hallSide };
+      }
+    }
+  }
+}
+
 function buildInteriorFloor(
   building: InteriorHouse, housingClass: HousingClass, random: Random,
-  doorIndex: number, floorNumber: number, refine: boolean, replanCore: boolean,
+  doorIndex: number, floorNumber: number, refine: boolean, replanCore: boolean, band?: BayGrid,
 ): InteriorPlan | undefined {
   const { poly, doors, floors } = building;
   if (!Number.isInteger(doorIndex) || doorIndex < 0 || doorIndex >= doors.length)
@@ -605,10 +690,12 @@ function buildInteriorFloor(
     poly.map(local),
     projected.filter((_, i) => i !== doorIndex).map((q) => local(q.at)),
   );
-  const grid = cellsOf(outline, refine);
-  let section = grid.section;
+  const turn = (p: P): P => ({ x: p.z, z: p.x });
+  const grid = cellsOf(band?.across ? outline.map(turn) : outline, refine, band);
+  const boxes = grid.cells.map(c => band?.across ? transpose(c.box) : c.box);
+  let section = band?.across ? grid.section.map(piece => piece.map(turn).reverse()) : grid.section;
   const shops = (building.shops ?? []).filter(s => s.buildingId === building.id).map(s => shopOutline(s, local));
-  const partition = partitionShops(grid.cells.map(c => c.box), replanCore ? shops : [], refine);
+  const partition = partitionShops(boxes, replanCore ? shops : [], refine);
   const cells = asCells(partition.free);
   if (floorNumber === 1) {
     for (const shop of shops) section = section.flatMap(piece => cutShop(piece, shop).outside);
@@ -626,7 +713,8 @@ function buildInteriorFloor(
     return s;
   };
   entry.ports.push({ x: 0, z: 0, entry: true });
-  const connected = connectCells(cells, [entry]);
+  if (band) for (const cell of cells) cell.hallSide = band.hallSide;
+  const connected = connectCells(cells, [entry], band && profile.hall);
   // Extra rooms above the shops attach to the same core. Reserve their future
   // access points on both floors before fixing any stair or lift footprint.
   const upperCells = partition.above.length

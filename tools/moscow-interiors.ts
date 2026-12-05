@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { generateDistrict } from '../src/city/moscow/district.ts';
-import { dist } from '../src/city/moscow/geometry.ts';
+import { cross, dist, inside, mix } from '../src/city/moscow/geometry.ts';
 import type { InteriorHouse } from '../src/city/moscow/interior-profile.ts';
 import { interiorTarget } from '../src/city/moscow/interior-target.ts';
 import { residentialInterior, type HousingClass, type InteriorPlan } from '../src/city/moscow/interiors.ts';
@@ -76,8 +76,7 @@ const publicDoor = sectioned.entrances.findIndex((e) => e.kind === 'public');
 if (publicDoor >= 0) assert.equal(interiorTarget(sectioned, publicDoor, newQuarter.seed), undefined);
 console.log('Москва: этажность, входы и лифты пяти эпох и четырёх классов.');
 
-// The commerce module lives in the integrating branch. Reconstruct the four
-// contracted world corners here, independently of the floor planner's cuts.
+// Reconstruct the four real shop corners independently of the floor planner.
 type Shop = import('../src/city/moscow/interior-profile.ts').CommercialRoom;
 type Point = import('../src/city/moscow/geometry.ts').P;
 function shopCorners(s: Shop) {
@@ -97,64 +96,132 @@ function overlap(a: Point[], b: Point[]) {
   }
   return true;
 }
-function checkStack(ground: InteriorPlan, second: InteriorPlan, shops: Shop[]) {
+function checkShops(ground: InteriorPlan, shops: Shop[]) {
   const footprints = shops.map(shopCorners);
   const residential = [...ground.section, ...ground.spaces.map(s => s.poly), ...ground.apartments.map(a => a.poly)];
   assert.ok(residential.every(poly => footprints.every(shop => !overlap(poly, shop))), ground.buildingId);
+}
+function checkShafts(ground: InteriorPlan, second: InteriorPlan) {
   assert.deepEqual(ground.vertical.map(v => v.spaceId), second.vertical.map(v => v.spaceId));
   for (const v of ground.vertical) {
     const here = ground.spaces.find(s => s.id === v.spaceId)!, there = second.spaces.find(s => s.id === v.spaceId)!;
     assert.deepEqual(here.poly, there.poly);
+    const [a, b, , d] = here.poly;
+    if (v.kind === 'stairs') {
+      const [width, length] = [dist(a, b), dist(a, d)].sort((x, y) => x - y);
+      assert.ok(width >= 2.35 - 1e-6 && length >= 4.25 - 1e-6);
+    }
+    assert.ok(v.pathUp.every(p => inside(p, here.poly)));
+    near(dist(v.pathUp[0], here.center), 0);
+    near(v.pathUp[0].yM, ground.floorElevationM);
     near(dist(v.pathUp.at(-1)!, there.center), 0);
+    near(v.pathUp.at(-1)!.yM, second.floorElevationM);
   }
-  const reached = new Set(['outside']);
-  for (const id of reached) for (const p of ground.portals) {
+}
+function checkShell(plan: InteriorPlan, building: InteriorHouse, key: string) {
+  const door = building.doors[plan.localDoorIndex];
+  for (const room of plan.spaces) {
+    // All four corners must belong to this facade door. The distance
+    // bisectors are straight, so this also covers every interior point.
+    for (const p of room.poly) {
+      assert.ok(inside(p, building.poly), key);
+      assert.ok(building.doors.every(other => dist(p, door) <= dist(p, other) + 1e-6), key);
+    }
+    // A re-entrant vertex or courtyard edge could still cut the rectangle.
+    for (const [i, a] of building.poly.entries()) {
+      const b = building.poly[(i + 1) % building.poly.length];
+      for (const [j, c] of room.poly.entries()) {
+        const d = room.poly[(j + 1) % room.poly.length];
+        const straddles = (x: number, y: number) => Math.min(x, y) < -1e-6 && Math.max(x, y) > 1e-6;
+        assert.ok(!(straddles(cross(a, b, c), cross(a, b, d)) && straddles(cross(c, d, a), cross(c, d, b))), key);
+      }
+    }
+  }
+}
+function checkReachable(plan: InteriorPlan) {
+  const reached = new Set([plan.floorNumber === 1 ? 'outside' : 'stairs']);
+  for (const id of reached) for (const p of plan.portals) {
     if (id === p.from) reached.add(p.to);
     if (id === p.to) reached.add(p.from);
   }
-  assert.ok(ground.spaces.every(s => reached.has(s.id)));
+  assert.ok(plan.spaces.every(s => reached.has(s.id)), plan.buildingId);
+}
+function checkStack(ground: InteriorPlan, second: InteriorPlan, shops: Shop[]) {
+  checkShops(ground, shops);
+  checkShafts(ground, second);
+  checkReachable(ground);
+  checkReachable(second);
   for (const plan of [ground, second]) for (const flat of plan.apartments) {
     assert.ok(flat.rooms.every(r => plan.spaces.find(s => s.id === r)?.apartment === flat.id));
   }
   if (second.apartments.length) assert.equal(second.apartments[0].number, ground.apartments.length + 1);
 }
-const city = generateDistrict('city', 44);
-const stores: Shop[] = city.buildings.filter(b => b.kind === 'house').flatMap(b =>
-  b.entrances.filter(e => e.kind === 'public').map(e => ({
-    buildingId: b.id, doorIndex: e.doorIndex, origin: e.at, inward: { x: -e.outward.x, z: -e.outward.z },
-    left: -4.5, right: 4.5, depth: 6.8,
-  })));
-const ids = new Set<string>(), addresses = new Set<string>();
+const full = process.argv.includes('--all-floors');
 let sections = 0, upperOverStore = 0;
-for (const b of city.buildings) {
-  const local = stores.filter(s => s.buildingId === b.id);
-  if (!local.length) continue;
-  for (const e of b.entrances.filter(e => e.kind === 'stairwell')) {
-    const t = interiorTarget(b, e.doorIndex, city.seed, stores)!;
-    const get = (n: number) => residentialInterior(t.building, t.housingClass, () => .5, t.doorIndex, n);
-    const ground = get(1), upper = get(2);
-    const ordinary = interiorTarget(b, e.doorIndex, city.seed)!;
-    const before = residentialInterior(ordinary.building, t.housingClass, () => .5, t.doorIndex, 1);
-    if (before.status !== 'unavailable') {
-      assert.notEqual(ground.status, 'unavailable', b.id);
-      assert.notEqual(upper.status, 'unavailable', b.id);
-    }
-    checkStack(ground, upper, local);
-    if (b.id === 'estate-21-0-0') {
-      assert.ok(ground.apartments.length > 0);
-      assert.equal(ground.doorIndex, e.doorIndex);
-      assert.equal(ground.sectionIndex, b.sections!.findIndex(s => dist(s.entry, e.at) < .02));
-      sections++;
-    }
-    if (upper.apartments.some(a => local.some(s => overlap(a.poly, shopCorners(s))))) upperOverStore++;
-    for (const plan of [ground, upper]) for (const flat of plan.apartments) {
-      const tuple = [plan.buildingId, plan.doorIndex, plan.sectionIndex, plan.floorNumber, flat.number];
-      const key = JSON.stringify(tuple);
-      assert.ok(!ids.has(flat.id) && !addresses.has(key), key);
-      ids.add(flat.id);
-      addresses.add(key);
+for (const seed of [6, 44, 2354163086, 3222181716, 616422570]) {
+  const city = generateDistrict('city', seed);
+  const ids = new Set<string>(), addresses = new Set<string>();
+  let doors = 0, levels = 0, flats = 0, groundWithoutFlats = 0, shopsInHouses = 0;
+  for (const b of city.buildings.filter(b => b.kind === 'house')) {
+    const shops = city.venues.filter(s => s.buildingId === b.id);
+    shopsInHouses += shops.length;
+    for (const door of b.entrances.filter(e => e.kind === 'stairwell')) {
+      const key = [seed, b.id, door.doorIndex].join('/');
+      const target = interiorTarget(b, door.doorIndex, city.seed, city.venues)!;
+      const get = (n: number) => residentialInterior(target.building, target.housingClass, () => .5, target.doorIndex, n);
+      const ground = get(1);
+      doors++;
+      assert.notEqual(ground.status, 'unavailable', key + ' ' + ground.notes.join(' '));
+      assert.ok(ground.apartmentCountInSection > 0, key);
+      assert.equal(ground.doorIndex, door.doorIndex, key);
+      if (b.sections) assert.equal(ground.sectionIndex, b.sections.findIndex(s => dist(s.entry, door.at) < .02), key);
+      assert.notEqual(door.linkIndex, null, key);
+      const entrance = ground.portals.find(p => p.kind === 'entrance')!;
+      near(dist(mix(entrance.a, entrance.b, .5), door.at), 0);
+      near(dist(entrance.a, entrance.b), 1.2);
+      const step = (d: number) => ({ x: door.at.x + door.outward.x * d, z: door.at.z + door.outward.z * d });
+      const approach = step(.35), inward = step(-.35);
+      assert.ok(inside(inward, target.building.poly) && !inside(approach, target.building.poly), key);
+      assert.ok(!city.buildings.some(other => other !== b && (inside(approach, other.poly) || inside(inward, other.poly))), key);
+      checkShops(ground, shops);
+      if (!ground.apartments.length) groundWithoutFlats++;
+      if (seed === 44 && b.id === 'estate-21-0-0') {
+        assert.ok(ground.apartments.length, key);
+        sections++;
+      }
+      const expectedLifts = Number(ground.floors >= ground.profile.passengerAt) + Number(ground.floors >= ground.profile.sharedAt);
+      assert.equal(lifts(ground).length, expectedLifts, key);
+      assert.equal(ground.vertical.filter(v => v.kind === 'stairs').length, Number(ground.floors > 1), key);
+
+      // Exercise entire stacks on the oblique wings and the shop that used to
+      // block its neighbouring stair. --all-floors also visits every other home.
+      const historicRegression = b.id === 'center-17-0' || b.id === 'center-5-0' || b.id === 'center-6-1';
+      const last = full || historicRegression || b.id === 'm31-3' ? ground.floors : Math.min(2, ground.floors);
+      let prev = ground, next = 1;
+      for (let n = 1; n <= last; n++) {
+        const plan = n === 1 ? ground : get(n);
+        assert.notEqual(plan.status, 'unavailable', key);
+        assert.equal(plan.apartmentCountInSection, ground.apartmentCountInSection, key);
+        checkReachable(plan);
+        if (n > 1) checkShafts(prev, plan);
+        if (n <= 2) checkShell(plan, target.building, key);
+        if (n === 2 && plan.apartments.some(a => shops.some(s => overlap(a.poly, shopCorners(s))))) upperOverStore++;
+        for (const flat of plan.apartments) {
+          const address = JSON.stringify([b.id, door.doorIndex, plan.sectionIndex, n, flat.number]);
+          assert.equal(flat.number, next++, key);
+          assert.ok(!ids.has(flat.id) && !addresses.has(address), address);
+          ids.add(flat.id);
+          addresses.add(address);
+          assert.ok(flat.areaM2 >= 22 - 1e-6 && flat.rooms.every(id => plan.spaces.find(s => s.id === id)?.apartment === flat.id), key);
+        }
+        flats += plan.apartments.length;
+        levels++;
+        prev = plan;
+      }
+      if (last === ground.floors) assert.equal(next - 1, ground.apartmentCountInSection, key);
     }
   }
+  console.log('Москва, проверка жилых входов', { seed, doors, levels, flats, groundWithoutFlats, shops: city.venues.length, shopsInHouses });
 }
 assert.equal(sections, 3);
 assert.ok(upperOverStore > 0);
@@ -172,6 +239,7 @@ for (const shops of [[sideStore], [oblique], [sideStore, oblique], [sideStore, {
 const unusable = residentialInterior({...tight,shops:[blocked]},'standard',()=>.5,0,1);
 assert.equal(unusable.status,'unavailable');
 assert.equal(unusable.apartments.length,0);
+assert.deepEqual(unusable.vertical, []);
 assert.deepEqual(floor({...tight,shops:[{...blocked,buildingId:'other'}]},'standard',1),
   floor(tight,'standard',1));
 const fullFront = { ...sideStore, origin: { x: 0, z: 14 }, inward: { x: 0, z: -1 }, left: -7, right: 7, depth: 7 };
@@ -188,4 +256,4 @@ for (let n = 2; n <= narrow.floors; n++) {
   numbers.push(...upstairs.apartments.map(a => a.number));
 }
 assert.deepEqual(numbers, Array.from({ length: streetFloor.apartmentCountInSection }, (_, i) => i + 1));
-console.log('Москва: проверены совместные первые этажи, шахты и адреса.', { stores: stores.length, ids: ids.size, upperOverStore });
+console.log('Москва: проверены совместные первые этажи, шахты и адреса.', { upperOverStore });
