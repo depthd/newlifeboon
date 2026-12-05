@@ -524,11 +524,10 @@ function pathEdges(
         line(half - shoulder / 2, shoulder, 0.004, style.shoulder);
         line(half - 0.048, 0.072, 0.008, style.edge);
         if (style.pitch > 0) {
-          // The 2.5 m cycle track already occupies the centre of wide avenues.
-          const inner = half > 2.9 ? 1.29 : 0.12;
-          const shift = sign > 0 ? style.pitch * 0.5 : 0;
-          for (let m = Math.ceil((a - shift) / style.pitch) * style.pitch + shift; m < b; m += style.pitch) {
-            pave.strip(point(m, sign * (half - shoulder - 0.01)), point(m, sign * inner),
+          // Both halves meet at the same station. The offset cycle surface
+          // masks the joints wherever it runs above this paving.
+          for (let m = Math.ceil(a / style.pitch) * style.pitch; m < b; m += style.pitch) {
+            pave.strip(point(m, sign * (half - shoulder - 0.01)), point(m, 0),
               0.023, style.lift + 0.006, style.joint);
           }
         }

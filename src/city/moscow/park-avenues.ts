@@ -32,6 +32,7 @@ function cuts(poly: P[], corridor: Pick<Path, 'a' | 'b' | 'widthM'>, setback: nu
 // Paths with distinct roles, small places to stop and planted edges next to
 // open lawns. Geometry follows the existing network and the ground elevation.
 // https://maglyproekt.com/projects/khodynskoe
+// https://maglyproekt.com/projects/parkkuskovo
 // https://www.mos.ru/upload/documents/files/788/f2170122GIKEGoncharovskiipryd%281%29.pdf#page=12
 export function parkAvenues(park: ParkFrontage, cyclePaths: readonly CyclePath[]): ParkAvenues {
   const result: ParkAvenues = { beds: [], restBays: [], shrubs: [] };
