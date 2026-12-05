@@ -9,16 +9,19 @@ export function interiorTarget(b: House, entranceIndex: number, citySeed: number
   if (b.kind !== 'house' || door?.kind !== 'stairwell') return;
   const section = b.sections?.find((s) => dist(s.entry, door.at) < 0.02);
   const residential = b.entrances.filter((e) => e.kind === 'stairwell');
+  const housingClass = b.housingClass ?? 'standard';
+  // Estate sections carry the exterior's full storey stack. With older
+  // houses the eaves bound the occupied floors below the roof.
+  const firstStoreyM = { standard: 3.8, comfort: 4.2, business: 4.6, premium: 4.8 }[housingClass];
   const building = {
     ...b,
-    era:
-      b.era === 'post1991' ? 'modern' : b.era === '1956-1970' || b.era === '1971-1991' ? 'panel' : 'historic',
-    ...(section ? { poly: section.poly, floors: section.floors, heightM: section.height } : {}),
+    heightM: b.eavesM,
+    ...(section ? { poly: section.poly, floors: section.floors, heightM: section.height, firstStoreyM } : {}),
     doors: section ? [section.entry] : residential.map((e) => e.at),
   };
   return {
     building,
-    housingClass: b.housingClass ?? ('standard' as const),
+    housingClass,
     doorIndex: section ? 0 : residential.indexOf(door),
     entranceNumber: residential.indexOf(door) + 1,
     seed: localSeed(b.id + '/' + entranceIndex, citySeed),
