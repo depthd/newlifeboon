@@ -1,3 +1,4 @@
+import { courtDriveWidth } from './street-surface.ts';
 import { humpFaces } from './traffic-calming.ts';
 import type { District, Mode } from './district.ts';
 import LayoutWorker from './layout-worker.ts?worker&inline';
@@ -180,7 +181,7 @@ function draw() {
   }
   if (routes.checked) {
     for (const l of plan.links)
-      if (l.kind === 'drive') segment(l.a, l.b, 4.8, detailed ? '#b8b7aa' : '#c3bdad');
+      if (l.kind === 'drive') segment(l.a, l.b, courtDriveWidth, detailed ? '#b8b7aa' : '#c3bdad');
     for (const l of plan.links) if (l.kind === 'foot' && !('shorePathId' in l)) segment(l.a, l.b, 1.35, '#c4b397');
     if (detailed) {
       for (const curb of plan.curbs) segment(curb.a, curb.b, 0.32, '#676e66');
@@ -223,9 +224,12 @@ function draw() {
           if (onScreen(f.at)) disc(f.at, Math.max(0.35, f.radiusM * 0.5), '#766d55');
     }
     for (const lot of plan.parking) {
-      polygon(lot.aisle, '#c4c0af');
-      polygon(lot.connection.poly, '#c4c0af');
+      if (lot.layout !== 'parallel') {
+        polygon(lot.aisle, '#c4c0af');
+        polygon(lot.connection.poly, '#c4c0af');
+      }
       for (const s of lot.spaces) polygon(s.poly, '#b7b5a7', detailed ? '#f8f6e8' : undefined, 0.16);
+      if (lot.outerCurb) segment(lot.outerCurb.a, lot.outerCurb.b, lot.outerCurb.widthM, '#858779');
     }
     for (const f of plan.fences) segment(f.a, f.b, detailed ? 0.4 : 0.55, '#586b58');
     for (const t of plan.trees)

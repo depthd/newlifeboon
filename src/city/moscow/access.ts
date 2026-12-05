@@ -1,4 +1,4 @@
-import { junctionLimits } from './street-surface.ts';
+import { courtDriveWidth, junctionLimits } from './street-surface.ts';
 import { crossingSiteCheck } from './ru-traffic.ts';
 import {
   cross,
@@ -125,7 +125,7 @@ function detour(start: P, end: P, walls: Barrier[], boundary: P[], clearance: nu
   return [];
 }
 function attach(start: P, kind: 'drive' | 'foot', links: Link[], walls: Barrier[], boundary: P[]): boolean {
-  const clearance = kind === 'drive' ? 2.4 : 0.63;
+  const clearance = kind === 'drive' ? courtDriveWidth / 2 : 0.63;
   const choices = links
     .filter((l) => kind === 'foot' || l.kind === 'drive')
     .flatMap((l) => {
@@ -171,7 +171,7 @@ export function blockAccess(
     ...buildings.map((b) => barrier(b.poly)),
     ...yards.filter((y) => y.kind !== 'garden').map((y) => barrier(y.poly)),
   ];
-  const driveInterior = inset(block.poly, block.widths.map(w => w + sidewalkWidth(w) + 2.45));
+  const driveInterior = inset(block.poly, block.widths.map(w => w + sidewalkWidth(w) + courtDriveWidth / 2 + 0.05));
   const gates: { a: P; b: P; axis: P; side: number; cost: number }[] = [];
   for (let i = 0; i < block.poly.length; i++) {
     const a = block.poly[i],
@@ -189,7 +189,7 @@ export function blockAccess(
       const lip = { x: axis.x + n.x * block.widths[i], z: axis.z + n.z * block.widths[i] };
       const clearMouth = block.poly.every((p,j) => i === j ||
         segmentDistance(lip,landing,p,block.poly[(j+1)%block.poly.length]) >= block.widths[j] + sidewalkWidth(block.widths[j]) + 2.65);
-      if (clearMouth && inside(landing,driveInterior) && gateAllowed(axis) && open(curb, landing, walls, 2.4))
+      if (clearMouth && inside(landing,driveInterior) && gateAllowed(axis) && open(curb, landing, walls, courtDriveWidth / 2))
         gates.push({ a: curb, b: landing, axis, side: i, cost: block.widths[i] * 4 + Math.abs(k - 4) });
     }
   }
@@ -213,7 +213,7 @@ export function blockAccess(
       const n = facadeNormal(door, building.poly),
         offset = micro ? 11 : 6;
       const p = { x: door.x + n.x * offset, z: door.z + n.z * offset };
-      if (!inside(p, driveInterior) || !open(p, p, walls, 2.4) || stops.some((s) => dist(s, p) < (micro ? 34 : 48)))
+      if (!inside(p, driveInterior) || !open(p, p, walls, courtDriveWidth / 2) || stops.some((s) => dist(s, p) < (micro ? 34 : 48)))
         continue;
       stops.push(p);
     }

@@ -9,7 +9,7 @@ import { sportsFenceMesh } from './sports-fences.ts';
 import { drawSign, priorityPlate } from './sign-face.ts';
 import { humpFaces, humpHeight, humpLength } from './traffic-calming.ts';
 import type { Link } from './access.ts';
-import { driveCorners, type Curb } from './street-surface.ts';
+import { courtDriveWidth, driveCorners, type Curb } from './street-surface.ts';
 
 const footWidth = 1.45;
 
@@ -227,7 +227,7 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
   const landings = entranceLandings(plan);
   for (const [i, l] of plan.links.entries()) {
     if ('shorePathId' in l) continue; // waterfrontScene draws these at their surveyed height.
-    if (l.kind === 'drive') gradedStrip(l.a, l.b, 4.8, 0.048, '#81817a', 'asphalt');
+    if (l.kind === 'drive') gradedStrip(l.a, l.b, courtDriveWidth, 0.048, '#81817a', 'asphalt');
     if (l.kind === 'foot') footpath(l, drives.get(l.blockId) ?? [], landings.get(i));
   }
   for (const corner of driveCorners(plan.links)) for (const cell of groundFacets(corner))
@@ -327,12 +327,23 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
   for (const m of plan.markings)
     for (const poly of m.polygons) gradedPolygon(poly, 0.068, '#ecebdd', undefined, 0, m.streetIndex);
   for (const lot of plan.parking) {
-    gradedPolygon(lot.aisle, 0.048, '#888981', 'asphalt');
-    gradedPolygon(lot.connection.poly, 0.048, '#888981', 'asphalt');
+    if (lot.layout !== 'parallel') {
+      gradedPolygon(lot.aisle, 0.048, '#888981', 'asphalt');
+      gradedPolygon(lot.connection.poly, 0.048, '#888981', 'asphalt');
+    }
     for (const space of lot.spaces) {
       gradedPolygon(space.poly, 0.048, '#898a83', 'asphalt');
-      for (let i = 0; i < 4; i++)
+      for (let i = 0; i < 4; i++) {
+        if (lot.outerCurb && i === 2) continue;
         gradedStrip(space.poly[i], space.poly[(i + 1) % 4], 0.09, 0.052, '#e2ddcb');
+      }
+    }
+    if (lot.outerCurb) {
+      const { a, b, widthM, riseM } = lot.outerCurb, half = widthM / 2;
+      const bevel = 0.035;
+      pavingBand(a, b, -half, bevel - half, 'curb', d => riseM * (d + half) / bevel, '#a4a599');
+      pavingBand(a, b, bevel - half, half - bevel, 'curb', () => riseM, '#b6b7a9');
+      pavingBand(a, b, half - bevel, half, 'curb', d => riseM * (half - d) / bevel, '#a4a599');
     }
   }
   const equipped = new Set(plan.equipment.map((item) => item.yardIndex));

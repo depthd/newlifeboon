@@ -12,6 +12,8 @@ import {
 } from './geometry.ts';
 import type { Link } from './access.ts';
 
+export const courtDriveWidth = 4.8;
+
 export interface Passage {
   a: P;
   b: P;
@@ -228,7 +230,7 @@ export function driveCorners(links: Link[]) {
       const count = Math.ceil((end - begin) / (Math.PI / 12));
       const arc = Array.from({ length: count + 1 }, (_, j) => {
         const angle = begin + (end - begin) * j / count;
-        return { x: at.x + 2.4 * Math.cos(angle), z: at.z + 2.4 * Math.sin(angle) };
+        return { x: at.x + courtDriveWidth / 2 * Math.cos(angle), z: at.z + courtDriveWidth / 2 * Math.sin(angle) };
       });
       joins.push([at, ...arc]);
     }

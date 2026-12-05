@@ -16,6 +16,7 @@ import {
   type Random,
   type Yard,
 } from './geometry.ts';
+import { courtDriveWidth } from './street-surface.ts';
 import type { Link } from './access.ts';
 
 export type { Link } from './access.ts';
@@ -24,16 +25,18 @@ export type { Link } from './access.ts';
 export interface ParkingSpace {
   poly: P[];
   at: P;
-  headingRad: number; // From the aisle towards the nose of a parked car.
+  headingRad: number; // Points towards the nose of a parked car.
 }
 export interface ParkingCourt {
+  layout?: 'parallel'; // Omitted on the perpendicular courts.
+  outerCurb?: { a: P; b: P; widthM: number; riseM: number };
   spaces: ParkingSpace[];
-  aisle: P[]; // Manoeuvring pavement; the long edge touches all the stall mouths.
+  aisle: P[]; // Parallel pockets share this part of an existing through drive.
   connection: {
     driveIndex: number; // Index into the original links array.
     at: P; // On that drive centreline.
     aisleAt: P; // On the aisle centreline.
-    poly: P[]; // Entry throat from the drive centreline to the aisle edge.
+    poly: P[]; // Entry throat, or approach on the shared drive for a parallel row.
   };
 }
 export interface CourtyardTree {
@@ -245,6 +248,7 @@ export function courtyardDetails(
   links: Link[],
   mode: 'center' | 'micro' | 'estate',
   random: Random,
+  barriers: readonly { a: P; b: P }[] = [],
 ): CourtyardDetails {
   const parking: ParkingCourt[] = [],
     trees: CourtyardTree[] = [],
@@ -279,7 +283,8 @@ export function courtyardDetails(
     );
   }
   const stations: { at: P; d: Drive; order: number }[] = [];
-  for (const d of throughDrives(links, inset(block.poly, block.widths))) {
+  const through = throughDrives(links, inset(block.poly, block.widths));
+  for (const d of through) {
     const n = Math.ceil(dist(d.a, d.b) / 12);
     for (let i = 0; i < n; i++)
       stations.push({ at: mix(d.a, d.b, (i + range(0.23, 0.77)) / n), d, order: random() });
@@ -348,6 +353,59 @@ export function courtyardDetails(
         if (placed) break;
       }
       if (placed) break;
+    }
+  }
+  if (mode === 'center') {
+    const fixed = [...structures, ...doors, ...plots, ...barriers.map(({ a, b }) => shape([a, b], 0.8))];
+    const halfDrive = courtDriveWidth / 2, bayLength = 7.4, bayWidth = 2.5;
+    function parallelPocket(d: Drive): ParkingCourt | undefined {
+      const length = dist(d.a, d.b);
+      const protectedSpace = [...fixed, ...paths.filter((_, i) => {
+        const l = links[i];
+        return l.kind !== 'drive' || Math.abs(cross(d.a, d.b, l.a)) / length > 0.05 ||
+          Math.abs(cross(d.a, d.b, l.b)) / length > 0.05;
+      })];
+      // The driver reverses from ahead of the stall. Six extra metres on the existing
+      // carriageway hold the approach. The entire carriageway stays clear after parking.
+      for (const [a, b] of [[d.a, d.b], [d.b, d.a]]) {
+        const u = unit(a, b), headingRad = Math.atan2(u.z, u.x);
+        const at = (s: number, n: number) => offset(a, u, s, n);
+        const box = (s0: number, s1: number, n0: number, n1: number) =>
+          [at(s0, n0), at(s1, n0), at(s1, n1), at(s0, n1)];
+        for (let count = 3; count >= 1; count--) {
+          for (let start = 1; start + count * bayLength + 7 <= length; start += 2) {
+            const end = start + count * bayLength;
+            const row = box(start, end, halfDrive, halfDrive + bayWidth);
+            const aisle = box(start - 0.5, end + 6, -halfDrive, halfDrive);
+            const stall = shape(row, 0.15), clearance = shape(aisle, 0.15);
+            if (!acceptsCar(stall) || !aisle.every(p => inside(p, land)) ||
+                pavement.some(p => conflict(clearance, p)) ||
+                protectedSpace.some(p => conflict(clearance, p) || conflict(stall, p))) continue;
+            const spaces = Array.from({ length: count }, (_, j) => {
+              const s = start + j * bayLength;
+              return { poly: box(s, s + bayLength, halfDrive, halfDrive + bayWidth),
+                at: at(s + bayLength / 2, halfDrive + bayWidth / 2), headingRad };
+            });
+            pavement.push(shape(row, 0.75), shape(aisle, 0.75));
+            const curbWidth = 0.14, outer = halfDrive + bayWidth - curbWidth / 2;
+            return {
+              layout: 'parallel', spaces, aisle,
+              outerCurb: { a: at(start, outer), b: at(end, outer), widthM: curbWidth, riseM: 0.075 },
+              connection: { driveIndex: d.index, at: at(end + 1.5, 0), aisleAt: at(end + 4.5, 0),
+                poly: box(end + 0.5, end + 5.5, -halfDrive, halfDrive) },
+            };
+          }
+        }
+      }
+    }
+    let remaining = Math.ceil(area(land) / 14000);
+    for (const d of through.slice().sort((a, b) => dist(b.a, b.b) - dist(a.a, a.b))) {
+      if (!remaining || dist(d.a, d.b) < 15) break;
+      const pocket = parallelPocket(d);
+      if (pocket) {
+        parking.push(pocket);
+        remaining--;
+      }
     }
   }
   hard.push(...pavement);
