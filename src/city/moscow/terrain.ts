@@ -106,38 +106,37 @@ export function localGrade(s: Site, p: P) {
   return Math.hypot(x, z);
 }
 
+/** Retain the part of a polygon on the nonnegative side of a straight line. */
+export function clipGround(poly: P[], side: (p: P) => number) {
+  const out: P[] = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], u = side(a), v = side(b);
+    if (u >= 0) out.push(a);
+    if (u < 0 !== v < 0)
+      out.push({ x: a.x + ((b.x - a.x) * u) / (u - v), z: a.z + ((b.z - a.z) * u) / (u - v) });
+  }
+  return out;
+}
+
 /** Clip convex ground cover to the terrain grid so long faces cannot cut across a hill. */
 export function groundFacets(poly: P[]): P[][] {
   const result: P[][] = [];
   if (poly.length < 3) return result;
-  const clip = (input: P[], side: (p: P) => number) => {
-    const out: P[] = [];
-    for (let i = 0; i < input.length; i++) {
-      const a = input[i],
-        b = input[(i + 1) % input.length],
-        u = side(a),
-        v = side(b);
-      if (u >= 0) out.push(a);
-      if (u < 0 !== v < 0)
-        out.push({ x: a.x + ((b.x - a.x) * u) / (u - v), z: a.z + ((b.z - a.z) * u) / (u - v) });
-    }
-    return out;
-  };
   const n = TERRAIN_STEP,
     xs = poly.map((p) => p.x),
     zs = poly.map((p) => p.z);
   for (let x = Math.floor(Math.min(...xs) / n) * n; x < Math.max(...xs); x += n) {
-    const column = clip(
-      clip(poly, (p) => p.x - x),
+    const column = clipGround(
+      clipGround(poly, (p) => p.x - x),
       (p) => x + n - p.x,
     );
     for (let z = Math.floor(Math.min(...zs) / n) * n; z < Math.max(...zs); z += n) {
-      const cell = clip(
-        clip(column, (p) => p.z - z),
+      const cell = clipGround(
+        clipGround(column, (p) => p.z - z),
         (p) => z + n - p.z,
       );
       for (const side of [-1, 1]) {
-        const cut = clip(cell, (p) => side * (p.x - x - (p.z - z)));
+        const cut = clipGround(cell, (p) => side * (p.x - x - (p.z - z)));
         if (cut.length >= 3) result.push(cut);
       }
     }
