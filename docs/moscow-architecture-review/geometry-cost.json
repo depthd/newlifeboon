@@ -1,0 +1,162 @@
+[
+  {
+    "label": "before",
+    "seed": 306050186,
+    "meshes": 584,
+    "triangles": 711379,
+    "byMaterial": {
+      "city-wall-plaster": 6610,
+      "other": 76436,
+      "city-roof": 4339,
+      "city-wall-brick": 4522,
+      "city-shop-windows": 1986,
+      "city-wall-modern": 6062,
+      "city-wall-panel": 12410,
+      "city-entrance-panels": 590966,
+      "city-shop-signs": 938,
+      "city-wall-estate-brick": 5744,
+      "city-wall-stone": 740,
+      "city-wall-school": 626
+    }
+  },
+  {
+    "label": "before",
+    "seed": 3270427717,
+    "meshes": 609,
+    "triangles": 700514,
+    "byMaterial": {
+      "city-wall-modern": 5852,
+      "other": 70644,
+      "city-roof": 4756,
+      "city-wall-panel": 11414,
+      "city-wall-brick": 5152,
+      "city-shop-windows": 1870,
+      "city-wall-plaster": 7516,
+      "city-wall-stone": 658,
+      "city-wall-estate-brick": 5142,
+      "city-entrance-panels": 585958,
+      "city-shop-signs": 890,
+      "city-wall-school": 662
+    }
+  },
+  {
+    "label": "before",
+    "seed": 3974987321,
+    "meshes": 580,
+    "triangles": 715575,
+    "byMaterial": {
+      "city-wall-plaster": 3606,
+      "other": 62278,
+      "city-roof": 3269,
+      "city-shop-windows": 2642,
+      "city-wall-panel": 12150,
+      "city-wall-brick": 2004,
+      "city-wall-modern": 4158,
+      "city-wall-estate-brick": 9460,
+      "city-entrance-panels": 612562,
+      "city-shop-signs": 1206,
+      "city-wall-stone": 1640,
+      "city-wall-school": 600
+    }
+  },
+  {
+    "label": "before",
+    "seed": 44,
+    "meshes": 595,
+    "triangles": 751159,
+    "byMaterial": {
+      "city-wall-plaster": 7240,
+      "other": 80508,
+      "city-roof": 4445,
+      "city-wall-brick": 5468,
+      "city-wall-modern": 6044,
+      "city-shop-windows": 2608,
+      "city-wall-panel": 13238,
+      "city-entrance-panels": 623234,
+      "city-shop-signs": 1214,
+      "city-wall-school": 594,
+      "city-wall-estate-brick": 6152,
+      "city-wall-stone": 414
+    }
+  },
+  {
+    "label": "after",
+    "seed": 306050186,
+    "meshes": 584,
+    "triangles": 848449,
+    "byMaterial": {
+      "city-wall-plaster": 8576,
+      "other": 77154,
+      "city-roof": 4339,
+      "city-wall-brick": 5858,
+      "city-shop-windows": 1986,
+      "city-wall-modern": 17788,
+      "city-wall-panel": 15364,
+      "city-entrance-panels": 703660,
+      "city-shop-signs": 938,
+      "city-wall-estate-brick": 10432,
+      "city-wall-stone": 1678,
+      "city-wall-school": 676
+    }
+  },
+  {
+    "label": "after",
+    "seed": 3270427717,
+    "meshes": 609,
+    "triangles": 853066,
+    "byMaterial": {
+      "city-wall-modern": 16196,
+      "other": 71638,
+      "city-roof": 4756,
+      "city-wall-panel": 14238,
+      "city-wall-brick": 6598,
+      "city-shop-windows": 1870,
+      "city-wall-plaster": 9910,
+      "city-wall-stone": 1580,
+      "city-wall-estate-brick": 9796,
+      "city-entrance-panels": 714892,
+      "city-shop-signs": 890,
+      "city-wall-school": 702
+    }
+  },
+  {
+    "label": "after",
+    "seed": 3974987321,
+    "meshes": 580,
+    "triangles": 840433,
+    "byMaterial": {
+      "city-wall-plaster": 5118,
+      "other": 63090,
+      "city-roof": 3269,
+      "city-shop-windows": 2642,
+      "city-wall-panel": 15052,
+      "city-wall-brick": 2844,
+      "city-wall-modern": 11830,
+      "city-wall-estate-brick": 16706,
+      "city-entrance-panels": 714394,
+      "city-shop-signs": 1206,
+      "city-wall-stone": 3650,
+      "city-wall-school": 632
+    }
+  },
+  {
+    "label": "after",
+    "seed": 44,
+    "meshes": 595,
+    "triangles": 904421,
+    "byMaterial": {
+      "city-wall-plaster": 9264,
+      "other": 80888,
+      "city-roof": 4445,
+      "city-wall-brick": 6808,
+      "city-wall-modern": 15622,
+      "city-shop-windows": 2608,
+      "city-wall-panel": 16196,
+      "city-entrance-panels": 753598,
+      "city-shop-signs": 1214,
+      "city-wall-school": 626,
+      "city-wall-estate-brick": 12110,
+      "city-wall-stone": 1042
+    }
+  }
+]

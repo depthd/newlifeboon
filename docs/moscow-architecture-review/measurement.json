@@ -1,0 +1,303 @@
+[
+  {
+    "seed": 306050186,
+    "identity": "761ea212cd530c96fb382e5dbff01f91b0fd3999d9f5f9186b75ac256df335e0",
+    "buildings": 720,
+    "places": 1833,
+    "venues": 157,
+    "doorSpaceSamples": 12888,
+    "families": {
+      "historic": {
+        "entrances": 350,
+        "widened": 350,
+        "widthRangeM": [
+          1.82,
+          1.82
+        ],
+        "streetFacingEntrances": 180,
+        "streetSetbackRangeM": [
+          0.15,
+          3.59
+        ]
+      },
+      "panel": {
+        "entrances": 842,
+        "widened": 842,
+        "widthRangeM": [
+          2.1,
+          2.1
+        ],
+        "streetFacingEntrances": 0,
+        "streetSetbackRangeM": null
+      },
+      "estate": {
+        "entrances": 240,
+        "widened": 240,
+        "widthRangeM": [
+          2.44,
+          2.44
+        ],
+        "streetFacingEntrances": 0,
+        "streetSetbackRangeM": null
+      }
+    }
+  },
+  {
+    "seed": 3270427717,
+    "identity": "d401860816d2f4843347c08647df8f3719664468b2b86a301e6c6c4c70f19c4a",
+    "buildings": 811,
+    "places": 1860,
+    "venues": 149,
+    "doorSpaceSamples": 13158,
+    "families": {
+      "historic": {
+        "entrances": 457,
+        "widened": 457,
+        "widthRangeM": [
+          1.82,
+          1.82
+        ],
+        "streetFacingEntrances": 233,
+        "streetSetbackRangeM": [
+          0.11,
+          4.08
+        ]
+      },
+      "panel": {
+        "entrances": 801,
+        "widened": 801,
+        "widthRangeM": [
+          2.1,
+          2.1
+        ],
+        "streetFacingEntrances": 0,
+        "streetSetbackRangeM": null
+      },
+      "estate": {
+        "entrances": 204,
+        "widened": 204,
+        "widthRangeM": [
+          2.44,
+          2.44
+        ],
+        "streetFacingEntrances": 0,
+        "streetSetbackRangeM": null
+      }
+    }
+  },
+  {
+    "seed": 3974987321,
+    "identity": "37025fc8d6583983114b4d7e6cfa8b7336b032c093e53e4a935474e526a7a4bb",
+    "buildings": 622,
+    "places": 1859,
+    "venues": 201,
+    "doorSpaceSamples": 12303,
+    "families": {
+      "historic": {
+        "entrances": 201,
+        "widened": 201,
+        "widthRangeM": [
+          1.82,
+          1.82
+        ],
+        "streetFacingEntrances": 116,
+        "streetSetbackRangeM": [
+          0.15,
+          3.58
+        ]
+      },
+      "panel": {
+        "entrances": 826,
+        "widened": 826,
+        "widthRangeM": [
+          2.1,
+          2.1
+        ],
+        "streetFacingEntrances": 0,
+        "streetSetbackRangeM": null
+      },
+      "estate": {
+        "entrances": 340,
+        "widened": 340,
+        "widthRangeM": [
+          2.44,
+          2.44
+        ],
+        "streetFacingEntrances": 0,
+        "streetSetbackRangeM": null
+      }
+    }
+  },
+  {
+    "seed": 44,
+    "identity": "09978d09b7278b484b2fc2a636b33712a43c343fd5de0cb9efd6f28025529381",
+    "buildings": 781,
+    "places": 1951,
+    "venues": 203,
+    "doorSpaceSamples": 13473,
+    "families": {
+      "historic": {
+        "entrances": 402,
+        "widened": 402,
+        "widthRangeM": [
+          1.82,
+          1.82
+        ],
+        "streetFacingEntrances": 205,
+        "streetSetbackRangeM": [
+          0.08,
+          4.04
+        ]
+      },
+      "panel": {
+        "entrances": 812,
+        "widened": 812,
+        "widthRangeM": [
+          2.1,
+          2.1
+        ],
+        "streetFacingEntrances": 0,
+        "streetSetbackRangeM": null
+      },
+      "estate": {
+        "entrances": 283,
+        "widened": 283,
+        "widthRangeM": [
+          2.44,
+          2.44
+        ],
+        "streetFacingEntrances": 0,
+        "streetSetbackRangeM": null
+      }
+    }
+  },
+  {
+    "seed": 31492487,
+    "identity": "471d5b8a47b0e2e7ff72f29ed8693f9b5dc0cdb40ac0dc9da05d4f980399d329",
+    "buildings": 667,
+    "places": 1759,
+    "venues": 140,
+    "doorSpaceSamples": 12213,
+    "families": {
+      "historic": {
+        "entrances": 285,
+        "widened": 285,
+        "widthRangeM": [
+          1.82,
+          1.82
+        ],
+        "streetFacingEntrances": 139,
+        "streetSetbackRangeM": [
+          0.04,
+          3.5
+        ]
+      },
+      "panel": {
+        "entrances": 911,
+        "widened": 911,
+        "widthRangeM": [
+          2.1,
+          2.1
+        ],
+        "streetFacingEntrances": 0,
+        "streetSetbackRangeM": null
+      },
+      "estate": {
+        "entrances": 161,
+        "widened": 161,
+        "widthRangeM": [
+          2.44,
+          2.44
+        ],
+        "streetFacingEntrances": 0,
+        "streetSetbackRangeM": null
+      }
+    }
+  },
+  {
+    "seed": 117640133,
+    "identity": "94ab4341e39e1f6c8791cc225626bf9c714efa56b3bbefb210ea32ea5edf2619",
+    "buildings": 685,
+    "places": 1966,
+    "venues": 200,
+    "doorSpaceSamples": 13500,
+    "families": {
+      "historic": {
+        "entrances": 281,
+        "widened": 281,
+        "widthRangeM": [
+          1.82,
+          1.82
+        ],
+        "streetFacingEntrances": 151,
+        "streetSetbackRangeM": [
+          0.15,
+          3.9
+        ]
+      },
+      "panel": {
+        "entrances": 882,
+        "widened": 882,
+        "widthRangeM": [
+          2.1,
+          2.1
+        ],
+        "streetFacingEntrances": 0,
+        "streetSetbackRangeM": null
+      },
+      "estate": {
+        "entrances": 337,
+        "widened": 337,
+        "widthRangeM": [
+          2.44,
+          2.44
+        ],
+        "streetFacingEntrances": 0,
+        "streetSetbackRangeM": null
+      }
+    }
+  },
+  {
+    "seed": 2657470198,
+    "identity": "d942fa138f6e6bcff02d20ff840210b1dbbfe06dd82b324fb98c72bf8bc4e6ea",
+    "buildings": 674,
+    "places": 1826,
+    "venues": 143,
+    "doorSpaceSamples": 12735,
+    "families": {
+      "historic": {
+        "entrances": 318,
+        "widened": 318,
+        "widthRangeM": [
+          1.82,
+          1.82
+        ],
+        "streetFacingEntrances": 155,
+        "streetSetbackRangeM": [
+          0.15,
+          4.09
+        ]
+      },
+      "panel": {
+        "entrances": 913,
+        "widened": 913,
+        "widthRangeM": [
+          2.1,
+          2.1
+        ],
+        "streetFacingEntrances": 0,
+        "streetSetbackRangeM": null
+      },
+      "estate": {
+        "entrances": 184,
+        "widened": 184,
+        "widthRangeM": [
+          2.44,
+          2.44
+        ],
+        "streetFacingEntrances": 0,
+        "streetSetbackRangeM": null
+      }
+    }
+  }
+]
