@@ -276,20 +276,41 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
       finish(p.poly, surface(rise));
       continue;
     }
-    const slopeStart = (inner: P, edge: P) => mix(edge, inner, Math.min(1, 1.5 / Math.max(0.01, dist(inner,edge))));
-    const u = slopeStart(a,d), v = slopeStart(b,c);
-    finish([a,b,v,u],surface(rise));
-    const sidewalkRise = (inner: P, edge: P) => {
-      const probe = mix(edge, inner, -0.07/Math.max(0.01,dist(edge,inner)));
-      return Math.max(rise, surfaces.sample(probe.x,probe.z,base(probe)).height-base(probe));
-    };
-    const h0 = sidewalkRise(a,d), h1 = sidewalkRise(b,c), span = dist(d,c);
-    finish([u,v,c,d], pt => {
-      const edge = project(pt,d,c), t = dist(edge,d)/Math.max(span,0.001);
-      const width = dist(mix(u,v,t),edge);
-      const amount = Math.max(0,1-dist(pt,edge)/Math.max(0.001,width));
-      return base(pt) + rise + amount * (h0*(1-t)+h1*t-rise);
-    });
+    const span = dist(d, c);
+    if (span < 0.001) continue;
+    const nx = (c.z - d.z) / span, nz = (d.x - c.x) / span;
+    const edgeMid = mix(d, c, 0.5), wallMid = mix(a, b, 0.5);
+    const outward = Math.sign(nx * (edgeMid.x - wallMid.x) + nz * (edgeMid.z - wallMid.z));
+    // A long facade can meet both a lowered driveway and a full-height curb.
+    // Keep bends in the measured sidewalk profile, including along short aprons.
+    const stations: { t: number; height: number }[] = [];
+    const steps = Math.ceil(span / 0.4);
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps, edge = mix(d, c, t);
+      const probe = { x: edge.x + outward * nx * 0.045, z: edge.z + outward * nz * 0.045 };
+      const height = Math.max(rise, surfaces.sample(probe.x, probe.z, base(probe)).height - base(probe));
+      const last = stations.at(-1), previous = stations.at(-2);
+      if (last && previous) {
+        const interpolated = previous.height + (height - previous.height) * (last.t - previous.t) / (t - previous.t);
+        if (Math.abs(last.height - interpolated) < 0.00001) stations.pop();
+      }
+      stations.push({ t, height });
+    }
+    const rampDepth = 1.5;
+    const rampStart = (inner: P, edge: P) =>
+      mix(edge, inner, Math.min(1, rampDepth / Math.max(0.001, dist(inner, edge))));
+    for (let i = 1; i < stations.length; i++) {
+      const left = stations[i - 1], right = stations[i];
+      const e = mix(d, c, left.t), f = mix(d, c, right.t);
+      const g = mix(a, b, left.t), h = mix(a, b, right.t);
+      const u = rampStart(g, e), v = rampStart(h, f);
+      finish([g, h, v, u], surface(rise));
+      finish([u, v, f, e], pt => {
+        const edge = project(pt, e, f), t = dist(e, edge) / dist(e, f);
+        const top = left.height + t * (right.height - left.height);
+        return base(pt) + rise + Math.max(0, 1 - dist(pt, edge) / rampDepth) * (top - rise);
+      });
+    }
   }
   for (const l of plan.medians)
     gradedStrip(l.a, l.b, l.widthM, 0.046 + l.heightM, '#a2a38d', 'curb');

@@ -18,7 +18,9 @@ let browser;
 try {
   await server.listen();
   browser = await chromium.launch({ channel: 'chromium', executablePath: process.env.CHROMIUM_PATH });
-  for (const seed of [44, 170121, 3911727596, 1731380363]) {
+  const seeds = [44, 170121, 3911727596, 1731380363];
+  if (!sections) seeds.push(1367993042);
+  for (const seed of seeds) {
     const page = await browser.newPage();
     try {
       await page.route('**/frontage-check', (r) =>
@@ -130,20 +132,18 @@ try {
               }
             }
             for (const patch of sample(blocks.flatMap((b) => b.pavements).filter((p) => p.joinsSidewalk))) {
-              const [a, b, c, d] = patch.poly,
-                edge = mix(c, d, 0.5),
-                inner = mix(a, b, 0.5),
-                len = dist(edge, inner);
-              if (len < 0.4) continue;
-              const x = mix(edge, inner, 0.045 / len),
-                y = mix(edge, inner, -0.045 / len);
-              const left = w.sample(x.x, x.z),
-                right = w.sample(y.x, y.z);
-              if (right.material !== 'sidewalk') continue;
-              const diff = Math.abs(left.height - right.height);
-              maxLip = Math.max(maxLip, diff);
-              counts.curbJoins++;
-              check(diff < 0.045, 'vertical edge at sidewalk', edge);
+              const [a, b, c, d] = patch.poly;
+              for (const t of [0.15, 0.5, 0.85]) {
+                const edge = mix(c, d, t), inner = mix(b, a, t), len = dist(edge, inner);
+                if (len < 0.4) continue;
+                const x = mix(edge, inner, 0.045 / len), y = mix(edge, inner, -0.045 / len);
+                const left = w.sample(x.x, x.z), right = w.sample(y.x, y.z);
+                if (right.material !== 'sidewalk' || w.blocked(x, 0.3) || w.blocked(y, 0.3)) continue;
+                const diff = Math.abs(left.height - right.height);
+                maxLip = Math.max(maxLip, diff);
+                counts.curbJoins++;
+                check(diff < 0.045, 'vertical edge at sidewalk', edge);
+              }
             }
             const trees = p.trees.filter((t) => p.blocks[t.blockId].fabric === fabric && !t.streetRow);
             for (const t of sample(trees)) {
