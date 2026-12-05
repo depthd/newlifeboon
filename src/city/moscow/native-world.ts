@@ -171,8 +171,9 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
     return sampleSurface(x, z, referenceY ?? (outside ? Infinity : base(x, z)));
   };
   group.add(urbanScene(plan, surfaces, props));
-  const facades = plan.buildings.flatMap((b) =>
-    b.sections?.length
+  const facades = plan.buildings.flatMap((house) => {
+    const b = { ...house, streetBlock: plan.blocks[house.blockId] };
+    return b.sections?.length
       ? b.sections.map((s, i) => ({
           ...b,
           id: b.id + '-' + i,
@@ -184,8 +185,8 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
           storefront: s.storefront,
           finish: s.material,
         }))
-      : [b],
-  );
+      : [b];
+  });
   // Exclude the exact exterior footprints from the grass field. Use the roof
   // elevation so the footprint also covers a sloping site beneath a level house.
   for (const b of facades) {

@@ -127,6 +127,37 @@ try {
   assert.ok(estates.every((p, i) => !i || p.glazedWidth > estates[i-1].glazedWidth + 0.4), 'Glazing widens by housing class');
   assert.ok(estates[2].glazedHead > estates[0].glazedHead + 0.25, 'Business vestibules have taller transoms');
   console.log('Residential entrances OK: masonry profiles, panel porch, four estate classes, clearance, shared tile.');
+  const axes = await page.evaluate(async () => {
+    const { cityFacades } = await import('/src/city/moscow/facades-3d.ts');
+    const doors = [{ x: 8.25, z: 0 }, { x: 14.19, z: 0 }, { x: 21.63, z: 0 }];
+    const slab = { id: 'axes', blockId: 1, kind: 'house', floors: 9, heightM: 27, eavesM: 26.4,
+      era: '1971-1991', roof: 'flat', doors,
+      poly: [{ x: 0, z: 0 }, { x: 40, z: 0 }, { x: 40, z: 12 }, { x: 0, z: 12 }],
+      entrances: doors.map((at, doorIndex) => ({ at, doorIndex, widthM: 1.25,
+        kind: doorIndex === 1 ? 'public' : 'stairwell' })) };
+    const city = cityFacades([slab], 42);
+    const windows = {}, plaques = [];
+    for (const mesh of city.children.filter(m => m.material.name === 'city-entrance-panels')) {
+      const { position: p, uv } = mesh.geometry.attributes;
+      for (let i = 0; i < p.count; i += 4) {
+        const x = (p.getX(i) + p.getX(i + 1)) / 2;
+        const h = p.getY(i + 2) - p.getY(i);
+        if (Math.abs(p.getZ(i) + 0.053) < 1e-4 && Math.abs(h - 0.77) < 1e-4) {
+          const center = x.toFixed(2);
+          windows[center] = (windows[center] ?? 0) + 1;
+        }
+        if (Math.abs(p.getY(i) - 1.73) < 1e-4 && Math.abs(h - 0.23) < 1e-4) {
+          const digit = Math.round((uv.getX(i) * 512 - 113) / 32);
+          plaques.push(digit);
+        }
+      }
+    }
+    city.userData.dispose();
+    return { windows, plaques };
+  });
+  assert.deepEqual(axes.windows, { '8.25': 8, '21.63': 8 }, 'The stair windows share the measured door axes');
+  assert.deepEqual(axes.plaques, [1, 2], 'Number the residential doors in order, even beside a public door');
+  console.log('Panel stair windows and exterior entrance numbers align with the underlying doors.');
   // Examine the rendered vertices against independently sampled pavement in the audited city.
   const audit = await page.evaluate(async () => {
     const { cityFacades } = await import('/src/city/moscow/facades-3d.ts');

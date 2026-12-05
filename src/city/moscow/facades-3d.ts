@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Entrance } from './buildings-detail.ts';
 import type { EstateSection } from './estate.ts';
+import { cross, sidewalkWidth, type Block } from './geometry.ts';
 
 // Moscow visual references (street photographs, not texture assets):
 // Pyatnitskaya 8, sign band and masonry piers: https://www.mos.ru/upload/content/files/pyatnitskaya_u.pdf#page=120
@@ -27,6 +28,7 @@ export type FacadeBuilding = Building & {
   groundFloorHeight?: number;
   sections?: readonly EstateSection[];
   entrances?: readonly Entrance[];
+  streetBlock?: Pick<Block, 'poly' | 'widths'>;
   storefront?: { name: string; kind: string; entrance?: P };
 };
 
@@ -877,6 +879,7 @@ function roofMaterial(seed: number) {
 // Give solid details a nonzero UV footprint inside the white swatch.
 // llvmpipe's anisotropic sampler can return black for collapsed UVs.
 const detailWhiteUV: UV = [206 / 512, 1 - 538 / 768, 210 / 512, 1 - 534 / 768];
+const plaqueCell = (digit: number) => [112 + (digit % 4) * 32, 574 + Math.floor(digit / 4) * 34];
 function entranceMaterial(seed: number) {
   const g = canvas(512, 768), rand = noise(seed, 'entrance joinery');
   function box(color: string, x: number, y: number, w: number, h: number) {
@@ -960,6 +963,16 @@ function entranceMaterial(seed: number) {
   polygon('#e4edea35', [[15, 0], [52, 0], [122, 256], [100, 256]]);
   polygon('#c7d7ce2e', [[151, 0], [161, 0], [221, 256], [210, 256]]);
   g.restore();
+  // The concrete-porch cheeks use only the left of the ceramic swatch.
+  g.font = 'bold 25px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  for (let digit = 0; digit < 10; digit++) {
+    const [x, y] = plaqueCell(digit);
+    box('#354c5c', x, y, 32, 34);
+    g.fillStyle = '#fff6e2';
+    g.fillText(String(digit), x + 16, y + 18);
+  }
   // Solid details sample the interior of this white, non-emitting swatch.
   // Reserve it in the unused part of the ceramic swatch, beyond the widest cheek.
   const emission = canvas(512, 768);
@@ -1004,16 +1017,56 @@ export function facadeThreshold(surface: FacadeGround, at: P, outward: P, halfWi
 }
 
 interface PlinthRun { lo: number; hi: number; bottom: number; cap: number }
+interface WindowBay { lo: number; hi: number; stair?: FacadeDoor }
 type EdgeGround = (e: Side, s: number) => number;
+
+function streetWall(e: Side, block: NonNullable<FacadeBuilding['streetBlock']>) {
+  return block.poly.some((a, i) => {
+    const b = block.poly[(i + 1) % block.poly.length];
+    const along = side(a, b);
+    if (e.dx * along.dx + e.dz * along.dz > -0.97) return false;
+    const back = block.widths[i] + sidewalkWidth(block.widths[i]);
+    return [e.a, e.b].every(p => {
+      const setback = cross(a, b, p) / along.len - back;
+      const station = (p.x - a.x) * along.dx + (p.z - a.z) * along.dz;
+      return setback >= -0.15 && setback <= 4.2 && station >= 0 && station <= along.len;
+    });
+  });
+}
+
+// Reuse a layout along the full height. Subdivide only between real stair axes,
+// then distribute widths in each run without accumulating an end-bay remainder.
+function windowBays(e: Side, target: number, rhythm: readonly number[], stairs: FacadeDoor[]): WindowBay[] {
+  const bays: WindowBay[] = [];
+  function run(lo: number, hi: number) {
+    const count = Math.max(1, Math.round((hi - lo) / target));
+    const weights = Array.from({ length: count }, (_, i) => rhythm[i % rhythm.length]);
+    const unit = (hi - lo) / weights.reduce((sum, w) => sum + w, 0);
+    for (let i = 0; i < count; i++) {
+      const end = i === count - 1 ? hi : lo + weights[i] * unit;
+      bays.push({ lo, hi: end });
+      lo = end;
+    }
+  }
+  let start = 0;
+  for (const stair of [...stairs].sort((a, b) => a.s - b.s)) {
+    const half = 0.92, lo = stair.s - half, hi = stair.s + half;
+    if (lo < start + 1.3 || hi > e.len - 1.3) continue;
+    run(start, lo);
+    bays.push({ lo, hi, stair });
+    start = hi;
+  }
+  run(start, e.len);
+  return bays;
+}
 
 // Each bay samples the actual ground. Merge adjacent bays with the same cap:
 // the top edge steps in masonry courses, while the buried skirt closes the shell.
-function steppedPlinth(e: Side, bays: number, baseY: number, grade?: EdgeGround): PlinthRun[] {
+function steppedPlinth(e: Side, bays: WindowBay[], baseY: number, grade?: EdgeGround): PlinthRun[] {
   if (!grade) return [{ lo: 0, hi: e.len, bottom: -2.5, cap: baseY }];
-  const runs: PlinthRun[] = [], pitch = e.len / bays, course = 0.20;
+  const runs: PlinthRun[] = [], course = 0.20;
   let left = grade(e, 0);
-  for (let k = 0; k < bays; k++) {
-    const lo = k * pitch, hi = (k + 1) * pitch;
+  for (const { lo, hi } of bays) {
     const right = grade(e, hi), mid = grade(e, (lo + hi) / 2);
     const cap = baseY + Math.round(Math.max(left, mid, right) / course) * course;
     const bottom = Math.min(left, mid, right) - 0.20;
@@ -1056,9 +1109,9 @@ const enamel = ['#778882', '#82949c', '#9c877b'].map(c => new THREE.Color(c));
 // transom, paired timber leaves. The later masonry type has a straight lintel.
 // https://www.mos.ru/upload/documents/files/5767/AKTGIKEsprilChistoprydnii14str3FKR3Chistoprydnii14str3FKR3.pdf#page=39
 function masonryEntrance(g: Batch, e: Side, l: number, r: number, h: number,
-  pad: number, rise: number, arch: boolean) {
+  pad: number, rise: number, arch: boolean, street: boolean) {
   const x = (l + r) / 2, half = (r - l) / 2;
-  face(g, e, l, r, 0.035, h, 0.088, white, entranceUV(0, 0));
+  face(g, e, l, r, 0.035, h, 0.088, street ? white : trimStone, entranceUV(0, 0));
   for (const [a, b] of [[l - pad, l], [r, r + pad]]) {
     if (b - a < 0.01) continue;
     ledge(g, e, a, b, 0.015, h + 0.075, 0.025, 0.21, sill);
@@ -1098,20 +1151,22 @@ function masonryEntrance(g: Batch, e: Side, l: number, r: number, h: number,
 // A projecting concrete porch and painted replacement steel door, P-44:
 // https://lori.ru/53850109 (Nizhnyaya Pervomayskaya 59, Moscow).
 function panelEntrance(g: Batch, lights: Batch, e: Side,
-  l: number, r: number, left: number, right: number, h: number, paint: THREE.Color) {
+  l: number, r: number, left: number, right: number, h: number, paint: THREE.Color, deep: boolean) {
   face(g, e, l, r, 0.035, h, 0.088, paint, entranceUV(1, 0));
   const top = h + 0.36;
   face(g, e, l, r, h, top, 0.077, frame);
   face(g, e, l + 0.035, r - 0.035, h + 0.035, top - 0.035, 0.092, white, entranceUV(1, 2));
+  const projection = deep ? 1.03 : 0.72;
   for (const [a, b] of [[left, l], [r, right]]) {
     if (b - a < 0.08) continue;
     const [u0, v0, u1, v1] = entranceUV(0, 2);
     face(g, e, a, b, 0.025, top, 0.075, white, [u0, v0, u0 + (u1-u0) * (b-a) / top, v1]);
     const start = a === left ? a : Math.max(a, b - 0.16);
-    ledge(g, e, start, Math.min(b, start + 0.16), 0.015, top, 0.03, 0.77, sill);
+    ledge(g, e, start, Math.min(b, start + 0.16), deep ? 0.015 : h - 0.21, deep ? top : 0.57,
+      0.03, deep ? 0.77 : 0.48, sill);
   }
-  ledge(g, e, left, right, top, 0.18, 0, 1.03, sill);
-  face(g, e, left, right, top + 0.14, top + 0.19, 1.035, metal);
+  ledge(g, e, left, right, top, deep ? 0.18 : 0.11, 0, projection, sill);
+  face(g, e, left, right, top + (deep ? 0.14 : 0.075), top + (deep ? 0.19 : 0.115), projection + 0.005, metal);
   if (l - left > 0.49) {
     ledge(g, e, left + 0.18, l - 0.05, 1.16, 0.54, 0.06, 0.11, frame);
     face(g, e, left + 0.22, l - 0.09, 1.20, 1.66, 0.114, plinth);
@@ -1120,9 +1175,10 @@ function panelEntrance(g: Batch, lights: Batch, e: Side,
   const pull = r - 0.15;
   ledge(g, e, pull - 0.025, pull + 0.025, 0.90, 0.30, 0.095, 0.17, metal);
   const mid = (l + r) / 2;
-  ledge(g, e, mid - 0.15, mid + 0.15, top - 0.07, 0.07, 0.62, 0.78, frame);
-  lights.quad([at(e, mid - 0.12, top - 0.071, 0.63), at(e, mid + 0.12, top - 0.071, 0.63),
-    at(e, mid + 0.12, top - 0.071, 0.77), at(e, mid - 0.12, top - 0.071, 0.77)], lamp);
+  const light = projection - 0.41;
+  ledge(g, e, mid - 0.15, mid + 0.15, top - 0.07, 0.07, light, light + 0.16, frame);
+  lights.quad([at(e, mid - 0.12, top - 0.071, light + 0.01), at(e, mid + 0.12, top - 0.071, light + 0.01),
+    at(e, mid + 0.12, top - 0.071, light + 0.15), at(e, mid - 0.12, top - 0.071, light + 0.15)], lamp);
 }
 
 // ZILART street photographs: full-height glazing, visible second set of doors
@@ -1162,7 +1218,7 @@ function residentialDoor(b: FacadeBuilding, door: FacadeDoor, shopDoor?: FacadeD
 }
 function entrance(
   g: Batch, lights: Batch, edge: Side, door: FacadeDoor, b: FacadeBuilding, style: Style,
-  neighbours: FacadeDoor[], shopDoor: FacadeDoor | undefined, storeyTop: number, groundAt?: FacadeGround,
+  neighbours: FacadeDoor[], shopDoor: FacadeDoor | undefined, storeyTop: number, street: boolean, groundAt?: FacadeGround,
 ) {
   const e = { ...edge, level: door.level }, store = door === shopDoor;
   const broad = store || door.info?.kind === 'public' || b.kind === 'school' || b.kind === 'nursery';
@@ -1212,9 +1268,10 @@ function entrance(
     const headroom = Math.min(storeyTop, b.eavesM) - door.level - h;
     if (classic) {
       const pad = Math.min(l - left, right - r);
-      masonryEntrance(g, e, l, r, h, pad, Math.max(0.10, Math.min(0.62, headroom - pad - 0.11)), b.era === 'pre1917');
+      masonryEntrance(g, e, l, r, h, pad, Math.max(0.10, Math.min(street ? 0.62 : 0.30, headroom - pad - 0.11)),
+        street && b.era === 'pre1917', street);
     } else if (style === 'panel') {
-      panelEntrance(g, lights, e, l, r, left, right, h, select(enamel, noise(b.blockId, b.id)));
+      panelEntrance(g, lights, e, l, r, left, right, h, select(enamel, noise(b.blockId, b.id)), b.era === '1971-1991');
     } else {
       glazedEntrance(g, lights, e, l, r, left, right, h,
         h + Math.max(0.10, Math.min(rich ? 0.85 : 0.41, headroom - 0.17)), rich);
@@ -1225,6 +1282,23 @@ function entrance(
       ledge(g, e, unit, unit + 0.105, 1.15, 0.25, d, d + 0.035, frame);
       face(lights, e, unit + 0.018, unit + 0.087, 1.31, 1.35, d + 0.039, lamp);
       face(g, e, unit + 0.025, unit + 0.080, 1.19, 1.26, d + 0.039, metal);
+    }
+    const doorIndex = door.info?.doorIndex;
+    if (doorIndex !== undefined) {
+      const number = b.entrances?.filter(entry => entry.kind === 'stairwell' && entry.doorIndex <= doorIndex).length;
+      if (number) {
+        const digits = String(number), width = lobby ? 0.22 : 0.16;
+        const cheek = style === 'panel' && right - r > digits.length * width + 0.23;
+        const center = cheek ? r + 0.12 + digits.length * width / 2 : x + (lobby ? half * 0.25 : 0);
+        // The plaque sits on the joinery at standing eye level. Use the same
+        // parent-house sequence as the map and apartment directory.
+        for (const [i, digit] of [...digits].entries()) {
+          const [sx, sy] = plaqueCell(Number(digit));
+          const start = center + (i - digits.length / 2) * width;
+          face(g, e, start, start + width, 1.73, 1.96, cheek ? 0.080 : 0.094, white,
+            [(sx + 1) / 512, 1 - (sy + 33) / 768, (sx + 31) / 512, 1 - (sy + 1) / 768]);
+        }
+      }
     }
     return;
   }
@@ -1393,6 +1467,8 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
     const r = noise(seed, b.blockId + '/' + b.id),
       style = skin(b, r);
     const classic = style === 'plaster' || style === 'brick';
+    const modern = style === 'modern' || style === 'stone';
+    const grammar = Math.floor(noise(seed, b.blockId + '/' + (b.sections ? b.id.replace(/-\d+$/, '') : b.id) + '/elevation')() * 3);
     const economy = style === 'modern' && /econom|standard|mass|эконом|стандарт/i.test(b.housingClass || '');
     const tint = new THREE.Color(
       (b.finish && estateTints[b.finish]) || select(economy ? palettes.panel : palettes[style], r),
@@ -1446,8 +1522,16 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
       ? (e, s) => groundAt(e.a.x + e.dx * s, e.a.z + e.dz * s) - foundation
       : undefined;
     const elevations = edges.map((e, i) => {
-      const bays = Math.max(1, Math.round(e.len / targetBay));
-      return { bays, pitch: e.len / bays, runs: adjoining[i] ? [] : steppedPlinth(e, bays, baseY, grade) };
+      const street = !b.streetBlock || streetWall(e, b.streetBlock);
+      const entries = doorEdges.filter(d => d.i === i);
+      const blindEnd = style === 'panel' && b.kind === 'house' && n >= 5 && !entries.length &&
+        p.length === 4 && e.len < edges[major].len * 0.54;
+      const stairs = style === 'panel' && n >= 4 ? entries.filter(d => residentialDoor(b, d, shopDoor)) : [];
+      const rhythm = b.kind !== 'house' || blindEnd || e.len < 12 ? [1] :
+        classic && street ? [[0.92, 0.92, 1.16], [1.12, 0.91, 0.91, 1.06], [1.15, 0.90, 0.90, 1.05]][grammar] :
+        modern ? [[1.14, 0.86], [1], [1.10, 1.10, 0.80]][grammar] : [1];
+      const bays = windowBays(e, targetBay, rhythm, stairs);
+      return { bays, street, entries, blindEnd, runs: adjoining[i] ? [] : steppedPlinth(e, bays, baseY, grade) };
     });
     let groundTop = nominalGroundTop;
     if (groundAt && n > 1) {
@@ -1460,7 +1544,8 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
     }
     const upperH = n > 1 ? (b.eavesM - groundTop) / (n - 1) : typicalFloor;
     for (let i = 0; i < edges.length; i++) {
-      const e = edges[i], { bays, pitch, runs } = elevations[i];
+      const e = edges[i], { bays, street, entries, blindEnd, runs } = elevations[i];
+      const pitch = e.len / Math.max(1, Math.round(e.len / targetBay));
       const u = Math.floor(r() * 4) / 4,
         v = Math.floor(r() * 4) / 4;
       const shell = batch(tile, base);
@@ -1469,18 +1554,48 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
         if (b.eavesM > start) face(shell, e, 0, e.len, start, b.eavesM, 0, tint);
         continue;
       }
-      const hasEntry = doorEdges.some(d => d.i === i);
-      const blindEnd = style === 'panel' && b.kind === 'house' && n >= 5 && !hasEntry &&
-        p.length === 4 && e.len < edges[major].len * 0.54;
-      // Remove only ground-storey windows that would show through a residential
-      // portal. Adjacent bays keep their window UVs and the upper storeys stay aligned.
-      const blankBays = new Set<number>();
-      for (const door of doorEdges) {
-        if (door.i !== i || !residentialDoor(b, door, shopDoor)) continue;
+      const residential = entries.filter(d => residentialDoor(b, d, shopDoor));
+      const blankGround = bays.map(({ lo, hi, stair }) => stair || residential.some(door => {
         const { x, half } = opening(e, door, false);
-        const width = half + entranceWing(style, b.housingClass);
-        for (let k = Math.max(0, Math.floor((x - width) / pitch)); k < Math.min(bays, Math.ceil((x + width) / pitch)); k++)
-          if (Math.abs((k + 0.5) * pitch - x) <= width + 0.38 * pitch) blankBays.add(k);
+        const halfWindow = (hi - lo) * (classic ? 0.26 : modern ? 0.34 : 0.32);
+        return Math.abs((lo + hi) / 2 - x) < half + entranceWing(style, b.housingClass) + halfWindow;
+      }));
+      function wallRows(lo: number, hi: number, bottom: number, top: number, floor: boolean) {
+        if (e.len < 1.8) {
+          face(shell, e, lo, hi, bottom, top, 0, trim);
+          return;
+        }
+        const v0 = v + (floor ? 0 : 0.25), v1 = v + (floor ? 0.25 : n / 4);
+        let span: { lo: number; hi: number; u0: number; u1: number; slope: number } | undefined;
+        function flush() {
+          if (span) face(wall, e, span.lo, span.hi, bottom, top, 0, tint, [span.u0, v0, span.u1, v1]);
+          span = undefined;
+        }
+        for (const [k, bay] of bays.entries()) {
+          const a = Math.max(bay.lo, lo), b = Math.min(bay.hi, hi), width = bay.hi - bay.lo;
+          if (b - a < 1e-6) continue;
+          if (blindEnd || bay.stair || (floor && blankGround[k])) {
+            flush();
+            // Sample the window-free edge with a nonzero span and full storey height.
+            const masonry = style === 'brick' || cladBrick;
+            const strips = masonry ? Math.ceil((b - a) / 0.43) : 1;
+            const blank = blindEnd ? 0 : u + 1 / 512;
+            for (let j = 0; j < strips; j++)
+              face(wall, e, a + (b - a) * j / strips, a + (b - a) * (j + 1) / strips, bottom, top, 0, tint,
+                [blank, v0, blank + (blindEnd ? 14 : 16) / 512, v1]);
+            continue;
+          }
+          const slope = 0.25 / width;
+          const u0 = u + k / 4 + (a - bay.lo) * slope, u1 = u + k / 4 + (b - bay.lo) * slope;
+          if (span && Math.abs(span.hi - a) < 1e-6 && Math.abs(span.slope - slope) < 1e-6) {
+            span.hi = b;
+            span.u1 = u1;
+          } else {
+            flush();
+            span = { lo: a, hi: b, u0, u1, slope };
+          }
+        }
+        flush();
       }
       const windowBase = Math.max(baseY, groundTop - (nominalGroundTop - baseY));
       for (const run of runs) {
@@ -1491,46 +1606,15 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
             at(e, run.hi, run.cap), at(e, run.lo, run.cap)], plinth);
         }
         const start = Math.max(run.cap, windowBase);
-        // Where the ground falls away, the exposed basement grows below the
-        // normal window sill. Never stretch a ground-floor window over two storeys.
+        // Expose the basement where the street falls away, keeping the windows level.
         if (start > run.cap) face(shell, e, run.lo, run.hi, run.cap, start, 0, trim);
-        if (e.len < 1.8) face(shell, e, run.lo, run.hi, start, groundTop, 0, trim);
-        else if (blindEnd) {
-          for (let k = Math.round(run.lo / pitch); k < Math.round(run.hi / pitch); k++)
-            face(wall, e, k * pitch, (k + 1) * pitch, start, groundTop, 0, tint, [0, v, 14 / 512, v + 0.25]);
-        } else {
-          let cursor = run.lo;
-          const normalBays = (to: number) => {
-            if (to > cursor) face(wall, e, cursor, to, start, groundTop, 0, tint,
-              [u + cursor / pitch / 4, v, u + to / pitch / 4, v + 0.25]);
-            cursor = to;
-          };
-          for (const k of [...blankBays].sort((a, b) => a - b)) {
-            const lo = Math.max(k * pitch, run.lo), hi = Math.min((k + 1) * pitch, run.hi);
-            if (hi <= lo) continue;
-            normalBays(lo);
-            // The window-free margin of the wall atlas preserves mortar coursing.
-            const strips = style === 'brick' || cladBrick ? 8 : 1;
-            for (let j = 0; j < strips; j++)
-              face(wall, e, lo + (hi - lo) * j / strips, lo + (hi - lo) * (j + 1) / strips, start, groundTop, 0, tint,
-                [u + 1 / 512, v, u + 17 / 512, v + 0.25]);
-            cursor = hi;
-          }
-          normalBays(run.hi);
-        }
+        if (groundTop > start) wallRows(run.lo, run.hi, start, groundTop, true);
       }
-      if (n > 1) {
-        if (e.len < 1.8) face(shell, e, 0, e.len, groundTop, b.eavesM, 0, trim);
-        else if (blindEnd) {
-          for (let k = 0; k < bays; k++)
-            face(wall, e, k * pitch, (k + 1) * pitch, groundTop, b.eavesM, 0, tint,
-              [0, v + 0.25, 14 / 512, v + n / 4]);
-        } else face(wall, e, 0, e.len, groundTop, b.eavesM, 0, tint, [u, v + 0.25, u + bays / 4, v + n / 4]);
-      }
+      if (n > 1) wallRows(0, e.len, groundTop, b.eavesM, false);
       if (e.len > 2 && classic) {
         ledge(solid, e, 0, e.len, b.eavesM - 0.21, 0.16, 0, 0.18, trim);
         if (n > 1) ledge(solid, e, 0, e.len, groundTop - 0.06, 0.12, 0, 0.10, sill);
-        if (hasEntry && bays >= 3 && n > 1) {
+        if (entries.length && bays.length >= 3 && n > 1) {
           const pier = Math.min(0.44, pitch * 0.13);
           for (const start of [0, e.len - pier]) {
             face(solid, e, start, start + pier, start === 0 ? runs[0].cap : runs[runs.length - 1].cap, b.eavesM - 0.21, 0.045, sill);
@@ -1543,41 +1627,56 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
         const bottom = (grade?.(e, pipe) ?? 0) + 0.28;
         ledge(solid, e, pipe, pipe + 0.1, bottom, b.eavesM - bottom - 0.24, 0.01, 0.11, metal);
       }
-      const shaftBays = new Set<number>();
-      if (style === 'panel' && n >= 4 && bays >= 4)
-        for (const door of doorEdges)
-          if (door.i === i && door !== shopDoor && door.info?.kind !== 'secondary') {
-            const col = Math.min(bays - 1, Math.floor(door.s / pitch));
-            if (shaftBays.has(col)) continue;
-            shaftBays.add(col);
-            const x = (col + 0.5) * pitch;
-            face(solid, e, col * pitch, (col + 1) * pitch, door.level + 0.12, b.eavesM, 0.026, trim);
-            for (let j = 1; j < n; j++) {
-              const y = groundTop + (j - 1.12) * upperH;
-              face(solid, e, x - 0.63, x + 0.63, y, y + 0.88, 0.043, frame);
-              face(solid, e, x - 0.55, x + 0.55, y + 0.07, y + 0.8, 0.054, glass);
-              face(solid, e, x - 0.025, x + 0.025, y + 0.07, y + 0.8, 0.062, metal);
-              face(solid, e, col * pitch, (col + 1) * pitch, y + 0.96, y + 1.0, 0.04, plinth);
-            }
+      if (classic && street && b.kind === 'house' && bays.length >= 3 && n > 1) {
+        for (const { lo, hi } of bays) {
+          const mid = (lo + hi) / 2, half = (hi - lo) * 0.25;
+          for (let floor = 0; floor < Math.min(n - 1, 2); floor++) {
+            const y = groundTop + (floor + 0.19) * upperH;
+            ledge(solid, e, mid - half, mid + half, y, 0.075, 0, 0.13, sill);
           }
-      if (!classic && !blindEnd && style !== 'school' && n >= 3 && e.len >= 14 && e.len > 0.62 * edges[major].len) {
-        const stacks = Math.min(economy ? 2 : 3, Math.max(1, Math.floor(bays / 5)));
-        const step = n > 13 && style !== 'panel' ? 2 : 1,
-          phase = Math.floor(r() * 2);
+        }
+      }
+      for (const { lo, hi, stair } of bays) {
+        if (!stair) continue;
+        const x = stair.s;
+        face(solid, e, lo, hi, groundTop - 0.025, b.eavesM, 0.026, trim);
+        for (let j = 1; j < n; j++) {
+          const y = groundTop + (j - 0.79) * upperH;
+          face(solid, e, x - 0.54, x + 0.54, y, y + 0.91, 0.038, frame);
+          face(solid, e, x - 0.46, x + 0.46, y + 0.07, y + 0.84, 0.053, glass);
+          face(solid, e, x - 0.023, x + 0.023, y + 0.07, y + 0.84, 0.062, metal);
+        }
+      }
+      if (modern && b.kind === 'house' && n >= 3 && e.len >= 10) {
+        // Express the section with either tall piers, paired openings or
+        // continuous spandrels. The plinth remains shared along each section.
+        if (grammar === 1) {
+          for (let j = 1; j < n; j++)
+            face(solid, e, 0.08, e.len - 0.08, groundTop + j * upperH - 0.08,
+              groundTop + j * upperH + (j + 1 < n ? 0.065 : 0), 0.10, trim);
+        } else {
+          for (let k = grammar === 0 ? 1 : 2; k < bays.length; k += grammar === 0 ? 1 : 3) {
+            const x = bays[k].lo;
+            ledge(solid, e, x - 0.12, x + 0.12, groundTop, b.eavesM - groundTop - 0.04, 0, 0.13, trim);
+          }
+        }
+        if (!(shopDoor?.i === i)) {
+          face(solid, e, 0.02, e.len - 0.02, groundTop - 0.21, groundTop - 0.035, 0.08, trim);
+          if (street) ledge(solid, e, 0.02, e.len - 0.02, groundTop - 0.04, 0.075, 0, 0.15, trim);
+        }
+      }
+      const loggias = style === 'panel' && !blindEnd || modern && !street && grammar === 2;
+      if (loggias && n >= 3 && e.len >= 14 && e.len > 0.62 * edges[major].len) {
+        const candidates = bays.filter(bay => !bay.stair && bay.hi - bay.lo >= 2.45);
+        const stacks = Math.min(style === 'panel' ? 4 : 2, Math.floor((candidates.length + 2) / 4));
         for (let col = 0; col < stacks; col++) {
-          const bay = Math.min(bays - 1, Math.floor(((col + 0.5) * bays) / stacks));
-          if (shaftBays.has(bay)) continue;
-          for (let j = 1 + (step === 2 ? phase : 0); j < n; j += step) {
-            balcony(
-              solid,
-              e,
-              (bay + 0.5) * pitch,
-              groundTop + (j - 1) * upperH + 0.02,
-              Math.min(2.9, pitch * 0.87),
-              style,
-              trim,
-              style === 'panel' && j + 1 < n && (j + bay + phase) % 4 !== 0 ? upperH - 0.02 : 0,
-            );
+          const q = (col + (grammar === 0 ? 0.38 : grammar === 1 ? 0.5 : 0.62)) / stacks;
+          const { lo, hi } = candidates[Math.floor(q * candidates.length)];
+          const width = Math.min(3.2, (hi - lo) * (style === 'panel' ? 0.96 : 0.82));
+          for (let j = 1; j < n; j++) {
+            const enclosed = style === 'panel' && j + 1 < n && (grammar !== 0 || (j + col) % 4 !== 0);
+            balcony(solid, e, (lo + hi) / 2, groundTop + (j - 1) * upperH + 0.02,
+              width, style, trim, enclosed ? upperH - 0.02 : 0);
           }
         }
       }
@@ -1587,8 +1686,8 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
         storeFront(solid, batch(tile, displays), batch(detailTile, label.mat), label, e, shopDoor,
           doorEdges, pitch, groundTop, store, classic, !!b.sections?.length, tint, runs, baseY, grade);
       }
-      for (const door of doorEdges)
-        if (door.i === i) entrance(solid, batch(detailTile, lit), e, door, b, style, doorEdges, shopDoor, groundTop, groundAt);
+      for (const door of entries)
+        entrance(solid, batch(detailTile, lit), e, door, b, style, doorEdges, shopDoor, groundTop, street, groundAt);
     }
     const roofColor = new THREE.Color(
       select(
