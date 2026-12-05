@@ -12,6 +12,14 @@ const source = process.env.MOSCOW_RETAIL_BASE
 const { generateDistrict } = await import(new URL('district.ts', source));
 const { publicJourney } = await import(new URL('transit.ts', source));
 
+const auditDoors = process.argv.includes('--doors');
+const doorSuites = auditDoors
+  ? await Promise.all([
+      import('./moscow-acceptance/arrivals.mjs'),
+      import(new URL('interior-target.ts', source)),
+      import(new URL('interiors.ts', source)),
+    ])
+  : undefined;
 const fixed = [44, 2354163086, 3222181716, 616422570, 306050186, 3974987321];
 // First 32 bits of SHA256("moscow-retail-holdout/" + i), i=0..5.
 const independent = fixed.map((_, i) =>
@@ -41,6 +49,28 @@ for (const [sample, seeds] of Object.entries({ fixed, independent })) {
   };
   for (const seed of seeds) {
     const p = generateDistrict('city', seed);
+    if (doorSuites) {
+      const [{ arrivals }, { interiorTarget }, { residentialInterior }] = doorSuites;
+      count.clearArrivals ??= 0;
+      count.mixedStairwells ??= 0;
+      arrivals(p, {
+        metrics: {},
+        check(key, passed, details) {
+          if (key !== 'arrival_retail') return;
+          assert.ok(passed, JSON.stringify({ seed, ...details }));
+          count.clearArrivals++;
+        },
+      });
+      const mixed = new Set(p.venues.map((v) => v.buildingId));
+      for (const b of p.buildings.filter((b) => b.kind === 'house' && mixed.has(b.id))) {
+        for (const door of b.entrances.filter((e) => e.kind === 'stairwell')) {
+          const t = interiorTarget(b, door.doorIndex, seed, p.venues);
+          const ground = residentialInterior(t.building, t.housingClass, () => 0.5, t.doorIndex, 1);
+          assert.ok(ground.status !== 'unavailable' && ground.apartmentCountInSection > 0, seed + ' ' + b.id);
+          count.mixedStairwells++;
+        }
+      }
+    }
     const nodes = p.junctions.filter(
       (j) => j.approaches.length >= 3 && j.approaches.some((a) => p.streets[a.streetIndex].kind === 'avenue'),
     );
@@ -52,17 +82,20 @@ for (const [sample, seeds] of Object.entries({ fixed, independent })) {
     for (const b of p.buildings.filter((b) => b.kind === 'house'))
       floorArea[b.blockId] += (b.sections ?? [b]).reduce((sum, s) => sum + area(s.poly) * s.floors, 0);
     if (!process.argv.includes('--report-only')) {
-      const malls = p.venues.filter(v => v.kind === 'market');
+      const malls = p.venues.filter((v) => v.kind === 'market');
       for (const [i, mall] of malls.entries()) {
         assert.ok(mall.depth >= 11 && mall.right - mall.left >= 13, mall.id);
-        assert.ok(malls.slice(i + 1).every(other => dist(mall.origin, other.origin) >= 570), mall.id);
+        assert.ok(
+          malls.slice(i + 1).every((other) => dist(mall.origin, other.origin) >= 570),
+          mall.id,
+        );
       }
     }
     const meals = p.venues.filter((v) => v.kind === 'grocery');
     const foodCatchment = walkingCatchment(p.streets, p.links);
     for (const v of meals) foodCatchment.add(v.origin);
-    for (const b of p.buildings.filter(b => b.kind === 'house')) {
-      for (const e of b.entrances.filter(e => e.kind === 'stairwell')) {
+    for (const b of p.buildings.filter((b) => b.kind === 'house')) {
+      for (const e of b.entrances.filter((e) => e.kind === 'stairwell')) {
         const walk = foodCatchment.metres(e.at);
         assert.ok(Number.isFinite(walk), seed + ' ' + b.id + ' cannot reach groceries');
         count.doorWalksToFood.push(Math.round(walk));
@@ -134,13 +167,13 @@ for (const [sample, seeds] of Object.entries({ fixed, independent })) {
     }
   }
   const walks = count.distancesToFood.sort((a, b) => a - b);
-  const networkWalks = count.doorWalksToFood.sort((a,b) => a-b);
+  const networkWalks = count.doorWalksToFood.sort((a, b) => a - b);
   const { distancesToFood, doorWalksToFood, ...summary } = count;
   console.log(
     JSON.stringify({
       ...summary,
-      stairwellWalkP50P90M: [0.5, 0.9].map(q => networkWalks[Math.floor(q * networkWalks.length)]),
-      homesWithinFiveMinutes: [networkWalks.filter(m => m <= 405).length, networkWalks.length],
+      stairwellWalkP50P90M: [0.5, 0.9].map((q) => networkWalks[Math.floor(q * networkWalks.length)]),
+      homesWithinFiveMinutes: [networkWalks.filter((m) => m <= 405).length, networkWalks.length],
       foodDistanceP50P90M: [0.5, 0.9].map((q) => walks[Math.floor(q * walks.length)]),
     }),
   );

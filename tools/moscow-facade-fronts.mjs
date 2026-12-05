@@ -47,6 +47,16 @@ try {
         }
       }
       city.userData.dispose();
+      const mall = cityFacades([{ ...base, id: 'mall', kind: 'shop', sections: undefined,
+        poly: a, floors: 2, eavesM: 8.5, heightM: 9, groundFloorHeight: 4.6,
+        doors: [p(7,0)], storefront: { entrance: p(7,0), kind: 'market', name: 'ТЦ «Городской пассаж»' },
+      }], 42);
+      const lettering = mall.children.find(m => m.material.name === 'city-shop-signs');
+      const signPosition = lettering.geometry.attributes.position, normal = lettering.geometry.attributes.normal;
+      const frontFace = Array.from({length: signPosition.count}, (_, i) => i).filter(i => normal.getZ(i) < -0.99);
+      if (!frontFace.length || frontFace.some(i => signPosition.getZ(i) >= -1.35))
+        throw Error('Mall lettering must face the footway on the outer canopy fascia');
+      mall.userData.dispose();
       const panel = cityFacades([{ ...base, sections: undefined, groundFloorHeight: undefined,
         housingClass: undefined, era: '1971-1991', id: 'slab', poly: rect(0, 40),
         doors: [p(20, 0)], floors: 9, eavesM: 26.4, heightM: 27 }], 42);

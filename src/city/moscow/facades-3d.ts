@@ -1353,20 +1353,25 @@ function storeFront(
     face(solid, e, x - half, x + half, doorHead, head, 0.083, frame);
     face(solid, e, x - half + 0.055, x + half - 0.055, doorHead + 0.05, head - 0.05, 0.092, glass);
   }
+  let boardDepth = 0.125, boardL = l, boardR = r;
   if (mall) {
-    // One covered entrance for the gallery. No supports intrude into the sidewalk.
+    // Keep the letters on the outer fascia, in sight from below the canopy.
     const lo = Math.max(l, x - 3.5), hi = Math.min(r, x + 3.5);
     const highest = Math.max(grade?.(e, lo) ?? 0, grade?.(e, hi) ?? 0, door.level);
     if (head - highest >= 2.55) {
-      ledge(solid, e, lo, hi, head - 0.06, 0.11, 0.04, classic ? 0.85 : 1.35, frame);
-      ledge(solid, e, lo + 0.08, hi - 0.08, head - 0.09, 0.035, 0.25, classic ? 0.78 : 1.22, sill);
+      const projection = classic ? 0.85 : 1.35;
+      ledge(solid, e, lo, hi, head - 0.06, 0.11, 0.04, projection, frame);
+      ledge(solid, e, lo + 0.08, hi - 0.08, head - 0.09, 0.035, 0.25, projection - 0.09, sill);
+      ledge(solid, e, lo, hi, head + 0.05, top - head - 0.05, projection - 0.09, projection, classic ? sill : frame);
+      boardDepth = projection + 0.012;
+      boardL = lo; boardR = hi;
     }
   }
-  const boardW = Math.min(r - l - 0.12, band * 6.8);
-  const midX = Math.max(l + boardW / 2, Math.min(r - boardW / 2, x));
+  const boardW = Math.min(boardR - boardL - 0.12, band * 6.8);
+  const midX = Math.max(boardL + boardW / 2, Math.min(boardR - boardW / 2, x));
   const midY = top - band * 0.49;
   face(sign, e, midX - boardW / 2, midX + boardW / 2, midY - boardW / 14,
-    midY + boardW / 14, 0.125, white, label.uv);
+    midY + boardW / 14, boardDepth, white, label.uv);
   ledge(solid, e, l, r, top, 0.065, 0.04, classic ? 0.18 : 0.12, classic ? sill : frame);
   const bladeY = head + 0.04, size = Math.min(0.54, top - bladeY - 0.07);
   if (size < 0.35 || r - l < 4.2) return;
