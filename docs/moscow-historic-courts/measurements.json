@@ -1,0 +1,722 @@
+[
+  {
+    "seed": 595722793,
+    "before": {
+      "metrics": {
+        "blocks": 14,
+        "frontage": {
+          "runs": 253,
+          "metres": 5858,
+          "p50": 20.89,
+          "p90": 39.96,
+          "over20": 129
+        },
+        "gaps": {
+          "runs": 272,
+          "metres": 3538,
+          "p50": 6.97,
+          "p90": 28.88,
+          "over20": 53
+        },
+        "coverage": 0.2895365556499773,
+        "houses": 314,
+        "floorCounts": {
+          "1": 29,
+          "2": 82,
+          "3": 94,
+          "4": 74,
+          "5": 29,
+          "6": 6
+        },
+        "parkingLots": 19,
+        "parkingSpaces": 90,
+        "footprintM2": 126307,
+        "landM2": 436237,
+        "grossFloorM2": 402799,
+        "parts": {
+          "street-house": 0,
+          "court-wing": 0,
+          "service": 0
+        },
+        "partyPairs": 0
+      },
+      "checks": {
+        "doors": 334,
+        "openServiceArrivals": 0,
+        "openHouses": 1534,
+        "parkingPolygons": 128,
+        "gardens": 35
+      },
+      "examples": [],
+      "camera": {
+        "block": 0,
+        "side": 2,
+        "street": 2,
+        "along": 0.2700000000000002,
+        "direction": 1,
+        "eye": {
+          "x": 980.0655992148521,
+          "z": 501.4808592937,
+          "yaw": 0.9007938314510061
+        },
+        "target": {
+          "x": 1000.4801058392821,
+          "z": 527.24834985226
+        }
+      },
+      "observed": {
+        "eye": {
+          "x": 980.0655992148521,
+          "z": 501.4808592937,
+          "yaw": 0.9007938314510061,
+          "frame": {
+            "drawCalls": 128,
+            "triangles": 442049,
+            "pixelRatio": 1
+          }
+        },
+        "cab": {
+          "x": 931.1686903946107,
+          "z": 493.6088807923677,
+          "yaw": 0.2934849947639566,
+          "frame": {
+            "drawCalls": 263,
+            "triangles": 883459,
+            "pixelRatio": 1
+          }
+        }
+      }
+    },
+    "after": {
+      "metrics": {
+        "blocks": 14,
+        "frontage": {
+          "runs": 208,
+          "metres": 6601,
+          "p50": 31.97,
+          "p90": 52.97,
+          "over20": 142
+        },
+        "gaps": {
+          "runs": 222,
+          "metres": 2795,
+          "p50": 7.97,
+          "p90": 29.98,
+          "over20": 47
+        },
+        "coverage": 0.3152231935184348,
+        "houses": 380,
+        "floorCounts": {
+          "1": 55,
+          "2": 104,
+          "3": 70,
+          "4": 78,
+          "5": 52,
+          "6": 20,
+          "7": 1
+        },
+        "parkingLots": 2,
+        "parkingSpaces": 9,
+        "footprintM2": 137512,
+        "landM2": 436237,
+        "grossFloorM2": 449918,
+        "parts": {
+          "street-house": 136,
+          "court-wing": 68,
+          "service": 33
+        },
+        "partyPairs": 28
+      },
+      "checks": {
+        "doors": 424,
+        "openServiceArrivals": 33,
+        "openHouses": 1581,
+        "parkingPolygons": 13,
+        "gardens": 44
+      },
+      "examples": [
+        {
+          "id": "center-0-1",
+          "part": "street-house",
+          "floors": 5,
+          "era": "pre1917",
+          "at": {
+            "x": 909.5007940916992,
+            "z": 491.7572674739772
+          },
+          "address": "Камышовый переулок, 20",
+          "routeLink": 33
+        },
+        {
+          "id": "center-0-3",
+          "part": "service",
+          "floors": 1,
+          "era": "1917-1955",
+          "at": {
+            "x": 918.9912688130886,
+            "z": 521.0538488656606
+          },
+          "address": "Камышовый переулок, 18",
+          "routeLink": 42
+        },
+        {
+          "id": "center-0-6",
+          "part": "court-wing",
+          "floors": 5,
+          "era": "pre1917",
+          "at": {
+            "x": 1011.7989554953735,
+            "z": 549.3645195782562
+          },
+          "address": "Камышовый переулок, 4",
+          "routeLink": 56
+        }
+      ],
+      "camera": {
+        "block": 0,
+        "side": 2,
+        "street": 2,
+        "along": 0.2700000000000002,
+        "direction": 1,
+        "eye": {
+          "x": 980.0655992148521,
+          "z": 501.4808592937,
+          "yaw": 0.9007938314510061
+        },
+        "target": {
+          "x": 1000.4801058392821,
+          "z": 527.24834985226
+        }
+      },
+      "observed": {
+        "eye": {
+          "x": 980.0655992148521,
+          "z": 501.4808592937,
+          "yaw": 0.9007938314510061,
+          "frame": {
+            "drawCalls": 127,
+            "triangles": 438590,
+            "pixelRatio": 1
+          }
+        },
+        "cab": {
+          "x": 931.1686903946107,
+          "z": 493.6088807923677,
+          "yaw": 0.2934849947639566,
+          "frame": {
+            "drawCalls": 275,
+            "triangles": 1098811,
+            "pixelRatio": 1
+          }
+        }
+      },
+      "sharedGable": {
+        "seed": 595722793,
+        "roofTop": 25.662998232066165,
+        "houses": [
+          "center-0-1",
+          "center-0-2"
+        ],
+        "joint": [
+          {
+            "x": 920.8980701396559,
+            "z": 495.2016620581
+          },
+          {
+            "x": 916.6935306842614,
+            "z": 509.1142076905169
+          }
+        ],
+        "length": 14.533997316844781,
+        "eaves": [
+          16.572998232066166,
+          23.122998232066166
+        ],
+        "range": [
+          16.41299819946289,
+          23.122997283935547
+        ]
+      }
+    }
+  },
+  {
+    "seed": 4026347063,
+    "before": {
+      "metrics": {
+        "blocks": 18,
+        "frontage": {
+          "runs": 363,
+          "metres": 8558,
+          "p50": 21.96,
+          "p90": 38.96,
+          "over20": 210
+        },
+        "gaps": {
+          "runs": 395,
+          "metres": 4484,
+          "p50": 5.95,
+          "p90": 25.94,
+          "over20": 72
+        },
+        "coverage": 0.2982038223670327,
+        "houses": 484,
+        "floorCounts": {
+          "1": 72,
+          "2": 113,
+          "3": 141,
+          "4": 106,
+          "5": 47,
+          "6": 5
+        },
+        "parkingLots": 27,
+        "parkingSpaces": 118,
+        "footprintM2": 194832,
+        "landM2": 653353,
+        "grossFloorM2": 595613,
+        "parts": {
+          "street-house": 0,
+          "court-wing": 0,
+          "service": 0
+        },
+        "partyPairs": 0
+      },
+      "checks": {
+        "doors": 516,
+        "openServiceArrivals": 0,
+        "openHouses": 1564,
+        "parkingPolygons": 172,
+        "gardens": 49
+      },
+      "examples": [],
+      "camera": {
+        "block": 0,
+        "side": 3,
+        "street": 3,
+        "along": 0.2699999999999995,
+        "direction": 1,
+        "eye": {
+          "x": 1054.552243091658,
+          "z": 665.2428551816248,
+          "yaw": -3.0132813529627605
+        },
+        "target": {
+          "x": 1027.0587654255992,
+          "z": 661.6956430517225
+        }
+      },
+      "observed": {
+        "eye": {
+          "x": 1054.552243091658,
+          "z": 665.2428551816248,
+          "yaw": -3.0132813529627605,
+          "frame": {
+            "drawCalls": 146,
+            "triangles": 567737,
+            "pixelRatio": 1
+          }
+        },
+        "cab": {
+          "x": 1081.3715196263763,
+          "z": 638.182835443783,
+          "yaw": 2.5260563434187553,
+          "frame": {
+            "drawCalls": 258,
+            "triangles": 921886,
+            "pixelRatio": 1
+          }
+        }
+      }
+    },
+    "after": {
+      "metrics": {
+        "blocks": 18,
+        "frontage": {
+          "runs": 297,
+          "metres": 9224,
+          "p50": 30.92,
+          "p90": 53.87,
+          "over20": 191
+        },
+        "gaps": {
+          "runs": 315,
+          "metres": 3817,
+          "p50": 6.99,
+          "p90": 28.73,
+          "over20": 62
+        },
+        "coverage": 0.31937402875913995,
+        "houses": 578,
+        "floorCounts": {
+          "1": 80,
+          "2": 161,
+          "3": 128,
+          "4": 123,
+          "5": 56,
+          "6": 25,
+          "7": 5
+        },
+        "parkingLots": 6,
+        "parkingSpaces": 23,
+        "footprintM2": 208664,
+        "landM2": 653353,
+        "grossFloorM2": 671071,
+        "parts": {
+          "street-house": 192,
+          "court-wing": 115,
+          "service": 39
+        },
+        "partyPairs": 46
+      },
+      "checks": {
+        "doors": 646,
+        "openServiceArrivals": 39,
+        "openHouses": 1642,
+        "parkingPolygons": 35,
+        "gardens": 59
+      },
+      "examples": [
+        {
+          "id": "center-0-2",
+          "part": "street-house",
+          "floors": 4,
+          "era": "1917-1955",
+          "at": {
+            "x": 928.6653033219924,
+            "z": 584.7859817536888
+          },
+          "address": "Ткацкий переулок, 18",
+          "routeLink": 36
+        },
+        {
+          "id": "center-0-4",
+          "part": "service",
+          "floors": 1,
+          "era": "pre1917",
+          "at": {
+            "x": 952.3335390137578,
+            "z": 603.0837233515207
+          },
+          "address": "Ткацкий переулок, 16",
+          "routeLink": 45
+        },
+        {
+          "id": "center-0-13",
+          "part": "court-wing",
+          "floors": 2,
+          "era": "pre1917",
+          "at": {
+            "x": 1041.6982348380031,
+            "z": 627.2170642283634
+          },
+          "address": "Сосновая улица, 3",
+          "routeLink": 72
+        }
+      ],
+      "camera": {
+        "block": 0,
+        "side": 3,
+        "street": 3,
+        "along": 0.2699999999999995,
+        "direction": 1,
+        "eye": {
+          "x": 1054.552243091658,
+          "z": 665.2428551816248,
+          "yaw": -3.0132813529627605
+        },
+        "target": {
+          "x": 1027.0587654255992,
+          "z": 661.6956430517225
+        }
+      },
+      "observed": {
+        "eye": {
+          "x": 1054.552243091658,
+          "z": 665.2428551816248,
+          "yaw": -3.0132813529627605,
+          "frame": {
+            "drawCalls": 138,
+            "triangles": 540312,
+            "pixelRatio": 1
+          }
+        },
+        "cab": {
+          "x": 1081.3715196263763,
+          "z": 638.182835443783,
+          "yaw": 2.5260563434187553,
+          "frame": {
+            "drawCalls": 259,
+            "triangles": 967656,
+            "pixelRatio": 1
+          }
+        }
+      },
+      "sharedGable": {
+        "seed": 4026347063,
+        "roofTop": 27.20017940242744,
+        "houses": [
+          "center-0-2",
+          "center-0-3"
+        ],
+        "joint": [
+          {
+            "x": 947.2310273629929,
+            "z": 577.6080188035249
+          },
+          {
+            "x": 952.5621813720476,
+            "z": 591.3969913629227
+          }
+        ],
+        "length": 14.783672321587876,
+        "eaves": [
+          17.694951062230277,
+          23.890179402427442
+        ],
+        "range": [
+          17.534950256347656,
+          23.890178680419922
+        ]
+      }
+    }
+  },
+  {
+    "seed": 992448573,
+    "before": {
+      "metrics": {
+        "blocks": 21,
+        "frontage": {
+          "runs": 373,
+          "metres": 9089,
+          "p50": 21.98,
+          "p90": 39.95,
+          "over20": 215
+        },
+        "gaps": {
+          "runs": 403,
+          "metres": 4967,
+          "p50": 6.96,
+          "p90": 28.97,
+          "over20": 72
+        },
+        "coverage": 0.2920835680697604,
+        "houses": 486,
+        "floorCounts": {
+          "1": 48,
+          "2": 102,
+          "3": 148,
+          "4": 133,
+          "5": 49,
+          "6": 6
+        },
+        "parkingLots": 24,
+        "parkingSpaces": 102,
+        "footprintM2": 195877,
+        "landM2": 670619,
+        "grossFloorM2": 642548,
+        "parts": {
+          "street-house": 0,
+          "court-wing": 0,
+          "service": 0
+        },
+        "partyPairs": 0
+      },
+      "checks": {
+        "doors": 522,
+        "openServiceArrivals": 0,
+        "openHouses": 1499,
+        "parkingPolygons": 150,
+        "gardens": 50
+      },
+      "examples": [],
+      "camera": {
+        "block": 2,
+        "side": 3,
+        "street": 9,
+        "along": 0.26999999999999985,
+        "direction": 1,
+        "eye": {
+          "x": 838.4849318358179,
+          "z": 837.8489788873134,
+          "yaw": 0.03330515416517856
+        },
+        "target": {
+          "x": 865.9368267949031,
+          "z": 838.7636066845973
+        }
+      },
+      "observed": {
+        "eye": {
+          "x": 838.4849318358179,
+          "z": 837.8489788873134,
+          "yaw": 0.03330515416517856,
+          "frame": {
+            "drawCalls": 143,
+            "triangles": 527807,
+            "pixelRatio": 1
+          }
+        },
+        "cab": {
+          "x": 815.417165546529,
+          "z": 866.8053521791265,
+          "yaw": -0.718611760206503,
+          "frame": {
+            "drawCalls": 260,
+            "triangles": 1105353,
+            "pixelRatio": 1
+          }
+        }
+      }
+    },
+    "after": {
+      "metrics": {
+        "blocks": 21,
+        "frontage": {
+          "runs": 316,
+          "metres": 9930,
+          "p50": 31.98,
+          "p90": 51.92,
+          "over20": 212
+        },
+        "gaps": {
+          "runs": 323,
+          "metres": 4126,
+          "p50": 7.96,
+          "p90": 29.88,
+          "over20": 72
+        },
+        "coverage": 0.3162650799266089,
+        "houses": 574,
+        "floorCounts": {
+          "1": 74,
+          "2": 122,
+          "3": 143,
+          "4": 114,
+          "5": 80,
+          "6": 35,
+          "7": 6
+        },
+        "parkingLots": 9,
+        "parkingSpaces": 38,
+        "footprintM2": 212093,
+        "landM2": 670619,
+        "grossFloorM2": 735062,
+        "parts": {
+          "street-house": 195,
+          "court-wing": 100,
+          "service": 46
+        },
+        "partyPairs": 37
+      },
+      "checks": {
+        "doors": 642,
+        "openServiceArrivals": 46,
+        "openHouses": 1569,
+        "parkingPolygons": 56,
+        "gardens": 68
+      },
+      "examples": [
+        {
+          "id": "center-0-2",
+          "part": "street-house",
+          "floors": 6,
+          "era": "pre1917",
+          "at": {
+            "x": 965.1496302018847,
+            "z": 735.5676021585124
+          },
+          "address": "Липовая улица, 7",
+          "routeLink": 40
+        },
+        {
+          "id": "center-0-4",
+          "part": "court-wing",
+          "floors": 5,
+          "era": "1917-1955",
+          "at": {
+            "x": 933.639011872005,
+            "z": 726.245338953588
+          },
+          "address": "Липовая улица, 9",
+          "routeLink": 49
+        },
+        {
+          "id": "center-0-7",
+          "part": "service",
+          "floors": 1,
+          "era": "pre1917",
+          "at": {
+            "x": 948.395765456629,
+            "z": 655.4768076867734
+          },
+          "address": "Медовый переулок, 15",
+          "routeLink": 61
+        }
+      ],
+      "camera": {
+        "block": 2,
+        "side": 3,
+        "street": 9,
+        "along": 0.26999999999999985,
+        "direction": 1,
+        "eye": {
+          "x": 838.4849318358179,
+          "z": 837.8489788873134,
+          "yaw": 0.03330515416517856
+        },
+        "target": {
+          "x": 865.9368267949031,
+          "z": 838.7636066845973
+        }
+      },
+      "observed": {
+        "eye": {
+          "x": 838.4849318358179,
+          "z": 837.8489788873134,
+          "yaw": 0.03330515416517856,
+          "frame": {
+            "drawCalls": 141,
+            "triangles": 546876,
+            "pixelRatio": 1
+          }
+        },
+        "cab": {
+          "x": 815.417165546529,
+          "z": 866.8053521791265,
+          "yaw": -0.718611760206503,
+          "frame": {
+            "drawCalls": 257,
+            "triangles": 1121624,
+            "pixelRatio": 1
+          }
+        }
+      },
+      "sharedGable": {
+        "seed": 992448573,
+        "roofTop": 37.919573298979216,
+        "houses": [
+          "center-0-2",
+          "center-0-3"
+        ],
+        "joint": [
+          {
+            "x": 951.0376700424637,
+            "z": 745.081797329727
+          },
+          {
+            "x": 942.7657143835407,
+            "z": 732.8123928663417
+          }
+        ],
+        "length": 14.797416541725314,
+        "eaves": [
+          29.767263903516536,
+          35.83957329897922
+        ],
+        "range": [
+          29.607263565063477,
+          37.91957473754883
+        ]
+      }
+    }
+  }
+]

@@ -22,10 +22,12 @@ export interface Street {
 }
 export interface Building {
   id: string;
-  kind: 'house' | 'shop' | 'school' | 'nursery';
+  kind: 'house' | 'shop' | 'school' | 'nursery' | 'service';
   poly: P[];
   floors: number;
   doors: P[];
+  historicPart?: 'street-house' | 'court-wing' | 'service';
+  partyNeighbour?: string;
   /** Optional independent street lease in a historic courtyard house. */
   leaseDoor?: P;
 }

@@ -40,7 +40,7 @@ let plan: District,
   z = 450,
   scale = 1,
   frame = 0;
-const names = { house: 'Жилой дом', shop: 'Торговля', school: 'Школа', nursery: 'Детский сад' };
+const names = { house: 'Жилой дом', shop: 'Торговля', school: 'Школа', nursery: 'Детский сад', service: 'Хозяйственный корпус' };
 function polygon(points: P[], fill: string, stroke?: string, width = 1) {
   if (!points.length) return;
   ctx.beginPath();
@@ -249,7 +249,7 @@ function draw() {
             : ['#c6a188', '#d2b69a', '#be9278', '#cda98b'][b.floors % 4]
           : b.kind === 'shop'
             ? '#bc7760'
-            : '#c4b471';
+            : b.kind === 'service' ? '#a79b8c' : '#c4b471';
       polygon(b.poly, fill, b === selected ? '#164f44' : '#7f7060', b === selected ? 2.8 : 0.85);
       if (routes.checked && scale > 0.78)
         for (const door of b.doors) {

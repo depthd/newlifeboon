@@ -96,11 +96,14 @@ function entrances(building: Building, links: Link[]): Entrance[] {
         linkIndex = i;
       }
     });
-    const kind = building.kind === 'house' ? 'stairwell' : doorIndex === 0 ? 'public' : 'secondary';
-    return { at, doorIndex, edgeIndex, outward, linkIndex, kind, widthM: kind === 'public' ? 1.8 : 1.25 };
+    const service = building.kind === 'service';
+    const kind = building.kind === 'house' ? 'stairwell' : service || doorIndex > 0 ? 'secondary' : 'public';
+    const widthM = service ? 2.45 : kind === 'public' ? 1.8 : 1.25;
+    return { at, doorIndex, edgeIndex, outward, linkIndex, kind, widthM };
   });
 }
 function epoch(b: Building, mode: Mode, draw: number): Era {
+  if (b.historicPart) return draw < (b.historicPart === 'street-house' ? 0.82 : 0.65) ? 'pre1917' : '1917-1955';
   if (b.kind === 'school' || b.kind === 'nursery') {
     if (mode === 'center' && draw < 0.32) return '1917-1955';
     return draw < 0.5 ? '1956-1970' : draw < 0.82 ? '1971-1991' : 'post1991';
