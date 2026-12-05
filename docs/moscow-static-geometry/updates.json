@@ -1,0 +1,167 @@
+{
+  "base": "f16ffcd562333b888ee861dfc290bc8fa9510b65",
+  "routes": [
+    {
+      "query": "mode=city&seed=2354163086&street=city-79&along=0.08&direction=1&quality=high&light=day",
+      "environment": {
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "bytes": 3792576
+      },
+      "frames": [
+        {
+          "travel": {
+            "meters": 5.0346070730024515,
+            "ticks": 151,
+            "position": [
+              2070.0066012008283,
+              1564.5302069267093
+            ]
+          },
+          "cumulative": {
+            "original": 25.80000002682209,
+            "candidate": 20.49999999254942,
+            "frames": 151
+          }
+        },
+        {
+          "travel": {
+            "meters": 95.07032135405686,
+            "ticks": 544,
+            "position": [
+              2003.153996522555,
+              1504.2213110586229
+            ]
+          },
+          "cumulative": {
+            "original": 92.10000001639128,
+            "candidate": 95.69999995082617,
+            "frames": 695
+          }
+        },
+        {
+          "travel": {
+            "meters": 160.23873835528352,
+            "ticks": 242,
+            "position": [
+              1955.0787909799624,
+              1460.2232177618464
+            ]
+          },
+          "cumulative": {
+            "original": 121.30000002682209,
+            "candidate": 129.89999993145466,
+            "frames": 937
+          }
+        }
+      ]
+    },
+    {
+      "query": "mode=city&seed=76193&street=city-13&along=0.1&direction=1&quality=high&light=day",
+      "environment": {
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "bytes": 3573696
+      },
+      "frames": [
+        {
+          "travel": {
+            "meters": 5.050346088942063,
+            "ticks": 163,
+            "position": [
+              853.7260603217786,
+              406.4818658374671
+            ]
+          },
+          "cumulative": {
+            "original": 87.89999999850988,
+            "candidate": 64.09999993443489,
+            "frames": 163
+          }
+        },
+        {
+          "travel": {
+            "meters": 95.03265312953488,
+            "ticks": 572,
+            "position": [
+              933.8933160419608,
+              365.6159057892387
+            ]
+          },
+          "cumulative": {
+            "original": 215.1000001206994,
+            "candidate": 174.6999998614192,
+            "frames": 735
+          }
+        },
+        {
+          "travel": {
+            "meters": 160.15585352380705,
+            "ticks": 263,
+            "position": [
+              991.9130247153585,
+              336.0398236442588
+            ]
+          },
+          "cumulative": {
+            "original": 234.5000001117587,
+            "candidate": 203.79999984055758,
+            "frames": 998
+          }
+        }
+      ]
+    },
+    {
+      "query": "mode=city&seed=2354163086&street=city-79&along=0.08&direction=1&quality=high&light=night",
+      "environment": {
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "bytes": 3792576
+      },
+      "frames": [
+        {
+          "travel": {
+            "meters": 5.030070927325556,
+            "ticks": 151,
+            "position": [
+              2070.0117147339897,
+              1564.534809642897
+            ]
+          },
+          "cumulative": {
+            "original": 29.5,
+            "candidate": 20.500000037252903,
+            "frames": 151
+          }
+        },
+        {
+          "travel": {
+            "meters": 95.04955110751845,
+            "ticks": 544,
+            "position": [
+              2003.170948809658,
+              1504.237027054786
+            ]
+          },
+          "cumulative": {
+            "original": 140.59999999403954,
+            "candidate": 134.00000006705523,
+            "frames": 695
+          }
+        },
+        {
+          "travel": {
+            "meters": 160.21173295472653,
+            "ticks": 242,
+            "position": [
+              1955.1010843198567,
+              1460.242325407992
+            ]
+          },
+          "cumulative": {
+            "original": 183.9999999254942,
+            "candidate": 185.1000000834465,
+            "frames": 937
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,622 @@
+{
+  "base": "f16ffcd562333b888ee861dfc290bc8fa9510b65",
+  "routes": [
+    {
+      "query": "mode=city&seed=2354163086&street=city-79&along=0.08&direction=1&quality=high&light=day",
+      "environment": {
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "bytes": 3792576
+      },
+      "frames": [
+        {
+          "travel": {
+            "meters": 5.030070927325556,
+            "ticks": 151,
+            "position": [
+              2070.0117147339897,
+              1564.534809642897
+            ]
+          },
+          "camera": [
+            2070.026072619418,
+            31.419122221329662,
+            1564.9934164339957
+          ],
+          "quaternion": [
+            -0.14896878617083315,
+            0.4033069767027986,
+            0.06070950799921713,
+            0.9008141533791141
+          ],
+          "pixels": [
+            608,
+            360
+          ],
+          "lightCastsShadow": true,
+          "original": {
+            "shadow": {
+              "city-facades": 31006,
+              "furniture": 33196,
+              "ground": 157106,
+              "other": 459698
+            },
+            "color": {
+              "furniture": 38340,
+              "city-facades": 154317,
+              "Public transport": 774,
+              "moscow-signal-lamps": 1904,
+              "city-paint": 172047,
+              "other": 621577,
+              "ground": 157106
+            }
+          },
+          "candidate": {
+            "shadow": {
+              "city-facades": 31006,
+              "furniture": 33196,
+              "ground": 6055,
+              "other": 459698
+            },
+            "color": {
+              "furniture": 38340,
+              "city-facades": 154317,
+              "Public transport": 774,
+              "moscow-signal-lamps": 1904,
+              "city-paint": 172047,
+              "other": 621577,
+              "ground": 156660
+            }
+          },
+          "fullFrameReadbackMs": [
+            18490,
+            15590.5
+          ]
+        },
+        {
+          "travel": {
+            "meters": 95.04955110751845,
+            "ticks": 544,
+            "position": [
+              2003.170948809658,
+              1504.237027054786
+            ]
+          },
+          "camera": [
+            2003.1795120989627,
+            29.479808502589574,
+            1504.6877380283606
+          ],
+          "quaternion": [
+            -0.1553412708130158,
+            0.4001588975660859,
+            0.059764353534318665,
+            0.9012048426010132
+          ],
+          "pixels": [
+            608,
+            360
+          ],
+          "lightCastsShadow": true,
+          "original": {
+            "shadow": {
+              "city-facades": 38122,
+              "furniture": 39956,
+              "ground": 155148,
+              "other": 532558
+            },
+            "color": {
+              "furniture": 43636,
+              "city-facades": 161417,
+              "Public transport": 774,
+              "moscow-signal-lamps": 1904,
+              "city-paint": 171954,
+              "other": 729675,
+              "ground": 155148
+            }
+          },
+          "candidate": {
+            "shadow": {
+              "city-facades": 38122,
+              "furniture": 39956,
+              "ground": 8892,
+              "other": 532558
+            },
+            "color": {
+              "furniture": 43636,
+              "city-facades": 161417,
+              "Public transport": 774,
+              "moscow-signal-lamps": 1904,
+              "city-paint": 171954,
+              "other": 729675,
+              "ground": 153453
+            }
+          },
+          "fullFrameReadbackMs": [
+            9995.29999999702,
+            10120.40000000596
+          ],
+          "shadowTimes": {
+            "original": [
+              46,
+              66.60000000149012,
+              192.39999999850988,
+              76.10000000149012,
+              44.70000000298023,
+              69,
+              49.80000000447035,
+              43.899999998509884
+            ],
+            "candidate": [
+              11.600000001490116,
+              7.399999998509884,
+              23.899999998509884,
+              24.600000001490116,
+              20.5,
+              15.100000001490116,
+              13.799999997019768,
+              10.899999998509884
+            ]
+          }
+        },
+        {
+          "travel": {
+            "meters": 160.21173295472653,
+            "ticks": 242,
+            "position": [
+              1955.1010843198567,
+              1460.242325407992
+            ]
+          },
+          "camera": [
+            1955.0539284229367,
+            27.67297619998332,
+            1460.742839207511
+          ],
+          "quaternion": [
+            -0.1389784367363784,
+            0.39041645701213545,
+            0.10858787983710295,
+            0.9035865517862065
+          ],
+          "pixels": [
+            608,
+            360
+          ],
+          "lightCastsShadow": true,
+          "original": {
+            "shadow": {
+              "city-facades": 49004,
+              "furniture": 47692,
+              "ground": 153594,
+              "other": 645142
+            },
+            "color": {
+              "furniture": 44226,
+              "city-facades": 166153,
+              "Public transport": 774,
+              "moscow-signal-lamps": 1904,
+              "city-paint": 171954,
+              "other": 875188,
+              "ground": 153594
+            }
+          },
+          "candidate": {
+            "shadow": {
+              "city-facades": 49004,
+              "furniture": 47692,
+              "ground": 9888,
+              "other": 645142
+            },
+            "color": {
+              "furniture": 44226,
+              "city-facades": 166153,
+              "Public transport": 774,
+              "moscow-signal-lamps": 1904,
+              "city-paint": 171954,
+              "other": 875188,
+              "ground": 151236
+            }
+          },
+          "fullFrameReadbackMs": [
+            21417.89999999851,
+            20504.30000000447
+          ]
+        }
+      ]
+    },
+    {
+      "query": "mode=city&seed=76193&street=city-13&along=0.1&direction=1&quality=high&light=day",
+      "environment": {
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "bytes": 3573696
+      },
+      "frames": [
+        {
+          "travel": {
+            "meters": 5.050346088942063,
+            "ticks": 163,
+            "position": [
+              853.7260603217786,
+              406.4818658374671
+            ]
+          },
+          "camera": [
+            853.2780908008959,
+            6.408170559474961,
+            406.3287285344183
+          ],
+          "quaternion": [
+            -0.1295674868132918,
+            -0.5163783500216509,
+            -0.07920606689827861,
+            0.8427882681648519
+          ],
+          "pixels": [
+            608,
+            360
+          ],
+          "lightCastsShadow": true,
+          "original": {
+            "shadow": {
+              "city-facades": 135062,
+              "furniture": 57356,
+              "ground": 65162,
+              "other": 403330
+            },
+            "color": {
+              "furniture": 24994,
+              "city-facades": 80238,
+              "Public transport": 798,
+              "moscow-signal-lamps": 3104,
+              "city-paint": 77019,
+              "other": 549362,
+              "ground": 65162
+            }
+          },
+          "candidate": {
+            "shadow": {
+              "city-facades": 135062,
+              "furniture": 57356,
+              "ground": 24160,
+              "other": 403330
+            },
+            "color": {
+              "furniture": 24994,
+              "city-facades": 80238,
+              "Public transport": 798,
+              "moscow-signal-lamps": 3104,
+              "city-paint": 77019,
+              "other": 549362,
+              "ground": 53379
+            }
+          },
+          "fullFrameReadbackMs": [
+            14629.29999999702,
+            8777.79999999702
+          ]
+        },
+        {
+          "travel": {
+            "meters": 95.03265312953488,
+            "ticks": 572,
+            "position": [
+              933.8933160419608,
+              365.6159057892387
+            ]
+          },
+          "camera": [
+            933.4474316653914,
+            6.405159036458892,
+            365.4619451003861
+          ],
+          "quaternion": [
+            -0.13120193849724118,
+            -0.516198126142408,
+            -0.08038390637108814,
+            0.8425342565724893
+          ],
+          "pixels": [
+            608,
+            360
+          ],
+          "lightCastsShadow": true,
+          "original": {
+            "shadow": {
+              "city-facades": 136386,
+              "furniture": 63004,
+              "ground": 57703,
+              "other": 305928
+            },
+            "color": {
+              "furniture": 27562,
+              "city-facades": 82844,
+              "Public transport": 798,
+              "moscow-signal-lamps": 3104,
+              "city-paint": 75663,
+              "other": 367505,
+              "ground": 57703
+            }
+          },
+          "candidate": {
+            "shadow": {
+              "city-facades": 136386,
+              "furniture": 63004,
+              "ground": 23552,
+              "other": 305928
+            },
+            "color": {
+              "furniture": 27562,
+              "city-facades": 82844,
+              "Public transport": 798,
+              "moscow-signal-lamps": 3104,
+              "city-paint": 75663,
+              "other": 367505,
+              "ground": 46162
+            }
+          },
+          "fullFrameReadbackMs": [
+            7412.29999999702,
+            8333.89999999851
+          ],
+          "shadowTimes": {
+            "original": [
+              22.100000001490116,
+              17.299999997019768,
+              152,
+              21.399999998509884,
+              18.299999997019768,
+              31.299999997019768,
+              21.599999994039536,
+              14.299999997019768
+            ],
+            "candidate": [
+              16,
+              8.699999995529652,
+              20.19999999552965,
+              21.900000005960464,
+              14,
+              16.299999997019768,
+              9.799999997019768,
+              9.399999998509884
+            ]
+          }
+        },
+        {
+          "travel": {
+            "meters": 160.15585352380705,
+            "ticks": 263,
+            "position": [
+              991.9130247153585,
+              336.0398236442588
+            ]
+          },
+          "camera": [
+            991.4675293088363,
+            6.404753525133398,
+            335.8856646549923
+          ],
+          "quaternion": [
+            -0.13156497683113927,
+            -0.5161634410539299,
+            -0.08060631450289235,
+            0.8424776442452635
+          ],
+          "pixels": [
+            608,
+            360
+          ],
+          "lightCastsShadow": true,
+          "original": {
+            "shadow": {
+              "city-facades": 125438,
+              "furniture": 45884,
+              "ground": 54019,
+              "other": 270556
+            },
+            "color": {
+              "furniture": 24778,
+              "city-facades": 67912,
+              "Public transport": 798,
+              "moscow-signal-lamps": 3104,
+              "city-paint": 71837,
+              "other": 343676,
+              "ground": 54019
+            }
+          },
+          "candidate": {
+            "shadow": {
+              "city-facades": 125438,
+              "furniture": 45884,
+              "ground": 24076,
+              "other": 270556
+            },
+            "color": {
+              "furniture": 24778,
+              "city-facades": 67912,
+              "Public transport": 798,
+              "moscow-signal-lamps": 3104,
+              "city-paint": 71837,
+              "other": 343676,
+              "ground": 42800
+            }
+          },
+          "fullFrameReadbackMs": [
+            6489.80000000447,
+            6784.60000000149
+          ]
+        }
+      ]
+    },
+    {
+      "query": "mode=city&seed=2354163086&street=city-79&along=0.08&direction=1&quality=high&light=night",
+      "environment": {
+        "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+        "bytes": 3792576
+      },
+      "frames": [
+        {
+          "travel": {
+            "meters": 5.0346070730024515,
+            "ticks": 151,
+            "position": [
+              2070.0066012008283,
+              1564.5302069267093
+            ]
+          },
+          "camera": [
+            2070.0208597880187,
+            31.418994564810955,
+            1564.9887241867407
+          ],
+          "quaternion": [
+            -0.14896905920370437,
+            0.40330619862564854,
+            0.0607087114115219,
+            0.9008145102677048
+          ],
+          "pixels": [
+            608,
+            360
+          ],
+          "lightCastsShadow": false,
+          "original": {
+            "shadow": {},
+            "color": {
+              "furniture": 38340,
+              "city-facades": 154317,
+              "Public transport": 774,
+              "moscow-signal-lamps": 1904,
+              "city-paint": 172047,
+              "other": 552151,
+              "ground": 156660
+            }
+          },
+          "candidate": {
+            "shadow": {},
+            "color": {
+              "furniture": 38340,
+              "city-facades": 154317,
+              "Public transport": 774,
+              "moscow-signal-lamps": 1904,
+              "city-paint": 172047,
+              "other": 552151,
+              "ground": 156660
+            }
+          },
+          "fullFrameReadbackMs": [
+            10094.10000000149,
+            7391.79999999702
+          ]
+        },
+        {
+          "travel": {
+            "meters": 95.07032135405686,
+            "ticks": 544,
+            "position": [
+              2003.153996522555,
+              1504.2213110586229
+            ]
+          },
+          "camera": [
+            2003.162208439226,
+            29.479233962404084,
+            1504.6716807958187
+          ],
+          "quaternion": [
+            -0.15534897972565262,
+            0.4001576647965933,
+            0.05975382207662036,
+            0.9012047595025071
+          ],
+          "pixels": [
+            608,
+            360
+          ],
+          "lightCastsShadow": false,
+          "original": {
+            "shadow": {},
+            "color": {
+              "furniture": 43636,
+              "city-facades": 161417,
+              "Public transport": 774,
+              "moscow-signal-lamps": 1904,
+              "city-paint": 171954,
+              "other": 608155,
+              "ground": 153453
+            }
+          },
+          "candidate": {
+            "shadow": {},
+            "color": {
+              "furniture": 43636,
+              "city-facades": 161417,
+              "Public transport": 774,
+              "moscow-signal-lamps": 1904,
+              "city-paint": 171954,
+              "other": 608155,
+              "ground": 153453
+            }
+          },
+          "fullFrameReadbackMs": [
+            8739.19999999553,
+            6389.29999999702
+          ]
+        },
+        {
+          "travel": {
+            "meters": 160.23873835528352,
+            "ticks": 242,
+            "position": [
+              1955.0787909799624,
+              1460.2232177618464
+            ]
+          },
+          "camera": [
+            1955.0312125397431,
+            27.671907058708236,
+            1460.7233438854348
+          ],
+          "quaternion": [
+            -0.13897550045851934,
+            0.3904467003175404,
+            0.10861193884183393,
+            0.9035710438169577
+          ],
+          "pixels": [
+            608,
+            360
+          ],
+          "lightCastsShadow": false,
+          "original": {
+            "shadow": {},
+            "color": {
+              "furniture": 44226,
+              "city-facades": 166153,
+              "Public transport": 774,
+              "moscow-signal-lamps": 1904,
+              "city-paint": 171954,
+              "other": 694750,
+              "ground": 151236
+            }
+          },
+          "candidate": {
+            "shadow": {},
+            "color": {
+              "furniture": 44226,
+              "city-facades": 166153,
+              "Public transport": 774,
+              "moscow-signal-lamps": 1904,
+              "city-paint": 171954,
+              "other": 694750,
+              "ground": 151236
+            }
+          },
+          "fullFrameReadbackMs": [
+            8313.20000000298,
+            9072.90000000596
+          ]
+        }
+      ]
+    }
+  ]
+}
