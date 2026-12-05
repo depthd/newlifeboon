@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Material } from '../../surface/index.ts';
 import type { District } from './district.ts';
 import { dist, fits, mix, project, segmentDistance, type P } from './geometry.ts';
+import { carriagewayGrades } from './carriageway-grade.ts';
 import { elevation, groundFacets, TERRAIN_STEP } from './terrain.ts';
 import { Instances, Surfaces } from './scene-geometry.ts';
 import { sportsFenceMesh } from './sports-fences.ts';
@@ -48,19 +49,23 @@ export function entranceLandings(plan: District) {
 export function urbanGround(plan: District, surfaces: Surfaces) {
   const base = (p: P) => elevation(plan.site, p.x, p.z);
   const surface = (offset: number) => (p: P) => base(p) + offset;
+  const grades = carriagewayGrades(plan, base);
   // Clip pavements to the survey planes. A long chord can bury the pavement
   // on a crest or leave a raised edge across a hollow.
-  function gradedPolygon(poly: P[], rise: number | ((p: P) => number), color: string, material?: Material, bearing = 0) {
-    const height = typeof rise === 'number' ? surface(rise) : (p: P) => base(p) + rise(p);
-    for (const cell of groundFacets(poly)) surfaces.polygon(cell, height, color, material, material, bearing);
+  function gradedPolygon(poly: P[], rise: number | ((p: P) => number), color: string, material?: Material, bearing = 0, streetId?: number) {
+    const grade = streetId === undefined ? undefined : grades.get(streetId);
+    const datum = grade?.height ?? base;
+    const height = typeof rise === 'number' ? (p: P) => datum(p) + rise : (p: P) => datum(p) + rise(p);
+    for (const cell of (grade?.facets ?? groundFacets)(poly))
+      surfaces.polygon(cell, height, color, material, material, bearing);
   }
-  function gradedStrip(a: P, b: P, width: number, rise: number | ((p: P) => number), color: string, material?: Material) {
+  function gradedStrip(a: P, b: P, width: number, rise: number | ((p: P) => number), color: string, material?: Material, streetId?: number) {
     const length = dist(a, b);
     if (length < 0.01) return;
     const nx = (a.z - b.z) * width / (2 * length), nz = (b.x - a.x) * width / (2 * length);
     const poly = [{ x: a.x + nx, z: a.z + nz }, { x: b.x + nx, z: b.z + nz },
       { x: b.x - nx, z: b.z - nz }, { x: a.x - nx, z: a.z - nz }];
-    gradedPolygon(poly, rise, color, material, Math.atan2(b.z - a.z, b.x - a.x));
+    gradedPolygon(poly, rise, color, material, Math.atan2(b.z - a.z, b.x - a.x), streetId);
   }
   // Surrounding open land gives the finite playable district a visible horizon.
   const extent = plan.bounds,
@@ -128,12 +133,18 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
         surfaces.polygon(cell, surface(-0.025), '#75634d', undefined, 'sidewalk');
       if (bed.fabric === 'estate') bed.poly.forEach((v, i) =>
         surfaces.ribbon(v, bed.poly[(i + 1) % bed.poly.length], 0.095, surface(0.024), '#8e8978', undefined, 2, 'sidewalk'));
-
     }
   }
-  for (const s of plan.streets) {
-    gradedStrip(s.a, s.b, s.width + (s.width > 20 ? 6.4 : 4.8), 0.012, '#777970', 'asphalt');
-    gradedStrip(s.a, s.b, s.width, 0.048, '#626666', 'asphalt');
+  for (const [id, s] of plan.streets.entries()) {
+    const grade = grades.get(id), shoulder = s.width > 20 ? 3.2 : 2.4;
+    if (grade) {
+      // Outside apron only. Asphalt under the carriageway would hide the cut.
+      for (const side of [-1, 1]) {
+        const offset = side * (grade.half + shoulder / 2);
+        gradedStrip(grade.at(0, offset), grade.at(grade.length, offset), shoulder, 0.012, '#777970', 'asphalt');
+      }
+    } else gradedStrip(s.a, s.b, s.width + 2 * shoulder, 0.012, '#777970', 'asphalt');
+    gradedStrip(s.a, s.b, s.width, 0.048, '#626666', 'asphalt', id);
   }
   // Coordinates use distance along the curb and distance into the block.
   // Clip each band to the surveyed triangles before lifting the pavement.
@@ -234,7 +245,10 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
         if (plan.humps.some(h => dist(project(h.at, l.a, l.b), at(u,0)) < humpLength / 2 + 0.5 &&
           dist(h.at, at(u,0)) < h.width / 2 + 2)) continue;
         const panel = (u0: number, u1: number, v0: number, v1: number, h: number, tone: string) => {
-          const points = [at(u0,v0), at(u1,v0), at(u1,v1), at(u0,v1)].map(p => ({...p, y:base(p)+h}));
+          const points = [at(u0,v0), at(u1,v0), at(u1,v1), at(u0,v1)].map(p => {
+            const y = base(p), road = surfaces.sample(p.x, p.z, y);
+            return { ...p, y: road.material === 'asphalt' ? road.height + h - 0.048 : y + h };
+          });
           surfaces.paint.quad(points[0], points[1], points[2], points[3], tone);
         };
         panel(u-0.38, u+0.38, -0.5, -0.08, 0.057, '#55544f');
@@ -292,14 +306,14 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
     });
   }
   for (const l of plan.medians)
-    gradedStrip(l.a, l.b, l.widthM, 0.046 + l.heightM, '#a2a38d', 'curb');
+    gradedStrip(l.a, l.b, l.widthM, 0.046 + l.heightM, '#a2a38d', 'curb', l.streetId);
   const calming = new Map(plan.humps.map(h => [h.streetIndex, h]));
   for (const s of plan.laneLines) {
     const d = dist(s.a, s.b), hump = calming.get(s.streetId);
     for (let n = 0; n < d; n += 8) {
       const a = mix(s.a, s.b, n / d), b = mix(s.a, s.b, Math.min(d, n + 2) / d);
       if (hump && dist(hump.at, project(hump.at, a, b)) < humpLength / 2 + 0.1) continue;
-      gradedStrip(a, b, s.widthM, 0.057, '#e3e3d6');
+      gradedStrip(a, b, s.widthM, 0.057, '#e3e3d6', undefined, s.streetId);
     }
   }
   for (const h of plan.humps) {
@@ -311,7 +325,7 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
       surfaces.polygon(cell, p => top(p) + 0.003, '#eeeee4');
   }
   for (const m of plan.markings)
-    for (const poly of m.polygons) gradedPolygon(poly, 0.068, '#ecebdd');
+    for (const poly of m.polygons) gradedPolygon(poly, 0.068, '#ecebdd', undefined, 0, m.streetIndex);
   for (const lot of plan.parking) {
     gradedPolygon(lot.aisle, 0.048, '#888981', 'asphalt');
     gradedPolygon(lot.connection.poly, 0.048, '#888981', 'asphalt');
