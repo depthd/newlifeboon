@@ -24,6 +24,7 @@ const { LOGAN } = await from('src/car/passport.ts');
 const { зерно } = await from('src/city/plan.ts');
 const seeds = [595722793, 4026347063, 992448573, 981359888, 1628351313, 4198892227, 2720338, 3220184841];
 const baseline = process.argv.includes('--baseline');
+const measureOccupancy = process.argv.includes('--measure-occupancy');
 const q = (x, z) => ({ x, z });
 const key = (p) => p.x.toFixed(3) + ',' + p.z.toFixed(3);
 const tidy = (n) => +n.toFixed(2);
@@ -317,6 +318,8 @@ for (const seed of seeds) {
     sample = (pt) => cache(pt.x, pt.z, base(pt.x, pt.z));
   const poles = courtyardLamps(p, props, (x, z) => sample(q(x, z)), occupied);
   const { solidAt } = staticCollisions(p, rails, poles);
+  const emptyAt = measureOccupancy ? staticCollisions({ ...p, parkedCars: [] }, rails, poles).solidAt : solidAt;
+  const blockedByParkedCar = [];
   const rows = [],
     large = [],
     unassigned = { grass: 0, asphalt: 0 },
@@ -341,13 +344,21 @@ for (const seed of seeds) {
       if (!rows.length) {
         const space = l.spaces.at(-1), angle = space.headingRad;
         const turned = { ...space, headingRad: angle + Math.PI / 2 };
-        assert.throws(() => maneuver(turned, l, sample, solidAt));
+        assert.throws(() => maneuver(turned, l, sample, emptyAt));
         const short = rect(local(space.at, angle, 0, -3.65), angle, 7.4, 4.8);
-        assert.throws(() => maneuver(space, { ...l, aisle: short }, sample, solidAt), /swept body/);
+        assert.throws(() => maneuver(space, { ...l, aisle: short }, sample, emptyAt), /swept body/);
       }
       for (const space of l.spaces) {
         assert.ok(space.poly.every((v) => inside(v, b.poly)));
-        maneuver(space, l, sample, solidAt);
+        maneuver(space, l, sample, emptyAt);
+        if (measureOccupancy) {
+          try {
+            maneuver(space, l, sample, solidAt);
+          } catch (error) {
+            if (!(error instanceof assert.AssertionError) || !error.message.startsWith('car contact')) throw error;
+            blockedByParkedCar.push({ block: b.id, at: measurePoint(space.at) });
+          }
+        }
         for (const house of p.buildings.filter((h) => h.blockId === b.id)) {
           assert.ok(
             !conflict(
@@ -368,7 +379,7 @@ for (const seed of seeds) {
         at: l.spaces.map((s) => measurePoint(s.at)),
         headingDeg: tidy((l.spaces[0].headingRad * 180) / Math.PI),
         lengthM: tidy(dist(a, z)),
-        ...(!rows.length ? { physics: wheelRun(l, sample, solidAt) } : {}),
+        ...(!rows.length ? { physics: wheelRun(l, sample, emptyAt) } : {}),
       });
     }
     const result = residual(p, b, lots, { base, sample, solidAt });
@@ -390,6 +401,7 @@ for (const seed of seeds) {
     unassigned,
     example,
     posesPerBay: path.length,
+    ...(measureOccupancy ? { passableWithCars: parallel - blockedByParkedCar.length, blockedByParkedCar } : {}),
   };
   writeFileSync(join(output, seed + '.json'), JSON.stringify(report) + '\n');
   console.log(seed, conventional, parallel, rows.length, large.length, unassigned);

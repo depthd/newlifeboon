@@ -344,7 +344,7 @@ function isSeam(n: Node, e: Edge) {
  * Crossing links are never moved. Use issues[].suggestedAt as a new sidewalk query if supplied.
  * IDs and streetIndex/linkIndex refer to this call's input order. Render poles once per supportId.
  */
-export function russianTraffic(streets: Street[], crossings: Link[]) {
+export function russianTraffic(streets: Street[], crossings: Link[], entrances: P[] = []) {
   const { edges, nodes } = graph(streets);
   const groups = edges.flatMap((e) => [e.forward, e.reverse]);
   const signs: TrafficSign[] = [],
@@ -566,6 +566,10 @@ export function russianTraffic(streets: Street[], crossings: Link[]) {
     return false;
   }
   const reserved: P[] = signs.map((sign) => sign.pole);
+  // Reserve the apron in front of street doors when choosing a roadside support.
+  // A pedestrian spawns 1.35 m outside the door and can turn on this landing.
+  const roadsideFree = (p: P) =>
+    !reserved.some((r) => dist(r, p) < 0.9) && !entrances.some((d) => dist(d, p) < 1.85);
   type Placement = { center: P; pole: P; duplicate?: { at: P; pole: P; mount: Mount } };
   function positions(n: Node, a: Arm): Placement | null {
     const e = a.e,
@@ -584,7 +588,7 @@ export function russianTraffic(streets: Street[], crossings: Link[]) {
       if (nearby.some((b) => overlapsPavement(middle, u, 0.4, (outer - inner) / 2 + 0.05, b))) continue;
       if (localWalks.some((w) => Math.abs(dot(minus(w.at, center), u)) <= w.width / 2 + 1.7)) continue;
       const pole = point(center, u, 0, e.half + 1.25);
-      if (reserved.some((p) => dist(p, pole) < 0.9)) continue;
+      if (!roadsideFree(pole)) continue;
       if (!needsDuplicate) return { center, pole };
       if (onIsland(a.into, center)) {
         const at = point(center, u, 0, -0.05);
@@ -604,7 +608,7 @@ export function russianTraffic(streets: Street[], crossings: Link[]) {
         const at = point(center, u, 0, -e.half - 1.25);
         if (
           !nearby.some((b) => overlapsPavement(at, u, 0.4, 0.4, b)) &&
-          !reserved.some((r) => dist(r, at) < 0.9)
+          roadsideFree(at)
         )
           fallback = { center, pole, duplicate: { at, pole: at, mount: 'roadside' } };
       }

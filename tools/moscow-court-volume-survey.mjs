@@ -94,6 +94,47 @@ for (const seed of seeds) {
       sides.push({ block: b.id, side: i, a, b: z });
     }
   }
+  if (process.argv.includes('--blocks')) {
+    const metres = (runs, id) => runs.filter((r) => r.block === id).reduce((sum, r) => sum + r.lengthM, 0);
+    const rows = blocks.map((b) => {
+      const houses = stock.filter((h) => h.blockId === b.id);
+      // Clip the union to the street axes, as in the independent OSM survey.
+      const ring = (poly) => poly.map((q) => ({ X: Math.round(q.x * 10000), Y: Math.round(q.z * 10000) }));
+      const clip = new Clipper.Clipper();
+      clip.AddPaths(
+        houses.map((h) => ring(h.poly)),
+        Clipper.PolyType.ptSubject,
+        true,
+      );
+      clip.AddPath(ring(b.poly), Clipper.PolyType.ptClip, true);
+      const polygons = [];
+      clip.Execute(
+        Clipper.ClipType.ctIntersection,
+        polygons,
+        Clipper.PolyFillType.pftNonZero,
+        Clipper.PolyFillType.pftNonZero,
+      );
+      const built = Math.abs(polygons.reduce((n, p) => n + Clipper.Clipper.Area(p), 0)) / 1e8;
+      const sum = houses.reduce((n, h) => n + area(h.poly), 0);
+      assert.ok(Math.abs(built - sum) < 0.1, 'Overlapping or off-parcel footprints in block ' + b.id);
+      const front = metres(filled, b.id);
+      return {
+        id: b.id,
+        outline: b.poly,
+        land: area(b.poly),
+        built,
+        front,
+        eligible: front + metres(gaps, b.id),
+        houses: houses.map(({ poly }) => ({ poly })),
+        drives: p.links.filter((l) => l.blockId === b.id && l.kind === 'drive').map(({ a, b }) => [a, b]),
+        yards: p.yards.filter((y) => y.blockId === b.id).map((y) => y.poly),
+        parking: historicLots
+          .filter((lot) => lot.blockId === b.id)
+          .flatMap((lot) => lot.spaces.map((s) => s.poly)),
+      };
+    });
+    writeFileSync(join(output, seed + '-blocks.json'), JSON.stringify({ seed, rows }));
+  }
   const eligible = blocks.filter((b) => p.buildings.some((h) => h.blockId === b.id && h.kind === 'house'));
   const core = { x: p.site.ageCenterX, z: p.site.ageCenterZ };
   const b = eligible.sort(
