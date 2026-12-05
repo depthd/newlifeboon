@@ -142,6 +142,7 @@ function draw() {
         : ['#d7e1c9', '#dce5ce', '#d3dec7', '#dbe4c8'][b.id % 4],
     );
   if (yards.checked && scale > 0.45) {
+    for (const frontage of plan.frontages) for (const pad of frontage.pavements) polygon(pad.poly, '#d3cec1');
     for (const plots of plan.pavedPlots) for (const plot of plots) {
       ctx.beginPath();
       for (const ring of [plot.outline,...plot.holes]) {

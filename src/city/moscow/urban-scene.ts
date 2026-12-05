@@ -133,10 +133,10 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
     const paving = plot.material === 'sidewalk';
     for (const face of THREE.ShapeUtils.triangulateShape(outline, holes)) {
       const corners = face.map(i => vertices[i]);
-      if (paving) meetSidewalk(corners, blockId, 0.020, '#aba79d', 0);
+      if (paving) meetSidewalk(corners, blockId, 0.020, '#aba79d', plot.bearing);
       const cells = groundFacets(corners);
       for (const cell of cells) surfaces.polygon(cell, surface(paving ? 0.020 : 0.044),
-        paving ? '#aba79d' : '#777975', plot.material);
+        paving ? '#aba79d' : '#777975', plot.material, plot.material, plot.bearing);
     }
   }
   for (const house of plan.buildings) {

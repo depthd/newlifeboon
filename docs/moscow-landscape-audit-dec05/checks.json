@@ -1,0 +1,1708 @@
+{
+  "before": [
+    {
+      "seed": 57979397,
+      "counts": {
+        "joins": 249,
+        "stations": 13096
+      },
+      "max": 0.13187125867327865,
+      "failures": [
+        {
+          "blockId": 0,
+          "house": "center-0-9",
+          "worst": 0.13125409596027637,
+          "issue": {
+            "t": 0.15517241379310345,
+            "edge": {
+              "x": 952.6122670112323,
+              "z": 636.9618139027051
+            },
+            "pair": [
+              [
+                "sidewalk",
+                0.065
+              ],
+              [
+                "sidewalk",
+                0.198
+              ]
+            ]
+          },
+          "length": 12.846439832687308,
+          "depth": 0.5353945774537717
+        },
+        {
+          "blockId": 3,
+          "house": "center-3-2",
+          "worst": 0.1280878341320264,
+          "issue": {
+            "t": 0.9545454545454546,
+            "edge": {
+              "x": 825.2212538275037,
+              "z": 848.8249481971919
+            },
+            "pair": [
+              [
+                "sidewalk",
+                0.0696
+              ],
+              [
+                "sidewalk",
+                0.1976
+              ]
+            ]
+          },
+          "length": 34.518767148721835,
+          "depth": 0.6447236797424173
+        },
+        {
+          "blockId": 4,
+          "house": "center-4-1",
+          "worst": 0.08720402728992482,
+          "issue": {
+            "t": 0.96875,
+            "edge": {
+              "x": 883.8798734984044,
+              "z": 658.2650270606166
+            },
+            "pair": [
+              [
+                "sidewalk",
+                0.1122
+              ],
+              [
+                "sidewalk",
+                0.198
+              ]
+            ]
+          },
+          "length": 35.65833410787932,
+          "depth": 1.1245050883852996
+        },
+        {
+          "blockId": 7,
+          "house": "center-7-11",
+          "worst": 0.10260699982167054,
+          "issue": {
+            "t": 0.8939393939393939,
+            "edge": {
+              "x": 1095.6138685240976,
+              "z": 663.8592781800658
+            },
+            "pair": [
+              [
+                "sidewalk",
+                0.0962
+              ],
+              [
+                "sidewalk",
+                0.198
+              ]
+            ]
+          },
+          "length": 14.691401768445731,
+          "depth": 0.6555522714951771
+        },
+        {
+          "blockId": 13,
+          "house": "center-13-1",
+          "worst": 0.1045175153536384,
+          "issue": {
+            "t": 0.9513888888888888,
+            "edge": {
+              "x": 832.1719694618038,
+              "z": 715.2053750230909
+            },
+            "pair": [
+              [
+                "sidewalk",
+                0.0943
+              ],
+              [
+                "sidewalk",
+                0.198
+              ]
+            ]
+          },
+          "length": 31.95327719002959,
+          "depth": 0.44716630422518716
+        },
+        {
+          "blockId": 16,
+          "house": "center-16-7",
+          "worst": 0.13187125867327865,
+          "issue": {
+            "t": 0.9117647058823529,
+            "edge": {
+              "x": 1062.6768881345301,
+              "z": 209.3508675762851
+            },
+            "pair": [
+              [
+                "sidewalk",
+                0.0664
+              ],
+              [
+                "sidewalk",
+                0.198
+              ]
+            ]
+          },
+          "length": 22.665193436667256,
+          "depth": 0.8060336073765794
+        },
+        {
+          "blockId": 24,
+          "house": "center-24-5",
+          "worst": 0.08870027346032572,
+          "issue": {
+            "t": 0.05813953488372093,
+            "edge": {
+              "x": 577.9331092882097,
+              "z": 917.8184863200731
+            },
+            "pair": [
+              [
+                "sidewalk",
+                0.1096
+              ],
+              [
+                "sidewalk",
+                0.198
+              ]
+            ]
+          },
+          "length": 19.28491102266309,
+          "depth": 0.4193915178767464
+        }
+      ]
+    },
+    {
+      "seed": 2261095887,
+      "counts": {
+        "joins": 246,
+        "stations": 12736
+      },
+      "max": 0.11500120934525704,
+      "failures": [
+        {
+          "blockId": 0,
+          "house": "center-0-4",
+          "worst": 0.08530230380718429,
+          "issue": {
+            "t": 0.2692307692307692,
+            "edge": {
+              "x": 1051.1788256030698,
+              "z": 717.2804593973458
+            },
+            "pair": [
+              [
+                "sidewalk",
+                0.1134
+              ],
+              [
+                "sidewalk",
+                0.198
+              ]
+            ]
+          },
+          "length": 5.6204928037326845,
+          "depth": 0.8323304817104501
+        },
+        {
+          "blockId": 4,
+          "house": "center-4-9",
+          "worst": 0.05735160846606746,
+          "issue": {
+            "t": 0.029411764705882353,
+            "edge": {
+              "x": 949.7914017621338,
+              "z": 566.2268716920826
+            },
+            "pair": [
+              [
+                "sidewalk",
+                0.1396
+              ],
+              [
+                "sidewalk",
+                0.198
+              ]
+            ]
+          },
+          "length": 22.78032084601004,
+          "depth": 0.8105161886198076
+        },
+        {
+          "blockId": 9,
+          "house": "center-9-15",
+          "worst": 0.07709630535181589,
+          "issue": {
+            "t": 0.05813953488372093,
+            "edge": {
+              "x": 1070.0329185894047,
+              "z": 924.2329835689735
+            },
+            "pair": [
+              [
+                "sidewalk",
+                0.1215
+              ],
+              [
+                "sidewalk",
+                0.198
+              ]
+            ]
+          },
+          "length": 19.015228915214497,
+          "depth": 2.043146158568593
+        },
+        {
+          "blockId": 10,
+          "house": "center-10-18",
+          "worst": 0.05586576301877244,
+          "issue": {
+            "t": 0.01764705882352941,
+            "edge": {
+              "x": 1037.276353002665,
+              "z": 1040.8551828820762
+            },
+            "pair": [
+              [
+                "sidewalk",
+                0.1401
+              ],
+              [
+                "sidewalk",
+                0.198
+              ]
+            ]
+          },
+          "length": 37.81190027715635,
+          "depth": 0.5517777566168138
+        },
+        {
+          "blockId": 16,
+          "house": "center-16-15",
+          "worst": 0.11500120934525704,
+          "issue": {
+            "t": 0.20454545454545456,
+            "edge": {
+              "x": 1504.9222721982132,
+              "z": 839.5538741215586
+            },
+            "pair": [
+              [
+                "sidewalk",
+                0.0835
+              ],
+              [
+                "sidewalk",
+                0.198
+              ]
+            ]
+          },
+          "length": 9.817771144676955,
+          "depth": 5.580659473151806
+        },
+        {
+          "blockId": 22,
+          "house": "center-22-8",
+          "worst": 0.05085568843680477,
+          "issue": {
+            "t": 0.9204545454545454,
+            "edge": {
+              "x": 471.70274614013385,
+              "z": 594.4632097043668
+            },
+            "pair": [
+              [
+                "sidewalk",
+                0.1461
+              ],
+              [
+                "sidewalk",
+                0.198
+              ]
+            ]
+          },
+          "length": 19.560020940596228,
+          "depth": 2.6680091437810467
+        }
+      ]
+    },
+    {
+      "seed": 1367993042,
+      "counts": {
+        "joins": 252,
+        "stations": 13673
+      },
+      "max": 0.13162314358113036,
+      "failures": [
+        {
+          "blockId": 0,
+          "house": "center-0-2",
+          "worst": 0.11534562398630399,
+          "issue": {
+            "t": 0.9054054054054054,
+            "edge": {
+              "x": 893.5327236812246,
+              "z": 686.1993152244668
+            },
+            "pair": [
+              [
+                "sidewalk",
+                0.0848
+              ],
+              [
+                "sidewalk",
+                0.198
+              ]
+            ]
+          },
+          "length": 16.462722060978447,
+          "depth": 0.5332210438395322
+        },
+        {
+          "blockId": 9,
+          "house": "center-9-15",
+          "worst": 0.12253098358758052,
+          "issue": {
+            "t": 0.0660377358490566,
+            "edge": {
+              "x": 891.7305360603731,
+              "z": 907.2762009930673
+            },
+            "pair": [
+              [
+                "sidewalk",
+                0.0729
+              ],
+              [
+                "sidewalk",
+                0.198
+              ]
+            ]
+          },
+          "length": 23.7410093435646,
+          "depth": 0.7073916334706039
+        },
+        {
+          "blockId": 19,
+          "house": "center-19-5",
+          "worst": 0.06032496070770321,
+          "issue": {
+            "t": 0.0423728813559322,
+            "edge": {
+              "x": 1115.16731228626,
+              "z": 1116.2866929285713
+            },
+            "pair": [
+              [
+                "sidewalk",
+                0.1376
+              ],
+              [
+                "sidewalk",
+                0.198
+              ]
+            ]
+          },
+          "length": 26.405232415534503,
+          "depth": 1.6391215805894825
+        },
+        {
+          "blockId": 22,
+          "house": "center-22-1",
+          "worst": 0.13162314358113036,
+          "issue": {
+            "t": 0.9430379746835443,
+            "edge": {
+              "x": 517.9059215065631,
+              "z": 947.9436409734625
+            },
+            "pair": [
+              [
+                "sidewalk",
+                0.0672
+              ],
+              [
+                "sidewalk",
+                0.198
+              ]
+            ]
+          },
+          "length": 35.49811093183244,
+          "depth": 0.9675394832156088
+        }
+      ]
+    }
+  ],
+  "after": [
+    {
+      "seed": 57979397,
+      "counts": {
+        "joins": 249,
+        "stations": 13096
+      },
+      "max": 0.009680802918161646,
+      "failures": []
+    },
+    {
+      "seed": 2261095887,
+      "counts": {
+        "joins": 246,
+        "stations": 12736
+      },
+      "max": 0.010859297053251282,
+      "failures": []
+    },
+    {
+      "seed": 1367993042,
+      "counts": {
+        "joins": 252,
+        "stations": 13673
+      },
+      "max": 0.009791183423178751,
+      "failures": []
+    }
+  ],
+  "raw_before_without_collision_filter": [
+    {
+      "seed": 57979397,
+      "counts": {
+        "joins": 249,
+        "stations": 13102
+      },
+      "max": 0.18086012889959946,
+      "failedPatches": 8
+    },
+    {
+      "seed": 2261095887,
+      "counts": {
+        "joins": 246,
+        "stations": 12747
+      },
+      "max": 0.11500120934525704,
+      "failedPatches": 7
+    },
+    {
+      "seed": 1367993042,
+      "counts": {
+        "joins": 252,
+        "stations": 13673
+      },
+      "max": 0.13162314358113036,
+      "failedPatches": 4
+    }
+  ],
+  "raw_after_without_collision_filter": [
+    {
+      "seed": 57979397,
+      "counts": {
+        "joins": 249,
+        "stations": 13102
+      },
+      "max": 0.18086012889959946,
+      "failedPatches": 1
+    },
+    {
+      "seed": 2261095887,
+      "counts": {
+        "joins": 246,
+        "stations": 12747
+      },
+      "max": 0.010859297053251282,
+      "failedPatches": 0
+    },
+    {
+      "seed": 1367993042,
+      "counts": {
+        "joins": 252,
+        "stations": 13673
+      },
+      "max": 0.009791183423178751,
+      "failedPatches": 0
+    }
+  ],
+  "initial_native": [
+    {
+      "seed": 57979397,
+      "counts": {
+        "beds": 46,
+        "parkBeds": 31,
+        "rails": 10,
+        "aprons": 39,
+        "doorSteps": 46,
+        "clearGrass": 45,
+        "curbJoins": 13
+      },
+      "maxLip": 0.019426659251449152,
+      "failures": []
+    },
+    {
+      "seed": 2261095887,
+      "counts": {
+        "beds": 46,
+        "parkBeds": 32,
+        "rails": 9,
+        "aprons": 41,
+        "doorSteps": 46,
+        "clearGrass": 45,
+        "curbJoins": 9
+      },
+      "maxLip": 0.019933682749343262,
+      "failures": []
+    },
+    {
+      "seed": 1367993042,
+      "counts": {
+        "beds": 46,
+        "parkBeds": 31,
+        "rails": 11,
+        "aprons": 40,
+        "doorSteps": 46,
+        "clearGrass": 45,
+        "curbJoins": 11
+      },
+      "maxLip": 0.07280507429302219,
+      "failures": [
+        {
+          "type": "vertical edge at sidewalk",
+          "at": {
+            "x": 901.2264880333506,
+            "z": 911.2727705331395
+          }
+        }
+      ]
+    }
+  ],
+  "regression": [
+    {
+      "seed": 44,
+      "counts": {
+        "beds": 46,
+        "parkBeds": 31,
+        "rails": 9,
+        "aprons": 42,
+        "doorSteps": 46,
+        "clearGrass": 45,
+        "curbJoins": 42
+      },
+      "maxLip": 0.00894641284219766,
+      "failures": []
+    },
+    {
+      "seed": 170121,
+      "counts": {
+        "beds": 44,
+        "parkBeds": 32,
+        "rails": 10,
+        "aprons": 41,
+        "doorSteps": 44,
+        "clearGrass": 44,
+        "curbJoins": 30
+      },
+      "maxLip": 0.007791594538709035,
+      "failures": []
+    },
+    {
+      "seed": 3911727596,
+      "counts": {
+        "beds": 45,
+        "parkBeds": 31,
+        "rails": 9,
+        "aprons": 40,
+        "doorSteps": 45,
+        "clearGrass": 45,
+        "curbJoins": 18
+      },
+      "maxLip": 0.008781326715123328,
+      "failures": []
+    },
+    {
+      "seed": 1731380363,
+      "counts": {
+        "beds": 37,
+        "parkBeds": 30,
+        "rails": 7,
+        "aprons": 41,
+        "doorSteps": 37,
+        "clearGrass": 45,
+        "curbJoins": 33
+      },
+      "maxLip": 0.005612512508150758,
+      "failures": []
+    },
+    {
+      "seed": 1367993042,
+      "counts": {
+        "beds": 46,
+        "parkBeds": 31,
+        "rails": 11,
+        "aprons": 40,
+        "doorSteps": 46,
+        "clearGrass": 45,
+        "curbJoins": 33
+      },
+      "maxLip": 0.007436539039291645,
+      "failures": []
+    }
+  ],
+  "final_native": [
+    {
+      "seed": 57979397,
+      "counts": {
+        "beds": 46,
+        "parkBeds": 31,
+        "rails": 10,
+        "aprons": 39,
+        "doorSteps": 46,
+        "clearGrass": 45,
+        "curbJoins": 39
+      },
+      "maxLip": 0.007184850604097903,
+      "failures": []
+    },
+    {
+      "seed": 2261095887,
+      "counts": {
+        "beds": 46,
+        "parkBeds": 32,
+        "rails": 9,
+        "aprons": 41,
+        "doorSteps": 46,
+        "clearGrass": 45,
+        "curbJoins": 27
+      },
+      "maxLip": 0.007734465163721893,
+      "failures": []
+    },
+    {
+      "seed": 1367993042,
+      "counts": {
+        "beds": 46,
+        "parkBeds": 31,
+        "rails": 11,
+        "aprons": 40,
+        "doorSteps": 46,
+        "clearGrass": 45,
+        "curbJoins": 33
+      },
+      "maxLip": 0.007436539039291645,
+      "failures": []
+    }
+  ],
+  "targeted_profile": {
+    "before": [
+      {
+        "station": 0.35,
+        "rows": [
+          {
+            "offset": -0.3,
+            "at": {
+              "x": 898.0605659981701,
+              "z": 909.6148389990251
+            },
+            "height": 13.565342498669041,
+            "material": "sidewalk"
+          },
+          {
+            "offset": -0.045,
+            "at": {
+              "x": 897.961647751665,
+              "z": 909.8498712957597
+            },
+            "height": 13.572510955551854,
+            "material": "sidewalk"
+          },
+          {
+            "offset": 0.045,
+            "at": {
+              "x": 897.9267354293692,
+              "z": 909.9328238710779
+            },
+            "height": 13.480464164240454,
+            "material": "sidewalk"
+          },
+          {
+            "offset": 0.3,
+            "at": {
+              "x": 897.8278171828641,
+              "z": 910.1678561678125
+            },
+            "height": 13.452985666677234,
+            "material": "sidewalk"
+          },
+          {
+            "offset": 0.4,
+            "at": {
+              "x": 897.7890257136464,
+              "z": 910.2600256959438
+            },
+            "height": 13.444314948165587,
+            "material": "sidewalk"
+          }
+        ],
+        "lip": 0.09204679131140026
+      },
+      {
+        "station": 0.5,
+        "rows": [
+          {
+            "offset": -0.3,
+            "at": {
+              "x": 901.3428624410036,
+              "z": 910.9962619487458
+            },
+            "height": 13.578375150681328,
+            "material": "sidewalk"
+          },
+          {
+            "offset": -0.045,
+            "at": {
+              "x": 901.2439441944986,
+              "z": 911.2312942454804
+            },
+            "height": 13.585543607564144,
+            "material": "sidewalk"
+          },
+          {
+            "offset": 0.045,
+            "at": {
+              "x": 901.2090318722027,
+              "z": 911.3142468207985
+            },
+            "height": 13.512738533271122,
+            "material": "sidewalk"
+          },
+          {
+            "offset": 0.3,
+            "at": {
+              "x": 901.1101136256976,
+              "z": 911.5492791175332
+            },
+            "height": 13.502242108052657,
+            "material": "sidewalk"
+          },
+          {
+            "offset": 0.4,
+            "at": {
+              "x": 901.0713221564799,
+              "z": 911.6414486456645
+            },
+            "height": 13.505053267614546,
+            "material": "sidewalk"
+          }
+        ],
+        "lip": 0.07280507429302219
+      }
+    ],
+    "after": [
+      {
+        "station": 0.35,
+        "rows": [
+          {
+            "offset": -0.3,
+            "at": {
+              "x": 898.0605659981701,
+              "z": 909.6148389990251
+            },
+            "height": 13.565342498669041,
+            "material": "sidewalk"
+          },
+          {
+            "offset": -0.045,
+            "at": {
+              "x": 897.961647751665,
+              "z": 909.8498712957597
+            },
+            "height": 13.572510955551854,
+            "material": "sidewalk"
+          },
+          {
+            "offset": 0.045,
+            "at": {
+              "x": 897.9267354293692,
+              "z": 909.9328238710779
+            },
+            "height": 13.56976099915756,
+            "material": "sidewalk"
+          },
+          {
+            "offset": 0.3,
+            "at": {
+              "x": 897.8278171828641,
+              "z": 910.1678561678125
+            },
+            "height": 13.54700945604038,
+            "material": "sidewalk"
+          },
+          {
+            "offset": 0.4,
+            "at": {
+              "x": 897.7890257136464,
+              "z": 910.2600256959438
+            },
+            "height": 13.538087282268929,
+            "material": "sidewalk"
+          }
+        ],
+        "lip": 0.002749956394293207
+      },
+      {
+        "station": 0.5,
+        "rows": [
+          {
+            "offset": -0.3,
+            "at": {
+              "x": 901.3428624410036,
+              "z": 910.9962619487458
+            },
+            "height": 13.578375150681328,
+            "material": "sidewalk"
+          },
+          {
+            "offset": -0.045,
+            "at": {
+              "x": 901.2439441944986,
+              "z": 911.2312942454804
+            },
+            "height": 13.585543607564144,
+            "material": "sidewalk"
+          },
+          {
+            "offset": 0.045,
+            "at": {
+              "x": 901.2090318722027,
+              "z": 911.3142468207985
+            },
+            "height": 13.582793651169842,
+            "material": "sidewalk"
+          },
+          {
+            "offset": 0.3,
+            "at": {
+              "x": 901.1101136256976,
+              "z": 911.5492791175332
+            },
+            "height": 13.56004210805266,
+            "material": "sidewalk"
+          },
+          {
+            "offset": 0.4,
+            "at": {
+              "x": 901.0713221564799,
+              "z": 911.6414486456645
+            },
+            "height": 13.551119934281207,
+            "material": "sidewalk"
+          }
+        ],
+        "lip": 0.002749956394302089
+      }
+    ]
+  },
+  "park_junctions": {
+    "before": [
+      {
+        "seed": 57979397,
+        "id": "park/41/1",
+        "entry": "side",
+        "nearestBed": 18,
+        "flowering": false,
+        "samples": [
+          {
+            "along": -0.21,
+            "offset": -0.63,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": -0.21,
+            "offset": -0.26,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": -0.21,
+            "offset": 0.11,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": -0.21,
+            "offset": 0.48,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": -0.63,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": -0.26,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": 0.11,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": 0.48,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": -0.63,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": -0.26,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": 0.11,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": 0.48,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": -0.63,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": -0.26,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": 0.11,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": 0.48,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": -0.63,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": -0.26,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": 0.11,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": 0.48,
+            "cover": 2,
+            "height": 0.151
+          }
+        ]
+      },
+      {
+        "seed": 2261095887,
+        "id": "park/38/3",
+        "entry": "forecourt",
+        "nearestBed": 27,
+        "flowering": false,
+        "samples": [
+          {
+            "along": -0.21,
+            "offset": -0.63,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": -0.21,
+            "offset": -0.26,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": -0.21,
+            "offset": 0.11,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": -0.21,
+            "offset": 0.48,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": -0.63,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": -0.26,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": 0.11,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": 0.48,
+            "cover": 3,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": -0.63,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": -0.26,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": 0.11,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": 0.48,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": -0.63,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": -0.26,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": 0.11,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": 0.48,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": -0.63,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": -0.26,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": 0.11,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": 0.48,
+            "cover": 2,
+            "height": 0.151
+          }
+        ]
+      },
+      {
+        "seed": 1367993042,
+        "id": "park/15/2",
+        "entry": "forecourt",
+        "nearestBed": 13,
+        "flowering": false,
+        "samples": [
+          {
+            "along": -0.21,
+            "offset": -0.63,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": -0.21,
+            "offset": -0.26,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": -0.21,
+            "offset": 0.11,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": -0.21,
+            "offset": 0.48,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": -0.63,
+            "cover": 3,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": -0.26,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": 0.11,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": 0.48,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": -0.63,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": -0.26,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": 0.11,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": 0.48,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": -0.63,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": -0.26,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": 0.11,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": 0.48,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": -0.63,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": -0.26,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": 0.11,
+            "cover": 2,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": 0.48,
+            "cover": 2,
+            "height": 0.151
+          }
+        ]
+      }
+    ],
+    "after": [
+      {
+        "seed": 57979397,
+        "id": "park/41/1",
+        "entry": "side",
+        "nearestBed": 18,
+        "flowering": false,
+        "samples": [
+          {
+            "along": -0.21,
+            "offset": -0.63,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": -0.21,
+            "offset": -0.26,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": -0.21,
+            "offset": 0.11,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": -0.21,
+            "offset": 0.48,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": -0.63,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": -0.26,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": 0.11,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": 0.48,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": -0.63,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": -0.26,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": 0.11,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": 0.48,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": -0.63,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": -0.26,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": 0.11,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": 0.48,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": -0.63,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": -0.26,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": 0.11,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": 0.48,
+            "cover": 1,
+            "height": 0.151
+          }
+        ]
+      },
+      {
+        "seed": 2261095887,
+        "id": "park/38/3",
+        "entry": "forecourt",
+        "nearestBed": 27,
+        "flowering": false,
+        "samples": [
+          {
+            "along": -0.21,
+            "offset": -0.63,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": -0.21,
+            "offset": -0.26,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": -0.21,
+            "offset": 0.11,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": -0.21,
+            "offset": 0.48,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": -0.63,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": -0.26,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": 0.11,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": 0.48,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": -0.63,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": -0.26,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": 0.11,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": 0.48,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": -0.63,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": -0.26,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": 0.11,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": 0.48,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": -0.63,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": -0.26,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": 0.11,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": 0.48,
+            "cover": 1,
+            "height": 0.151
+          }
+        ]
+      },
+      {
+        "seed": 1367993042,
+        "id": "park/15/2",
+        "entry": "forecourt",
+        "nearestBed": 13,
+        "flowering": false,
+        "samples": [
+          {
+            "along": -0.21,
+            "offset": -0.63,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": -0.21,
+            "offset": -0.26,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": -0.21,
+            "offset": 0.11,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": -0.21,
+            "offset": 0.48,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": -0.63,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": -0.26,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": 0.11,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.13,
+            "offset": 0.48,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": -0.63,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": -0.26,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": 0.11,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.47,
+            "offset": 0.48,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": -0.63,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": -0.26,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": 0.11,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 0.81,
+            "offset": 0.48,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": -0.63,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": -0.26,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": 0.11,
+            "cover": 1,
+            "height": 0.151
+          },
+          {
+            "along": 1.15,
+            "offset": 0.48,
+            "cover": 1,
+            "height": 0.151
+          }
+        ]
+      }
+    ]
+  },
+  "builds": {
+    "source": "5cb196bcf78e67d6a8526da8614c0a7a89228d1a",
+    "frontage": "b91a26b58833e7d7490adceb2bc3c5106de0f63f",
+    "final": "d288c140621934537961649d8ee79fbe1c5117f4"
+  },
+  "park_entrance_regression": {
+    "source": {
+      "seed": 2354163086,
+      "place": "park/26/0",
+      "facesAtProbe": 2,
+      "expected": 1
+    },
+    "final": {
+      "plans": 22,
+      "gates": 176,
+      "bays": 168,
+      "fixturesChecked": 276,
+      "smallParkFixtures": 2,
+      "failures": []
+    }
+  }
+}

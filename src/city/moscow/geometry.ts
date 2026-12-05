@@ -41,6 +41,31 @@ function signedDoubleArea(poly: P[]) {
   return poly.reduce((sum, p, i) => sum + det(p, poly[(i + 1) % poly.length]), 0);
 }
 export const area = (poly: P[]) => Math.abs(signedDoubleArea(poly)) / 2;
+/** Split a convex polygon by a positively wound convex cutter. Outside pieces are disjoint. */
+export function cutConvex(poly: P[], cutter: P[]) {
+  let inside = poly;
+  const outside: P[][] = [];
+  for (let i = 0; i < cutter.length && inside.length; i++) {
+    const a = cutter[i], b = cutter[(i + 1) % cutter.length];
+    const side = (p: P) => (b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x);
+    const keep: P[] = [], off: P[] = [];
+    for (let j = 0; j < inside.length; j++) {
+      const p = inside[j], q = inside[(j + 1) % inside.length];
+      const u = side(p), v = side(q);
+      (u >= 0 ? keep : off).push(p);
+      if ((u < 0) !== (v < 0)) {
+        const t = u / (u - v);
+        const point = { x: p.x + (q.x - p.x) * t, z: p.z + (q.z - p.z) * t };
+        keep.push(point);
+        off.push(point);
+      }
+    }
+    if (area(off) > 1e-7) outside.push(off);
+    inside = keep;
+  }
+  return area(inside) > 1e-7 ? { inside, outside } : { inside: [], outside: [poly] };
+}
+
 export function center(poly: P[]): P {
   let x = 0,
     z = 0;

@@ -1,0 +1,302 @@
+[
+  {
+    "seed": 57979397,
+    "kind": "home",
+    "fabric": "center",
+    "id": "center-19-15/door/0",
+    "label": "Подъезд 1 · Садовая улица, 3",
+    "index": 137,
+    "candidates": 270,
+    "start": {
+      "x": 1404.2470464817873,
+      "z": 657.4005342114564
+    },
+    "query": {
+      "mode": "city",
+      "seed": 57979397,
+      "light": "day",
+      "building": "center-19-15",
+      "door": 0,
+      "look": "out"
+    },
+    "initialTurn": 65,
+    "points": [
+      {
+        "x": 1403.1831039082763,
+        "z": 653.7525174625541
+      }
+    ],
+    "target": {
+      "x": 1404.6250260802715,
+      "z": 658.6965401617242
+    },
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=57979397&light=day&building=center-19-15&door=0&look=out"
+  },
+  {
+    "seed": 57979397,
+    "kind": "court",
+    "fabric": "estate",
+    "id": "yard/32/114",
+    "label": "Детская площадка · квартал 33",
+    "index": 42,
+    "candidates": 133,
+    "start": {
+      "x": 1686.4269111101153,
+      "z": 560.8547755963615
+    },
+    "query": {
+      "mode": "city",
+      "seed": 57979397,
+      "light": "day",
+      "place": "yard/32/114"
+    },
+    "points": [
+      {
+        "x": 1685.5012686274576,
+        "z": 558.5863651409326
+      }
+    ],
+    "target": {
+      "x": 1680.902160258917,
+      "z": 551.586287572313
+    },
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=57979397&light=day&place=yard%2F32%2F114"
+  },
+  {
+    "seed": 57979397,
+    "kind": "park",
+    "fabric": "micro",
+    "id": "park/41/1",
+    "label": "Районный парк · вход 2",
+    "index": 5,
+    "candidates": 8,
+    "query": {
+      "mode": "city",
+      "seed": 57979397,
+      "light": "day",
+      "place": "park/41/1"
+    },
+    "start": {
+      "x": 1072.9536733344034,
+      "z": 1514.7655836203144
+    },
+    "points": [
+      {
+        "x": 1098.1270086628433,
+        "z": 1513.6066235511544
+      },
+      {
+        "x": 1098.6521134892903,
+        "z": 1525.0122277910941
+      }
+    ],
+    "target": {
+      "x": 1095.453996725587,
+      "z": 1525.159466509257
+    },
+    "bedNumber": 18,
+    "distancePlanned": 36.617685542914685,
+    "bedDistance": 3.2015043455234586,
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=57979397&light=day&place=park%2F41%2F1"
+  },
+  {
+    "seed": 2261095887,
+    "kind": "home",
+    "fabric": "micro",
+    "id": "m25-5/door/0",
+    "label": "Подъезд 1 · Вокзальный проспект, 4",
+    "index": 3,
+    "candidates": 18,
+    "start": {
+      "x": 333.4929183068915,
+      "z": 217.50068852278076
+    },
+    "query": {
+      "mode": "city",
+      "seed": 2261095887,
+      "light": "day",
+      "building": "m25-5",
+      "door": 0,
+      "look": "out"
+    },
+    "initialTurn": 65,
+    "points": [
+      {
+        "x": 334.00813968281875,
+        "z": 221.2655984730701
+      }
+    ],
+    "target": {
+      "x": 333.30987913386474,
+      "z": 216.16315472465166
+    },
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=2261095887&light=day&building=m25-5&door=0&look=out"
+  },
+  {
+    "seed": 2261095887,
+    "kind": "court",
+    "fabric": "micro",
+    "id": "yard/44/204",
+    "label": "Детская площадка · квартал 45",
+    "index": 105,
+    "candidates": 121,
+    "start": {
+      "x": 96.5028634593463,
+      "z": 1032.8063770191538
+    },
+    "query": {
+      "mode": "city",
+      "seed": 2261095887,
+      "light": "day",
+      "place": "yard/44/204"
+    },
+    "points": [
+      {
+        "x": 98.74809046203397,
+        "z": 1031.8258385413762
+      }
+    ],
+    "target": {
+      "x": 107.95469597284107,
+      "z": 1027.8051177223863
+    },
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=2261095887&light=day&place=yard%2F44%2F204"
+  },
+  {
+    "seed": 2261095887,
+    "kind": "park",
+    "fabric": "micro",
+    "id": "park/38/3",
+    "label": "Районный парк · вход 4",
+    "index": 7,
+    "candidates": 8,
+    "query": {
+      "mode": "city",
+      "seed": 2261095887,
+      "light": "day",
+      "place": "park/38/3"
+    },
+    "start": {
+      "x": 1418.7168313215316,
+      "z": 1460.4350607775139
+    },
+    "points": [
+      {
+        "x": 1400.5132308469501,
+        "z": 1477.861159875184
+      },
+      {
+        "x": 1392.8682963457275,
+        "z": 1469.875130842834
+      }
+    ],
+    "target": {
+      "x": 1395.1763020242927,
+      "z": 1467.665703332665
+    },
+    "bedNumber": 27,
+    "distancePlanned": 36.25539159114334,
+    "bedDistance": 3.1950680955154827,
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=2261095887&light=day&place=park%2F38%2F3"
+  },
+  {
+    "seed": 1367993042,
+    "kind": "home",
+    "fabric": "estate",
+    "id": "estate-43-4-1/door/2",
+    "label": "Подъезд 2 · Песочный проспект, 2",
+    "index": 2,
+    "candidates": 3,
+    "start": {
+      "x": 18.46743443907556,
+      "z": 1535.3688150801684
+    },
+    "query": {
+      "mode": "city",
+      "seed": 1367993042,
+      "light": "day",
+      "building": "estate-43-4-1",
+      "door": 2,
+      "look": "out"
+    },
+    "initialTurn": 65,
+    "points": [
+      {
+        "x": 15.930045892062596,
+        "z": 1532.5400946341915
+      }
+    ],
+    "target": {
+      "x": 19.368875107093324,
+      "z": 1536.3737552386076
+    },
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=1367993042&light=day&building=estate-43-4-1&door=2&look=out"
+  },
+  {
+    "seed": 1367993042,
+    "kind": "court",
+    "fabric": "estate",
+    "id": "yard/30/97",
+    "label": "Детская площадка · квартал 31",
+    "index": 44,
+    "candidates": 141,
+    "start": {
+      "x": 1538.614869339821,
+      "z": 590.5666417715602
+    },
+    "query": {
+      "mode": "city",
+      "seed": 1367993042,
+      "light": "day",
+      "place": "yard/30/97"
+    },
+    "points": [
+      {
+        "x": 1543.4150320120682,
+        "z": 586.9668586780994
+      }
+    ],
+    "target": {
+      "x": 1551.1919830002184,
+      "z": 594.003568718554
+    },
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=1367993042&light=day&place=yard%2F30%2F97"
+  },
+  {
+    "seed": 1367993042,
+    "kind": "park",
+    "fabric": "micro",
+    "id": "park/15/2",
+    "label": "Районный парк · вход 3",
+    "index": 2,
+    "candidates": 8,
+    "query": {
+      "mode": "city",
+      "seed": 1367993042,
+      "light": "day",
+      "place": "park/15/2"
+    },
+    "start": {
+      "x": 1336.078115680102,
+      "z": 492.4599813247961
+    },
+    "points": [
+      {
+        "x": 1323.2299232731848,
+        "z": 470.31762481346607
+      },
+      {
+        "x": 1318.2989324598955,
+        "z": 465.9766866051775
+      }
+    ],
+    "target": {
+      "x": 1321.2730797597915,
+      "z": 462.5982710854277
+    },
+    "bedNumber": 13,
+    "distancePlanned": 32.16950644484988,
+    "bedDistance": 4.501026947882566,
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=1367993042&light=day&place=park%2F15%2F2"
+  }
+]

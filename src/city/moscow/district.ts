@@ -352,7 +352,7 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
     transit.portals.filter(p => p.blockId === i), seed,
   ));
   const pavedPlots = blocks.map((block, i) => blockPaving(block, fabric[i].buildings,
-    parcels[i].yards, access[i], courts[i], frontages[i].gardens, seed));
+    parcels[i].yards, access[i], courts[i], frontages[i], seed));
   const { buildings, venues } = assignRetail(plan.buildings, blocks, streets, plan.links, transit.portals, traffic.junctions, seed);
   const addresses = assignAddresses(streets, buildings, seed);
   const destinations = destinationSigns(streets, buildings, plan.parking, links, transit.portals);
