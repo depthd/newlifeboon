@@ -48,14 +48,14 @@ export interface YardEquipment {
   kind:
     | 'slide' | 'toddler-house' | 'bridge-tower' | 'swing' | 'nest-swing'
     | 'sandbox' | 'shaded-sandbox' | 'spring-rider' | 'rope-pyramid' | 'hopscotch'
-    | 'pull-up-bars' | 'parallel-bars' | 'exercise-bench' | 'climber' | 'goal';
+    | 'pull-up-bars' | 'parallel-bars' | 'exercise-bench' | 'goal';
   yardIndex: number;
   headingRad: number; // Local length axis; goals face into the field.
   lengthM: number;
   widthM: number;
   clearRadiusM: number; // Reserved disc including the equipment footprint.
   pitch?: P[]; // Four checked touchline corners, carried by the first of the two goals.
-  finish?: 'junior' | 'active' | 'sport';
+  finish: 'junior' | 'active' | 'sport';
 }
 export interface CourtyardDetails {
   parking: ParkingCourt[];
@@ -382,6 +382,7 @@ export function courtyardDetails(
   const spring: Kit = ['spring-rider', 1.05, 0.62, 1.34];
   const net: Kit = ['rope-pyramid', 3.28, 3.28, 2.76];
   const hops: Kit = ['hopscotch', 3.25, 1.58, 1.91];
+  const footLinks = links.filter((l) => l.kind === 'foot');
 
   yards.forEach((yard, yardIndex) => {
     const p = yard.poly, size = area(p);
@@ -398,13 +399,18 @@ export function courtyardDetails(
     const lo = Math.min(...along), hi = Math.max(...along), near = Math.min(...across), far = Math.max(...across);
     const length = hi - lo, width = far - near;
     const swingSide = block.id % 2 ? 1 : -1;
-    const nearestFoot = links.filter((l) => l.kind === 'foot')
-      .map((l) => project(c, l.a, l.b))
-      .sort((a, b) => dist(c, a) - dist(c, b))[0];
+    let nearestFoot: P | undefined, footGap = Infinity;
+    for (const { a, b } of footLinks) {
+      const at = project(c, a, b), gap = dist(c, at);
+      if (gap < footGap) {
+        nearestFoot = at;
+        footGap = gap;
+      }
+    }
     const front = !nearestFoot || dot(vector(c, nearestFoot), v) >= 0 ? 1 : -1;
     // Keep an open approach between the yard entrance and the equipment.
     // The existing links and their full widths are already in hard.
-    const arrival = nearestFoot && dist(c, nearestFoot) > 2
+    const arrival = nearestFoot && footGap > 2
       ? shape([nearestFoot, mix(nearestFoot, c, 0.67)], 0.9)
       : undefined;
     const points = [c];
@@ -415,18 +421,22 @@ export function courtyardDetails(
         const at = offset(c, u, lo + (x + 0.5) * length / nx, near + (z + 0.5) * width / nz);
         if (inside(at, p)) points.push(at);
       }
+    const activities = new Set<YardEquipment['kind']>();
     function place(choices: readonly Kit[], aside: number, toward: number, finish: YardEquipment['finish'], turn = 0) {
       const preferred = offset(c, u, aside * length / 2 * swingSide, toward * width / 2 * front);
       const positions = points.slice().sort((a, b) => dist(a, preferred) - dist(b, preferred));
-      for (const [kind, lengthM, widthM, clearRadiusM] of choices)
+      for (const [kind, lengthM, widthM, clearRadiusM] of choices) {
+        const activity = kind === 'shaded-sandbox' ? 'sandbox' : kind;
+        if (activities.has(activity)) continue;
         for (const at of positions) {
-          const item = { at, kind, yardIndex, headingRad: angle + turn, lengthM, widthM, clearRadiusM, finish };
           if (arrival && conflict(shape([at], clearRadiusM), arrival)) continue;
+          const item = { at, kind, yardIndex, headingRad: angle + turn, lengthM, widthM, clearRadiusM, finish };
           if (!fitsItem(item)) continue;
           addItem(item);
-          return true;
+          activities.add(activity);
+          return;
         }
-      return false;
+      }
     }
 
     if (yard.kind === 'pitch') {
@@ -479,17 +489,17 @@ export function courtyardDetails(
     const active = size >= 145 && (length / width > 1.35 || size > 365);
     if (active) {
       place([bridge, slide, house], -0.12, -0.21, 'active');
-      place([nest, swing, net, ['climber', 2.8, 2.6, 2.7]], 0.58, -0.2, 'active');
+      place([nest, swing, net], 0.58, -0.2, 'active');
       place([shade, sand], -0.68, 0.6, 'junior');
+      place([hops], 0.32, 0.64, 'active');
       place([spring], 0.53, 0.59, 'junior');
-      place([hops], 0.13, 0.5, 'active');
     } else {
       place(size >= 88 ? [house, slide, sand, spring] : [slide, sand, spring],
         -0.35, -0.24, 'junior');
       if (size >= 50) place(size >= 145 ? [shade, sand] : [sand], 0.58, 0.34, 'junior');
       if (size >= 115) place([nest, swing, net], 0.48, -0.55, 'active');
+      if (size >= 135) place([hops], -0.42, 0.56, 'junior');
       place([spring], -0.67, 0.64, 'junior', Math.PI / 2);
-      if (size >= 135) place([hops], 0.08, 0.56, 'junior');
     }
   });
 

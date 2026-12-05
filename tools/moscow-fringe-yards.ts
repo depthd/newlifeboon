@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { generateDistrict } from '../src/city/moscow/district.ts';
 import { dist, inside, project } from '../src/city/moscow/geometry.ts';
+import { obstacles } from '../src/city/moscow/drive-space.ts';
 import { fringeFaces } from '../src/city/moscow/fringe.ts';
 
 for (const seed of [3222181716, 616422570, 2354163086]) {
@@ -12,18 +13,19 @@ for (const seed of [3222181716, 616422570, 2354163086]) {
     assert.ok(b.x > a.x && Math.abs(c.z - b.z) > 0);
   }
   assert.ok(fringe.trees.length > 0);
+  const blocked = obstacles(city);
   for (const tree of fringe.trees) {
+    assert.ok(blocked(tree.at, 0.28, tree.at.y));
     assert.ok(inside(tree.at, fringe.boundary));
     if (city.shore) assert.ok(!inside(tree.at, city.shore.water.points));
     assert.ok(fringe.trail.every((p,i) => !i ||
       dist(tree.at, project(tree.at, fringe.trail[i-1], p)) >= tree.radius + 2.4));
   }
   if (city.shore && fringe.trail.length) {
-    const loop = city.shore.paths.find(p => p.id === 'woodland-loop');
-    assert.ok(loop && loop.points.length > 2);
-    assert.ok(city.links.some(l => 'shorePathId' in l && l.shorePathId === loop.id));
-    for (const end of [loop.points[0], loop.points.at(-1)!]) {
-      assert.ok(city.shore.paths.some(p => p !== loop && p.points.some(q => dist(q,end) < 0.001 && Math.abs(q.y-end.y) < 0.001)));
+    const routed = city.links.filter(l => 'shorePathId' in l && l.shorePathId === 'woodland-loop');
+    assert.equal(routed.length, fringe.trail.length - 1);
+    for (const end of [fringe.trail[0], fringe.trail.at(-1)!]) {
+      assert.ok(city.shore.paths.some(p => p.points.some(q => dist(q,end) < 0.001 && Math.abs(q.y-end.y) < 0.001)));
     }
   }
   for (const item of city.equipment) assert.ok(inside(item.at, city.yards[item.yardIndex].poly));

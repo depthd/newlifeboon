@@ -1,5 +1,5 @@
 {
-  "gameCommit": "7c06a2e605e8862a8d2abc31219a4fe36528b1df",
+  "gameCommit": "903d8958e700fb95d44ae3ad6b4433569dec954c",
   "sourceBranch": "codex/moscow-city-integration",
   "command": "node tools/moscow-acceptance/run.mjs",
   "node": "v24.22.1",
@@ -401,17 +401,17 @@
       "command": "node tools/moscow-fringe-yards.ts",
       "exitCode": 0,
       "result": "pass",
-      "testSha256": "fee90afeba2a0a8a0056c5301c1c7d4ab69e26b37d827a4d18a1e0a721c96418",
-      "stdoutSha256": "f1c5da0535c8c989d96074c5fa70371c0081f1037788eed0b74f41f7c444f5d1",
+      "testSha256": "2a865b006f059652dc48a3785d11f36892864a81e0a6e176fbda78379151e84a",
+      "stdoutSha256": "d85aeb814ec8152aeb32efcf41bfc34e14fea6e1e3f6394e0c0aef5b5d8bb02e",
       "perSeed": [
         {
           "seed": 3222181716,
-          "fringeTrees": 608,
-          "trailPoints": 68,
-          "yardFixtures": 475,
+          "fringeTrees": 602,
+          "trailPoints": 73,
+          "yardFixtures": 483,
           "landform": "river-terrace",
           "shoreVariant": "crossing",
-          "woodlandLoopLinks": 67,
+          "woodlandLoopLinks": 72,
           "connectedPathsAtLoopEnds": [
             [
               "far-walk-link",
@@ -428,15 +428,16 @@
               "bridge-tower",
               "nest-swing",
               "sandbox",
+              "hopscotch",
               "spring-rider"
             ]
           }
         },
         {
           "seed": 616422570,
-          "fringeTrees": 597,
+          "fringeTrees": 594,
           "trailPoints": 0,
-          "yardFixtures": 559,
+          "yardFixtures": 565,
           "landform": "inland-upland",
           "shoreVariant": null,
           "woodlandLoopLinks": 0,
@@ -447,18 +448,19 @@
               "toddler-house",
               "shaded-sandbox",
               "nest-swing",
+              "hopscotch",
               "spring-rider"
             ]
           }
         },
         {
           "seed": 2354163086,
-          "fringeTrees": 592,
-          "trailPoints": 68,
-          "yardFixtures": 519,
+          "fringeTrees": 587,
+          "trailPoints": 73,
+          "yardFixtures": 530,
           "landform": "river-terrace",
           "shoreVariant": "interchange",
-          "woodlandLoopLinks": 67,
+          "woodlandLoopLinks": 72,
           "connectedPathsAtLoopEnds": [
             [
               "far-walk-link",
@@ -472,6 +474,127 @@
           "specificYard": null
         }
       ]
+    },
+    "playEquipment": {
+      "command": "node tools/moscow-play-equipment.ts",
+      "exitCode": 0,
+      "result": "pass",
+      "testSha256": "eeb790ddb7fd5f688e74666e93227e67c5af3c6e5f9f007e3e21441dc3999d6a",
+      "stdoutSha256": "56e393a05d02aebd3b2c060d79ac5d27de0b738f9172ca5bf3c7e040001b5433",
+      "perPlan": [
+        {
+          "mode": "city",
+          "seed": 3222181716,
+          "equippedYards": 98,
+          "pitches": 4,
+          "workouts": 3,
+          "maxTrianglesPerYard": 4780
+        },
+        {
+          "mode": "city",
+          "seed": 616422570,
+          "equippedYards": 115,
+          "pitches": 3,
+          "workouts": 1,
+          "maxTrianglesPerYard": 4780
+        },
+        {
+          "mode": "center",
+          "seed": 42,
+          "equippedYards": 0,
+          "pitches": 0,
+          "workouts": 0,
+          "maxTrianglesPerYard": 0
+        },
+        {
+          "mode": "micro",
+          "seed": 42,
+          "equippedYards": 41,
+          "pitches": 1,
+          "workouts": 0,
+          "maxTrianglesPerYard": 4032
+        }
+      ],
+      "totals": {
+        "equippedYards": 254,
+        "pitches": 8,
+        "workouts": 4
+      },
+      "maxTrianglesPerYard": 4780
+    },
+    "fringe": {
+      "command": "node tools/moscow-fringe.ts",
+      "exitCode": 0,
+      "result": "pass",
+      "testSha256": "98a3fb64032fcaf0be7272ce387d6a655434c63d28f545b77fcaaf0a72d6fe78",
+      "stdoutSha256": "25321180e15f7f75683dd08f29928a49f7a9c6fea13b86e2458dd7cf54fb184c",
+      "perSeed": [
+        {
+          "seed": 3222181716,
+          "landform": "river-terrace",
+          "shoreVariant": "crossing",
+          "fringeTrees": 602,
+          "trailPoints": 73
+        },
+        {
+          "seed": 2354163086,
+          "landform": "river-terrace",
+          "shoreVariant": "interchange",
+          "fringeTrees": 587,
+          "trailPoints": 73
+        },
+        {
+          "seed": 616422570,
+          "landform": "inland-upland",
+          "shoreVariant": null,
+          "fringeTrees": 594,
+          "trailPoints": 0
+        },
+        {
+          "seed": 6,
+          "landform": "river-terrace",
+          "shoreVariant": "interchange",
+          "fringeTrees": 572,
+          "trailPoints": 73
+        },
+        {
+          "seed": 42,
+          "landform": "inland-upland",
+          "shoreVariant": null,
+          "fringeTrees": 598,
+          "trailPoints": 0
+        },
+        {
+          "seed": 44,
+          "landform": "river-terrace",
+          "shoreVariant": "quay",
+          "fringeTrees": 573,
+          "trailPoints": 0
+        }
+      ]
+    },
+    "tyres": {
+      "command": "node tools/moscow-tyres.ts",
+      "exitCode": 0,
+      "result": "pass",
+      "testSha256": "f11371792578e7f0e04c2f2de3580d3e925327106567b07a27e47b76d6244787",
+      "stdoutSha256": "76bf16f19f7473de70e810f3d31cfb688ea44cd98ecefd26cb8c8b14a305f483",
+      "perIncline": [
+        {
+          "incline": 0.0,
+          "provenTyreContacts": 7392
+        },
+        {
+          "incline": 0.025,
+          "provenTyreContacts": 7094
+        },
+        {
+          "incline": -0.13,
+          "provenTyreContacts": 7510
+        }
+      ],
+      "ticksPerIncline": 2400,
+      "totalProvenTyreContacts": 21996
     }
   }
 }

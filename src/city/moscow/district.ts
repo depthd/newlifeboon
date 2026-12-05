@@ -70,15 +70,17 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
           homes: blocks.reduce((sum, b) => sum + b.demand.homes, 0),
         })
       : null;
-  const fringe = mode === 'city' ? cityFringe(site, streets, shore, зерно(seed ^ 0x7eaa107b)) : null;
+  const fringe = mode === 'city' ? cityFringe(site, streets, shore, зерно(seed ^ 0x7d89)) : null;
+  let routedShore = shore;
   const returnPoint = fringe?.trail.at(-1);
   if (shore && fringe && returnPoint) {
     const promenade = shore.paths.find(path => path.points.includes(returnPoint));
     if (promenade) {
       const n = promenade.points.indexOf(returnPoint);
       const to = n === 0 ? promenade.from : n === promenade.points.length - 1 ? promenade.to : promenade.id + '/' + n;
-      shore.paths.push({id: 'woodland-loop', kind: 'walk', twoWay: true, widthM: 2.45,
-        from: 'far-walk-junction', to, points: fringe.trail, finish: 'gravel'});
+      // fringeScene builds this ground-following surface. Only the routing view needs another edge.
+      routedShore = { ...shore, paths: [...shore.paths, { id: 'woodland-loop', kind: 'walk', twoWay: true,
+        widthM: 2.7, from: 'far-walk-junction', to, points: fringe.trail, finish: 'gravel' }] };
     }
   }
   const bounds = { minX: 0, minZ: 0, maxX: width, maxZ: height };
@@ -355,14 +357,14 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
       }),
     ),
     yards: parcels.flatMap((p, i) => p.yards.map((y) => ({ ...y, blockId: blocks[i].id }))),
-    links: shore ? [...links, ...shoreWalkLinks(shore, links)] : links,
+    links: routedShore ? [...links, ...shoreWalkLinks(routedShore, links)] : links,
   };
   const addresses = assignAddresses(streets,plan.buildings,seed);
   const venues = commercialVenues(plan.buildings,seed);
   return {
     ...plan, landscape, addresses, venues,
     cityId: ['RU-MOW',mode,seed,site.kind].join('/'),
-    places: cityPlaces(plan.buildings,venues,parks,plan.yards,transit,plan.links,addresses,streets),
+    places: cityPlaces(plan.buildings,venues,parks,plan.yards,transit,plan.links,addresses,streets,shore),
     destinations: destinationSigns(streets, plan.buildings, plan.parking, links, transit.portals),
   };
 }

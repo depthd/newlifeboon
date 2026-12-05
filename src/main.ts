@@ -1888,8 +1888,8 @@ viewer.onFrame((dt, elapsed) => {
 
 // Both city generators feed the same grass, wind, footprints and foliage renderer.
 if (moscow) {
-  const { grassCover, plantings } = moscow;
-  viewer.трава().источник(окно => полеПоШагам(surface, null, окно, { покрытие: grassCover }));
+  const { grassCover, grassGrowsAt, plantings } = moscow;
+  viewer.трава().источник(окно => полеПоШагам(surface, null, окно, { покрытие: grassCover, растётВ: grassGrowsAt }));
   viewer.деревья().поставить(plantings);
   mirrorTrees = plantings.map(t => ({ x: t.x, z: t.z, y: t.масштаб * 5 }));
 } else {

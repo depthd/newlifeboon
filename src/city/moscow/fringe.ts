@@ -1,5 +1,5 @@
-import { dist, project, type P, type Random, type Street } from './geometry.ts';
-import type { Point3 } from './scene-geometry.ts';
+import { dist, mix, project, type P, type Random, type Street } from './geometry.ts';
+import type { Point3, Surfaces } from './scene-geometry.ts';
 import { terrainSampler, TERRAIN_STEP, type Site } from './terrain.ts';
 import type { Waterfront } from './waterfront.ts';
 
@@ -52,6 +52,29 @@ function patch(surfaces: Surface[], xs: number[], zs: number[], point: (x: numbe
   };
 }
 
+function rearRim(shore: Waterfront | null) {
+  const backs = shore?.banks.filter(b => b.habitat === 'back') ?? [];
+  return backs.length ? [...backs.map(b => b.points[0]), backs.at(-1)!.points[1]] : [];
+}
+
+/** Leave open turf between stands of taller meadow grass. The older city and
+ * bank keep their existing grass density. */
+export function fringeGrass(site: Site, shore: Waterfront | null) {
+  const rim = rearRim(shore), xs = rim.map(p => p.x);
+  const depths = rim.length ? Array.from({ length: Math.ceil(site.width) + 1 }, (_, x) => {
+    const i = interval(xs, x), a = rim[i], b = rim[i + 1];
+    return mix(a, b, Math.max(0, Math.min(1, (x - a.x) / (b.x - a.x)))).z;
+  }) : [];
+  return (x: number, z: number) => {
+    const depth = z < 0 && depths.length
+      ? depths[Math.min(depths.length - 1, Math.max(0, Math.round(x)))] - z
+      : Math.max(-x, x - site.width, -z, z - site.height);
+    if (depth < 7) return true;
+    const tuft = Math.sin(x / 17 + Math.cos(z / 29) + site.wave) * Math.sin(z / 19 - site.wave);
+    return tuft > -1 + 1.77 * smooth((depth - 7) / 13);
+  };
+}
+
 function farLoop(shore: Waterfront, edge: (x: number, depth: number) => Point3) {
   const start = shore.paths.find(p => p.id === 'far-walk-link')?.points.at(-1);
   if (!start) return [];
@@ -65,17 +88,26 @@ function farLoop(shore: Waterfront, edge: (x: number, depth: number) => Point3) 
   // The promenade is already behind the quay road and the cycle track.
   // Run out to the wooded terrace and return to the same bank.
   const run = end.x - start.x;
-  const layout = [[0, 0], [0.02, 25], [0.13, 50], [0.38, 68], [0.62, 62], [0.84, 36], [1, 0]];
+  const layout = [[0, 0], [0.02, 25], [0.13, 50], [0.38, 68], [0.62, 62], [0.84, 36], [1, 0]]
+    .map(([u, depth]) => ({ x: start.x + u * run, z: depth }));
   const points: Point3[] = [start];
-  for (let i = 1; i < layout.length; i++) {
-    const [u0, d0] = layout[i - 1], [u1, d1] = layout[i];
-    const steps = Math.ceil(Math.hypot((u1 - u0) * run, d1 - d0) / 3.2);
-    for (let j = i === 1 ? 0 : 1; j <= steps; j++) {
-      const t = j / steps, depth = d0 + (d1 - d0) * t;
-      const p = edge(start.x + run * (u0 + (u1 - u0) * t), depth);
+  const append = (length: number, at: (t: number) => P, includeStart = false) => {
+    const steps = Math.ceil(length / 3.2);
+    for (let j = includeStart ? 0 : 1; j <= steps; j++) {
+      const { x, z: depth } = at(j / steps), p = edge(x, depth);
       points.push({ ...p, y: p.y + 0.1 });
     }
+  };
+  let from = layout[0];
+  for (let i = 1; i < layout.length - 1; i++) {
+    const corner = layout[i], next = layout[i + 1];
+    const enter = mix(layout[i - 1], corner, 0.67), exit = mix(corner, next, 0.33);
+    append(dist(from, enter), t => mix(from, enter, t), i === 1);
+    append(dist(enter, corner) + dist(corner, exit), t => mix(mix(enter, corner, t), mix(corner, exit, t), t));
+    from = exit;
   }
+  const last = layout.at(-1)!;
+  append(dist(from, last), t => mix(from, last, t));
   points.push(end);
   return points;
 }
@@ -103,9 +135,8 @@ export function cityFringe(site: Site, streets: Street[], shore: Waterfront | nu
   const right = patch(surfaces, stations(width, width + EXTENT, TERRAIN_STEP), stations(0, height, TERRAIN_STEP), landPoint);
   let trail: Point3[] = [];
   let rear: ((x: number, depth: number) => Point3) | undefined, minZ = -PLAY;
-  const backs = shore?.banks.filter(b => b.habitat === 'back') ?? [];
-  if (shore && backs.length) {
-    const row = [...backs.map(b => b.points[0]), backs.at(-1)!.points[1]];
+  const row = rearRim(shore);
+  if (shore && row.length) {
     const rims = [{ ...row[0], x: -pad }, ...row, { ...row.at(-1)!, x: width + pad }];
     const xs = rims.map(p => p.x);
     minZ = Math.min(...row.map(p => p.z)) - PLAY;
@@ -149,4 +180,38 @@ export function cityFringe(site: Site, streets: Street[], shore: Waterfront | nu
   if (south) groves(width, (u, d) => south(u, -d));
   if (rear) groves(width, rear, 2);
   return { surfaces, trees, trail, boundary };
+}
+
+export function fringeScene(fringe: CityFringe, surfaces: Surfaces) {
+  for (const sheet of fringe.surfaces)
+    for (const [a, b, c, d] of fringeFaces(sheet)) {
+      surfaces.triangle(a, b, c, '#879176', 'grass');
+      surfaces.triangle(a, c, d, '#879176', 'grass');
+    }
+
+  // Sample both sides before registering the new ribbon. Its shoulders
+  // follow the ground on the slope, even where the centreline is level.
+  const points = [...fringe.trail];
+  if (!points.length) return;
+  // Tie in at the edge of the 4.2 m promenade instead of paving over it.
+  for (const [end, inwards] of [[0, 1], [points.length - 1, points.length - 2]]) {
+    const a = points[end], b = points[inwards], t = 1.95 / dist(a, b);
+    points[end] = { ...mix(a, b, t), y: a.y + (b.y - a.y) * t };
+  }
+  const edges = points.map((p, i) => {
+    const a = points[Math.max(0, i - 1)], b = points[Math.min(i + 1, points.length - 1)];
+    const len = dist(a, b);
+    return [-1.35, 1.35].map(side => {
+      const x = p.x + (a.z - b.z) * side / len, z = p.z + (b.x - a.x) * side / len;
+      const ground = surfaces.sample(x, z, p.y);
+      return { x, z, y: ground.height + (ground.material === 'sidewalk' ? -0.008 : 0.063) };
+    });
+  });
+  surfaces.coloured(() => {
+    for (let i = 1; i < edges.length; i++) {
+      const [a, d] = edges[i - 1], [b, c] = edges[i];
+      surfaces.triangle(a, b, c, '#b7a688', 'sidewalk');
+      surfaces.triangle(a, c, d, '#b7a688', 'sidewalk');
+    }
+  });
 }

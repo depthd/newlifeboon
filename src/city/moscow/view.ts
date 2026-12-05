@@ -104,7 +104,11 @@ function draw() {
   ctx.clip();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  if (yards.checked) for (const t of plan.fringe?.trees ?? []) disc(t.at, t.radius, '#879775');
+  if (plan.fringe) {
+    for (let i = 1; i < plan.fringe.trail.length; i++)
+      segment(plan.fringe.trail[i-1], plan.fringe.trail[i], 2.7, '#c2b091');
+    if (yards.checked) for (const t of plan.fringe.trees) disc(t.at, t.radius, '#879775');
+  }
   if (plan.shore) {
     for (const bank of plan.shore.banks) polygon(bank.points, '#cbcbb5');
     polygon(plan.shore.water.points, '#8eafb4');

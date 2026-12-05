@@ -1,4 +1,3 @@
-import { fringeFaces } from './fringe.ts';
 import * as THREE from 'three';
 import type { Material } from '../../surface/index.ts';
 import type { District } from './district.ts';
@@ -40,23 +39,29 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
         toward = edge === extent.minX ? -pad : pad;
       surfaces.polygon([a, { ...a, x: edge + toward }, { ...b, x: edge + toward }, b], () => a.y, '#728f94');
     }
-  for (const patch of plan.fringe?.surfaces ?? [])
-    for (const [a, b, c, d] of fringeFaces(patch)) {
-      surfaces.triangle(a, b, c, '#879176', 'grass');
-      surfaces.triangle(a, c, d, '#879176', 'grass');
-    }
   const t = TERRAIN_STEP;
-  for (let ix = -t; ix <= plan.width + t; ix += t)
-    for (let iz = 0; iz <= plan.height + t; iz += t) {
+  const left = plan.fringe ? 0 : -t,
+    right = plan.fringe ? plan.width - 1 : plan.width + t,
+    top = plan.fringe ? plan.height - 1 : plan.height + t;
+  for (let ix = left; ix <= right; ix += t)
+    for (let iz = 0; iz <= top; iz += t) {
+      const shade = ['#879176', '#8b9478', '#889478', '#899475'][
+        Math.abs((((ix / t) * 97) ^ ((iz / t) * 17)) % 4)
+      ];
+      // Join the new surveyed ground at the boundary, with no overlapping
+      // apron from a full last city cell.
+      if (plan.fringe && (ix + t > plan.width || iz + t > plan.height)) {
+        const x = Math.min(ix + t, plan.width), z = Math.min(iz + t, plan.height);
+        for (const cell of groundFacets([{ x: ix, z: iz }, { x, z: iz }, { x, z }, { x: ix, z }]))
+          surfaces.polygon(cell, surface(-0.05), shade, 'grass');
+        continue;
+      }
       const points = [
         [ix, iz],
         [ix + t, iz],
         [ix + t, iz + t],
         [ix, iz + t],
       ].map(([x, z]) => ({ x, z, y: base({ x, z }) - 0.05 }));
-      const shade = ['#879176', '#8b9478', '#889478', '#899475'][
-        Math.abs((((ix / t) * 97) ^ ((iz / t) * 17)) % 4)
-      ];
       surfaces.triangle(points[0], points[1], points[2], shade, 'grass');
       surfaces.triangle(points[0], points[2], points[3], shade, 'grass');
     }
@@ -212,10 +217,14 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
         surfaces.ribbon(space.poly[i], space.poly[(i + 1) % 4], 0.09, surface(0.11), '#e2ddcb');
     }
   }
-  for (const yard of plan.yards) {
+  const equipped = new Set(plan.equipment.map((item) => item.yardIndex));
+  for (const [i, yard] of plan.yards.entries()) {
+    // The path level and cover stay the same. In ordinary courts the colored
+    // parts belong to equipment bays, with a neutral surface between them.
+    const tint = yard.kind === 'pitch' ? '#648e78' : equipped.has(i) ? '#999c8e' : '#af9476';
     for (const cell of groundFacets(yard.poly)) {
       if (yard.kind === 'garden') surfaces.polygon(cell, surface(0.014), '#789066', 'grass');
-      else surfaces.polygon(cell, surface(0.09), yard.kind === 'pitch' ? '#648e78' : '#af9476', undefined, 'sidewalk');
+      else surfaces.polygon(cell, surface(0.09), tint, undefined, 'sidewalk');
     }
   }
   for (const f of plan.fences) {
