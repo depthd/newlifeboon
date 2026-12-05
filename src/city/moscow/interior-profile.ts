@@ -16,6 +16,7 @@ export type InteriorHouse = import('./geometry.ts').Building & {
   roof: string;
   heightM: number;
   firstStoreyM?: number;
+  apartmentNumbers?: import('./apartment-numbers.ts').ApartmentNumbers;
   exteriorDoorIndex?: number;
   sectionIndex?: number;
   shops?: readonly CommercialRoom[];

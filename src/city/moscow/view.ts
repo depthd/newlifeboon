@@ -4,7 +4,7 @@ import { area, center, dist, inside, mix, project, type P } from './geometry.ts'
 
 import { isShoreWalkLink, shoreWalkAnchor } from './shore-routing.ts';
 import { publicJourney, type TransitJourney } from './transit.ts';
-import { interiorTarget } from './interior-target.ts';
+import { exportApartmentNumbers, interiorTarget } from './interior-target.ts';
 import { openInterior } from './interior-view.ts';
 import { drawSign, priorityPlate } from './sign-face.ts';
 
@@ -26,7 +26,7 @@ const cycles = el<HTMLInputElement>('cycles');
 const params = new URLSearchParams(location.search);
 const landscape=el<HTMLSelectElement>('landscape'), placeKind=el<HTMLSelectElement>('placeKind'), placeTarget=el<HTMLSelectElement>('placeTarget');
 landscape.value=['river-terrace','inland-upland'].includes(params.get('landscape')??'')?params.get('landscape')!:'auto';
-const kinds={home:'Подъезды',school:'Школы',nursery:'Детские сады',retail:'Магазины, кафе и услуги',park:'Парки',court:'Дворовые площадки',waterfront:'Набережная и мосты',metro:'Входы в метро',bus:'Автобусные остановки'};
+const kinds={home:'Подъезды',school:'Школы',nursery:'Детские сады',retail:'Магазины, кафе и услуги',park:'Парки',court:'Дворовые площадки',waterfront:'Набережная и мосты',street:'Улицы и переулки',metro:'Входы в метро',bus:'Автобусные остановки'};
 mode.value = ['center', 'micro', 'estate'].includes(params.get('mode') ?? '') ? params.get('mode')! : 'city';
 if (params.has('seed') && /^\d{1,10}$/.test(params.get('seed')!))
   seed.value = String(Number(params.get('seed')) >>> 0);
@@ -186,7 +186,7 @@ function draw() {
     }
   }
   if (yards.checked) {
-    for (const park of plan.parks) {
+    for (const [i, park] of plan.parks.entries()) {
       polygon(park.boundary, '#aec79e', '#859f7b', 0.65);
       for (const zone of park.zones)
         polygon(
@@ -200,6 +200,8 @@ function draw() {
             chess: '#ccc6aa',
           }[zone.kind],
         );
+      for (const bed of plan.parkAvenues[i].beds) polygon(bed.poly, '#879572');
+      for (const bay of plan.parkAvenues[i].restBays) polygon(bay.poly, '#c2b9a2');
       for (const path of park.paths) segment(path.a, path.b, path.widthM, '#e1d7bc');
       for (const t of park.trees) if (onScreen(t.at)) disc(t.at, t.crownM / 2, '#809e72');
       if (detailed)
@@ -717,7 +719,8 @@ canvas.onkeydown = (e) => {
   e.preventDefault();
 };
 el('openData').onclick = () => {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(plan)], { type: 'application/json' }));
+  if (!plan) return;
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ ...plan, apartmentNumbers: exportApartmentNumbers(plan) })], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = 'moscow-' + plan.mode + '-' + plan.seed + '.json';

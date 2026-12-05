@@ -229,6 +229,7 @@ export interface Viewer {
   setРазметка(линии: readonly { x: number; z: number; курс: number; длина: number; y: number }[]): void;
   /** Позвать это каждый кадр: сюда main двигает физику. */
   pauseForMap(on: boolean): void;
+  roomGround(cuts: THREE.Plane[] | null): void;
   onFrame(cb: (dt: number, elapsed: number) => void): void;
   /**
    * Слежка за жителем: камера идёт за ним сзади-сверху, как оператор.
@@ -1263,7 +1264,7 @@ export function show(
   // changes if sustained frame times on this device miss the driving budget.
   const nativeRatio = renderer.getPixelRatio();
   const adaptive = !!scenery && new URLSearchParams(location.search).get('quality') !== 'high';
-  let frameSum = 0, frameCount = 0, spareWindows = 0;
+  let frameSum = 0, frameCount = 0, spareWindows = 0, firstWindow = true;
   let прошлыйПоказ: number | null = null;
   renderer.setAnimationLoop((когда: number) => {
     if (mapPaused) { прошлыйПоказ=null; return; }
@@ -1273,11 +1274,13 @@ export function show(
     прошлыйПоказ = когда;
     if (adaptive && !document.hidden && dt > 0 && dt < 1) {
       frameSum += dt;
-      if (++frameCount === 24) {
+      if (++frameCount === (firstWindow ? 10 : 24)) {
         const mean = frameSum / frameCount;
         const ratio = renderer.getPixelRatio();
         spareWindows = mean < 0.021 ? spareWindows + 1 : 0;
-        const next = mean > 0.038 ? Math.max(Math.min(nativeRatio, 0.68), ratio * 0.82)
+        const reduction = firstWindow && mean > 0.053 ? 0.68 : 0.82;
+        firstWindow = false;
+        const next = mean > 0.038 ? Math.max(Math.min(nativeRatio, 0.68), ratio * reduction)
           : spareWindows >= 5 ? Math.min(nativeRatio, ratio / 0.82) : ratio;
         if (next !== ratio) {
           const shadowSize = next < 0.9 ? 1024 : 2048;
@@ -2015,6 +2018,12 @@ export function show(
     setСлежка(цель) {
       слежка = цель;
       if (цель === null) { слежкаГлаз.сброс(); слежкаЦель.сброс(); }
+    },
+    roomGround(cuts: THREE.Plane[] | null) {
+      renderer.localClippingEnabled=!!cuts;
+      for(const m of ground.material as THREE.Material[]) {
+        m.clippingPlanes=cuts;m.clipIntersection=!!cuts;m.needsUpdate=true;
+      }
     },
     pauseForMap(on: boolean) { mapPaused=on; if (!on) clock.getDelta(); },
     onFrame(cb) {

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { center, dist, inside, mix, type P } from './geometry.ts';
 import { TERRAIN_STEP } from './terrain.ts';
 import type { Park } from './park.ts';
+import type { ParkAvenues } from './park-avenues.ts';
 import type { YardEquipment } from './courtyard.ts';
 import type { Instances, Surfaces } from './scene-geometry.ts';
 
@@ -366,7 +367,7 @@ class Pavement {
     this.surfaces = surfaces;
     this.ground = ground;
   }
-  patch(poly: P[], lift: number, tint: string, material?: Material) {
+  patch(poly: P[], lift: number, tint: string, material?: Material, cover = material) {
     if (poly.length < 3) return;
     const step = TERRAIN_STEP / 2;
     const xmin = Math.floor(Math.min(...poly.map((p) => p.x)) / step),
@@ -392,7 +393,7 @@ class Pavement {
           if (half.length < 3) continue;
           const vertices = half.map((p) => ({ ...p, y: this.ground(p) + lift }));
           for (let k = 1; k + 1 < vertices.length; k++)
-            this.surfaces.triangle(vertices[0], vertices[k], vertices[k + 1], tint, material);
+            this.surfaces.triangle(vertices[0], vertices[k], vertices[k + 1], tint, material, cover);
         }
       }
     }
@@ -479,14 +480,63 @@ function footballPitch(pave: Pavement, poly: P[]) {
   const circle = (t: number) => ({ x: middle.x + radius * Math.cos(t), z: middle.z + radius * Math.sin(t) });
   for (let i = 0; i < 20; i++) line(circle(TAU * i / 20), circle(TAU * (i + 1) / 20));
 }
-const pathStyle = {
-  avenue: ['#b2aea1', 0.151],
-  entry: ['#b2aea1', 0.151],
-  walk: ['#b4ac96', 0.143],
-  loop: ['#c5b99d', 0.136],
-  approach: ['#c5b99d', 0.136],
-} as const;
-function groundCover(p: Park, pave: Pavement) {
+const mainPaving = {
+  district: { surface: '#b5a28a', shoulder: '#9e9381', edge: '#777266', joint: '#938573', pitch: 3.2 },
+  square: { surface: '#c4b8a4', shoulder: '#aa9e89', edge: '#7d7568', joint: '#9e907e', pitch: 1.65 },
+  pocket: { surface: '#b8a484', shoulder: '#a99b80', edge: '#817465', joint: '#9c8b74', pitch: 0 },
+};
+const trail = { surface: '#a88f72', shoulder: '#98866c', edge: '#817864', joint: '', pitch: 0 };
+const parkWalk = { surface: '#baa789', shoulder: '#a18f75', edge: '#807664', joint: '', pitch: 0 };
+function pathStyle(p: Park, role: Park['paths'][number]['role']) {
+  if (role === 'avenue' || role === 'entry') return { ...mainPaving[p.type], lift: 0.151 };
+  if (role === 'walk') return { ...parkWalk, lift: 0.143 };
+  return { ...trail, lift: 0.136 };
+}
+function pathEdges(
+  path: Park['paths'][number], style: ReturnType<typeof pathStyle>, pave: Pavement,
+  bays: ParkAvenues['restBays'],
+) {
+  if (path.role === 'entry' || path.role === 'approach') return;
+  const len = dist(path.a, path.b), half = path.widthM / 2;
+  const first = half + 0.85, last = len - first;
+  if (last - first < 1) return;
+  const x = (path.b.x - path.a.x) / len, z = (path.b.z - path.a.z) / len;
+  const along = (p: P) => (p.x - path.a.x) * x + (p.z - path.a.z) * z;
+  const point = (m: number, offset: number) => ({
+    x: path.a.x + m * x - offset * z, z: path.a.z + m * z + offset * x,
+  });
+  const shoulder = path.role === 'avenue' ? 0.36 : 0.19;
+  for (const sign of [-1, 1]) {
+    const mouths = bays.filter(({ path: own, bench: { at } }) =>
+      own === path && ((at.z - path.a.z) * x - (at.x - path.a.x) * z) * sign > 0)
+      .map(({ poly }) => {
+        const stations = poly.map(along);
+        return { a: Math.min(...stations) - 0.09, b: Math.max(...stations) + 0.09 };
+      });
+    mouths.push({ a: last, b: last });
+    mouths.sort((a, b) => a.a - b.a);
+    let a = first;
+    for (const mouth of mouths) {
+      const b = Math.min(last, mouth.a);
+      if (b - a > 0.1) {
+        const line = (edge: number, width: number, rise: number, tint: string) =>
+          pave.strip(point(a, edge * sign), point(b, edge * sign), width, style.lift + rise, tint);
+        line(half - shoulder / 2, shoulder, 0.004, style.shoulder);
+        line(half - 0.048, 0.072, 0.008, style.edge);
+        if (style.pitch > 0) {
+          // Both halves meet at the same station. The offset cycle surface
+          // masks the joints wherever it runs above this paving.
+          for (let m = Math.ceil(a / style.pitch) * style.pitch; m < b; m += style.pitch) {
+            pave.strip(point(m, sign * (half - shoulder - 0.01)), point(m, 0),
+              0.023, style.lift + 0.006, style.joint);
+          }
+        }
+      }
+      a = Math.max(a, mouth.b);
+    }
+  }
+}
+function groundCover(p: Park, pave: Pavement, avenues?: ParkAvenues) {
   pave.patch(p.boundary, 0.028, '#86956b', 'grass');
   for (const zone of p.zones) {
     const swatches: Record<string, string> = {
@@ -506,8 +556,8 @@ function groundCover(p: Park, pave: Pavement) {
   }
   const joins = new Map<string, { at: P; degree: number; path: Park['paths'][number] }>();
   for (const path of p.paths) {
-    const [tint, h] = pathStyle[path.role];
-    pave.strip(path.a, path.b, path.widthM, h, tint, 'sidewalk');
+    const style = pathStyle(p, path.role);
+    pave.strip(path.a, path.b, path.widthM, style.lift, style.surface, 'sidewalk');
     for (const at of [path.a, path.b]) {
       const key = at.x + ',' + at.z,
         join = joins.get(key);
@@ -518,22 +568,39 @@ function groundCover(p: Park, pave: Pavement) {
       join.degree++;
       if (
         path.widthM > join.path.widthM ||
-        (path.widthM === join.path.widthM && h > pathStyle[join.path.role][1])
+        (path.widthM === join.path.widthM && style.lift > pathStyle(p, join.path.role).lift)
       )
         join.path = path;
     }
   }
   for (const { at, degree, path } of joins.values()) {
     if (degree < 2) continue;
-    const [tint, h] = pathStyle[path.role];
-    pave.disk(at, path.widthM / 2, h, tint, 'sidewalk', 16);
+    const style = pathStyle(p, path.role);
+    pave.disk(at, path.widthM / 2, style.lift, style.surface, 'sidewalk', 16);
   }
+  if (!avenues) return;
+  for (const { poly, path } of avenues.restBays) {
+    const lift = pathStyle(p, path.role).lift;
+    pave.patch(poly, lift - 0.0015, p.type === 'district' ? '#c1ab90' : '#cbb89c', 'sidewalk');
+    // The edge stones stop at the mouth, leaving a continuous step-free floor.
+    for (let i = 1; i < poly.length; i++) {
+      pave.strip(poly[i], poly[(i + 1) % poly.length], 0.085, lift + 0.007, '#8a7b67');
+    }
+  }
+  for (const { poly, trim } of avenues.beds) {
+    pave.patch(poly, 0.046, '#765f48', undefined, 'sidewalk');
+    if (trim) poly.forEach((v, i) => {
+      pave.strip(v, poly[(i + 1) % poly.length], 0.097, 0.055, '#a6987b');
+    });
+  }
+  for (const path of p.paths) pathEdges(path, pathStyle(p, path.role), pave, avenues.restBays);
 }
 
-function parkObjects(park: Park, props: Instances, pave: Pavement) {
+function parkObjects(park: Park, props: Instances, pave: Pavement, avenues?: ParkAvenues) {
+  const bays = new Map(avenues?.restBays.map(({ bench, path }) => [bench, pathStyle(park, path.role).lift]));
   for (const item of park.furniture) {
     const zone = park.zones.find(z => inside(item.at, z.poly));
-    let h = zone ? 0.128 : 0.028;
+    let h = bays.get(item) ?? (zone ? 0.128 : 0.028);
     if (zone?.kind === 'play') {
       h += 0.012;
       const tint = item.kind === 'shaded-sandbox' ? '#c8ae7e'
@@ -675,11 +742,12 @@ export function parkScene(
   surfaces: Surfaces,
   props: Instances,
   ground: Ground,
+  avenues?: readonly ParkAvenues[],
 ): void {
   const pave = new Pavement(surfaces, ground);
-  for (const park of parks) {
-    groundCover(park, pave);
-    parkObjects(park, props, pave);
+  for (let i = 0; i < parks.length; i++) {
+    groundCover(parks[i], pave, avenues?.[i]);
+    parkObjects(parks[i], props, pave, avenues?.[i]);
   }
   for (const eq of courtyardEquipment) yardObject(eq, props, pave);
   for (const item of estateItems) estateObject(item, props, pave);

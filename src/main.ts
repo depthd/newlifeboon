@@ -746,20 +746,30 @@ hint();
 (window as unknown as { __project?: (x: number, z: number) => { x: number; y: number } }).__project =
   (x, z) => viewer.project(x, z);
 
+let preparingMoscowView = !!moscow;
 requestAnimationFrame(() => {
   if (moscow?.walkSpawn) {
     const start = moscow.walkSpawn;
     car = spawnCar();
     afoot(true, { x: start.x, z: start.z, курс: start.yaw, y: start.y });
   } else if (ИГРОК) seat(true);
-  // The field and eye/cockpit camera must have drawn from the actual spawn
-  // before the loading overlay reveals the player's first frame.
-  requestAnimationFrame(() => requestAnimationFrame(() => {
+  // Render the actual cockpit or pavement before releasing the car and fading
+  // the loading screen. This also primes grass tiles and the adaptive shadow map.
+  const started = performance.now();
+  let frames = 0;
+  function reveal() {
+    frames++;
+    if (frames < 2 || (preparingMoscowView && frames < 26 && performance.now() - started < 1800)) {
+      requestAnimationFrame(reveal);
+      return;
+    }
+    preparingMoscowView = false;
     (window as unknown as { __ready?: boolean }).__ready = true;
     const overlay = document.getElementById('загрузка');
     overlay?.classList.add('готово');
     setTimeout(() => overlay?.remove(), 700);
-  }));
+  }
+  requestAnimationFrame(reveal);
 });
 
 
@@ -1413,7 +1423,7 @@ function enterMoscowDoor() {
   if (visit) {
     if (Math.hypot(walker.x-visit.place.origin.x,walker.z-visit.place.origin.z)>2.0) return;
     const {room,place,street}=visit;
-    room.dispose(); visit=undefined;
+    room.dispose(); viewer.roomGround(null); visit=undefined;
     walker=createPerson(street.x,street.z,{sample:()=>({height:street.y,nx:0,ny:1,nz:0})},Math.atan2(-place.inward.z,-place.inward.x));
     viewer.setWalk(eyesOf(walker)); doorCheckX=Infinity; следНог=null; afootKeys.clear(); canvas?.focus();
     return;
@@ -1425,7 +1435,7 @@ function enterMoscowDoor() {
     const place=door.venue;
     const street={x:walker.x,z:walker.z,y:walker.ground};
     const room=furnishVenue(place,(x,z)=>moscow.sample(x,z,place.base).height);
-    moscow.group.add(room.room);
+    moscow.group.add(room.room); viewer.roomGround(room.cuts);
     visit={place,room,street};
     const spawn=venuePoint(place.origin,place.inward,0,.98);
     walker=createPerson(spawn.x,spawn.z,{sample:()=>({height:room.floor,nx:0,ny:1,nz:0})},Math.atan2(place.inward.z,place.inward.x));
@@ -1458,7 +1468,7 @@ if (moscow) {
     walk(params){
       const start=moscow.pedestrianStart(params);
       if(!start)return false;
-      if(visit){visit.room.dispose();visit=undefined;}
+      if(visit){visit.room.dispose();viewer.roomGround(null);visit=undefined;}
       if(driving)seat(false);
       doorCheckX=Infinity;следНог=null;
       afoot(true,{x:start.x,z:start.z,курс:start.yaw,y:start.y});
@@ -1643,7 +1653,7 @@ viewer.onFrame((dt, elapsed) => {
   let controls = lastControls;
 
   const vehicleDt = cockpitControls ? driveFrameTime(elapsed) : dt;
-  bank = driving ? Math.min(bank + vehicleDt, 0.3) : 0;
+  bank = driving && !preparingMoscowView ? Math.min(bank + vehicleDt, 0.3) : 0;
   if (!driving) позаДо = null;
   // Сумма дробных длительностей кадров может недобрать шаг на ~1e-14 с.
   // Округляем только эту погрешность, иначе смена клавиши попадает на другой шаг.

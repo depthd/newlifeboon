@@ -448,6 +448,9 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
   const tileSize = город ? 6 : ПЛИТКА;
   const шумТ = шум();
   const следДанные = new Uint8Array(СТОРОНА_СЛЕДА * СТОРОНА_СЛЕДА * 4);
+  for (let i = 0; i < следДанные.length; i += 4) {
+    следДанные[i] = следДанные[i + 1] = 128;
+  }
   const следТ = new THREE.DataTexture(следДанные, СТОРОНА_СЛЕДА, СТОРОНА_СЛЕДА, THREE.RGBAFormat);
   следТ.wrapS = следТ.wrapT = THREE.RepeatWrapping;
   следТ.magFilter = следТ.minFilter = THREE.LinearFilter;
@@ -664,8 +667,9 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
       // окно примятости ходит за камерой; в видеокарту — только если менялось
       примятость.встать(cx, cz);
       if (примятость.изменилось) {
-        const N = СТОРОНА_СЛЕДА;
-        for (let n = 0; n < N * N; n++) {
+        for (const n of примятость.очищенные) следДанные[n * 4 + 2] = 0;
+        примятость.очищенные.clear();
+        for (const n of примятость.активные) {
           следДанные[n * 4] = Math.round((примятость.кудаX[n] * 0.5 + 0.5) * 255);
           следДанные[n * 4 + 1] = Math.round((примятость.кудаZ[n] * 0.5 + 0.5) * 255);
           следДанные[n * 4 + 2] = Math.round(Math.min(1, примятость.сила[n]) * 255);
@@ -756,7 +760,7 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
         сцена.remove(п.меш); п.меш.geometry.dispose(); плитки.delete(ключ); lawn.delete(ключ); partial.delete(ключ);
       }
       let примято = 0;
-      for (let n = 0; n < примятость.сила.length; n++) примято += примятость.сила[n];
+      for (const n of примятость.активные) примято += примятость.сила[n];
       цена = { вариант: в.подпись, плиток, травинок, живых: Math.round(живых), вершин, примято: Math.round(примято) };
     },
   };

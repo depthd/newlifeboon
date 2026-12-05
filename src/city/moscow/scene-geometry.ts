@@ -191,10 +191,14 @@ export class Surfaces {
    * probes revisit metre squares thousands of times. Cache exact candidates,
    * keeping their insertion order and all overlapping deck elevations. */
   compileSampler() {
+    // Half-metre cells resolve the narrow triangles either side of road joints.
+    // A group of cells can share a proven contact plane across the tyre width.
+    const size = 0.5;
     type Patch = { x: number; z: number; candidates: Triangle[]; top?: Triangle };
     const cache: (Patch | undefined)[] = new Array(64 * 64);
     const at = (t: Triangle, x: number, z: number) => t.a.y + (x - t.a.x) * t.dx + (z - t.a.z) * t.dz;
-    const build = (x: number, z: number): Patch => {
+    const build = (ix: number, iz: number): Patch => {
+      const x = ix * size, z = iz * size;
       const candidates: Triangle[] = [];
       let top: Triangle | undefined, topMin = -Infinity, nextMax = -Infinity;
       for (const t of this.cells.get(this.key(Math.floor(x / 12), Math.floor(z / 12))) ?? []) {
@@ -205,22 +209,22 @@ export class Surfaces {
         const wx = ux + vx, wz = uz + vz;
         // Extrema of a linear edge equation on a square are at its corners.
         const margin = 0.00001001;
-        if (u + Math.max(0, ux) + Math.max(0, uz) < -margin ||
-            v + Math.max(0, vx) + Math.max(0, vz) < -margin ||
-            u + v + Math.min(0, wx) + Math.min(0, wz) > 1 + margin) continue;
+        if (u + size * (Math.max(0, ux) + Math.max(0, uz)) < -margin ||
+            v + size * (Math.max(0, vx) + Math.max(0, vz)) < -margin ||
+            u + v + size * (Math.min(0, wx) + Math.min(0, wz)) > 1 + margin) continue;
         candidates.push(t);
-        const h = at(t, x, z), high = h + Math.max(0, t.dx) + Math.max(0, t.dz);
-        const low = h + Math.min(0, t.dx) + Math.min(0, t.dz);
-        const full = u + Math.min(0, ux) + Math.min(0, uz) >= 0 &&
-          v + Math.min(0, vx) + Math.min(0, vz) >= 0 &&
-          u + v + Math.max(0, wx) + Math.max(0, wz) <= 1;
+        const h = at(t, x, z), high = h + size * (Math.max(0, t.dx) + Math.max(0, t.dz));
+        const low = h + size * (Math.min(0, t.dx) + Math.min(0, t.dz));
+        const full = u + size * (Math.min(0, ux) + Math.min(0, uz)) >= 0 &&
+          v + size * (Math.min(0, vx) + Math.min(0, vz)) >= 0 &&
+          u + v + size * (Math.max(0, wx) + Math.max(0, wz)) <= 1;
         if (full && low > topMin) {
-          if (top) nextMax = Math.max(nextMax, at(top, x, z) + Math.max(0, top.dx) + Math.max(0, top.dz));
+          if (top) nextMax = Math.max(nextMax, at(top, x, z) + size * (Math.max(0, top.dx) + Math.max(0, top.dz)));
           top = t;
           topMin = low;
         } else nextMax = Math.max(nextMax, high);
       }
-      return { x, z, candidates, top: topMin > nextMax + 1e-10 ? top : undefined };
+      return { x: ix, z: iz, candidates, top: topMin > nextMax + 1e-10 ? top : undefined };
     };
     const getPatch = (ix: number, iz: number): Patch => {
       const slot = (iz & 63) * 64 + (ix & 63);
@@ -229,7 +233,7 @@ export class Surfaces {
       return cache[slot] = build(ix, iz);
     };
     const sample = (x: number, z: number, reference: number): Spot => {
-      const patch = getPatch(Math.floor(x), Math.floor(z));
+      const patch = getPatch(Math.floor(x / size), Math.floor(z / size));
       const top = patch.top;
       if (top) {
         const height = at(top, x, z);
@@ -242,13 +246,13 @@ export class Surfaces {
     // A tyre on one proven plane has one analytic tangency. At seams,
     // curbs, steep slopes and changes of deck use the full shoulder search.
     const singlePlane = (x: number, y: number, z: number, radius: number, reference: number) => {
-      const ix0 = Math.floor(x - radius), iz0 = Math.floor(z - radius);
+      const ix0 = Math.floor((x - radius) / size), iz0 = Math.floor((z - radius) / size);
       const top = getPatch(ix0, iz0).top;
       if (!top || Math.abs(top.dx) + Math.abs(top.dz) > 0.25) return false;
       const h = at(top, x, z), margin = radius * (Math.abs(top.dx) + Math.abs(top.dz));
       if (y < h + margin || h + margin > reference + 1.6) return false;
-      for (let iz = iz0; iz <= Math.floor(z + radius); iz++)
-        for (let ix = ix0; ix <= Math.floor(x + radius); ix++)
+      for (let iz = iz0; iz <= Math.floor((z + radius) / size); iz++)
+        for (let ix = ix0; ix <= Math.floor((x + radius) / size); ix++)
           if (getPatch(ix, iz).top !== top) return false;
       return true;
     };

@@ -17,6 +17,9 @@ const seeds = requested.length
     })
   : Array.from({ length: 3 }, () => randomBytes(4).readUInt32LE());
 await writeFile(join(out, 'seeds.json'), JSON.stringify(seeds), { flag: 'wx' });
+const baseline = process.env.MOSCOW_REVIEW_BASELINE
+  ? JSON.parse(await readFile(process.env.MOSCOW_REVIEW_BASELINE, 'utf8'))
+  : undefined;
 const results = [],
   errors = [];
 function choose(list, seed, key) {
@@ -32,7 +35,10 @@ const browser = await chromium.launch({
 try {
   for (const [number, seed] of seeds.entries()) {
     const page = await browser.newPage({ viewport: { width: 1200, height: 760 }, deviceScaleFactor: 1 });
-    page.on('pageerror', (e) => errors.push({ seed, error: e.message }));
+    page.on('pageerror', (e) => {
+      errors.push({ seed, error: e.message });
+      console.error(seed, e.message);
+    });
     page.on('console', (m) => {
       if (m.type() === 'error' && /shader|WebGLProgram/i.test(m.text()))
         errors.push({ seed, error: m.text().slice(0, 320) });
@@ -48,7 +54,7 @@ try {
         null,
         { timeout: 210000 },
       );
-      const carOrigin = await page.evaluate(() => window.__car());
+
       async function capture(kind, place) {
         await page.waitForFunction(() => !window.__walker() || window.__walker().lids < 0.04);
         await page.evaluate(async () => {
@@ -56,7 +62,7 @@ try {
         });
         const file = seed + '-' + kind + '.jpg';
         // Hide the buttons for the evidence photographs only. The image is the unmodified game canvas.
-        await page.screenshot({
+        const pixels = await page.screenshot({
           path: join(out, file),
           quality: 92,
           style: 'body > :not(canvas):not(:has(canvas)){visibility:hidden!important}',
@@ -67,6 +73,23 @@ try {
           city: window.__moscow(),
           frame: window.__стоимостьКадра(),
         }));
+        const exposure = await page.evaluate(async (jpeg) => {
+          const image = new Image();
+          image.src = 'data:image/jpeg;base64,' + jpeg;
+          await image.decode();
+          const canvas = document.createElement('canvas');
+          canvas.width = 64;
+          canvas.height = 40;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+          const rgb = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+          const levels = [];
+          for (let i = 0; i < rgb.length; i += 4)
+            levels.push(0.21 * rgb[i] + 0.72 * rgb[i + 1] + 0.07 * rgb[i + 2]);
+          levels.sort((a, b) => a - b);
+          return [0.05, 0.5, 0.95].map((p) => Math.round(levels[Math.floor(p * levels.length)]));
+        }, pixels.toString('base64'));
+        assert(exposure[2] - exposure[0] > 22, kind + ' shows a blank or occluded frame');
         assert.equal(data.city.seed, seed);
         assert(data.frame.треугольников > 500);
         const link = new URL(url);
@@ -79,6 +102,7 @@ try {
           url: link.href,
           at: data.walker ? { x: data.walker.x, z: data.walker.z } : { x: data.car.x, z: data.car.z },
           triangles: data.frame.треугольников,
+          exposure,
         });
         console.log(seed, kind, place?.id ?? 'spawn');
       }
@@ -88,7 +112,44 @@ try {
         await frame.locator('#placeKind option[value=retail]').waitFor({ state: 'attached', timeout: 90000 });
         return frame;
       }
+      const gpu = await page.evaluate(() => {
+        const gl = document.querySelector('canvas').getContext('webgl2');
+        const ext = gl.getExtension('WEBGL_debug_renderer_info');
+        return ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      });
+      record.gpu = gpu;
       await capture('drive');
+      const start = await page.evaluate(() => window.__car());
+      await page.keyboard.down('w');
+      try {
+        record.drive = await page.evaluate(async (start) => {
+          const times = [],
+            started = performance.now();
+          let distance = 0;
+          while (performance.now() - started < 35000 && distance < 25) {
+            times.push(await new Promise(requestAnimationFrame));
+            const car = window.__car();
+            distance = Math.hypot(car.x - start.x, car.z - start.z);
+          }
+          const deltas = times
+            .slice(1)
+            .map((t, i) => t - times[i])
+            .sort((a, b) => a - b);
+          return {
+            distance,
+            meanFps: (1000 * (times.length - 1)) / (times.at(-1) - times[0]),
+            p95Ms: deltas[Math.floor(deltas.length * 0.95)],
+            frame: window.__стоимостьКадра(),
+          };
+        }, start);
+        assert(record.drive.distance >= 24.9, 'The car could not drive 25 m from its ordinary start');
+      } finally {
+        await page.keyboard.up('w');
+      }
+      await page.keyboard.down('Space');
+      await page.waitForFunction(() => Math.abs(window.__car().speed) < 0.1, null, { timeout: 15000 });
+      const carOrigin = await page.evaluate(() => window.__car());
+      await page.keyboard.up('Space');
       let frame = await map();
       const received = page.waitForEvent('download');
       await frame.locator('#openData').click();
@@ -107,9 +168,9 @@ try {
       };
       const buildings = new Map(plan.buildings.map((b) => [b.id, b]));
       const homes = plan.places.filter((p) => p.kind === 'home');
-      const list = ['center', 'micro', 'estate'].flatMap((fabric) => {
+      const list = ['center', 'micro', 'estate'].map((fabric) => {
         const pool = homes.filter((p) => plan.blocks[buildings.get(p.buildingId).blockId].fabric === fabric);
-        return pool.length ? [[fabric, choose(pool, seed, fabric)]] : [];
+        return [fabric, choose(pool, seed, fabric)];
       });
       list.push(
         [
@@ -154,7 +215,20 @@ try {
             'waterfront',
           ),
         ]);
-      for (const [kind, place] of list) {
+      list.push([
+        'street',
+        choose(
+          plan.places.filter((p) => p.kind === 'street'),
+          seed,
+          'street',
+        ),
+      ]);
+      const earlier = baseline?.results.find((r) => r.seed === seed);
+      if (baseline) assert(earlier, 'Missing baseline seed ' + seed);
+      for (const [kind, candidate] of list) {
+        const previous = earlier?.views.find((v) => v.kind === kind)?.place;
+        const place = previous ? plan.places.find((p) => p.id === previous) : candidate;
+        assert(place, 'Generated destination disappeared ' + previous);
         await frame.locator('#placeKind').selectOption(place.kind);
         await frame.locator('#placeTarget').selectOption(place.id);
         await frame.locator('#visitPlace').click();
@@ -195,4 +269,59 @@ try {
 } finally {
   await browser.close();
 }
+// Keep a browsable, local record even for a rejected batch.
+const titles = {
+  drive: 'Старт за рулём',
+  street: 'Улица с тротуара',
+  center: 'Исторический центр',
+  micro: 'Панельный микрорайон',
+  estate: 'Современный ЖК',
+  court: 'Двор',
+  park: 'Парк',
+  waterfront: 'Набережная',
+  metro: 'Метро',
+  transit: 'Общественный транспорт',
+  retail: 'Внутри заведения',
+};
+const escape = (value) =>
+  String(value).replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
+const sections = results.map((city) => {
+  const failures = errors
+    .filter((e) => e.seed === city.seed)
+    .map((e) => '<p>Сбой проверки — ' + escape(e.error) + '</p>')
+    .join('');
+  const photos = city.views
+    .map(
+      (v) =>
+        '<figure><a href="' +
+        escape(v.file) +
+        '"><img loading="lazy" src="' +
+        escape(v.file) +
+        '" alt="' +
+        escape(titles[v.kind] ?? v.kind) +
+        '"></a><figcaption><strong>' +
+        escape(titles[v.kind] ?? v.kind) +
+        '</strong><br>' +
+        escape(v.label ?? '') +
+        '<br><a href="' +
+        escape(v.url) +
+        '">Открыть место в игре</a></figcaption></figure>',
+    )
+    .join('');
+  return '<section><h2>Город ' + city.seed + '</h2>' + failures + '<div>' + photos + '</div></section>';
+});
+await writeFile(
+  join(out, 'index.html'),
+  '<!doctype html><html lang="ru"><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1"><title>Проверка генерации Москвы</title>' +
+    '<style>body{font:16px/1.5 system-ui,sans-serif;background:#1a2222;color:#edf0e9;margin:24px}a{color:#acd7c2}' +
+    'section div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:18px}' +
+    'figure{margin:0}img{width:100%;height:auto}h2{border-top:1px solid #53615b;padding-top:16px}</style>' +
+    '<h1>Проверка генерации Москвы</h1><a href="review.json">Координаты, замеры и ошибки</a>' +
+    sections.join('') +
+    '</html>',
+);
 assert.deepEqual(errors, []);

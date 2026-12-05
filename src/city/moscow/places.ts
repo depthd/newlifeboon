@@ -1,4 +1,4 @@
-import { center, dist, mix, project, type Yard, type P } from './geometry.ts';
+import { center, dist, mix, project, type Street, type Yard, type P } from './geometry.ts';
 import type { Link } from './access.ts';
 import type { Venue } from './commerce.ts';
 import type { ConnectedTransit } from './transit.ts';
@@ -9,7 +9,17 @@ import type { DetailedBuilding } from './buildings-detail.ts';
 
 export interface CityPlace {
   id: string;
-  kind: 'home' | 'school' | 'nursery' | 'retail' | 'park' | 'court' | 'waterfront' | 'metro' | 'bus';
+  kind:
+    | 'home'
+    | 'school'
+    | 'nursery'
+    | 'retail'
+    | 'park'
+    | 'court'
+    | 'waterfront'
+    | 'street'
+    | 'metro'
+    | 'bus';
   label: string;
   at: P;
   facing: P;
@@ -27,7 +37,8 @@ export function cityPlaces(
   yards: (Yard & { blockId: number })[],
   transit: ConnectedTransit,
   links: (Link & { blockId: number })[],
-  book: { names: string[]; buildings: Record<string, CityAddress> },
+  book: { names: string[]; segments: { streetId: number }[]; buildings: Record<string, CityAddress> },
+  streets: Street[],
 ) {
   const places: CityPlace[] = [];
   function address(id: string) {
@@ -137,6 +148,34 @@ export function cityPlaces(
       approach,
       facing: { x: p.at.x - approach.x, z: p.at.z - approach.z },
       linkIndex,
+    });
+  }
+  const walks = links.map((l, i) => ({ l, i })).filter(({ l }) => l.kind === 'sidewalk');
+  for (const [id, label] of book.names.entries()) {
+    const chain = streets.filter((_, i) => book.segments[i].streetId === id);
+    const road = chain.reduce((best, s) => (dist(s.a, s.b) > dist(best.a, best.b) ? s : best));
+    const middle = mix(road.a, road.b, 0.5),
+      length = dist(road.a, road.b);
+    const dir = { x: (road.b.x - road.a.x) / length, z: (road.b.z - road.a.z) / length };
+    const proposed = {
+      x: middle.x - dir.z * (road.width / 2 + 1.6),
+      z: middle.z + dir.x * (road.width / 2 + 1.6),
+    };
+    let best: { at: P; i: number; d: number } | undefined;
+    for (const { l, i } of walks) {
+      const at = project(proposed, l.a, l.b),
+        d = dist(at, proposed);
+      if (!best || d < best.d) best = { at, i, d };
+    }
+    if (!best || best.d > road.width + 3) continue;
+    const target = mix(middle, road.b, Math.min(0.5, ((road.width + 9) / length) * 2));
+    places.push({
+      id: 'street/' + id,
+      kind: 'street',
+      label,
+      at: best.at,
+      facing: { x: target.x - best.at.x, z: target.z - best.at.z },
+      linkIndex: best.i,
     });
   }
   const bankPaths = new Map<string, { index: number; length: number }>();

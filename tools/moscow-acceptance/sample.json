@@ -1,0 +1,36 @@
+{
+  "revision": "c511534",
+  "sample": [
+    1609289642,
+    2213346770,
+    4098561767,
+    479409795,
+    3724330785,
+    3997656267,
+    31492487,
+    3457346787,
+    3847121047,
+    3645620964,
+    1562155505,
+    2609323970,
+    1127628696,
+    3923534292,
+    2069688390,
+    692489156,
+    4134654692,
+    4178730575,
+    143494502,
+    3475202427,
+    805086896,
+    774072868,
+    178944318,
+    1357325418
+  ],
+  "visual": [
+    3724330785,
+    1562155505,
+    3847121047
+  ],
+  "visual_rule": "unselected standard spawn, default direction, rear camera, same viewport and day on each",
+  "floor_rule": "all residential ground floors; one additional interior storey per exterior entrance if available, selected by hash(seed,building ID,door index)"
+}

@@ -324,6 +324,14 @@ export class Примятость {
   /** Куда примята: единичный вектор по земле. */
   readonly кудаX = new Float32Array(СТОРОНА_СЛЕДА * СТОРОНА_СЛЕДА);
   readonly кудаZ = new Float32Array(СТОРОНА_СЛЕДА * СТОРОНА_СЛЕДА);
+  // Колея и следы ног занимают лишь часть окна. Обновляем только эти ячейки.
+  readonly активные = new Set<number>();
+  readonly очищенные = new Set<number>();
+  private стереть(n: number) {
+    if (!this.активные.delete(n)) return;
+    this.сила[n] = 0;
+    this.очищенные.add(n);
+  }
   /** Мировой номер клетки в левом нижнем углу окна. */
   i0 = 0;
   j0 = 0;
@@ -350,16 +358,16 @@ export class Примятость {
     if (ni === this.i0 && nj === this.j0) return;
     // прыжок дальше окна — стираем всё
     if (Math.abs(ni - this.i0) >= N || Math.abs(nj - this.j0) >= N) {
-      this.сила.fill(0);
+      for (const n of this.активные) this.стереть(n);
     } else {
       // стираем столбцы и строки, которые вошли с другой стороны
       for (let i = ni; i < ni + N; i++) {
         if (i >= this.i0 && i < this.i0 + N) continue;
-        for (let j = nj; j < nj + N; j++) this.сила[this.ячейка(i, j)] = 0;
+        for (let j = nj; j < nj + N; j++) this.стереть(this.ячейка(i, j));
       }
       for (let j = nj; j < nj + N; j++) {
         if (j >= this.j0 && j < this.j0 + N) continue;
-        for (let i = ni; i < ni + N; i++) this.сила[this.ячейка(i, j)] = 0;
+        for (let i = ni; i < ni + N; i++) this.стереть(this.ячейка(i, j));
       }
     }
     this.i0 = ni; this.j0 = nj;
@@ -371,7 +379,11 @@ export class Примятость {
     if (dt <= 0) return;
     const k = this.как.поКадрам ? 0.985 : Math.exp(-dt / РАСПРЯМЛЕНИЕ);
     const с = this.сила;
-    for (let n = 0; n < с.length; n++) if (с[n] > 0.002) с[n] *= k; else с[n] = 0;
+    if (!this.активные.size) return;
+    for (const n of this.активные) {
+      if (с[n] > 0.002) с[n] *= k;
+      else this.стереть(n);
+    }
     this.изменилось = true;
   }
 
@@ -417,6 +429,7 @@ export class Примятость {
         }
         const кl = Math.hypot(кx, кz);
         if (кl < 1e-6) continue;
+        this.активные.add(n);
         this.сила[n] = с;
         this.кудаX[n] = кx / кl;
         this.кудаZ[n] = кz / кl;

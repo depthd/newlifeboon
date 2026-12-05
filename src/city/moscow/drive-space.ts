@@ -41,12 +41,13 @@ export function obstacleOutlines(plan: District, rails: Rail[] = []): Obstacle[]
       if (f.kind === 'lamp') add(rect(f.at, 0, 0.14, 0.14), true);
     }
   }
-  for (const f of plan.shoreFurniture)
-    add(
-      rect(f.at, f.heading, f.kind === 'bench' ? 1.85 : 0.29, f.kind === 'bench' ? 0.46 : 0.29),
-      true,
-      -0.09,
-    );
+  for (const f of plan.shoreFurniture) {
+    if (f.kind === 'native') {
+      add(rect(f.at, f.heading, 2 * f.trunkRadius, 2 * f.trunkRadius), true, f.groundY);
+    } else {
+      add(rect(f.at, f.heading, f.kind === 'bench' ? 1.85 : 0.29, f.kind === 'bench' ? 0.46 : 0.29), true, -0.09);
+    }
+  }
   const poles = new Set<string>();
   for (const s of plan.signs) {
     if (!poles.has(s.supportId)) {

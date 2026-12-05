@@ -29,6 +29,7 @@ import { shorePlanting } from './shore-planting.ts';
 import { shoreWalkLinks } from './shore-routing.ts';
 import { waterfront } from './waterfront.ts';
 import { estateFabric, estatePlay, type EstateBuilding } from './estate.ts';
+import { parkAvenues } from './park-avenues.ts';
 import { generatePark } from './park.ts';
 import { cityPlaces } from './places.ts';
 import { assignAddresses } from './addresses.ts';
@@ -117,7 +118,20 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
     access[i].push(...park.paths);
     return [{ ...park, blockId: i }];
   });
-  const transit = connectTransit(transitPlan, access, crossings);
+  const nearWater = (shore?.crossings ?? []).filter((c) => c.roadId.startsWith('city:'));
+  const waterfrontCrossings = nearWater.map((c) => ({
+    a: mix(c.a, c.b, -0.4),
+    b: mix(c.a, c.b, 1.4),
+    kind: 'crossing' as const,
+    source: c.kind === 'bike' ? ('cycle-crossing' as const) : ('waterfront-walk' as const),
+    width: c.widthM,
+  }));
+  const transit = connectTransit(transitPlan, access, crossings, {
+    limits,
+    ground: (p) => elevation(site, p.x, p.z),
+    joiningRoads: shore?.cityJoins,
+    extraCrossings: waterfrontCrossings,
+  });
   const fabric = blocks.map((b, i) => {
     const details = buildingDetails(
       b,
@@ -174,14 +188,6 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
           }));
         }),
   );
-  const nearWater = (shore?.crossings ?? []).filter((c) => c.roadId.startsWith('city:'));
-  const waterfrontCrossings = nearWater.map((c) => ({
-    a: mix(c.a, c.b, -0.4),
-    b: mix(c.a, c.b, 1.4),
-    kind: 'crossing' as const,
-    source: c.kind === 'bike' ? ('cycle-crossing' as const) : ('waterfront-walk' as const),
-    width: c.widthM,
-  }));
   const extraOpenings = [
     ...nearWater.map((c) => {
       const streetId = Number(c.roadId.slice(5));
@@ -261,6 +267,7 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
     site,
     parks,
     estateItems,
+    parkAvenues: parks.map(park => parkAvenues(park, cycling.paths)),
     shore,
     shoreFurniture: shore ? shorePlanting(shore, зерно(seed ^ 0x6749)) : [],
     bounds,
@@ -342,7 +349,7 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
   return {
     ...plan, landscape, addresses, venues,
     cityId: ['RU-MOW',mode,seed,site.kind].join('/'),
-    places: cityPlaces(plan.buildings,venues,parks,plan.yards,transit,plan.links,addresses),
+    places: cityPlaces(plan.buildings,venues,parks,plan.yards,transit,plan.links,addresses,streets),
     destinations: destinationSigns(streets, plan.buildings, plan.parking, links, transit.portals),
   };
 }
