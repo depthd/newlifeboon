@@ -70,11 +70,23 @@ export function wheelPatches(
   const { hub, axle } = frame;
   const patches: WheelPatch[] = [];
   const bottomOffset = treadOffset(axle, vertical, radius, crown);
+  // For this wheel pose, identical seed normals give exactly the same tread offset.
+  let tangentNormal: Вектор | undefined;
+  let tangent: ReturnType<typeof surfacePoint>;
   const visit = (offset: Вектор) => {
     let candidate = surfacePoint(hub, offset, sample);
     if (candidate.spot.present === false) return;
     if (Math.abs(candidate.normal.x) + Math.abs(candidate.normal.z) > 1e-7) {
-      const tangent = surfacePoint(hub, treadOffset(axle, candidate.normal, radius, crown), sample);
+      const n = candidate.normal;
+      if (
+        !tangentNormal ||
+        !Object.is(tangentNormal.x, n.x) ||
+        !Object.is(tangentNormal.y, n.y) ||
+        !Object.is(tangentNormal.z, n.z)
+      ) {
+        tangent = surfacePoint(hub, treadOffset(axle, n, radius, crown), sample);
+        tangentNormal = n;
+      }
       if (dot(tangent.normal, candidate.normal) > 0.996 && tangent.compression > candidate.compression)
         candidate = tangent;
     }
@@ -83,6 +95,8 @@ export function wheelPatches(
     // A height field exposes the top face of a ledge even when sampled from
     // underneath. A tyre below that face cannot push the vehicle up through it.
     if (compression <= 0 || (oneSided && dot(subtract(hub, point), normal) <= 0)) return;
+    const index = patches.findIndex((p) => dot(normal, p.normal) > 0.996);
+    if (index >= 0 && patches[index].compressionM >= compression - 1e-9) return;
     // Project the compressed rubber back along the face normal. Vertical sampling
     // alone shifts the footprint uphill by compression * sin(slope).
     if (Math.abs(normal.x) + Math.abs(normal.z) > 1e-7) {
@@ -99,8 +113,6 @@ export function wheelPatches(
         spot = surface;
       }
     }
-    const index = patches.findIndex((p) => dot(normal, p.normal) > 0.996);
-    if (index >= 0 && patches[index].compressionM >= compression - 1e-9) return;
     const arm = subtract(point, hub);
     const motion = add(hubVelocity, cross(carrierOmega, arm));
     const velocity = spot.velocity ? subtract(motion, spot.velocity) : motion;
