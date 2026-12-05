@@ -45,8 +45,12 @@ for (const seed of [44, 6, 1]) {
   }
 
   const paths = w.paths.filter(path => path.kind === 'walk');
-  assert.equal(foot.length, paths.reduce((sum, path) => sum + path.points.length - 1, 0));
-  for (const path of paths) {
+  // The walkable far-bank loop is surveyed with the fringe and joins the same route graph.
+  const expectedFootways = paths.map(({ id, points }) => ({ id, points }));
+  if (p.fringe && p.fringe.trail.length > 1)
+    expectedFootways.push({ id: 'woodland-loop', points: p.fringe.trail });
+  assert.equal(foot.length, expectedFootways.reduce((sum, path) => sum + path.points.length - 1, 0));
+  for (const path of expectedFootways) {
     const edges = foot.filter(l => l.shorePathId === path.id);
     assert.equal(edges.length, path.points.length - 1);
     const crossing = w.crossings.some(c => c.pathId === path.id);
