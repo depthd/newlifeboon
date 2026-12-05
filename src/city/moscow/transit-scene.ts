@@ -1,12 +1,18 @@
 import * as THREE from 'three';
-import { dist, project, type P } from './geometry.ts';
-import type { Instances } from './scene-geometry.ts';
+import { dist, mix, project, type P } from './geometry.ts';
+import type { Instances, Surfaces } from './scene-geometry.ts';
+import type { District } from './district.ts';
+import { groundFacets } from './terrain.ts';
+import { transportMarkings } from './transport-markings.ts';
+import { transitWayfinding } from './transit-wayfinding.ts';
 import type { ConnectedTransit, TransitPortal } from './transit.ts';
 
 type Frame = { at: P; back: P; width: number; depth: number };
 type Fixture = Frame & { top: number; variant: 'shelter' | 'vestibule' | 'marker' };
-type Label = { metro: boolean; name: string; codes: string; color: string };
-type Face = { at: P; y: number; normal: P; w: number; h: number; label: Label | 'M' };
+type Label = { metro: boolean; name: string; codes: string; color: string; badge?: string };
+type Directory = { title: string; rows: string[] };
+type Art = Label | Directory | 'M';
+type Face = { at: P; y: number; normal: P; w: number; h: number; label: Art };
 const unit = (p: P) => {
   const l = Math.hypot(p.x, p.z) || 1;
   return { x: p.x / l, z: p.z / l };
@@ -23,6 +29,12 @@ function distanceToFrame(p: P, f: Frame) {
     Math.max(0, Math.abs(x * f.back.z - z * f.back.x) - f.width / 2),
     Math.max(0, Math.abs(x * f.back.x + z * f.back.z) - f.depth / 2),
   );
+}
+
+function threshold(f: Fixture, portal: TransitPortal) {
+  const x = (portal.at.x - f.at.x) * f.back.z - (portal.at.z - f.at.z) * f.back.x;
+  const side = Math.max(0, f.width / 2 - 0.75);
+  return local(f, portal.kind === 'metro-entrance' ? 0 : Math.max(-side, Math.min(side, x)), -f.depth / 2);
 }
 
 function chooseFixture(
@@ -100,9 +112,42 @@ function chooseFixture(
           const at = move(move(portal.at, back, offset), across(back), side);
           const frame = { at, back, width, depth };
           const top = inspect(frame);
-          if (top !== undefined) return { ...frame, top, variant };
+          if (top === undefined) continue;
+          const fixture: Fixture = { ...frame, top, variant };
+          // A narrow flag is read from the sidewalk; it has no doorway to reach.
+          if (variant === 'marker') return fixture;
+          const door = threshold(fixture, portal);
+          const steps = Math.max(1, Math.ceil(dist(door, portal.at) / 0.5));
+          let clear = true;
+          for (let k = 0; k <= steps && clear; k++) {
+            const p = mix(portal.at, door, k / steps);
+            clear = !occupied?.(p, 0.75) && !existing.some(other => distanceToFrame(p, other) < 0.75);
+          }
+          if (clear) return fixture;
         }
     }
+  }
+}
+
+function paveSite(f: Fixture, portal: TransitPortal, call: P | undefined, surfaces: Surfaces) {
+  // Continue the street's raised paving across the grass verge and under the
+  // shelter. The same patches enter the wheel surface and the native grass mask.
+  const half = f.width / 2, deep = f.depth / 2;
+  const bearing = Math.atan2(-f.back.x, f.back.z);
+  const height = (p: P) => surfaces.ground(p.x, p.z) + 0.202;
+  function patch(poly: P[]) {
+    for (const part of groundFacets(poly)) surfaces.polygon(part, height, '#aeada2', 'sidewalk', 'sidewalk', bearing);
+  }
+  function strip(a: P, b: P, width: number) {
+    if (dist(a, b) < 0.05) return;
+    const n = across(unit({ x: b.x - a.x, z: b.z - a.z }));
+    patch([move(a, n, width / 2), move(b, n, width / 2), move(b, n, -width / 2), move(a, n, -width / 2)]);
+  }
+  patch([local(f, -half, -deep), local(f, half, -deep), local(f, half, deep), local(f, -half, deep)]);
+  if (f.variant !== 'marker') strip(portal.at, threshold(f, portal), 1.5);
+  if (call) {
+    const curb = move(call, { x: -portal.heading.z, z: portal.heading.x }, 1.78);
+    strip(curb, portal.at, 3.2);
   }
 }
 
@@ -110,7 +155,7 @@ const iron = '#394851',
   enamel = '#d7e0e1',
   timber = '#a77850',
   granite = '#968d81';
-function buildFixture(f: Fixture, label: Label, props: Instances, ground: (p: P) => number, faces: Face[]) {
+function buildFixture(f: Fixture, label: Label, directory: Directory, props: Instances, ground: (p: P) => number, faces: Face[]) {
   const front = opposite(f.back),
     rotation = yaw(f.back);
   function box(x: number, z: number, y: number, w: number, h: number, d: number, color: string) {
@@ -129,7 +174,7 @@ function buildFixture(f: Fixture, label: Label, props: Instances, ground: (p: P)
     w: number,
     h: number,
     n: P,
-    art: Label | 'M',
+    art: Art,
     twoSides = false,
   ) {
     const c = local(f, x, z),
@@ -143,6 +188,7 @@ function buildFixture(f: Fixture, label: Label, props: Instances, ground: (p: P)
     standing(0, 0, 0.105, 0.105, label.metro ? 3.04 : 2.67, iron);
     const w = f.width - 0.06;
     board(0, 0, 2.38, w, 0.34, front, label, true);
+    if (directory.rows.length) board(0, 0, 1.65, w, 0.6, front, directory, true);
     if (label.metro) board(0, 0, 2.98, 0.7, 0.5, front, 'M', true);
   } else if (f.variant === 'shelter') {
     // Cantilever roof on rear posts. The long front and both ends stay open.
@@ -152,6 +198,7 @@ function buildFixture(f: Fixture, label: Label, props: Instances, ground: (p: P)
     for (const x of [-1.34, 0.26]) standing(x, 0.35, 0.095, 0.34, 0.45, iron);
     for (const z of [0.2, 0.38, 0.56]) box(-0.54, z, 0.49, 2.25, 0.075, 0.15, timber);
     for (const y of [0.82, 0.98]) box(-0.54, 0.56, y, 2.25, 0.13, 0.06, timber);
+    if (directory.rows.length) board(-0.55, 0.5, 1.68, 2.17, 0.68, front, directory);
     board(-0.52, -0.72, 2.4, 2.26, 0.52, front, label);
     standing(2.07, 0, 0.1, 0.1, 2.62, iron);
     const tangent = across(f.back);
@@ -176,6 +223,7 @@ function buildFixture(f: Fixture, label: Label, props: Instances, ground: (p: P)
     }
     box(0, 0.27, 2.84, 3.46, 0.17, 2.78, iron);
     box(0, 0.27, 2.95, 3.39, 0.065, 2.72, '#b8c5c6');
+    if (directory.rows.length) board(-1.49, 0.29, 1.64, 1.82, 0.68, opposite(across(f.back)), directory, true);
     board(0, -1.08, 2.55, 2.6, 0.53, front, label);
     box(0, -0.86, 3.12, 0.11, 0.34, 0.12, iron);
     board(0, -0.86, 3.52, 1.11, 0.76, front, 'M', true);
@@ -255,7 +303,7 @@ for (const [i, c] of [...'ABCEHKMOPTX'].entries()) glyphs[c] = glyphs['АВСЕ�
 
 const tileW = 512,
   tileH = 128;
-function makePage(labels: (Label | 'M')[]) {
+function makePage(labels: Art[]) {
   const cols = Math.min(2, labels.length),
     width = tileW * cols;
   const height = THREE.MathUtils.ceilPowerOfTwo(tileH * Math.ceil(labels.length / cols));
@@ -349,6 +397,15 @@ function makePage(labels: (Label | 'M')[]) {
       metroM(x + 40, y + 9, tileW - 80, tileH - 24);
       continue;
     }
+    if ('rows' in label) {
+      rect(x, y, tileW, tileH, '#213943');
+      rect(x, y, 10, tileH, '#f3bd46');
+      words(label.title, x + 23, y + 20, 473, 28, '#f7cb60');
+      const lineH = 84 / Math.max(1, label.rows.length);
+      label.rows.forEach((row, i) => words(row, x + 23, y + 37 + (i + 0.5) * lineH,
+        473, Math.min(34, lineH * 0.87), '#f9f8ee'));
+      continue;
+    }
     rect(x + 1, y + 1, 106, tileH - 2, label.metro ? '#f1f1e9' : '#175379');
     if (label.metro) metroM(x + 9, y + 33, 89, 61);
     else {
@@ -362,7 +419,11 @@ function makePage(labels: (Label | 'M')[]) {
     }
     const accent = /^#[0-9a-f]{6}$/i.test(label.color) ? label.color : '#24577a';
     rect(x + 108, y + 8, 6, 49, accent);
-    words(label.codes, x + 124, y + 34, 372, 35, '#253d4a');
+    if (label.badge) {
+      rect(x + 403, y + 6, 100, 53, '#f4c04c');
+      words(label.badge, x + 416, y + 33, 75, 38, '#23333a');
+    }
+    words(label.codes, x + 124, y + 34, label.badge ? 266 : 372, 35, '#253d4a');
     words(label.name, x + 124, y + 84, 374, 42, '#17292f');
   }
   const texture =
@@ -437,11 +498,14 @@ export function transitScene(
   props: Instances,
   ground: (p: P) => number,
   occupied?: (p: P, radius: number) => boolean,
+  city?: { plan: District; surfaces: Surfaces },
 ): THREE.Group {
   const group = new THREE.Group(),
     faces: Face[] = [],
     reserved: Frame[] = [];
   group.name = 'Public transport';
+  const calls = new Map<string, P>();
+  for (const run of t.runs ?? []) for (const call of run.calls) for (const id of call.portalIds) calls.set(id, call.at);
   const sites = new Map<string, TransitPortal[]>(),
     lines = new Map(t.lines.map((l) => [l.id, l]));
   for (const p of t.portals) {
@@ -449,27 +513,47 @@ export function transitScene(
     if (ps) ps.push(p);
     else sites.set(p.siteId, [p]);
   }
-  const labels = new Map<string, Label>();
-  const placed: { siteId: string; variant: Fixture['variant'] | 'unplaced'; at: P }[] = [];
+  const fixtures = new Map<string, Fixture>();
   for (const [siteId, ps] of sites) {
-    const p = ps[0],
-      f = chooseFixture(p, t, reserved, ground, occupied);
+    const f = chooseFixture(ps[0], t, reserved, ground, occupied);
+    if (f) {
+      fixtures.set(siteId, f);
+      reserved.push(f);
+    }
+  }
+  const guides = transitWayfinding(t, new Set(fixtures.keys()));
+  const labels = new Map<string, Label>();
+  const placed = [];
+  for (const [siteId, ps] of sites) {
+    const p = ps[0], f = fixtures.get(siteId);
     placed.push({ siteId, variant: f?.variant ?? 'unplaced', at: f?.at ?? p.at });
     if (!f) continue;
-    const metro = p.kind === 'metro-entrance',
-      ls = ps.map((q) => lines.get(q.lineId));
+    const guide = guides.get(siteId)!;
+    const metro = p.kind === 'metro-entrance', ls = ps.map(q => lines.get(q.lineId));
     const codes = [...new Set(ls.map((l, i) => l?.code || ps[i].lineId))].join(' · ');
-    const color = ls[0]?.color ?? '#24577a',
-      key = JSON.stringify([metro, p.name, codes, color]);
+    const color = ls[0]?.color ?? '#24577a';
+    const badge = metro ? String(guide.exit) : guide.platforms[0]?.index;
+    const key = JSON.stringify([metro, p.name, codes, color, badge]);
     let label = labels.get(key);
     if (!label) {
-      label = { metro, name: p.name, codes, color };
+      label = { metro, name: p.name, codes, color, badge };
       labels.set(key, label);
     }
-    reserved.push(f);
-    buildFixture(f, label, props, ground, faces);
+    const metres = (distance: number) => Math.round(distance) + ' м';
+    const services = (site: string) => guides.get(site)!.services.map(s => s.code + ' · ' + (s.next ?? 'Высадка'));
+    const rows = metro ? guide.platforms.flatMap(platform =>
+      services(platform.siteId).map(service => platform.index + '   ' + service + '   ' + metres(platform.distanceM))
+    ) : services(siteId);
+    const platform = guide.platforms[0];
+    if (!metro && platform) rows.push('Метро «' + platform.station + '» · выход ' + platform.exit + ' · ' + metres(platform.distanceM));
+    if (city) {
+      paveSite(f, p, metro ? undefined : calls.get(p.id), city.surfaces);
+      f.top += 0.202;
+    }
+    buildFixture(f, label, { title: metro ? 'К остановкам автобуса' : 'Следующая остановка', rows }, props, ground, faces);
   }
   group.userData.sites = placed;
   addSigns(group, faces);
+  if (city) group.add(transportMarkings(city.plan, city.surfaces));
   return group;
 }
