@@ -65,7 +65,7 @@ import type { Вещь } from './city/двор.ts';
 await new Promise<void>((дальше) => requestAnimationFrame(() => requestAnimationFrame(() => дальше())));
 
 const query = new URLSearchParams(location.search);
-const cityKeys = new Set(['seed', 'mode', 'building', 'door', 'street', 'along', 'direction', 'light', 'full', 'quality']);
+const cityKeys = new Set(['seed', 'mode', 'building', 'door', 'street', 'along', 'direction', 'light', 'full', 'quality', 'look']);
 let cityAddress = true;
 query.forEach((_value, key) => { if (!cityKeys.has(key)) cityAddress = false; });
 const isMoscow = query.get('scene') === 'Москва' || cityAddress;
@@ -736,18 +736,21 @@ hint();
 (window as unknown as { __project?: (x: number, z: number) => { x: number; y: number } }).__project =
   (x, z) => viewer.project(x, z);
 
-requestAnimationFrame(() => requestAnimationFrame(() => {
-  (window as unknown as { __ready?: boolean }).__ready = true;
-  // город построен и нарисован — загрузка уходит, игрок садится за руль
-  const загрузка = document.getElementById('загрузка');
-  загрузка?.classList.add('готово');
-  setTimeout(() => загрузка?.remove(), 700);
+requestAnimationFrame(() => {
   if (moscow?.walkSpawn) {
     const start = moscow.walkSpawn;
     car = spawnCar();
     afoot(true, { x: start.x, z: start.z, курс: start.yaw, y: start.y });
   } else if (ИГРОК) seat(true);
-}));
+  // The field and eye/cockpit camera must have drawn from the actual spawn
+  // before the loading overlay reveals the player's first frame.
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    (window as unknown as { __ready?: boolean }).__ready = true;
+    const overlay = document.getElementById('загрузка');
+    overlay?.classList.add('готово');
+    setTimeout(() => overlay?.remove(), 700);
+  }));
+});
 
 
 // ─────────────────────────── ЗА РУЛЁМ ───────────────────────────

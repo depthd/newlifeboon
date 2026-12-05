@@ -5,7 +5,7 @@ import { dist, mix, type P } from './geometry.ts';
 export interface Point3 extends P {
   y: number;
 }
-export type SurfacePaint = (a: Point3, b: Point3, c: Point3, material: Material) => void;
+export type SurfacePaint = (a: Point3, b: Point3, c: Point3, material: Material, bearing?: number) => void;
 const colors = new Map<string, THREE.Color>();
 function color(s: string) {
   if (!colors.has(s)) colors.set(s, new THREE.Color(s));
@@ -44,9 +44,9 @@ export class MeshBatch {
     for (let i = 0; i < this.positions.length; i += 9) {
       const ps = this.positions,
         key =
-          Math.floor((ps[i] + ps[i + 3] + ps[i + 6]) / (3 * 480)) +
+          Math.floor((ps[i] + ps[i + 3] + ps[i + 6]) / (3 * 260)) +
           ',' +
-          Math.floor((ps[i + 2] + ps[i + 5] + ps[i + 8]) / (3 * 480));
+          Math.floor((ps[i + 2] + ps[i + 5] + ps[i + 8]) / (3 * 260));
       if (!tiles.has(key)) tiles.set(key, { pos: [], rgb: [], uv: [] });
       const cell = tiles.get(key)!;
       for (let j = i; j < i + 9; j += 3) {
@@ -155,7 +155,7 @@ export class Surfaces {
   private key(x: number, z: number) {
     return (x + 4096) * 8192 + z + 4096;
   }
-  triangle(a: Point3, b: Point3, c: Point3, tint: string, material?: Material, cover = material) {
+  triangle(a: Point3, b: Point3, c: Point3, tint: string, material?: Material, cover = material, bearing = 0) {
     const u = b.x - a.x,
       v = b.z - a.z,
       w = c.x - a.x,
@@ -163,7 +163,7 @@ export class Surfaces {
       det = u * k - v * w;
     if (Math.abs(det) < 1e-8) return;
     const first = det > 0 ? c : a, last = det > 0 ? a : c;
-    if (this.nativePaint && material) this.nativePaint(first, b, last, material);
+    if (this.nativePaint && material) this.nativePaint(first, b, last, material, bearing);
     else this.paint.tri(first, b, last, tint);
     // Native surfaces already reach the grass field. Also describe painted park
     // paths, playgrounds and other overlays without changing their wheel contact.
@@ -284,14 +284,14 @@ export class Surfaces {
       n = Math.hypot(dx, 1, dz);
     return { height: h, nx: -dx / n, ny: 1 / n, nz: -dz / n, material: 'grass' };
   }
-  polygon(poly: P[], height: (p: P) => number, color: string, material?: Material, cover = material) {
+  polygon(poly: P[], height: (p: P) => number, color: string, material?: Material, cover = material, bearing = 0) {
     if (poly.length < 3) return;
     const pts = poly.map((p) => ({ ...p, y: height(p) }));
     for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(
       poly.map((p) => new THREE.Vector2(p.x, p.z)),
       [],
     ))
-      this.triangle(pts[a], pts[b], pts[c], color, material, cover);
+      this.triangle(pts[a], pts[b], pts[c], color, material, cover, bearing);
   }
   ribbon(
     a: P,
@@ -313,13 +313,14 @@ export class Surfaces {
         p = { x: at.x + k * nx, z: at.z + k * nz };
       return { ...p, y: y(p, t) };
     };
+    const bearing = Math.atan2(b.z - a.z, b.x - a.x);
     let l = edge(0, -1),
       r = edge(0, 1);
     for (let j = 1; j <= count; j++) {
       const v = edge(j / count, -1),
         w = edge(j / count, 1);
-      this.triangle(l, r, w, tint, material, cover);
-      this.triangle(l, w, v, tint, material, cover);
+      this.triangle(l, r, w, tint, material, cover, bearing);
+      this.triangle(l, w, v, tint, material, cover, bearing);
       l = v;
       r = w;
     }

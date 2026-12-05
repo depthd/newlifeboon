@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Material } from '../../surface/index.ts';
 import type { District } from './district.ts';
 import { dist, mix, inset, project, sidewalkWidth, type P } from './geometry.ts';
 import { elevation, groundFacets, TERRAIN_STEP } from './terrain.ts';
@@ -53,20 +54,39 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
       surfaces.triangle(points[0], points[1], points[2], shade, 'grass');
       surfaces.triangle(points[0], points[2], points[3], shade, 'grass');
     }
-  for (const b of plan.blocks)
-    if (b.fabric === 'center' && b.use !== 'park') {
-      const pad = inset(b.poly, b.widths);
-      for (const cell of groundFacets(pad))
-        surfaces.polygon(cell, surface(-0.026), b.use === 'employment' ? '#9c9789' : '#a9a28d', undefined, 'sidewalk');
+  // Pave the actual frontage between a historic facade and its sidewalk.
+  // The unbuilt interior can carry planting, service drives and footpaths independently.
+  const sidewalkBacks = plan.blocks.map(b => inset(b.poly, b.widths.map(w => w + sidewalkWidth(w))));
+  for (const house of plan.buildings) {
+    const back = sidewalkBacks[house.blockId];
+    for (let i = 0; i < house.poly.length; i++) {
+      const a = house.poly[i], b = house.poly[(i + 1) % house.poly.length];
+      surfaces.ribbon(a, b, 1.35, surface(0.015), '#777a6e', 'sidewalk');
+      if (house.housingType !== 'historic') continue;
+      for (let j = 0; j < back.length; j++) {
+        const c = back[j], d = back[(j + 1) % back.length];
+        const e = project(a, c, d), f = project(b, c, d);
+        if (Math.max(dist(a, e), dist(b, f)) > 5 || dist(e, f) < dist(a, b) * 0.96) continue;
+        for (const cell of groundFacets([a, b, f, e]))
+          surfaces.polygon(cell, surface(0.019), '#a8a397', 'sidewalk');
+      }
     }
-  for (const b of plan.buildings) {
-    for (let i = 0; i < b.poly.length; i++)
-      surfaces.ribbon(b.poly[i], b.poly[(i + 1) % b.poly.length], 1.35, surface(0.015), '#777a6e', undefined, 12, 'sidewalk');
+  }
+  // Every corner and stripe follows the same terrain triangles. Wide asphalt
+  // strips approximated by a chord can otherwise swallow a crossing on a crest.
+  function gradedStrip(a: P, b: P, width: number, rise: number, color: string, material?: Material) {
+    const length = dist(a, b);
+    if (length < 0.01) return;
+    const nx = (a.z - b.z) * width / (2 * length), nz = (b.x - a.x) * width / (2 * length);
+    const poly = [{ x: a.x + nx, z: a.z + nz }, { x: b.x + nx, z: b.z + nz },
+      { x: b.x - nx, z: b.z - nz }, { x: a.x - nx, z: a.z - nz }];
+    const bearing = Math.atan2(b.z - a.z, b.x - a.x);
+    for (const cell of groundFacets(poly)) surfaces.polygon(cell, surface(rise), color, material, material, bearing);
   }
   for (const s of plan.streets) {
-    surfaces.ribbon(s.a, s.b, s.width + (s.width > 20 ? 6.4 : 4.8), surface(0.012), '#777970', 'asphalt');
+    gradedStrip(s.a, s.b, s.width + (s.width > 20 ? 6.4 : 4.8), 0.012, '#777970', 'asphalt');
+    gradedStrip(s.a, s.b, s.width, 0.048, '#626666', 'asphalt');
   }
-  for (const s of plan.streets) surfaces.ribbon(s.a, s.b, s.width, surface(0.048), '#626666', 'asphalt', 6);
   function walkStrip(a: P, b: P, blockId: number, startHeight: number, endHeight: number, innerOffset = 0) {
     const block = plan.blocks[blockId],
       mid = mix(a, b, 0.5),
@@ -74,6 +94,7 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
     if (len < 0.01) return;
     const nx = (a.z - b.z) / len,
       nz = (b.x - a.x) / len;
+    const bearing = Math.atan2(b.z - a.z, b.x - a.x);
     const nearest = block.poly
       .map((p, i) => ({
         i,
@@ -93,19 +114,50 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
         next = edge(i + 1, innerOffset, true),
         inside = edge(i, full, false),
         far = edge(i + 1, full, false);
-      surfaces.triangle(left, next, far, '#aeada2', 'sidewalk');
-      surfaces.triangle(left, far, inside, '#aeada2', 'sidewalk');
+      const verge = block.fabric !== 'center' && full >= 3 && innerOffset === 0 &&
+        startHeight > 0.12 && endHeight > 0.12 && len >= 6;
+      const strip = (lo: number, hi: number, material: 'grass' | 'sidewalk' | 'curb') => {
+        const a = edge(i, lo, lo === innerOffset), b = edge(i + 1, lo, lo === innerOffset);
+        const c = edge(i + 1, hi, false), d = edge(i, hi, false);
+        surfaces.triangle(a, b, c, '#949584', material, material, bearing);
+        surfaces.triangle(a, c, d, '#949584', material, material, bearing);
+      };
+      if (verge) {
+        strip(0, 0.16, 'curb');
+        strip(0.16, 1.07, 'grass');
+        strip(1.07, 1.17, 'curb');
+        strip(1.17, full, 'sidewalk');
+      } else if (innerOffset === 0 && startHeight === endHeight && startHeight > 0) {
+        strip(0, 0.16, 'curb');
+        strip(0.16, full, 'sidewalk');
+      } else {
+        surfaces.triangle(left, next, far, '#aeada2', 'sidewalk', 'sidewalk', bearing);
+        surfaces.triangle(left, far, inside, '#aeada2', 'sidewalk', 'sidewalk', bearing);
+      }
     }
   }
   for (const l of plan.links) {
-    if (l.kind === 'drive') surfaces.ribbon(l.a, l.b, 4.8, surface(0.074), '#81817a', 'asphalt', 6);
-    if (l.kind === 'foot') surfaces.ribbon(l.a, l.b, 1.45, surface(0.105), '#b2aa95', 'sidewalk', 8);
+    if (l.kind === 'drive') gradedStrip(l.a, l.b, 4.8, 0.074, '#81817a', 'asphalt');
+    if (l.kind === 'foot') gradedStrip(l.a, l.b, 1.45, 0.105, '#b2aa95', 'sidewalk');
   }
   for (const l of plan.curbs) {
     walkStrip(l.a, l.b, l.blockId, l.startHeightM, l.endHeightM);
     const d = dist(l.a, l.b),
       nx = ((l.a.z - l.b.z) / d) * 0.07,
       nz = ((l.b.x - l.a.x) / d) * 0.07;
+    if (d >= 18 && l.startHeightM > 0.1 && l.endHeightM > 0.1) {
+      const alongX = (l.b.x - l.a.x) / d, alongZ = (l.b.z - l.a.z) / d;
+      const at = (u: number, v: number) => ({ x: l.a.x + alongX * u - alongZ * v, z: l.a.z + alongZ * u + alongX * v });
+      for (let u = Math.min(d / 2, base(l.a) < base(l.b) ? 4 : d - 4); u < d - 1; u += 43) {
+        const panel = (u0: number, u1: number, v0: number, v1: number, h: number, tone: string) => {
+          const points = [at(u0,v0), at(u1,v0), at(u1,v1), at(u0,v1)].map(p => ({...p, y:base(p)+h}));
+          surfaces.paint.quad(points[0], points[1], points[2], points[3], tone);
+        };
+        panel(u-0.38, u+0.38, -0.5, -0.08, 0.057, '#55544f');
+        for (let slot = 0; slot < 6; slot++)
+          panel(u-0.31+slot*0.11, u-0.26+slot*0.11, -0.44, -0.14, 0.062, '#343634');
+      }
+    }
     const steps = Math.max(1, Math.ceil(d / 6));
     for (let i = 0; i < steps; i++) {
       const point = (k: number) => {
@@ -133,16 +185,17 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
   for (const s of plan.laneLines) {
     const d = dist(s.a, s.b);
     for (let n = 0; n < d; n += 8)
-      surfaces.ribbon(
+      gradedStrip(
         mix(s.a, s.b, n / d),
         mix(s.a, s.b, Math.min(d, n + 2) / d),
         s.widthM,
-        surface(0.087),
+        0.057,
         '#e3e3d6',
       );
   }
   for (const m of plan.markings)
-    for (const poly of m.polygons) surfaces.polygon(poly, surface(0.092), '#ecebdd');
+    for (const poly of m.polygons) for (const cell of groundFacets(poly))
+      surfaces.polygon(cell, surface(0.068), '#ecebdd');
   for (const lot of plan.parking) {
     surfaces.polygon(lot.aisle, surface(0.09), '#888981', 'asphalt');
     surfaces.polygon(lot.connection.poly, surface(0.092), '#888981', 'asphalt');
@@ -152,8 +205,12 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
         surfaces.ribbon(space.poly[i], space.poly[(i + 1) % 4], 0.09, surface(0.11), '#e2ddcb');
     }
   }
-  for (const y of plan.yards)
-    surfaces.polygon(y.poly, surface(0.09), { garden: '#789066', pitch: '#648e78', play: '#af9476' }[y.kind], undefined, y.kind === 'garden' ? 'grass' : 'sidewalk');
+  for (const yard of plan.yards) {
+    for (const cell of groundFacets(yard.poly)) {
+      if (yard.kind === 'garden') surfaces.polygon(cell, surface(0.014), '#789066', 'grass');
+      else surfaces.polygon(cell, surface(0.09), yard.kind === 'pitch' ? '#648e78' : '#af9476', undefined, 'sidewalk');
+    }
+  }
   for (const f of plan.fences) {
     const d = dist(f.a, f.b),
       count = Math.ceil(d / 2.5),

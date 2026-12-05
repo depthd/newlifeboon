@@ -22,7 +22,7 @@
 
 import * as THREE from 'three';
 import {
-  КЛЕТКА, КЛЕТКА_СЛЕДА, СТОРОНА_СЛЕДА, type Поле, Примятость, высотаПоля,
+  КЛЕТКА, КЛЕТКА_СЛЕДА, СТОРОНА_СЛЕДА, type Поле, Примятость,
 } from './поле.ts';
 
 /** Ветер, время и шум травы — те же для деревьев: один ветер на всё, что растёт. */
@@ -227,6 +227,11 @@ const ТЕЛО = /* glsl */`
   // R2: любой отрезок номеров от нуля ровно покрывает плитку
   float fx = float(idx * 3242174889u + seed) * (1.0 / 4294967296.0);
   float fz = float(idx * 2447445414u + grassHash(seed)) * (1.0 / 4294967296.0);
+  #ifdef CITY_LAWN
+    uint scatter = grassHash(idx ^ seed);
+    fx = float(scatter & 65535u) / 65536.;
+    fz = float(scatter >> 16u) / 65536.;
+  #endif
   vec2 base = tileO.xz + vec2(fx, fz) * uTile;
 
   float dist = length(base - uCam.xz);
@@ -237,8 +242,12 @@ const ТЕЛО = /* glsl */`
   // где растёт: клетка целиком в траве (поле.ts)
   vec2 fc = (base - uFieldOrigin) / uFieldCell;
   ivec2 ci = ivec2(floor(fc));
+  float edgeGrowth = 1.;
   if (ci.x < 0 || ci.y < 0 || ci.x >= int(uFieldCells.x) || ci.y >= int(uFieldCells.y)) alive = false;
-  else if (alive && texelFetch(uMask, ci, 0).r < 0.5) alive = false;
+  else if (alive) {
+    edgeGrowth = texelFetch(uMask, ci, 0).r;
+    alive = edgeGrowth > 0.;
+  }
 
   vec3 grassP;
   vec3 objectNormal = vec3(0.0, 1.0, 0.0);
@@ -256,12 +265,12 @@ const ТЕЛО = /* glsl */`
     // пятна: где трава выше, где суше
     float patchH = texture(uNoise, base * 0.011).r;
     float patchD = texture(uNoise, base * 0.043 + 0.37).g;
-    float grow = smoothstep(keep, keep * 0.8, rank);
+    float grow = 1.0 - smoothstep(0.78, 1.0, rank / max(keep, 1.e-7));
     // вдали трава опускается в землю, а не обрывается чертой
     float far = smoothstep(uFar * 0.5, uFar, dist);
-    float H = uHeight * (0.55 + 0.75 * r2) * (0.55 + 0.9 * patchH) * mix(0.3, 1.0, grow) * (1.0 - 0.8 * far);
+    float H = uHeight * (0.55 + 0.75 * r2) * (0.55 + 0.9 * patchH) * grow * edgeGrowth * (1.0 - 0.8 * far);
     // реже — шире: до шестикратной ширины, дальше просвет закрывает газон её цвета
-    float W = uWidth * (0.75 + 0.5 * r3) * clamp(inversesqrt(max(keep, 0.02)), 1.0, 6.0);
+    float W = uWidth * (0.75 + 0.5 * r3) * clamp(inversesqrt(max(keep, 0.02)), 1.0, 6.0) * sqrt(grow);
 
     // своя поза: травинка наклонена туда, куда смотрит её грань
     float leanA = r4 * 6.2831853;
@@ -389,20 +398,40 @@ function grassHash(x: number): number {
   return (x ^ (x >>> 16)) >>> 0;
 }
 
-function lawnBlades(field: Поле, tx: number, tz: number, full: number, tileSize: number): Float32Array {
+function lawnBlades(field: Поле, tx: number, tz: number, full: number, tileSize: number, city: boolean): Float32Array {
   const x = tx * tileSize, z = tz * tileSize;
   const seed = grassHash(Math.imul(tx + 32768, 73856093) ^ Math.imul(tz + 32768, 19349663));
   const other = grassHash(seed);
   const ids: number[] = [];
   for (let i = 0; i < full; i++) {
     // Match GLSL float rounding before taking the field cell, even at negative coordinates.
-    const fx = Math.fround((Math.imul(i, 3242174889) + seed) >>> 0) / 4294967296;
-    const fz = Math.fround((Math.imul(i, 2447445414) + other) >>> 0) / 4294967296;
+    const scatter = city ? grassHash(i ^ seed) : 0;
+    const fx = city ? (scatter & 65535) / 65536 : Math.fround((Math.imul(i, 3242174889) + seed) >>> 0) / 4294967296;
+    const fz = city ? (scatter >>> 16) / 65536 : Math.fround((Math.imul(i, 2447445414) + other) >>> 0) / 4294967296;
     const cx = Math.floor((Math.fround(x + Math.fround(fx * tileSize)) - field.x0) / КЛЕТКА);
     const cz = Math.floor((Math.fround(z + Math.fround(fz * tileSize)) - field.z0) / КЛЕТКА);
     if (cx >= 0 && cz >= 0 && cx < field.nx && cz < field.nz && field.растёт[cz * field.nx + cx]) ids.push(i);
   }
   return Float32Array.from(ids);
+}
+
+// A tile can straddle a roof and a lawn 25 m below. Only the four support
+// corners of cells where blades actually grow belong in its culling volume.
+export function lawnBounds(field: Поле, tx: number, tz: number, size: number): THREE.Sphere {
+  const x = (tx * size - field.x0) / КЛЕТКА, z = (tz * size - field.z0) / КЛЕТКА;
+  const x1 = Math.min(field.nx, Math.ceil(x + size / КЛЕТКА)), z1 = Math.min(field.nz, Math.ceil(z + size / КЛЕТКА));
+  const stride = field.nx + 1;
+  let low = Infinity, high = -Infinity;
+  for (let j = Math.max(0, Math.floor(z)); j < z1; j++)
+    for (let i = Math.max(0, Math.floor(x)); i < x1; i++) {
+      if (!field.растёт[j * field.nx + i]) continue;
+      const k = j * stride + i, a = field.высоты;
+      low = Math.min(low, a[k], a[k+1], a[k+stride], a[k+stride+1]);
+      high = Math.max(high, a[k], a[k+1], a[k+stride], a[k+stride+1]);
+    }
+  if (low === Infinity) low = high = 0;
+  return new THREE.Sphere(new THREE.Vector3(size / 2, (low + high) / 2, size / 2),
+    Math.hypot(size / Math.SQRT2, (high - low) / 2) + 1);
 }
 
 function bladePrefix(ids: Float32Array, limit: number): number {
@@ -451,6 +480,7 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
   };
 
   const материал = new THREE.MeshLambertMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+  if (город) материал.defines = { CITY_LAWN: 1 };
   материал.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = ВЕРШИНА + shader.vertexShader
@@ -474,7 +504,7 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
   /** Поле, которое строится про запас, пока показывается старое. */
   let стройка: { ход: Iterator<void, Упаковка, void>; x: number; z: number } | null = null;
   const плитки = new Map<string, { меш: THREE.Mesh; даль: boolean }>();
-  const lawn = new Map<string, { ids: Float32Array; limit: number }>();
+  const lawn = new Map<string, { ids: Float32Array; limit: number; bounds: THREE.Sphere }>();
   const partial = new Set<string>();
   let цена: ЦенаТравы = { вариант: '', плиток: 0, травинок: 0, живых: 0, вершин: 0, примято: 0 };
   const зрение = new THREE.Frustum();
@@ -511,7 +541,12 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
     }
     const m = new Uint8Array(п.nx * п.nz);
     for (let k = 0; k < m.length; k++) {
-      m[k] = п.растёт[k] * 255;
+      if (п.растёт[k]) {
+        const col = k % п.nx;
+        const edge = город && col >= 2 && col < п.nx - 2 && k >= 2 * п.nx && k < m.length - 2 * п.nx &&
+          !(п.растёт[k-2] && п.растёт[k+2] && п.растёт[k-2*п.nx] && п.растёт[k+2*п.nx]);
+        m[k] = edge ? 170 : 255;
+      }
       if ((k & 131071) === 131071) yield;
     }
     return { п, h, m, опора };
@@ -551,8 +586,8 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
     const в = ВАРИАНТЫ[имя];
     заготовки = { вблизи: заготовка(в.вблизи), вдали: заготовка(в.вдали) };
     uniforms.uFull.value = Math.ceil(в.густота * доляГустоты * tileSize * tileSize);
-    uniforms.uHeight.value = в.высота;
-    uniforms.uWidth.value = в.ширина;
+    uniforms.uHeight.value = в.высота * (город ? 0.63 : 1);
+    uniforms.uWidth.value = в.ширина * (город ? 0.82 : 1);
     uniforms.uRound.value = в.скругление;
     uniforms.uTrans.value = в.просвет;
   };
@@ -571,11 +606,13 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
     if (!roots || roots.limit < count) {
       const field = поле!;
       const limit = Math.min(uniforms.uFull.value, 2 ** Math.ceil(Math.log2(Math.max(32, count))));
-      roots = { ids: lawnBlades(field, tx, tz, limit, tileSize), limit };
+      roots = { ids: lawnBlades(field, tx, tz, limit, tileSize, город), limit,
+        bounds: roots?.bounds ?? lawnBounds(field, tx, tz, tileSize) };
       lawn.set(ключ, roots);
       if (tx * tileSize < field.x0 || (tx + 1) * tileSize > field.x0 + field.nx * КЛЕТКА ||
           tz * tileSize < field.z0 || (tz + 1) * tileSize > field.z0 + field.nz * КЛЕТКА) partial.add(ключ);
     }
+    g.boundingSphere = roots.bounds;
     g.setAttribute('bladeId', new THREE.InstancedBufferAttribute(roots.ids, 1));
     const меш = new THREE.Mesh(g, материал);
     меш.position.set(tx * tileSize, 0, tz * tileSize);
@@ -652,14 +689,17 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
        * Целиком за раз — только первое поле, когда показывать ещё нечего,
        * и когда камера умчалась за край старого.
        */
-      const отошли = Math.hypot(cx - серединаX, cz - серединаZ);
+      const spare = ОКНО / 2 - uniforms.uFar.value - tileSize - КЛЕТКА;
+      const drift = (x: number, z: number) => Math.max(Math.abs(cx - x), Math.abs(cz - z));
+      const отошли = drift(серединаX, серединаZ);
+      if (стройка && drift(стройка.x, стройка.z) >= spare) стройка = null;
       if (стройка === null && (поле === null || отошли > ОТХОД / 2)) {
         const x0 = Math.floor((cx - ОКНО / 2) / КЛЕТКА) * КЛЕТКА;
         const z0 = Math.floor((cz - ОКНО / 2) / КЛЕТКА) * КЛЕТКА;
         стройка = { ход: собратьПоле(строить({ x0, z0, ширина: ОКНО, глубина: ОКНО })), x: cx, z: cz };
       }
       if (стройка !== null) {
-        const срочно = поле === null || отошли > ОКНО / 2 - 24;
+        const срочно = поле === null || отошли >= spare;
         const начало = performance.now();
         let шаг = стройка.ход.next();
         while (!шаг.done && (срочно || performance.now() - начало < БЮДЖЕТ_ПОЛЯ)) шаг = стройка.ход.next();
@@ -690,18 +730,13 @@ export function создатьТраву(сцена: THREE.Scene, солнце: 
           if (ближе > R) continue;
           const keep = Math.min(1, (near * near) / Math.max(ближе * ближе, 1e-4));
           const count = Math.ceil(full * keep);
-          const даль = ближе > 14;
+          const даль = !город && ближе > 14;
           const меш = плиткаНужна(tx, tz, даль, count);
           const g = меш.geometry as THREE.InstancedBufferGeometry;
           const { ids, limit } = lawn.get(`${tx},${tz}`)!;
           g.instanceCount = bladePrefix(ids, count);
-          const hc = поле !== null ? высотаПоля(поле, (tx + 0.5) * tileSize, (tz + 0.5) * tileSize) : 0;
-          if (!g.boundingSphere) g.boundingSphere = new THREE.Sphere();
-          g.boundingSphere.center.set(tileSize / 2, hc, tileSize / 2);
-          g.boundingSphere.radius = tileSize * 0.72 + 3;
           нужны.add(`${tx},${tz}`);
-          шар.center.set((tx + 0.5) * tileSize, hc, (tz + 0.5) * tileSize);
-          шар.radius = g.boundingSphere.radius;
+          шар.copy(g.boundingSphere!).translate(меш.position);
           меш.visible = g.instanceCount > 0 && зрение.intersectsSphere(шар);
           if (!меш.visible) continue;
           плиток++;

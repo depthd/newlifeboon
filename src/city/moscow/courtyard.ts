@@ -38,6 +38,7 @@ export interface ParkingCourt {
 }
 export interface CourtyardTree {
   at: P;
+  streetRow?: true;
   crownM: number; // Diameter.
   heightM: number;
   species: 'linden' | 'birch' | 'maple' | 'rowan';
@@ -55,6 +56,7 @@ export interface CourtyardDetails {
   parking: ParkingCourt[];
   trees: CourtyardTree[];
   equipment: YardEquipment[];
+  shrubs: { at: P; heightM: number; lilac: boolean }[];
 }
 
 // Link stores centre lines only. These half-widths reserve the rendered path and its edge.
@@ -242,7 +244,8 @@ export function courtyardDetails(
   const parking: ParkingCourt[] = [],
     trees: CourtyardTree[] = [],
     equipment: YardEquipment[] = [];
-  const result = { parking, trees, equipment };
+  const shrubs: CourtyardDetails['shrubs'] = [];
+  const result = { parking, trees, equipment, shrubs };
   const land = inset(
     block.poly,
     block.widths.map((w) => w + sidewalkWidth(w) + 1),
@@ -437,8 +440,8 @@ export function courtyardDetails(
   const unplantable = plots.filter((p, i) => p.points.length >= 3 && yards[i].kind !== 'garden');
   const gardens = plots.filter((p, i) => p.points.length >= 3 && yards[i].kind === 'garden');
   const treeDiscs: Shape[] = [];
-  function plant(at: P) {
-    const species = (['linden', 'birch', 'maple', 'rowan'] as const)[Math.floor(random() * 4)];
+  function plant(at: P, avenue = false) {
+    const species = avenue ? 'linden' : (['linden', 'birch', 'maple', 'rowan'] as const)[Math.floor(random() * 4)];
     const crownM = species === 'rowan' ? range(3.2, 5.2) : range(4.5, 8.5),
       r = crownM / 2;
     const disk = shape([at], r + 0.35);
@@ -450,7 +453,7 @@ export function courtyardDetails(
       treeDiscs.some((o) => conflict(disk, o))
     )
       return;
-    trees.push({ at, crownM, species, heightM: crownM * range(1.3, 1.9) });
+    trees.push({ at, crownM, species, heightM: crownM * range(1.3, 1.9), ...(avenue ? { streetRow: true as const } : {}) });
     treeDiscs.push(shape([at], r));
   }
   // Sample gardens first so they read as groves even when other land is open.
@@ -467,5 +470,30 @@ export function courtyardDetails(
     for (let z = z0; z < z1; z += step) {
       if (random() < (micro ? 0.76 : 0.48)) plant({ x: x + step * random(), z: z + step * random() });
     }
+  // Street planting follows a setback line. Keep the full walking corridor,
+  // entrances, court gates, play areas and parking envelopes open.
+  for (let i = 0; i < block.poly.length; i++) {
+    const a = block.poly[i], b = block.poly[(i + 1) % block.poly.length];
+    const length = dist(a, b), direction = unit(a, b);
+    const back = block.widths[i] + sidewalkWidth(block.widths[i]);
+    if (length < 35) continue;
+    const spacing = micro ? 13 : 11;
+    const count = Math.floor((length - 16) / spacing);
+    for (let j = 0; j < count; j++) {
+      const along = (length - (count - 1) * spacing) / 2 + j * spacing;
+      plant(offset(a, direction, along, back + 6.0), true);
+      // Short groups of low shrubs, with gaps at driveways and crossings.
+      if ((j + i) % 4 !== 1) continue;
+      const lilac = (j + i + block.id) % 3 === 0;
+      for (const shift of [-1.25, 0, 1.25]) {
+        const at = offset(a, direction, along + shift, back + 2.7);
+        const disk = shape([at], 0.85);
+        if (!inDisc(at, 0.85, land) || hard.some(o => conflict(disk, o)) ||
+            unplantable.some(o => conflict(disk, o)) || reserved.some(o => conflict(disk, o)) ||
+            trees.some(t => dist(at, t.at) < 1.25)) continue;
+        shrubs.push({ at, heightM: range(0.64, lilac ? 1.48 : 0.98), lilac });
+      }
+    }
+  }
   return result;
 }

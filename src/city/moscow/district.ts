@@ -127,7 +127,7 @@ export function generateDistrict(mode: Mode, seed: number) {
   });
   const courts = blocks.map((b, i) =>
     b.use === 'park'
-      ? { trees: [], equipment: [], parking: [] }
+      ? { trees: [], shrubs: [], equipment: [], parking: [] }
       : courtyardDetails(
           b,
           parcels[i].buildings,
@@ -251,6 +251,7 @@ export function generateDistrict(mode: Mode, seed: number) {
         connection: { ...l.connection, driveIndex: l.connection.driveIndex + offsets[i].link },
       })),
     ),
+    shrubs: courts.flatMap((c, i) => c.shrubs.map(s => ({ ...s, blockId: i }))),
     trees: courts.flatMap((c, i) => c.trees.map((t) => ({ ...t, blockId: i }))),
     equipment: courts.flatMap((c, i) =>
       blocks[i].fabric === 'estate'

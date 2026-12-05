@@ -33,6 +33,7 @@ export interface SurfaceGroup {
 }
 
 export interface Surface {
+  readonly uv?: Float32Array;
   readonly positions: Float32Array;
   readonly indices: Uint32Array;
   readonly groups: readonly SurfaceGroup[];

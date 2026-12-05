@@ -3,6 +3,8 @@
  * Ничем не владеет: если этот файл убрать, мир останется целым.
  */
 
+import { groundTiles } from './city/moscow/ground-tiles.ts';
+import { streetFinish } from './city/moscow/ground-finish.ts';
 import * as THREE from 'three';
 import { prepareStaticBatches } from './city/moscow/static-batches.ts';
 import { createMoscowSky } from './city/moscow/sky.ts';
@@ -70,7 +72,7 @@ function shade(surface: Surface, normals: Float32Array): Float32Array {
   const tone = new THREE.Color();
 
   for (const group of surface.groups) {
-    const base = new THREE.Color(COLORS[group.material]);
+    const base = new THREE.Color(surface.uv && group.material === 'asphalt' ? 0x717271 : COLORS[group.material]);
     const swing = VARIATION[group.material];
     for (let k = group.start; k < group.start + group.count; k++) {
       const v = I[k];
@@ -708,14 +710,21 @@ export function show(
     horizon.position.y = высота;
   };
 
+  let cityGround: ReturnType<typeof groundTiles> | undefined;
   const applySurface = (next: Surface): void => {
+    if (cityGround) {
+      scene.remove(cityGround.mesh);
+      cityGround.mesh.geometry.dispose();
+      cityGround = undefined;
+    }
     горизонтВокруг(next);
     ground.geometry.dispose();
-    (ground.material as THREE.Material[]).forEach((m) => m.dispose());
+    (ground.material as THREE.MeshStandardMaterial[]).forEach(m => { m.map?.dispose(); m.dispose(); });
 
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.BufferAttribute(next.positions, 3));
     geometry.setIndex(new THREE.BufferAttribute(next.indices, 1));
+    if (next.uv) geometry.setAttribute('uv', new THREE.BufferAttribute(next.uv, 2));
     geometry.computeVertexNormals();
     const normals = geometry.getAttribute('normal').array as Float32Array;
     geometry.setAttribute('color', new THREE.BufferAttribute(shade(next, normals), 3));
@@ -723,6 +732,7 @@ export function show(
     const materials = next.groups.map((group, i) => {
       geometry.addGroup(group.start, group.count, i);
       return new THREE.MeshStandardMaterial({
+        map: next.uv ? streetFinish(group.material) : null,
         vertexColors: true,
         roughness: group.material === 'marking' ? 0.7 : 0.96,
         metalness: 0,
@@ -735,6 +745,11 @@ export function show(
     });
     ground.geometry = geometry;
     ground.material = materials;
+    ground.visible = !next.uv;
+    if (!ground.visible) {
+      cityGround = groundTiles(geometry, materials);
+      scene.add(cityGround.mesh);
+    }
 
     wire.geometry.dispose();
     wire.geometry = wireOn ? new THREE.WireframeGeometry(geometry) : new THREE.BufferGeometry();
@@ -1067,6 +1082,7 @@ export function show(
         renderer.shadowMap.needsUpdate = true;
       }
     } else теньЗаГлазом();
+    cityGround?.update(camera, sun);
     const t0 = performance.now();
     трава.кадр(camera, времяТравы);
     const t1 = performance.now();
@@ -1523,6 +1539,15 @@ export function show(
       светНеба.color.copy(п.небо);
       светНеба.groundColor.copy(п.земля);
       светНеба.intensity = п.силаНеба;
+      if (citySky) {
+        // Cloud cover scatters daylight into the shade of trees and street walls.
+        const cloud = THREE.MathUtils.smoothstep(солнце.y, 0.01, 0.22);
+        sun.intensity *= 1 - cloud * 0.46;
+        sun.color.lerp(new THREE.Color(0xfffaf0), cloud * 0.62);
+        светНеба.color.lerp(new THREE.Color(0xe4e9e9), cloud * 0.78);
+        светНеба.groundColor.lerp(new THREE.Color(0xa7a699), cloud * 0.55);
+        светНеба.intensity += cloud * 0.88;
+      }
       renderer.toneMappingExposure = ЭКСПОЗИЦИЯ ?? п.экспозиция;
       небосвод?.задать(солнце, п);
       fog.color.copy(п.горизонт);

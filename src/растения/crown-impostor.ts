@@ -1,8 +1,33 @@
 import * as THREE from 'three';
 
+export const CARD_START = 165, CARD_END = 205;
+export const TILT_LOW = 0.21, TILT_HIGH = 0.33;
+export const cardShareGLSL = `
+float cardShare(vec3 eye, vec3 root) {
+  float d = distance(eye.xz, root.xz);
+  float slope = abs(eye.y - root.y) / max(d, 1.);
+  return smoothstep(${CARD_START}., ${CARD_END}., d) * (1. - smoothstep(${TILT_LOW}, ${TILT_HIGH}, slope));
+}`;
+
+/** Conservative bounds. Both silhouettes are submitted during the transition;
+ * the shader chooses their complementary coverage per tree and per pixel. */
+export function crownLevels(roots: THREE.Box3, eye: THREE.Vector3, fullyDetailed: number) {
+  const dx = Math.max(roots.min.x - eye.x, 0, eye.x - roots.max.x);
+  const dz = Math.max(roots.min.z - eye.z, 0, eye.z - roots.max.z);
+  const near = Math.hypot(dx, dz);
+  const far = Math.hypot(Math.max(eye.x - roots.min.x, roots.max.x - eye.x),
+    Math.max(eye.z - roots.min.z, roots.max.z - eye.z));
+  if (far <= fullyDetailed) return 0;
+  const minH = Math.max(roots.min.y - eye.y, 0, eye.y - roots.max.y);
+  const maxH = Math.max(eye.y - roots.min.y, roots.max.y - eye.y);
+  const model = near < CARD_END || maxH > TILT_LOW * near;
+  const card = far > CARD_START && minH < TILT_HIGH * far;
+  return Number(model) | (Number(card) << 1);
+}
+
 /** Eight silhouettes of the actual mature crown, including its trunk. Used
  * only for distant, near-horizontal views; close and overhead views stay 3D. */
-export function crownImpostor(source: THREE.BufferGeometry) {
+export function crownImpostor(source: THREE.BufferGeometry, dither: string) {
   const pos = source.getAttribute('position'), colors = source.getAttribute('color');
   const indices = source.index!;
   const views = 8, size = 96, pad = 2;
@@ -47,16 +72,28 @@ export function crownImpostor(source: THREE.BufferGeometry) {
   texture.colorSpace = THREE.SRGBColorSpace;
   const material = new THREE.MeshLambertMaterial({ map: texture, alphaTest: 0.28 });
   material.onBeforeCompile = shader => {
-    shader.vertexShader = shader.vertexShader.replace('#include <uv_vertex>', `
+    const varyings = 'varying vec2 vAltUv; varying float vAngleMix;\n';
+    shader.vertexShader = cardShareGLSL + varyings + 'varying float vFade;\n' + shader.vertexShader.replace('#include <uv_vertex>', `
       #include <uv_vertex>
       vec2 eyeDir = normalize(cameraPosition.xz - instanceMatrix[3].xz);
       vec2 localDir = vec2(dot(eyeDir, normalize(instanceMatrix[0].xz)), dot(eyeDir, normalize(instanceMatrix[2].xz)));
-      float frame = mod(floor(atan(localDir.x, localDir.y) * ${views / (2 * Math.PI)} + 0.5), ${views}.0);
+      float view = mod(atan(localDir.x, localDir.y) * ${views / (2 * Math.PI)}, ${views}.0);
+      float frame = floor(view);
+      vAngleMix = smoothstep(0., 1., fract(view));
       vMapUv = (vec2(frame, 0.0) + uv) / vec2(${views}.0, 1.0);
+      vAltUv = (vec2(mod(frame + 1., ${views}.0), 0.) + uv) / vec2(${views}.0, 1.);
+      vFade = cardShare(cameraPosition, instanceMatrix[3].xyz);
     `).replace('#include <begin_vertex>', `
       vec2 right = vec2(localDir.y, -localDir.x);
       vec3 transformed = vec3(right.x * position.x, position.y, right.y * position.x);
     `).replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 1., 0.);');
+    shader.fragmentShader = dither + varyings + shader.fragmentShader
+      .replace('void main() {', 'void main() { if (vFade < bayer4(gl_FragCoord.xy)) discard;')
+      .replace('#include <map_fragment>', `
+        vec4 a = texture2D(map, vMapUv), b = texture2D(map, vAltUv);
+        float coverage = mix(a.a, b.a, vAngleMix);
+        vec3 tone = mix(a.rgb * a.a, b.rgb * b.a, vAngleMix) / max(coverage, 0.001);
+        diffuseColor *= vec4(tone, coverage);`);
   };
   const padded = size / (size - pad * 2);
   const geometry = new THREE.PlaneGeometry(radius * 2 * padded, (top - bottom) * padded);

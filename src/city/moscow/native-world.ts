@@ -36,9 +36,16 @@ export function loadMoscowPlan(mode: Mode, seed: number): Promise<District> {
 
 /** Surface submitted to the main renderer. Each triangle arrives from the same
  * call that registered its height and normal in the multi-level wheel index. */
-function surfaceMesh() {
+function surfaceMesh(textured = false) {
+  const texcoords = new Map<Material, number[]>();
   const byMaterial = new Map<Material, number[]>();
-  function triangle(a: Point3, b: Point3, c: Point3, material: Material) {
+  function triangle(a: Point3, b: Point3, c: Point3, material: Material, bearing = 0) {
+    if (textured) {
+      let uv = texcoords.get(material);
+      if (!uv) texcoords.set(material, uv = []);
+      const u = Math.cos(bearing), v = Math.sin(bearing);
+      for (const p of [a, b, c]) uv.push(p.x * u + p.z * v, p.z * u - p.x * v);
+    }
     let positions = byMaterial.get(material);
     if (!positions) byMaterial.set(material, (positions = []));
     positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
@@ -48,15 +55,18 @@ function surfaceMesh() {
     const positions = new Float32Array(length),
       indices = new Uint32Array(length / 3);
     const groups: SurfaceGroup[] = [];
+    const uv = textured ? new Float32Array(indices.length * 2) : undefined;
     let offset = 0;
     for (const [material, data] of byMaterial) {
       positions.set(data, offset);
+      uv?.set(texcoords.get(material)!, offset / 3 * 2);
       groups.push({ material, start: offset / 3, count: data.length / 3 });
       offset += data.length;
     }
     for (let i = 0; i < indices.length; i++) indices[i] = i;
     byMaterial.clear();
-    return { positions, indices, groups, stats: { vertices: indices.length, triangles: indices.length / 3 } };
+    texcoords.clear();
+    return { positions, uv, indices, groups, stats: { vertices: indices.length, triangles: indices.length / 3 } };
   }
   return { triangle, finish };
 }
@@ -143,7 +153,7 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   const riverbed = (water?.[0]?.y ?? 0) - 2.8;
   const ground = (x: number, z: number) =>
     water && z < 0 && inside({ x, z }, water) ? riverbed : base(x, z);
-  const native = surfaceMesh(),
+  const native = surfaceMesh(true),
     extraCover = surfaceMesh(),
     surfaces = new Surfaces(ground, native.triangle, extraCover.triangle),
     props = new Instances();
@@ -188,16 +198,36 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   const plantings: Посадка[] = [];
   const random = зерно(plan.seed);
   function plant(at: P, kind: keyof typeof species, height: number) {
-    const вид = species[kind];
+    nativePlant(at, species[kind], height);
+  }
+  function nativePlant(at: P, вид: Посадка['вид'], height: number) {
     plantings.push({ ...at, низ: sample(at.x, at.z).height, вид,
       вариант: Math.floor(random() * ВАРИАНТОВ), курс: random() * Math.PI * 2,
       масштаб: height / ВИДЫ[вид].высота });
   }
-  for (const t of plan.trees) plant(t.at, t.species, t.heightM);
+  for (const t of plan.trees) if (!t.streetRow) plant(t.at, t.species, t.heightM);
   const heightPerDiameter = { linden: 1.43, birch: 1.83, maple: 1.23, rowan: 1.28 };
   for (const park of plan.parks) for (const t of park.trees)
     plant(t.at, t.species, t.crownM * (heightPerDiameter[t.species] + random() * 0.19) + 0.65);
   for (const t of plan.shoreFurniture) if (t.kind === 'linden') plant(t.at, t.kind, t.height);
+  for (const t of plan.trees) if (t.streetRow) plant(t.at, t.species, t.heightM);
+  for (const s of plan.shrubs) nativePlant(s.at, s.lilac ? 'сирень' : 'изгородь', s.heightM);
+  // The cut edge of the turf and the exposed earth belong to the same planting.
+  // Limit mulch to maintained rows; older garden trees keep their established turf.
+  for (const t of plan.trees) {
+    if (!t.streetRow) continue;
+    const root = t.at;
+    if (sample(root.x, root.z).material !== 'grass') continue;
+    const vertices = Array.from({ length: 10 }, (_, i) => {
+      const angle = 2 * Math.PI * i / 10;
+      const r = 0.53 + 0.09 * Math.sin(root.x + 3 * angle) + 0.055 * Math.cos(root.z + 5 * angle);
+      return { x: root.x + r * Math.cos(angle), z: root.z + r * Math.sin(angle) };
+    });
+    const earth = (p: P) => ({...p, y: sample(p.x, p.z).height + 0.012});
+    for (let i=0; i<vertices.length; i++)
+      surfaces.triangle(earth(root), earth(vertices[i]), earth(vertices[(i+1)%vertices.length]),
+        i % 3 === 1 ? '#76634a' : '#726048', undefined, 'sidewalk');
+  }
   const { solid, solidAt } = staticCollisions(plan, rails);
   const blocked = (p: P, radius: number, referenceY = base(p.x, p.z)) =>
     глубинаКруга(solidAt(referenceY), p.x, p.z, radius) > 0;
@@ -226,7 +256,8 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
     ? (() => {
         const x = entry.at.x + entry.outward.x * 1.35,
           z = entry.at.z + entry.outward.z * 1.35;
-        return { x, z, y: sample(x, z).height, yaw: Math.atan2(-entry.outward.z, -entry.outward.x) };
+        const sign = params.get('look') === 'out' ? 1 : -1;
+        return { x, z, y: sample(x, z).height, yaw: Math.atan2(sign * entry.outward.z, sign * entry.outward.x) };
       })()
     : undefined;
   function nearestDoor(p: P) {

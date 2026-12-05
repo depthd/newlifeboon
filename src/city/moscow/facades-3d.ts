@@ -924,7 +924,7 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number): THREE.Gr
       (b.finish && estateTints[b.finish]) || select(economy ? palettes.panel : palettes[style], r),
     );
     const trim = tint.clone().multiplyScalar(classic ? 0.88 : 0.75);
-    const tile = Math.floor(p[0].x / 800) + ',' + Math.floor(p[0].z / 800);
+    const tile = Math.floor(p[0].x / 340) + ',' + Math.floor(p[0].z / 340);
     const detailTile = Math.floor(p[0].x / 144) + ',' + Math.floor(p[0].z / 144) + '/detail';
     let material = skins.get(style);
     if (!material) {
