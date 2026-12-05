@@ -203,8 +203,8 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   function plant(at: P, kind: keyof typeof species, height: number) {
     nativePlant(at, species[kind], height);
   }
-  function nativePlant(at: P, вид: Посадка['вид'], height: number) {
-    plantings.push({ ...at, низ: sample(at.x, at.z).height, вид,
+  function nativePlant(at: P, вид: Посадка['вид'], height: number, groundY = sample(at.x, at.z).height) {
+    plantings.push({ ...at, низ: groundY, вид,
       вариант: Math.floor(random() * ВАРИАНТОВ), курс: random() * Math.PI * 2,
       масштаб: height / ВИДЫ[вид].высота });
   }
@@ -215,6 +215,7 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   for (const t of plan.shoreFurniture) if (t.kind === 'linden') plant(t.at, t.kind, t.height);
   for (const t of plan.trees) if (t.streetRow) plant(t.at, t.species, t.heightM);
   for (const s of plan.shrubs) nativePlant(s.at, s.lilac ? 'сирень' : 'изгородь', s.heightM);
+  for (const t of plan.shoreFurniture) if (t.kind === 'native') nativePlant(t.at, t.species, t.height, t.groundY);
   // The cut edge of the turf and the exposed earth belong to the same planting.
   // Limit mulch to maintained rows; older garden trees keep their established turf.
   for (const t of plan.trees) {

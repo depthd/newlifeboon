@@ -119,24 +119,7 @@ export function waterfrontScene(
         const size = 0.35 + 0.18 * ((i * 3) % 4);
         box(up(p, -0.07), size, 0.23 + size * 0.31, size * 0.87, i % 2 ? '#8a8b7f' : '#6a7066', i * 0.73);
       }
-    } else {
-      top(a, b, c, d, '#89936e', 'grass');
-      if (s.id.startsWith('bank-7-')) {
-        const phase = a.x * 0.173;
-        if (Math.sin(phase * 0.57) < -0.31) continue;
-        for (let i = 0; i < 3; i++) {
-          const x = 0.17 + i * 0.27;
-          const fraction = 0.25 + 0.42 * (0.5 + 0.5 * Math.sin(phase + i * 2.39));
-          // Interpolate on the drawn diagonal so roots follow the bank face.
-          const p = fraction < x
-            ? lerp(lerp(a, b, (x - fraction) / (1 - fraction)), c, fraction)
-            : lerp(lerp(a, d, (fraction - x) / (1 - x)), c, x);
-          const size = 0.57 + 1.15 * Math.abs(Math.sin(phase + i));
-          props.add('crown', up(p, size * 0.24), { x: size * 1.28, y: size * 0.85, z: size },
-            i === 1 ? '#75875d' : '#687b56', phase);
-        }
-      }
-    }
+    } else top(a, b, c, d, '#89936e', 'grass');
   }
   const water = w.water.points,
     half = water.length / 2;
@@ -367,6 +350,7 @@ export function waterfrontScene(
       bike = p.kind === 'bike',
       end = ss[ss.length - 1].m;
     if (bike) surfaces.coloured(() => pavement(p, ss, '#995e50', 'asphalt', p.deckDepthM ?? 0));
+    else if (p.finish === 'gravel') surfaces.coloured(() => pavement(p, ss, '#b7a58b', 'sidewalk', 0));
     else pavement(p, ss, '#b8b1a3', 'sidewalk', p.deckDepthM ?? 0);
     if (bike)
       for (let m = 2; m < end - 2; m += 7) stripe(ss, 0, 0.075, m, Math.min(m + 1.3, end - 1), '#d0b8a6');
@@ -490,6 +474,7 @@ export function waterfrontScene(
   }
 
   for (const f of planting) {
+    if (f.kind === 'native') continue;
     const p = { ...f.at, y: -0.09 },
       yaw = -f.heading,
       h = f.height;

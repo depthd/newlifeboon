@@ -26,6 +26,7 @@ export interface WaterfrontPath extends WaterfrontStrip {
   kind: 'bike' | 'walk';
   twoWay: true;
   deckDepthM?: number; // A separate cycle deck on the western bridge.
+  finish?: 'gravel';
 }
 export interface WaterfrontSurface {
   id: string;
@@ -33,6 +34,7 @@ export interface WaterfrontSurface {
 }
 export interface WaterfrontBank extends WaterfrontSurface {
   finish: 'grass' | 'granite' | 'revetment' | 'terrace';
+  habitat?: 'slope' | 'shelf' | 'ridge' | 'back';
 }
 export interface WaterfrontCrossing {
   id: string;
@@ -686,6 +688,14 @@ function build(
     .sort((a, b) => Math.abs(a - (walkEntry?.x ?? valley)) - Math.abs(b - (walkEntry?.x ?? valley)))[0];
   const terraceHeight = (x: number) => center === undefined ? 0
     : -2.05 * smooth((terraceHalf - Math.abs(x - center)) / 41);
+  // A low alluvial ridge rises behind the flat river path. It runs out around
+  // the existing landings and stays short of the road, cycle track and promenade.
+  const ridgeHeight = (x: number) => {
+    const relief = 0.30 + 0.70 * smooth((1 + Math.sin(x / 113 + phase)) / 2);
+    const meander = 0.66 + 0.34 * Math.cos((x - valley) / 81 - phase);
+    const landing = walkDeckX === undefined ? 1 : smooth((Math.abs(x - (walkDeckX - 11)) - 33) / 31);
+    return (0.85 + 3.6 * relief * meander) * landing;
+  };
   const rows = xs.map((x) => {
     const lip = nearLip(x), far = farLip(x), low = terraceHeight(x);
     const slope = 12 + 6 * (0.5 + 0.5 * Math.sin(x / 177 + phase));
@@ -699,18 +709,26 @@ function build(
       at(x, far + 3.8, waterY + 1.05),
       at(x, far + slope * 0.55, -0.45),
       at(x, far + slope, farY - 0.1),
+      at(x, farShore + 31, farY - 0.1),
+      at(x, farShore + 40 + 1.6 * Math.sin(x / 139 + phase), farY - 0.1 + ridgeHeight(x)),
+      at(x, farQ - 13, farY - 0.1),
       at(x, farQ + 36, farY - 0.1),
     ];
   });
   w.quayEdge = rows.map((r) => r[3]);
   w.water.points = [...rows.map((r) => r[5]), ...rows.slice().reverse().map((r) => r[4])];
+  const habitats: Partial<Record<number, WaterfrontBank['habitat']>> = {
+    7: 'slope', 8: 'shelf', 9: 'ridge', 10: 'ridge', 11: 'back',
+  };
   for (let i = 1; i < rows.length; i++) {
     const a = rows[i - 1], b = rows[i];
     const lowered = Math.min(a[3].y, b[3].y) < -0.13;
     const finishes = ['grass', lowered ? 'granite' : 'grass', 'terrace',
-      'granite', null, 'revetment', 'revetment', 'grass', 'grass'] as const;
+      'granite', null, 'revetment', 'revetment', 'grass', 'grass', 'grass', 'grass', 'grass'] as const;
     finishes.forEach((finish, k) => {
-      if (finish) w.banks.push({ id: 'bank-' + k + '-' + i, finish, points: [a[k + 1], b[k + 1], b[k], a[k]] });
+      if (finish) w.banks.push({
+        id: 'bank-' + k + '-' + i, finish, points: [a[k + 1], b[k + 1], b[k], a[k]], habitat: habitats[k],
+      });
     });
   }
   // Interpolate the actual bank facets, including their heights, for the ramp.
@@ -864,6 +882,26 @@ function build(
     path('walk-bridge', 'walk', 'walk-deck-south', 'far-walk-road-a',
       across(wx, walkQ + 5, farQ - walkHalf, cycleTop), walkDeckWidth, 0.55);
     crossAt('far-walk-road', 'walk', farRoad.id, at(wx, farQ - walkHalf, farY), at(wx, farQ + walkHalf, farY));
+    if (wx > 56) {
+      // Branch off at the water-side landing, on the side away from the cycle
+      // deck. The flat trail meanders on the shelf above the strengthened bank.
+      const startQ = farQ - walkHalf;
+      const trailQ = (v: number) => farShore + 26.2 + 2.55 * Math.sin(v / 49 + phase) +
+        0.65 * Math.sin(v / 23 - phase);
+      const turnX = wx - 25;
+      const approach = samples(58, (t) => {
+        const u = wx - (wx - turnX) * t;
+        const q = startQ + (trailQ(u) - startQ) * (1 - (1 - t) ** 2);
+        return at(u, q, farY);
+      });
+      const endX = Math.max(12, turnX - (300 + 105 * (1 + Math.sin(phase))));
+      path('walk-far-bank-access', 'walk', 'far-walk-road-a', 'far-bank-turn', approach, 3.2).finish = 'gravel';
+      path('walk-far-bank-trail', 'walk', 'far-bank-turn', 'far-bank-view',
+        samples(turnX - endX, (t) => {
+          const x = turnX + (endX - turnX) * t;
+          return at(x, trailQ(x), farY);
+        }), 2.8).finish = 'gravel';
+    }
     path('far-walk-landing', 'walk', 'far-walk-road-b', 'far-walk-bike-a',
       across(wx, farQ + walkHalf, upperQ - trackHalf, () => farY), sw);
     crossAt('far-walk-bike', 'walk', 'path:far-bike-0',
