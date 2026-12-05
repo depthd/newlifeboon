@@ -1,4 +1,5 @@
 import { junctionLimits } from './street-surface.ts';
+import { crossingSiteCheck } from './ru-traffic.ts';
 import {
   cross,
   dist,
@@ -261,6 +262,7 @@ export function addCrossings(
   limits = junctionLimits(streets),
 ): Link[] {
   const result: Link[] = [];
+  const fitsCrossing = crossingSiteCheck(streets);
   streets.forEach((street, streetId) => {
     const { a, b } = street,
       length = dist(a, b);
@@ -298,7 +300,11 @@ export function addCrossings(
             continue;
           sides.push(target);
         }
-        if (sides.length !== 2 || cross(a, b, sides[0].p) * cross(a, b, sides[1].p) >= 0) continue;
+        if (sides.length !== 2) continue;
+        const from = cross(a, b, sides[0].p), to = cross(a, b, sides[1].p);
+        if (from * to >= 0) continue;
+        const at = mix(sides[0].p, sides[1].p, from / (from - to));
+        if (!fitsCrossing(streetId, at)) continue;
         for (const s of sides) join(s.p, s.l, s.links);
         result.push({ a: sides[0].p, b: sides[1].p, kind: 'crossing' });
         break;
