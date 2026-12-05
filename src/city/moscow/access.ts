@@ -128,9 +128,11 @@ function attach(start: P, kind: 'drive' | 'foot', links: Link[], walls: Barrier[
   const clearance = kind === 'drive' ? 2.4 : 0.63;
   const choices = links
     .filter((l) => kind === 'foot' || l.kind === 'drive')
-    .map((l) => {
+    .flatMap((l) => {
       const p = project(start, l.a, l.b);
-      return { l, p, d: dist(start, p) };
+      if (kind === 'foot' || inside(p, boundary)) return [{ l, p, d: dist(start, p) }];
+      // An entrance link also crosses the sidewalk. Branch at its inner end.
+      return [l.a, l.b].filter(q => inside(q, boundary)).map(q => ({ l, p: q, d: dist(start,q) }));
     })
     .sort((a, b) => a.d - b.d);
   let target = choices.find((c) => open(start, c.p, walls, clearance));
@@ -169,6 +171,7 @@ export function blockAccess(
     ...buildings.map((b) => barrier(b.poly)),
     ...yards.filter((y) => y.kind !== 'garden').map((y) => barrier(y.poly)),
   ];
+  const driveInterior = inset(block.poly, block.widths.map(w => w + sidewalkWidth(w) + 2.45));
   const gates: { a: P; b: P; axis: P; side: number; cost: number }[] = [];
   for (let i = 0; i < block.poly.length; i++) {
     const a = block.poly[i],
@@ -181,7 +184,12 @@ export function blockAccess(
         offset = block.widths[i] + sidewalkWidth(block.widths[i]) / 2;
       const curb = { x: axis.x + n.x * offset, z: axis.z + n.z * offset };
       const landing = { x: curb.x + n.x * 5, z: curb.z + n.z * 5 };
-      if (gateAllowed(axis) && inside(curb, block.poly) && open(curb, landing, walls, 2.4))
+      // Include the whole mouth at skew intersections. An adjacent street's
+      // raised sidewalk or planted strip must never cover the driveway.
+      const lip = { x: axis.x + n.x * block.widths[i], z: axis.z + n.z * block.widths[i] };
+      const clearMouth = block.poly.every((p,j) => i === j ||
+        segmentDistance(lip,landing,p,block.poly[(j+1)%block.poly.length]) >= block.widths[j] + sidewalkWidth(block.widths[j]) + 2.65);
+      if (clearMouth && inside(landing,driveInterior) && gateAllowed(axis) && open(curb, landing, walls, 2.4))
         gates.push({ a: curb, b: landing, axis, side: i, cost: block.widths[i] * 4 + Math.abs(k - 4) });
     }
   }
@@ -205,17 +213,17 @@ export function blockAccess(
       const n = facadeNormal(door, building.poly),
         offset = micro ? 11 : 6;
       const p = { x: door.x + n.x * offset, z: door.z + n.z * offset };
-      if (!inside(p, ring) || !open(p, p, walls, 2.4) || stops.some((s) => dist(s, p) < (micro ? 34 : 48)))
+      if (!inside(p, driveInterior) || !open(p, p, walls, 2.4) || stops.some((s) => dist(s, p) < (micro ? 34 : 48)))
         continue;
       stops.push(p);
     }
     stops.sort((a, b) => dist(a, gate.b) - dist(b, gate.b));
-    for (const stop of stops.slice(0, micro ? 20 : 5)) attach(stop, 'drive', links, walls, ring);
+    for (const stop of stops.slice(0, micro ? 20 : 5)) attach(stop, 'drive', links, walls, driveInterior);
     // Through access on blocks with clear space. When both mouths are close together
     // they behave like one entrance, so prefer a different street and a separated exit.
     const exits = gates.filter((g) => g.side !== gate.side && dist(g.b, gate.b) > (micro ? 75 : 45));
     for (const exit of exits.slice(0, 8)) {
-      if (attach(exit.b, 'drive', links, walls, ring)) {
+      if (attach(exit.b, 'drive', links, walls, driveInterior)) {
         openGate(exit);
         break;
       }

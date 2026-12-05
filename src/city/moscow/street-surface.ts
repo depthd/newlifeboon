@@ -22,6 +22,10 @@ export interface Curb {
   a: P;
   b: P;
   blockId: number;
+  sidewalkWidthM: number;
+  startBackHeightM: number;
+  endBackHeightM: number;
+  transitionM: number;
   startHeightM: number;
   endHeightM: number;
 }
@@ -30,6 +34,7 @@ export interface Ramp extends Passage {
   poly: P[];
   riseM: number;
   runM: number;
+  sidewalkWidthM: number;
 }
 type Interval = [number, number];
 const clip = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, n));
@@ -148,9 +153,10 @@ export function blockCurbs(
         index = j;
       }
     });
-    const h = streetProfile(2 * block.widths[index]).curb;
+    const { curb: h, sidewalk: sidewalkWidthM } = streetProfile(2 * block.widths[index]);
     const at = (s: number, back = 0): P => ({ x: a.x + ux * s - uz * back, z: a.z + uz * s + ux * back });
     const cuts: Interval[] = [];
+    const openings: { lo: number; hi: number; ramp: Ramp }[] = [];
     for (const l of links) {
       const dp = cross(a, b, l.a) / len,
         dq = cross(a, b, l.b) / len;
@@ -165,31 +171,88 @@ export function blockCurbs(
         hi = clip(d + half, 0, len);
       if (hi - lo < 0.1) continue;
       cuts.push([lo, hi]);
-      const run = kind === 'drive' ? 1.8 : 1.9;
-      ramps.push({
+      const lowered = kind === 'drive' && sidewalkWidthM <= 2.5;
+      const run = kind === 'drive' ? (lowered ? sidewalkWidthM : 1.55) : 1.9;
+      const ramp: Ramp = {
         a: at(lo),
         b: at(hi),
         kind,
         blockId: block.id,
         widthM: hi - lo,
         poly: [at(lo), at(hi), at(hi, run), at(lo, run)],
-        riseM: h,
-        runM: run,
-      });
+        riseM: lowered ? 0 : h,
+        runM: run, sidewalkWidthM,
+      };
+      ramps.push(ramp);
+      openings.push({ lo, hi, ramp });
     }
-    function add(lo: number, hi: number, startHeightM: number, endHeightM: number) {
-      if (hi - lo > 1e-5) curbs.push({ a: at(lo), b: at(hi), blockId: block.id, startHeightM, endHeightM });
+    function add(lo: number, hi: number, startHeightM: number, endHeightM: number,
+      startBackHeightM = h, endBackHeightM = h, transitionM = sidewalkWidthM) {
+      if (hi - lo > 1e-5) curbs.push({ a: at(lo), b: at(hi), blockId: block.id,
+        startHeightM, endHeightM, startBackHeightM, endBackHeightM, transitionM, sidewalkWidthM });
     }
     for (const [lo, hi] of remaining(len, cuts)) {
-      const shoulder = Math.min(0.75, (hi - lo) / 2);
-      const l = lo > 0 ? lo + shoulder : lo,
-        r = hi < len ? hi - shoulder : hi;
-      add(lo, l, 0, h);
+      const left = openings.find(o => Math.abs(o.hi - lo) < 1e-6)?.ramp;
+      const right = openings.find(o => Math.abs(o.lo - hi) < 1e-6)?.ramp;
+      const want = (r?: Ramp) => r ? (r.kind === 'drive' && !r.riseM ? 1.8 : 0.75) : 0;
+      const scale = Math.min(1, (hi - lo) / (want(left) + want(right) || 1));
+      const l = lo + want(left) * scale, r = hi - want(right) * scale;
+      add(lo, l, 0, h, left?.riseM, h, left?.runM);
       add(l, r, h, h);
-      add(r, hi, h, 0);
+      add(r, hi, h, 0, h, right?.riseM, right?.runM);
     }
   }
   return { curbs, ramps };
+}
+
+/** Butt-ended ribbons leave a triangular hole on the outside of a paved turn.
+ * Only fill the uncovered sector. Through junctions already have full support. */
+export function driveCorners(links: Link[]) {
+  const nodes = new Map<string, { at: P; bearings: number[] }>();
+  for (const l of links) {
+    if (l.kind !== 'drive' || dist(l.a, l.b) < 0.01) continue;
+    for (const [at, next] of [[l.a, l.b], [l.b, l.a]]) {
+      const k = key(at);
+      if (!nodes.has(k)) nodes.set(k, { at, bearings: [] });
+      nodes.get(k)!.bearings.push(Math.atan2(next.z - at.z, next.x - at.x));
+    }
+  }
+  const joins: P[][] = [];
+  for (const { at, bearings } of nodes.values()) {
+    if (bearings.length < 2) continue;
+    bearings.sort((a, b) => a - b);
+    for (let i = 0; i < bearings.length; i++) {
+      const begin = bearings[i] + Math.PI / 2;
+      const end = (bearings[i + 1] ?? bearings[0] + 2 * Math.PI) - Math.PI / 2;
+      if (end - begin < 0.001) continue;
+      const count = Math.ceil((end - begin) / (Math.PI / 12));
+      const arc = Array.from({ length: count + 1 }, (_, j) => {
+        const angle = begin + (end - begin) * j / count;
+        return { x: at.x + 2.4 * Math.cos(angle), z: at.z + 2.4 * Math.sin(angle) };
+      });
+      joins.push([at, ...arc]);
+    }
+  }
+  return joins;
+}
+
+/** Surveyed lamp sites are also the lighting reference for traffic calming. */
+export function streetLights(streets: Street[], ramps: Ramp[]) {
+  const lamps = [];
+  for (const [streetIndex, road] of streets.entries()) {
+    const length = dist(road.a, road.b);
+    const nx = (road.a.z - road.b.z) / length, nz = (road.b.x - road.a.x) / length;
+    for (let station = 24; station < length - 16; station += road.width > 16 ? 35 : 43) {
+      const mid = mix(road.a, road.b, station / length);
+      for (const side of road.width > 16 ? [-1, 1] : [1]) {
+        const offset = (road.width / 2 + 0.92) * side;
+        const x = mid.x + nx * offset, z = mid.z + nz * offset;
+        if (ramps.some(r => Math.abs(r.a.x - x) < 4 && Math.abs(r.a.z - z) < 4)) continue;
+        lamps.push({ x, z, nx, nz, side, height: road.width > 16 ? 9 : 6.4, station, streetIndex });
+      }
+    }
+  }
+  return lamps;
 }
 
 /** Connect a driveway mouth to the nearest travel lane, keeping it off raised medians. */

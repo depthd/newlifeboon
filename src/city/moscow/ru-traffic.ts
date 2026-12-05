@@ -12,8 +12,8 @@ type Mount = 'roadside' | 'median' | 'overhead';
 type Plate = { code: '8.13'; arms: { streetIndex: number; outward: P; main: boolean }[] };
 export interface TrafficSign {
   id: string;
-  kind: 'pedestrian-crossing' | 'priority-road' | 'give-way' | 'end-priority';
-  code: '5.19.1' | '5.19.2' | '2.1' | '2.4' | '2.2';
+  kind: 'pedestrian-crossing' | 'priority-road' | 'give-way' | 'end-priority' | 'speed-hump' | 'speed-limit';
+  code: '5.19.1' | '5.19.2' | '2.1' | '2.4' | '2.2' | '5.20' | '3.24';
   at: P;
   pole: P;
   supportId: string;

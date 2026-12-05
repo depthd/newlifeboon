@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import type { Material } from '../../surface/index.ts';
 import type { District } from './district.ts';
-import { dist, mix, inset, project, sidewalkWidth, type P } from './geometry.ts';
+import { dist, mix, inset, project, segmentDistance, sidewalkWidth, type P } from './geometry.ts';
 import { elevation, groundFacets, TERRAIN_STEP } from './terrain.ts';
 import { Instances, Surfaces } from './scene-geometry.ts';
 import { drawSign, priorityPlate } from './sign-face.ts';
+import { humpFaces, humpHeight, humpLength } from './traffic-calming.ts';
+import type { Link } from './access.ts';
+import { driveCorners, type Curb } from './street-surface.ts';
 
-export function urbanScene(plan: District, surfaces: Surfaces, props: Instances) {
+export function urbanGround(plan: District, surfaces: Surfaces) {
   const base = (p: P) => elevation(plan.site, p.x, p.z);
   const surface = (offset: number) => (p: P) => base(p) + offset;
   // Surrounding open land gives the finite playable district a visible horizon.
@@ -85,82 +88,112 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
   }
   // Every corner and stripe follows the same terrain triangles. Wide asphalt
   // strips approximated by a chord can otherwise swallow a crossing on a crest.
-  function gradedStrip(a: P, b: P, width: number, rise: number, color: string, material?: Material) {
+  function gradedStrip(a: P, b: P, width: number, rise: number | ((p: P) => number), color: string, material?: Material) {
     const length = dist(a, b);
     if (length < 0.01) return;
     const nx = (a.z - b.z) * width / (2 * length), nz = (b.x - a.x) * width / (2 * length);
     const poly = [{ x: a.x + nx, z: a.z + nz }, { x: b.x + nx, z: b.z + nz },
       { x: b.x - nx, z: b.z - nz }, { x: a.x - nx, z: a.z - nz }];
     const bearing = Math.atan2(b.z - a.z, b.x - a.x);
-    for (const cell of groundFacets(poly)) surfaces.polygon(cell, surface(rise), color, material, material, bearing);
+    const height = typeof rise === 'number' ? surface(rise) : (p: P) => base(p) + rise(p);
+    for (const cell of groundFacets(poly)) surfaces.polygon(cell, height, color, material, material, bearing);
   }
   for (const s of plan.streets) {
     gradedStrip(s.a, s.b, s.width + (s.width > 20 ? 6.4 : 4.8), 0.012, '#777970', 'asphalt');
     gradedStrip(s.a, s.b, s.width, 0.048, '#626666', 'asphalt');
   }
-  function walkStrip(a: P, b: P, blockId: number, startHeight: number, endHeight: number, innerOffset = 0) {
-    const block = plan.blocks[blockId],
-      mid = mix(a, b, 0.5),
-      len = dist(a, b);
-    if (len < 0.01) return;
-    const nx = (a.z - b.z) / len,
-      nz = (b.x - a.x) / len;
-    const bearing = Math.atan2(b.z - a.z, b.x - a.x);
-    const nearest = block.poly
-      .map((p, i) => ({
-        i,
-        d: Math.abs(dist(mid, project(mid, p, block.poly[(i + 1) % block.poly.length])) - block.widths[i]),
-      }))
-      .sort((a, b) => a.d - b.d)[0];
-    const full = sidewalkWidth(block.widths[nearest.i]),
-      steps = Math.ceil(len / 5);
-    function edge(i: number, depth: number, outer: boolean) {
-      const t = i / steps,
-        p = mix(a, b, t),
-        q = { x: p.x + nx * depth, z: p.z + nz * depth };
-      return { ...q, y: base(q) + 0.048 + (outer ? startHeight * (1 - t) + endHeight * t : 0.15) };
+  // Coordinates use distance along the curb and distance into the block.
+  // Clip each band to the surveyed triangles before lifting the pavement.
+  function pavingBand(a: P, b: P, lo: number, hi: number, material: Material,
+    height: (depth: number, along: number) => number, tint: string) {
+    const length = dist(a, b);
+    if (length < 0.001 || hi - lo < 0.001) return;
+    const ux = (b.x - a.x) / length, uz = (b.z - a.z) / length;
+    const at = (p: P, n: number) => ({ x: p.x - uz * n, z: p.z + ux * n });
+    const ring = [at(a, lo), at(b, lo), at(b, hi), at(a, hi)];
+    const bearing = Math.atan2(uz, ux);
+    for (const cell of groundFacets(ring)) surfaces.polygon(cell, p => {
+      const dx = p.x - a.x, dz = p.z - a.z;
+      return base(p) + 0.048 + height(ux * dz - uz * dx, (ux * dx + uz * dz) / length);
+    }, tint, material, material, bearing);
+  }
+  function walkStrip(c: Curb) {
+    const { a, b, sidewalkWidthM: full } = c;
+    const top = (depth: number, t: number) => {
+      const k = Math.min(1, Math.max(0, depth / c.transitionM));
+      const lip = (1 - t) * c.startHeightM + t * c.endHeightM;
+      const back = (1 - t) * c.startBackHeightM + t * c.endBackHeightM;
+      return lip + k * (back - lip);
+    };
+    const band = (lo: number, hi: number, material: Material) =>
+      pavingBand(a, b, lo, hi, material, top, '#949584');
+    // Exposed face, eased arris and top of the same stone. The tyre sampler
+    // receives these faces too, including the disappearing lip at a dropped curb.
+    pavingBand(a, b, 0, 0.018, 'curb', (n,t) => top(n,t) * 0.88 * n / 0.018, '#97978c');
+    pavingBand(a, b, 0.018, 0.04, 'curb', (n,t) => top(n,t) * (0.88 + 0.12 * (n - 0.018) / 0.022), '#a5a598');
+    band(0.04, 0.16, 'curb');
+    if (plan.blocks[c.blockId].fabric !== 'center' && full >= 3 &&
+      c.startHeightM > 0.12 && c.endHeightM > 0.12 && dist(a, b) >= 6) {
+      band(0.16, 1.07, 'grass');
+      band(1.07, 1.17, 'curb');
+      band(1.17, full, 'sidewalk');
+    } else {
+      band(0.16, c.transitionM, 'sidewalk');
+      band(c.transitionM, full, 'sidewalk');
     }
-    for (let i = 0; i < steps; i++) {
-      const left = edge(i, innerOffset, true),
-        next = edge(i + 1, innerOffset, true),
-        inside = edge(i, full, false),
-        far = edge(i + 1, full, false);
-      const verge = block.fabric !== 'center' && full >= 3 && innerOffset === 0 &&
-        startHeight > 0.12 && endHeight > 0.12 && len >= 6;
-      const strip = (lo: number, hi: number, material: 'grass' | 'sidewalk' | 'curb') => {
-        const a = edge(i, lo, lo === innerOffset), b = edge(i + 1, lo, lo === innerOffset);
-        const c = edge(i + 1, hi, false), d = edge(i, hi, false);
-        surfaces.triangle(a, b, c, '#949584', material, material, bearing);
-        surfaces.triangle(a, c, d, '#949584', material, material, bearing);
-      };
-      if (verge) {
-        strip(0, 0.16, 'curb');
-        strip(0.16, 1.07, 'grass');
-        strip(1.07, 1.17, 'curb');
-        strip(1.17, full, 'sidewalk');
-      } else if (innerOffset === 0 && startHeight === endHeight && startHeight > 0) {
-        strip(0, 0.16, 'curb');
-        strip(0.16, full, 'sidewalk');
-      } else {
-        surfaces.triangle(left, next, far, '#aeada2', 'sidewalk', 'sidewalk', bearing);
-        surfaces.triangle(left, far, inside, '#aeada2', 'sidewalk', 'sidewalk', bearing);
+  }
+  const drives = new Map<number, Link[]>();
+  for (const l of plan.links) if (l.kind === 'drive') {
+    if (!drives.has(l.blockId)) drives.set(l.blockId, []);
+    drives.get(l.blockId)!.push(l);
+  }
+  function footpath(l: Link, local: Link[]) {
+    const near = local.filter(s => segmentDistance(l.a, l.b, s.a, s.b) < 4.7);
+    const length = dist(l.a, l.b);
+    if (!near.length || length < 0.01) {
+      gradedStrip(l.a, l.b, 1.45, 0.105, '#b2aa95', 'sidewalk');
+      return;
+    }
+    const height = (p: P) => {
+      const d = Math.min(...near.map(s => dist(p, project(p, s.a, s.b))));
+      // Allow for the width of the pedestrian path. Its surface crosses the
+      // drive flush and returns to the ordinary footpath level outside the throat.
+      return 0.051 + 0.054 * Math.min(1, Math.max(0, (d - 3.2) / 1.5));
+    };
+    const steps = Math.ceil(length / 0.6);
+    let from = l.a, previous = l.a, h0 = height(from);
+    for (let i = 1; i <= steps; i++) {
+      const to = mix(l.a, l.b, i / steps), h1 = height(to);
+      if (h1 !== h0 || i === steps) {
+        if (dist(from, previous) > 0.001) gradedStrip(from, previous, 1.45, h0, '#b2aa95', 'sidewalk');
+        const run = dist(previous, to);
+        gradedStrip(previous, to, 1.45, p => h0 + (h1 - h0) * dist(previous, project(p, previous, to)) / run,
+          '#b2aa95', 'sidewalk');
+        from = to;
       }
+      previous = to;
+      h0 = h1;
     }
   }
   for (const l of plan.links) {
     if ('shorePathId' in l) continue; // waterfrontScene draws these at their surveyed height.
-    if (l.kind === 'drive') gradedStrip(l.a, l.b, 4.8, 0.074, '#81817a', 'asphalt');
-    if (l.kind === 'foot') gradedStrip(l.a, l.b, 1.45, 0.105, '#b2aa95', 'sidewalk');
+    if (l.kind === 'drive') gradedStrip(l.a, l.b, 4.8, 0.048, '#81817a', 'asphalt');
+    if (l.kind === 'foot') footpath(l, drives.get(l.blockId) ?? []);
   }
+  for (const corner of driveCorners(plan.links)) for (const cell of groundFacets(corner))
+    surfaces.polygon(cell, surface(0.048), '#81817a', 'asphalt');
   for (const l of plan.curbs) {
-    walkStrip(l.a, l.b, l.blockId, l.startHeightM, l.endHeightM);
-    const d = dist(l.a, l.b),
-      nx = ((l.a.z - l.b.z) / d) * 0.07,
-      nz = ((l.b.x - l.a.x) / d) * 0.07;
+    walkStrip(l);
+    const d = dist(l.a, l.b);
     if (d >= 18 && l.startHeightM > 0.1 && l.endHeightM > 0.1) {
       const alongX = (l.b.x - l.a.x) / d, alongZ = (l.b.z - l.a.z) / d;
       const at = (u: number, v: number) => ({ x: l.a.x + alongX * u - alongZ * v, z: l.a.z + alongZ * u + alongX * v });
-      for (let u = Math.min(d / 2, base(l.a) < base(l.b) ? 4 : d - 4); u < d - 1; u += 43) {
+      const lowAtStart = base(l.a) <= base(l.b);
+      for (let fromLow = 4; fromLow < d - 1; fromLow += 43) {
+        const u = lowAtStart ? fromLow : d - fromLow;
+        // A monolithic hump drains down its tapered ends. Keep the inlet outside its footprint.
+        if (plan.humps.some(h => dist(project(h.at, l.a, l.b), at(u,0)) < humpLength / 2 + 0.5 &&
+          dist(h.at, at(u,0)) < h.width / 2 + 2)) continue;
         const panel = (u0: number, u1: number, v0: number, v1: number, h: number, tone: string) => {
           const points = [at(u0,v0), at(u1,v0), at(u1,v1), at(u0,v1)].map(p => ({...p, y:base(p)+h}));
           surfaces.paint.quad(points[0], points[1], points[2], points[3], tone);
@@ -170,52 +203,56 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
           panel(u-0.31+slot*0.11, u-0.26+slot*0.11, -0.44, -0.14, 0.062, '#343634');
       }
     }
-    const steps = Math.max(1, Math.ceil(d / 6));
-    for (let i = 0; i < steps; i++) {
-      const point = (k: number) => {
-        const u = k / steps,
-          p = mix(l.a, l.b, u),
-          h = base(p) + 0.045;
-        return {
-          low: { ...p, y: h },
-          high: { x: p.x + nx, z: p.z + nz, y: h + l.startHeightM * (1 - u) + l.endHeightM * u },
-        };
-      };
-      const a = point(i),
-        b = point(i + 1);
-      surfaces.paint.quad(a.low, b.low, b.high, a.high, '#a5a598');
-    }
   }
   for (const r of plan.ramps) {
-    walkStrip(r.a, r.b, r.blockId, r.riseM, r.riseM, r.runM);
-    const pts = r.poly.map((p, i) => ({ ...p, y: base(p) + 0.048 + (i < 2 ? 0 : r.riseM) }));
-    surfaces.triangle(pts[0], pts[1], pts[2], '#b4b1a3', 'sidewalk');
-    surfaces.triangle(pts[0], pts[2], pts[3], '#b4b1a3', 'sidewalk');
+    const drive = r.kind === 'drive', material = drive ? 'asphalt' : 'sidewalk';
+    const slope = (depth: number) => r.riseM * Math.min(1, depth / r.runM);
+    // A flush granite threshold along the road, followed by paving in the
+    // direction of the footway. A raised vehicle crossover also needs a way down.
+    pavingBand(r.a, r.b, 0, 0.16, 'curb', n => slope(n) + 0.0015, '#a5a598');
+    pavingBand(r.a, r.b, 0.16, r.runM, drive && r.riseM ? 'curb' : material, slope, '#a6a59a');
+    pavingBand(r.a, r.b, r.runM, r.sidewalkWidthM, material, () => r.riseM, '#a6a59a');
+    if (drive && r.widthM > 0.30) for (const edge of [0, 1]) {
+      const a = mix(r.a, r.b, edge ? 1 - 0.14 / r.widthM : 0);
+      const b = mix(r.a, r.b, edge ? 1 : 0.14 / r.widthM);
+      const flush = (depth: number) => slope(depth) + 0.0015;
+      pavingBand(a, b, 0.16, r.runM, 'curb', flush, '#a5a598');
+      pavingBand(a, b, r.runM, r.sidewalkWidthM, 'curb', flush, '#a5a598');
+    }
+    if (drive && r.riseM > 0) {
+      const back = r.sidewalkWidthM, run = 1.8;
+      pavingBand(r.a, r.b, back, back + run, 'asphalt',
+        depth => r.riseM * (1 - (depth - back) / run), '#81817a');
+    }
   }
   for (const l of plan.medians)
     surfaces.ribbon(l.a, l.b, l.widthM, surface(0.046 + l.heightM), '#a2a38d', 'curb', 6);
+  const calming = new Map(plan.humps.map(h => [h.streetIndex, h]));
   for (const s of plan.laneLines) {
-    const d = dist(s.a, s.b);
-    for (let n = 0; n < d; n += 8)
-      gradedStrip(
-        mix(s.a, s.b, n / d),
-        mix(s.a, s.b, Math.min(d, n + 2) / d),
-        s.widthM,
-        0.057,
-        '#e3e3d6',
-      );
+    const d = dist(s.a, s.b), hump = calming.get(s.streetId);
+    for (let n = 0; n < d; n += 8) {
+      const a = mix(s.a, s.b, n / d), b = mix(s.a, s.b, Math.min(d, n + 2) / d);
+      if (hump && dist(hump.at, project(hump.at, a, b)) < humpLength / 2 + 0.1) continue;
+      gradedStrip(a, b, s.widthM, 0.057, '#e3e3d6');
+    }
+  }
+  for (const h of plan.humps) {
+    const { faces, paint } = humpFaces(h);
+    const top = (p: P) => base(p) + 0.048 + humpHeight(h, p);
+    for (const face of faces) for (const cell of groundFacets(face))
+      surfaces.polygon(cell, top, '#626666', 'asphalt');
+    for (const square of paint) for (const cell of groundFacets(square))
+      surfaces.polygon(cell, p => top(p) + 0.003, '#eeeee4');
   }
   for (const m of plan.markings)
     for (const poly of m.polygons) for (const cell of groundFacets(poly))
       surfaces.polygon(cell, surface(0.068), '#ecebdd');
   for (const lot of plan.parking) {
-    surfaces.polygon(lot.aisle, surface(0.09), '#888981', 'asphalt');
-    surfaces.polygon(lot.connection.poly, surface(0.092), '#888981', 'asphalt');
-    for (const space of lot.spaces) {
-      surfaces.polygon(space.poly, surface(0.09), '#898a83', 'asphalt');
+    for (const poly of [lot.aisle, lot.connection.poly, ...lot.spaces.map(s => s.poly)])
+      for (const cell of groundFacets(poly)) surfaces.polygon(cell, surface(0.048), '#888981', 'asphalt');
+    for (const space of lot.spaces)
       for (let i = 0; i < 4; i++)
-        surfaces.ribbon(space.poly[i], space.poly[(i + 1) % 4], 0.09, surface(0.11), '#e2ddcb');
-    }
+        gradedStrip(space.poly[i], space.poly[(i + 1) % 4], 0.09, 0.052, '#e2ddcb');
   }
   const equipped = new Set(plan.equipment.map((item) => item.yardIndex));
   for (const [i, yard] of plan.yards.entries()) {
@@ -227,6 +264,15 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
       else surfaces.polygon(cell, surface(0.09), tint, undefined, 'sidewalk');
     }
   }
+  for (const path of plan.cycling.paths)
+    if (path.kind === 'track') {
+      surfaces.coloured(() => gradedStrip(path.a, path.b, path.widthM, 0.18, '#9d7161', 'asphalt'));
+    }
+}
+
+export function urbanScene(plan: District, surfaces: Surfaces, props: Instances) {
+  urbanGround(plan, surfaces);
+  const base = (p: P) => elevation(plan.site, p.x, p.z);
   for (const f of plan.fences) {
     const d = dist(f.a, f.b),
       count = Math.ceil(d / 2.5),
@@ -258,41 +304,24 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
     }
   }
   // Lampposts follow the public street; brackets reach out over the nearest lane.
-  for (const road of plan.streets) {
-    const len = dist(road.a, road.b),
-      nx = (road.a.z - road.b.z) / len,
-      nz = (road.b.x - road.a.x) / len;
-    for (let u = 24; u < len - 16; u += road.width > 16 ? 35 : 43) {
-      for (const side of road.width > 16 ? [-1, 1] : [1]) {
-        const mid = mix(road.a, road.b, u / len),
-          v = (road.width / 2 + 0.92) * side,
-          x = mid.x + nx * v,
-          z = mid.z + nz * v,
-          h = base({ x, z }),
-          height = road.width > 16 ? 9 : 6.4;
-        if (plan.ramps.some((r) => Math.abs(r.a.x - x) < 4 && Math.abs(r.a.z - z) < 4)) continue;
-        props.add('trunk', { x, y: h + height / 2, z }, { x: 0.17, y: height, z: 0.17 }, '#646c6a');
-        props.add(
-          'box',
-          { x: x - nx * 0.56 * side, y: h + height, z: z - nz * 0.56 * side },
-          { x: 1.35, y: 0.075, z: 0.09 },
-          '#64706e',
-          -Math.atan2(nz, nx),
-        );
-        props.add(
-          'box',
-          { x: x - nx * 1.1 * side, y: h + height - 0.03, z: z - nz * 1.1 * side },
-          { x: 0.66, y: 0.11, z: 0.26 },
-          '#d1c9a6',
-          -Math.atan2(nz, nx),
-        );
-      }
-    }
+  for (const { x, z, nx, nz, side, height } of plan.streetLights) {
+    const h = base({x,z});
+    props.add('trunk', { x, y: h + height / 2, z }, { x: 0.17, y: height, z: 0.17 }, '#646c6a');
+    props.add(
+      'box',
+      { x: x - nx * 0.56 * side, y: h + height, z: z - nz * 0.56 * side },
+      { x: 1.35, y: 0.075, z: 0.09 },
+      '#64706e',
+      -Math.atan2(nz, nx),
+    );
+    props.add(
+      'box',
+      { x: x - nx * 1.1 * side, y: h + height - 0.03, z: z - nz * 1.1 * side },
+      { x: 0.66, y: 0.11, z: 0.26 },
+      '#d1c9a6',
+      -Math.atan2(nz, nx),
+    );
   }
-  for (const path of plan.cycling.paths)
-    if (path.kind === 'track') {
-      surfaces.coloured(() => surfaces.ribbon(path.a, path.b, path.widthM, surface(0.18), '#9d7161', 'asphalt', 3));
-    }
   type Panel = {
     at: P;
     pole: P;

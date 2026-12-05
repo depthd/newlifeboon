@@ -131,6 +131,31 @@ export function drawSign(ctx: CanvasRenderingContext2D, code: string, x: number,
       ctx.lineTo(0.61, -0.62);
       ctx.stroke();
     }
+  } else if (code === '5.20') {
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.fillStyle = '#28568c';
+    ctx.fillRect(-0.91, -0.91, 1.82, 1.82);
+    polygon([[0, -0.76], [0.83, 0.65], [-0.83, 0.65]], '#fff');
+    ctx.fillStyle = '#222829';
+    ctx.beginPath();
+    ctx.moveTo(-0.58, 0.48);
+    ctx.bezierCurveTo(-0.32, 0.47, -0.27, 0.06, 0, 0.06);
+    ctx.bezierCurveTo(0.27, 0.06, 0.32, 0.47, 0.58, 0.48);
+    ctx.fill();
+  } else if (code === '3.24') {
+    ctx.fillStyle = '#fff';
+    ctx.strokeStyle = '#c23d36';
+    ctx.lineWidth = 0.19;
+    ctx.beginPath();
+    ctx.arc(0, 0, 0.88, 0, 2 * Math.PI);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#222829';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 1.02px sans-serif';
+    ctx.fillText('30', 0, 0.06);
   } else if (code === '6.4' || code === '5.16') {
     ctx.fillStyle = '#fffcf0';
     ctx.fillRect(-1, -1, 2, 2);
