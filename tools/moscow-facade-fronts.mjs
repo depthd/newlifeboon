@@ -184,7 +184,7 @@ try {
         const position = k => (nightLights[k](i) + nightLights[k](i+1)) / 2;
         index(lights, position('getX'), position('getZ'), position('getY'), 0);
       }
-      let count = 0, oldMisses = 0, maxLipError = 0, maxCenterRise = 0, maxApproachRise = 0;
+      let count = 0, leases = 0, leaseMisses = 0, oldMisses = 0, maxLipError = 0, maxCenterRise = 0, maxApproachRise = 0;
       const named = [], bad = [];
       for (const b of buildings) for (const point of b.doors) {
         const e = b.entrances.find(e => Math.hypot(e.at.x - point.x, e.at.z - point.z) < 0.02);
@@ -196,7 +196,11 @@ try {
         const light = find(lights, ...at(0,0.28), 0);
         const samples = [0,0.34].flatMap(d => [-w/2,0,w/2].map(s => support(...at(s,d))));
         const highest = Math.max(...samples), middle = support(...at(0,0));
-        oldMisses += Math.abs(b.baseM - bare(point.x,point.z)) > 0.5;
+        const highGrade = Math.abs(b.baseM - bare(point.x,point.z)) > 0.5;
+        oldMisses += highGrade;
+        if (b.leaseDoor && Math.hypot(b.leaseDoor.x-point.x, b.leaseDoor.z-point.z) < 0.02) {
+          leases++; leaseMisses += highGrade;
+        }
         count++;
         if (!landing || !door || !light) { bad.push({label, landing:!!landing, door:!!door, light:!!light}); continue; }
         maxLipError = Math.max(maxLipError, Math.abs(landing.y - highest - 0.015));
@@ -211,7 +215,7 @@ try {
         if (label === 'm44-5/0' || label === 'm42-2/1') named.push({label, base:b.baseM, grade:middle, sill:landing.y, leaf:door.y});
       }
       facades.userData.dispose();
-      result.push({mode, count, oldMisses, maxLipError, maxCenterRise, maxApproachRise, named, bad:bad.slice(0,10)});
+      result.push({mode, count, leases, leaseMisses, oldMisses, maxLipError, maxCenterRise, maxApproachRise, named, bad:bad.slice(0,10)});
     }
     // A long falling wall must reach the ground at every bay, with horizontal plinth
     // courses. Check the actual shell vertices and compare the entire roof buffer.
@@ -260,7 +264,8 @@ try {
     return {doors:result, roofSame, rows, floors:big.floors, steps:caps.size, holes:holes.length};
   });
   for (const run of audit.doors) {
-    assert.equal(run.count, 1740); assert.equal(run.oldMisses, 283);
+    assert.equal(run.count - run.leases, 1740); assert.equal(run.oldMisses - run.leaseMisses, 283);
+    assert.ok(run.leases > 0);
     assert.deepEqual(run.bad, []);
     assert.ok(run.maxLipError < 0.001 && run.maxApproachRise < 0.011);
     assert.equal(run.named.length, 2);

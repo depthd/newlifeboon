@@ -129,7 +129,7 @@ function cornerCourt(block: Block, i: number, boundary: P[], passages: P[][], rn
   }
 }
 
-export function centerFabric(block: Block, rnd: Random): { buildings: Building[]; yards: Yard[] } {
+export function centerFabric(block: Block, rnd: Random, shopChance = (_at: P) => 0.18): { buildings: Building[]; yards: Yard[] } {
   const buildings: Building[] = [];
   const yards: Yard[] = [];
   const { poly, widths } = block;
@@ -192,11 +192,19 @@ export function centerFabric(block: Block, rnd: Random): { buildings: Building[]
       if (!court) continue;
       const floors = Math.max(3, typicalFloors + 1);
       for (const house of court.footprints) {
+        // Keep both the street stair and the courtyard stair. A wide front
+        // can take a separate ground-floor lease with its own addressable door.
+        const [left, right] = house.poly;
+        const lease = mix(left, right, 0.78);
+        const doors = dist(left, right) >= 16 && dist(lease, house.doors[0]) >= 4
+          ? [...house.doors, lease] : house.doors;
         buildings.push({
           id: 'center-' + block.id + '-' + buildings.length,
           kind: 'house',
           floors,
           ...house,
+          doors,
+          leaseDoor: doors[2],
         });
         occupied += area(house.poly);
       }
@@ -266,7 +274,7 @@ export function centerFabric(block: Block, rnd: Random): { buildings: Building[]
           const along = side.gate + direction * (cursor + span / 2);
           const outline = rect(position(side, along, front + actualDepth / 2), side.angle, span, actualDepth);
           if (fits(outline, boundary, obstacles, 2)) {
-            add(outline, position(side, along, 0), rnd() < 0.18, false);
+            add(outline, position(side, along, 0), rnd() < shopChance(position(side, along, 0)), false);
             rearLots.push({ side, along, back: front + actualDepth });
             cursor += span + range(2.5, open ? 20 : 8);
             placed = true;

@@ -618,13 +618,14 @@ const signStyles = [
   { type: 'book', match: /книг|книж|book/i, ink: '#f4e3bd', bg: '#384f68', label: 'КНИГИ' },
   {
     type: 'grocery',
-    match: /продукт|маркет|grocery|market/i,
+    match: /продукт|grocery/i,
     ink: '#fff1d2',
     bg: '#516344',
     label: 'ПРОДУКТЫ',
   },
   { type: 'pickup', match: /pickup/i, ink: '#f6edff', bg: '#615579', label: 'ВЫДАЧА' },
   { type: 'service', match: /atelier|salon/i, ink: '#f8ead9', bg: '#536464', label: 'МАСТЕРСКАЯ' },
+  { type: 'mall', match: /market/i, ink: '#fff2d6', bg: '#4d5366', label: 'ТОРГОВЫЙ ЦЕНТР' },
   { type: 'other', match: /.*/, ink: '#f3ede1', bg: '#4e5559', label: 'МАГАЗИН' },
 ];
 function signStyle(kind: string) {
@@ -704,7 +705,7 @@ class Signs {
 
 // Display bays are opaque: interiors have local shelving and reflections, with no glass sorting.
 function displayMaterial(seed: number) {
-  const g = canvas(512, 1024),
+  const g = canvas(512, signStyles.length * 128),
     r = noise(seed, 'display');
   for (let row = 0; row < signStyles.length; row++)
     for (let i = 0; i < 4; i++) {
@@ -773,6 +774,18 @@ function displayMaterial(seed: number) {
           box('#443e36', x - 12, 166, 3, 47);
           box('#443e36', x + 8, 188, 3, 24);
         }
+      } else if (type === 'mall') {
+        // See into a gallery with lit tenant portals across the aisle.
+        box('#484c52', 0, 61, 128, 119);
+        for (const x of [3, 67]) {
+          box('#bca68d', x, 82, 57, 78);
+          box('#696f75', x + 3, 99, 51, 61);
+          box(i % 2 ? '#887260' : '#5d746e', x, 83, 57, 14);
+          box('#e9d8b7', x + 12, 88, 32, 3);
+          box('#aa9582', x + 28, 99, 3, 61);
+        }
+        box('#dac9a6', 0, 54, 128, 3);
+        box('#aea091', 0, 169, 128, 19);
       } else if (type === 'pickup') {
         box('#d3ccd2', 4, 40, 120, 157);
         for (let j = 0; j < 3; j++) for (let k = 0; k < 4; k++) {
@@ -1289,7 +1302,8 @@ function storeFront(
   plinthRuns: PlinthRun[], baseY: number, grade?: EdgeGround,
 ) {
   const { x, half } = opening(e, door, true);
-  const sideBays = classic ? 1.65 : 2;
+  const mall = store.kind === 'market';
+  const sideBays = mall ? 3.2 : classic ? 1.65 : 2;
   let l = Math.max(0.08, estate ? 0 : pitch * Math.floor(x / pitch - sideBays));
   let r = Math.min(e.len - 0.08, estate ? e.len : pitch * Math.ceil(x / pitch + sideBays));
   for (const other of doors) {
@@ -1300,7 +1314,7 @@ function storeFront(
   }
   if (r - l < 1.5 || groundTop < 1.55) return;
   const top = groundTop - 0.09;
-  const band = Math.min(classic ? 0.64 : 0.76, (top - door.level) * 0.22);
+  const band = Math.min(mall ? 0.94 : classic ? 0.64 : 0.76, (top - door.level) * 0.22);
   const sillHeight = classic ? 0.42 : estate ? 0.14 : 0.25;
   const head = top - band;
   const row = signStyles.indexOf(signStyle(store.kind));
@@ -1323,7 +1337,7 @@ function storeFront(
         const sillY = support + sillHeight;
         const u = (k % 4) / 4;
         face(display, e, left, right, sillY, head, 0.072, white,
-          [u + 0.002, 1 - (row + 1) / 8 + 0.002, u + 0.248, 1 - row / 8 - 0.002]);
+          [u + 0.002, 1 - (row + 1) / signStyles.length + 0.002, u + 0.248, 1 - row / signStyles.length - 0.002]);
         if (classic) {
           face(solid, e, left - 0.05, right + 0.05, sillY - 0.10, sillY, 0.11, sill);
           face(solid, e, left - 0.06, right + 0.06, head, head + 0.085, 0.11, sill);
@@ -1338,6 +1352,15 @@ function storeFront(
   if (head > doorHead + 0.14) {
     face(solid, e, x - half, x + half, doorHead, head, 0.083, frame);
     face(solid, e, x - half + 0.055, x + half - 0.055, doorHead + 0.05, head - 0.05, 0.092, glass);
+  }
+  if (mall) {
+    // One covered entrance for the gallery. No supports intrude into the sidewalk.
+    const lo = Math.max(l, x - 3.5), hi = Math.min(r, x + 3.5);
+    const highest = Math.max(grade?.(e, lo) ?? 0, grade?.(e, hi) ?? 0, door.level);
+    if (head - highest >= 2.55) {
+      ledge(solid, e, lo, hi, head - 0.06, 0.11, 0.04, classic ? 0.85 : 1.35, frame);
+      ledge(solid, e, lo + 0.08, hi - 0.08, head - 0.09, 0.035, 0.25, classic ? 0.78 : 1.22, sill);
+    }
   }
   const boardW = Math.min(r - l - 0.12, band * 6.8);
   const midX = Math.max(l + boardW / 2, Math.min(r - boardW / 2, x));

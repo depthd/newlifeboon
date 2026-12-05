@@ -20,7 +20,7 @@ import {
 import { blockCurbs, carriageways, drivewayEntries, junctionLimits } from './street-surface.ts';
 import { buildingDetails } from './buildings-detail.ts';
 import { moscowSite, elevation, type Site, type Landform } from './terrain.ts';
-import { landUse, storefront, streetBusiness, localSeed, type Fabric } from './land-use.ts';
+import { landUse, type Fabric } from './land-use.ts';
 import { buildJunctionSignals } from './junction-signals.ts';
 import { russianTraffic } from './ru-traffic.ts';
 import { cycleNetwork } from './cycling.ts';
@@ -34,7 +34,7 @@ import { parkAvenues } from './park-avenues.ts';
 import { generatePark } from './park.ts';
 import { cityPlaces } from './places.ts';
 import { assignAddresses } from './addresses.ts';
-import { commercialVenues } from './commerce.ts';
+import { assignRetail, historicRetailChance } from './retail.ts';
 import { courtyardDetails } from './courtyard.ts';
 export type { Fabric } from './land-use.ts';
 export type Mode = Fabric | 'city';
@@ -99,6 +99,7 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
         dist(p, s.a) > limits[i][0] + 5.5 &&
         dist(p, s.b) > limits[i][1] + 5.5,
     );
+  const plannedStops = transitPlan.places.map(p => p.at);
   const parcels = blocks.map((block) => {
     const random = зерно(seed ^ Math.imul(block.id + 1, 0x45d9f3b));
     if (block.use === 'park') return { buildings: [] as Building[], yards: [] as Yard[] };
@@ -107,7 +108,7 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
       if (estate.buildings.length) return estate;
     }
     return block.fabric === 'center'
-      ? centerFabric(block, random)
+      ? centerFabric(block, random, at => historicRetailChance(at, block.poly, plannedStops))
       : microFabric(
           block,
           random,
@@ -315,28 +316,11 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
         const modern = 'sections' in actual ? (actual as EstateBuilding) : undefined;
         const point = center(b.poly),
           type = blocks[i].fabric;
-        const shop = storefront(b, blocks[i].use, зерно(localSeed(b.id, seed)), blocks[i].nearStation);
-        const sections = modern?.sections.map((s, sectionIndex) => ({
-          ...s,
-          storefront: s.frontage.door
-            ? streetBusiness(
-                s.frontage.door,
-                зерно(localSeed(b.id + '/' + sectionIndex, seed)),
-                false,
-                s.frontage.use === 'service',
-              )
-            : undefined,
-        }));
-        const publicDoors = modern
-          ? modern.sections.flatMap((s) => (s.frontage.door ? [s.frontage.door] : []))
-          : shop
-            ? [shop.entrance]
-            : [];
         return {
           ...b,
           blockId: i,
           baseM: elevation(site, point.x, point.z),
-          sections,
+          sections: modern?.sections,
           housingType: modern
             ? ('estate' as const)
             : type === 'center'
@@ -347,10 +331,8 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
           roof: modern ? ('flat' as const) : b.roof,
           eavesM: modern ? modern.height - 0.55 : b.eavesM,
           heightM: modern?.height ?? b.heightM,
-          storefront: sections ? sections.find((s) => s.storefront)?.storefront : shop,
           entrances: b.entrances.map((e) => ({
             ...e,
-            kind: publicDoors.some((p) => dist(p, e.at) < 0.02) ? ('public' as const) : e.kind,
             linkIndex: e.linkIndex === null ? null : offsets[i].link + e.linkIndex,
           })),
         };
@@ -359,13 +341,13 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
     yards: parcels.flatMap((p, i) => p.yards.map((y) => ({ ...y, blockId: blocks[i].id }))),
     links: routedShore ? [...links, ...shoreWalkLinks(routedShore, links)] : links,
   };
-  const addresses = assignAddresses(streets,plan.buildings,seed);
-  const venues = commercialVenues(plan.buildings,seed);
+  const { buildings, venues } = assignRetail(plan.buildings, blocks, streets, plan.links, transit.portals, traffic.junctions, seed);
+  const addresses = assignAddresses(streets, buildings, seed);
   return {
-    ...plan, landscape, addresses, venues,
+    ...plan, buildings, landscape, addresses, venues,
     cityId: ['RU-MOW',mode,seed,site.kind].join('/'),
-    places: cityPlaces(plan.buildings,venues,parks,plan.yards,transit,plan.links,addresses,streets,shore),
-    destinations: destinationSigns(streets, plan.buildings, plan.parking, links, transit.portals),
+    places: cityPlaces(buildings,venues,parks,plan.yards,transit,plan.links,addresses,streets,shore),
+    destinations: destinationSigns(streets, buildings, plan.parking, links, transit.portals),
   };
 }
 export type District = ReturnType<typeof generateDistrict>;
