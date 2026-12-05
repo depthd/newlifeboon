@@ -1,0 +1,80 @@
+[
+  {
+    "seed": 2354163086,
+    "place": "park/37/2",
+    "label": "Районный парк · вход 3",
+    "file": "2354163086.jpg",
+    "at": {
+      "x": 972.2083150579522,
+      "z": 1497.288871893601
+    },
+    "yaw": -3.0870682269962786,
+    "build": "fa26497910aafc0dc98c19ece15afa27fe2a9bca",
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=2354163086&place=park%2F37%2F2"
+  },
+  {
+    "seed": 3222181716,
+    "place": "park/40/0",
+    "label": "Районный парк · вход 1",
+    "file": "3222181716.jpg",
+    "at": {
+      "x": 494.20604606643906,
+      "z": 1229.58125794958
+    },
+    "yaw": 0.9058702227640182,
+    "build": "fa26497910aafc0dc98c19ece15afa27fe2a9bca",
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=3222181716&place=park%2F40%2F0"
+  },
+  {
+    "seed": 616422570,
+    "place": "park/26/2",
+    "label": "Районный парк · вход 3",
+    "file": "616422570.jpg",
+    "at": {
+      "x": 1299.9328071001405,
+      "z": 513.99344919423
+    },
+    "yaw": -0.7196708261580019,
+    "build": "fa26497910aafc0dc98c19ece15afa27fe2a9bca",
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=616422570&place=park%2F26%2F2"
+  },
+  {
+    "seed": 306050186,
+    "place": "park/30/2",
+    "label": "Районный парк · вход 3",
+    "file": "306050186.jpg",
+    "at": {
+      "x": 1578.6785964911371,
+      "z": 399.0899294489889
+    },
+    "yaw": -2.2446079251674003,
+    "build": "fa26497910aafc0dc98c19ece15afa27fe2a9bca",
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=306050186&place=park%2F30%2F2"
+  },
+  {
+    "seed": 3270427717,
+    "place": "park/24/1",
+    "label": "Районный парк · вход 2",
+    "file": "3270427717.jpg",
+    "at": {
+      "x": 848.6718033085433,
+      "z": 1222.3260090087226
+    },
+    "yaw": -1.0357400599889752,
+    "build": "fa26497910aafc0dc98c19ece15afa27fe2a9bca",
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=3270427717&place=park%2F24%2F1"
+  },
+  {
+    "seed": 3974987321,
+    "place": "park/32/1",
+    "label": "Районный парк · вход 2",
+    "file": "3974987321.jpg",
+    "at": {
+      "x": 1136.675621992056,
+      "z": 1340.367446087261
+    },
+    "yaw": 1.524531251736576,
+    "build": "fa26497910aafc0dc98c19ece15afa27fe2a9bca",
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=3974987321&place=park%2F32%2F1"
+  }
+]
