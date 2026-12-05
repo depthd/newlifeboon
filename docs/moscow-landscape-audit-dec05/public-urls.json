@@ -1,0 +1,152 @@
+[
+  {
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=57979397&light=day&building=center-19-15&door=0&look=out",
+    "kind": "home",
+    "seed": 57979397,
+    "place": "center-19-15/door/0",
+    "http": 200,
+    "runtime": {
+      "build": "сборка 5 декабря в 16:20 · 21036de",
+      "seed": 57979397,
+      "driving": false,
+      "foot": {
+        "x": 1417.3933338972834,
+        "z": 693.7292706920065
+      }
+    },
+    "spawnDelta": 38.63420721438558
+  },
+  {
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=57979397&light=day&place=yard%2F32%2F114",
+    "kind": "court",
+    "seed": 57979397,
+    "place": "yard/32/114",
+    "http": 200,
+    "runtime": {
+      "build": "сборка 5 декабря в 16:20 · 21036de",
+      "seed": 57979397,
+      "driving": false,
+      "foot": {
+        "x": 1618.7102676688623,
+        "z": 463.39149256866585
+      }
+    },
+    "spawnDelta": 118.67870633557854
+  },
+  {
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=57979397&light=day&place=park%2F41%2F1",
+    "kind": "park",
+    "seed": 57979397,
+    "place": "park/41/1",
+    "http": 200,
+    "runtime": {
+      "build": "сборка 5 декабря в 16:20 · 21036de",
+      "seed": 57979397,
+      "driving": false,
+      "foot": {
+        "x": 1072.9536733344034,
+        "z": 1514.7655836203144
+      }
+    },
+    "spawnDelta": 0
+  },
+  {
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=2261095887&light=day&building=m25-5&door=0&look=out",
+    "kind": "home",
+    "seed": 2261095887,
+    "place": "m25-5/door/0",
+    "http": 200,
+    "runtime": {
+      "build": "сборка 5 декабря в 16:20 · 21036de",
+      "seed": 2261095887,
+      "driving": false,
+      "foot": {
+        "x": 333.4929183068915,
+        "z": 217.50068852278076
+      }
+    },
+    "spawnDelta": 0
+  },
+  {
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=2261095887&light=day&place=yard%2F44%2F204",
+    "kind": "court",
+    "seed": 2261095887,
+    "place": "yard/44/204",
+    "http": 200,
+    "runtime": {
+      "build": "сборка 5 декабря в 16:20 · 21036de",
+      "seed": 2261095887,
+      "driving": false,
+      "foot": {
+        "x": 252.0305473507053,
+        "z": 973.0700969073758
+      }
+    },
+    "spawnDelta": 166.60517284347236
+  },
+  {
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=2261095887&light=day&place=park%2F38%2F3",
+    "kind": "park",
+    "seed": 2261095887,
+    "place": "park/38/3",
+    "http": 200,
+    "runtime": {
+      "build": "сборка 5 декабря в 16:20 · 21036de",
+      "seed": 2261095887,
+      "driving": false,
+      "foot": {
+        "x": 1418.7168313215316,
+        "z": 1460.4350607775139
+      }
+    },
+    "spawnDelta": 0
+  },
+  {
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=1367993042&light=day&building=estate-43-4-1&door=2&look=out",
+    "kind": "home",
+    "seed": 1367993042,
+    "place": "estate-43-4-1/door/2",
+    "http": 200,
+    "runtime": {
+      "build": "сборка 5 декабря в 16:20 · 21036de",
+      "seed": 1367993042,
+      "driving": false,
+      "foot": {
+        "x": 18.46743443907556,
+        "z": 1535.3688150801684
+      }
+    },
+    "spawnDelta": 0
+  },
+  {
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=1367993042&light=day&place=yard%2F30%2F97",
+    "kind": "court",
+    "seed": 1367993042,
+    "place": "yard/30/97",
+    "http": 200,
+    "runtime": {
+      "build": "сборка 5 декабря в 16:20 · 21036de",
+      "seed": 1367993042,
+      "driving": true,
+      "foot": null
+    },
+    "spawnDelta": null
+  },
+  {
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=1367993042&light=day&place=park%2F15%2F2",
+    "kind": "park",
+    "seed": 1367993042,
+    "place": "park/15/2",
+    "http": 200,
+    "runtime": {
+      "build": "сборка 5 декабря в 16:20 · 21036de",
+      "seed": 1367993042,
+      "driving": false,
+      "foot": {
+        "x": 1336.078115680102,
+        "z": 492.4599813247961
+      }
+    },
+    "spawnDelta": 0
+  }
+]

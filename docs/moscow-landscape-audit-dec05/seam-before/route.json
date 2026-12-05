@@ -1,0 +1,41 @@
+[
+  {
+    "seed": 1367993042,
+    "kind": "seam",
+    "id": "center-9-15/door/0",
+    "start": {
+      "x": 901.475765260043,
+      "z": 910.6804814339774
+    },
+    "query": {
+      "mode": "city",
+      "seed": 1367993042,
+      "light": "day",
+      "building": "center-9-15",
+      "door": 0,
+      "look": "out"
+    },
+    "url": "https://depthd.github.io/newlifeboon/?mode=city&seed=1367993042&light=day&building=center-9-15&door=0&look=out",
+    "initialTurn": -75,
+    "pitch": 620,
+    "points": [
+      {
+        "x": 898.2933148134761,
+        "z": 909.0618218302376
+      },
+      {
+        "x": 897.8200588890206,
+        "z": 910.1862900734387,
+        "tolerance": 0.11
+      }
+    ],
+    "junctionLook": {
+      "x": 894.2048598873636,
+      "z": 908.3718196711345
+    },
+    "target": {
+      "x": 894.2436513565812,
+      "z": 908.2796501430032
+    }
+  }
+]
