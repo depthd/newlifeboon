@@ -11,6 +11,7 @@ import {
   type Street,
 } from './geometry.ts';
 import type { Link } from './access.ts';
+import { isShoreWalkLink, shoreWalkAnchor, type ShoreWalkLink, type ShoreWalkPoint, type WalkPoint } from './shore-routing.ts';
 
 export type TransitMode = 'bus' | 'metro';
 export type Direction = 1 | -1;
@@ -105,9 +106,9 @@ export interface ConnectedTransit extends TransitBlueprint {
 }
 export interface JourneyLeg {
   kind: 'walk' | 'board' | 'ride' | 'alight';
-  from: P;
-  to: P;
-  polyline: P[];
+  from: WalkPoint;
+  to: WalkPoint;
+  polyline: WalkPoint[];
   seconds: number;
   distanceM: number;
   mode?: TransitMode;
@@ -120,8 +121,8 @@ export interface JourneyLeg {
   transferSeconds?: number;
 }
 export interface TransitJourney {
-  from: P;
-  to: P;
+  from: WalkPoint;
+  to: WalkPoint;
   seconds: number;
   distanceM: number;
   walkM: number;
@@ -948,9 +949,12 @@ export function connectTransit(
   return { ...blueprint, portals, runs, issues, transfers, transferCandidates: blueprint.transfers };
 }
 
+type WalkingLink = Link | ShoreWalkLink;
+const walkKey = (p: WalkPoint) => p.shoreNode === undefined ? key(p) : 'shore:' + p.shoreNode;
+
 // A driveway may be shared on foot up to its gate. Check the real road rectangle;
 // two stubs ending on the centerline must never create a pedestrian crossing.
-function walkingLinks(streets: Street[], links: Link[]) {
+function walkingLinks(streets: Street[], links: WalkingLink[]) {
   const roads = streets.map((s) => ({
     a: s.a,
     u: heading(s.a, s.b),
@@ -991,7 +995,7 @@ function walkingLinks(streets: Street[], links: Link[]) {
 }
 // Join endpoints on a link (e.g. a gate or crossing recorded after the sidewalk was built).
 // Interior/interior geometric intersections do not manufacture graph junctions.
-function walkNetwork(streets: Street[], links: Link[], anchors: P[] = []) {
+function walkNetwork(streets: Street[], links: WalkingLink[], anchors: WalkPoint[] = []) {
   const valid = walkingLinks(streets, links);
   const known = new Map<string, P>(),
     bins = new Map<string, P[]>(),
@@ -1006,22 +1010,30 @@ function walkNetwork(streets: Street[], links: Link[], anchors: P[] = []) {
     bin.push(p);
     bins.set(cell, bin);
   }
-  for (const l of valid) {
+  const city = valid.filter(l => !('shorePathId' in l));
+  const shore = valid.filter(isShoreWalkLink);
+  for (const l of city) {
     index(l.a);
     index(l.b);
   }
-  for (const p of anchors) index(p);
+  for (const l of shore) {
+    if (l.a.shoreNode === undefined) index(l.a);
+    if (l.b.shoreNode === undefined) index(l.b);
+  }
+  for (const p of anchors) index({ x: p.x, z: p.z });
   const graph = new Map<string, { id: string; length: number }[]>(),
     points = new Map<string, P>(),
     sidewalkVertices = new Set<string>();
-  function add(p: P, q: P) {
-    const k = key(p),
+  function add(p: WalkPoint, q: WalkPoint) {
+    const k = walkKey(p),
       list = graph.get(k) ?? [];
-    list.push({ id: key(q), length: dist(p, q) });
+    const run = dist(p, q);
+    const length = p.y === undefined || q.y === undefined ? run : Math.hypot(run, q.y - p.y);
+    list.push({ id: walkKey(q), length });
     points.set(k, p);
     graph.set(k, list);
   }
-  for (const l of valid) {
+  for (const l of city) {
     const cuts: { p: P; t: number }[] = [],
       dx = l.b.x - l.a.x,
       dz = l.b.z - l.a.z,
@@ -1048,7 +1060,33 @@ function walkNetwork(streets: Street[], links: Link[], anchors: P[] = []) {
       add(b, a);
     }
   }
-  return { graph, points, sidewalkVertices };
+  // Waterfront geometry already has named junctions, including its ramps and landings.
+  // Never infer an interchange from an intermediate sample under a different deck.
+  const resolved = new Map<P, ShoreWalkPoint>();
+  const extra = new Map<ShoreWalkLink, ShoreWalkPoint[]>();
+  for (const at of anchors) {
+    if (at.y === undefined && points.has(key(at))) continue;
+    const hit = shoreWalkAnchor(at, shore);
+    if (!hit) continue;
+    resolved.set(at, hit.point);
+    if (hit.point === hit.link.a || hit.point === hit.link.b) continue;
+    const cuts = extra.get(hit.link) ?? [];
+    cuts.push(hit.point);
+    extra.set(hit.link, cuts);
+  }
+  for (const l of shore) {
+    const cuts = extra.get(l);
+    const line = cuts ? [l.a, ...cuts.sort((p, q) => dist(l.a, p) - dist(l.a, q)), l.b] : [l.a, l.b];
+    for (let i = 1; i < line.length; i++) {
+      add(line[i - 1], line[i]);
+      add(line[i], line[i - 1]);
+    }
+  }
+  const nodeOf = (p: P) => {
+    const at = resolved.get(p);
+    return at ? walkKey(at) : key(p);
+  };
+  return { graph, points, sidewalkVertices, nodeOf };
 }
 function walkTransfers(blueprint: TransitBlueprint, portals: TransitPortal[], links: Link[]) {
   const { graph, points } = walkNetwork(blueprint.streets, links);
@@ -1140,13 +1178,12 @@ function leg(
  */
 export function publicJourney(
   transit: ReturnType<typeof connectTransit>,
-  links: Link[],
-  from: P,
-  to: P,
+  links: WalkingLink[],
+  from: WalkPoint,
+  to: WalkPoint,
   options: { requireTransit?: boolean; walkOnly?: boolean } = {},
 ): TransitJourney | null {
-  const graph = new Map<string, Step[]>(),
-    pedestrian = (p: P) => 'w' + key(p);
+  const graph = new Map<string, Step[]>();
   function edge(a: string, b: string, l: JourneyLeg) {
     const list = graph.get(a);
     if (list) list.push({ to: b, leg: l });
@@ -1154,9 +1191,10 @@ export function publicJourney(
   }
   const anchors = options.walkOnly ? [from, to] : [from, to, ...transit.portals.map((p) => p.at)];
   const walking = walkNetwork(transit.streets, links, anchors);
-  const { points, sidewalkVertices } = walking;
-  if (!points.has(key(from)) || !points.has(key(to))) return null;
-  if (!options.requireTransit && key(from) === key(to))
+  const { points, sidewalkVertices, nodeOf } = walking;
+  const pedestrian = (p: P) => 'w' + nodeOf(p);
+  if (!points.has(nodeOf(from)) || !points.has(nodeOf(to))) return null;
+  if (!options.requireTransit && nodeOf(from) === nodeOf(to))
     return { from, to, legs: [], seconds: 0, walkM: 0, distanceM: 0, waitSeconds: 0, transfers: 0 };
   const portals = new Map(transit.portals.map((p) => [p.id, p]));
   if (!options.walkOnly)
@@ -1232,7 +1270,8 @@ export function publicJourney(
         p = points.get(at)!;
       for (const e of walking.graph.get(at) ?? []) {
         const q = points.get(e.id)!;
-        steps.push({ to: pedestrian(q), leg: leg('walk', [p, q], e.length / journeyAssumptions.walkMps) });
+        const walk = leg('walk', [p, q], e.length / journeyAssumptions.walkMps, { distanceM: e.length });
+        steps.push({ to: 'w' + e.id, leg: walk });
       }
     }
     for (const s of steps) {

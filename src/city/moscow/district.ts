@@ -25,6 +25,7 @@ import { cycleNetwork } from './cycling.ts';
 import { planTransit, connectTransit } from './transit.ts';
 import { destinationSigns } from './destination-signs.ts';
 import { shorePlanting } from './shore-planting.ts';
+import { shoreWalkLinks } from './shore-routing.ts';
 import { waterfront } from './waterfront.ts';
 import { estateFabric, estatePlay, type EstateBuilding } from './estate.ts';
 import { generatePark } from './park.ts';
@@ -313,7 +314,7 @@ export function generateDistrict(mode: Mode, seed: number) {
       }),
     ),
     yards: parcels.flatMap((p, i) => p.yards.map((y) => ({ ...y, blockId: blocks[i].id }))),
-    links,
+    links: shore ? [...links, ...shoreWalkLinks(shore, links)] : links,
   };
   return {
     ...plan,

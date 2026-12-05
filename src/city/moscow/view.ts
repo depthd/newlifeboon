@@ -2,6 +2,7 @@ import type { District, Mode } from './district.ts';
 import LayoutWorker from './layout-worker.ts?worker&inline';
 import { area, center, dist, inside, mix, project, type P } from './geometry.ts';
 
+import { isShoreWalkLink, shoreWalkAnchor } from './shore-routing.ts';
 import { publicJourney, type TransitJourney } from './transit.ts';
 import { interiorTarget } from './interior-target.ts';
 import { openInterior } from './interior-view.ts';
@@ -168,7 +169,7 @@ function draw() {
   if (routes.checked) {
     for (const l of plan.links)
       if (l.kind === 'drive') segment(l.a, l.b, 4.8, detailed ? '#b8b7aa' : '#c3bdad');
-    for (const l of plan.links) if (l.kind === 'foot') segment(l.a, l.b, 1.35, '#c4b397');
+    for (const l of plan.links) if (l.kind === 'foot' && !('shorePathId' in l)) segment(l.a, l.b, 1.35, '#c4b397');
     if (detailed) {
       for (const curb of plan.curbs) segment(curb.a, curb.b, 0.32, '#676e66');
       for (const ramp of plan.ramps) polygon(ramp.poly, '#ddd7c3', '#aaa692', 0.12);
@@ -505,19 +506,20 @@ el('journey').onclick = () => {
   from = undefined;
   route = null;
   fabric.checked = true;
-  el('itinerary').textContent = 'Выберите здание отправления.';
+  el('itinerary').textContent = plan.shore
+    ? 'Откуда идти? Выберите здание или дорожку набережной.' : 'Выберите здание отправления.';
   invalidate();
 };
-function selectJourney(b: District['buildings'][number], p: P) {
-  const door = b.doors.slice().sort((a, c) => dist(a, p) - dist(c, p))[0];
+function selectJourney(at: P) {
   if (routeStep === 1) {
-    from = door;
+    from = at;
     routeStep = 2;
-    el('itinerary').textContent = 'Теперь выберите здание назначения.';
+    el('itinerary').textContent = plan.shore
+      ? 'Куда идти? Выберите здание или дорожку набережной.' : 'Теперь выберите здание назначения.';
     return;
   }
   if (!from) return;
-  route = publicJourney(plan.transit, plan.links, from, door, {
+  route = publicJourney(plan.transit, plan.links, from, at, {
     requireTransit: el<HTMLInputElement>('useTransit').checked,
   });
   routeStep = 0;
@@ -543,8 +545,11 @@ canvas.onpointerup = (e) => {
       ? plan.buildings.find((b) => inside(spot(e.offsetX, e.offsetY), b.poly))
       : undefined;
     const p = spot(e.offsetX, e.offsetY);
-    if (routeStep && selected) {
-      selectJourney(selected, p);
+    if (routeStep) {
+      const at = selected
+        ? selected.doors.slice().sort((a, b) => dist(a, p) - dist(b, p))[0]
+        : shoreWalkAnchor(p, plan.links.filter(isShoreWalkLink), Math.max(2.1, Math.min(6, 3 / scale)))?.point;
+      if (at) selectJourney(at);
       drag = undefined;
       invalidate();
       return;
