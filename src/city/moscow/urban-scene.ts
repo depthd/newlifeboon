@@ -13,6 +13,7 @@ export function entranceLandings(plan: District) {
   const neighbours = plan.blocks.map(() => [] as District['buildings']);
   for (const b of plan.buildings) neighbours[b.blockId].push(b);
   for (const b of plan.buildings) {
+    if (b.kind !== 'house') continue;
     const width = { historic: 1.82, panel: 2.10, estate: 2.44 }[b.housingType];
     const obstacles = neighbours[b.blockId].filter(other => other !== b).map(other => other.poly);
     for (const entry of b.entrances) {

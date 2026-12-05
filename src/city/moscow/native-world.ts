@@ -177,6 +177,7 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
       ? b.sections.map((s, i) => ({
           ...b,
           id: b.id + '-' + i,
+          parentId: b.id,
           poly: s.poly,
           doors: [s.entry, ...(s.frontage.door ? [s.frontage.door] : [])],
           floors: s.floors,

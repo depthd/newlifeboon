@@ -27,6 +27,7 @@ export type FacadeBuilding = Building & {
   finish?: string;
   groundFloorHeight?: number;
   sections?: readonly EstateSection[];
+  parentId?: string;
   entrances?: readonly Entrance[];
   streetBlock?: Pick<Block, 'poly' | 'widths'>;
   storefront?: { name: string; kind: string; entrance?: P };
@@ -1289,8 +1290,8 @@ function entrance(
       if (number) {
         const digits = String(number), width = lobby ? 0.22 : 0.16;
         const cheek = style === 'panel' && right - r > digits.length * width + 0.23;
-        const center = cheek ? r + 0.12 + digits.length * width / 2 : x + (lobby ? half * 0.25 : 0);
-        // The plaque sits on the joinery at standing eye level. Use the same
+        const center = cheek ? r + 0.12 + digits.length * width / 2 : x + half * (classic ? 0.52 : 0.32);
+        // The plaque sits on one leaf or beside it at standing eye level. Use the same
         // parent-house sequence as the map and apartment directory.
         for (const [i, digit] of [...digits].entries()) {
           const [sx, sy] = plaqueCell(Number(digit));
@@ -1468,7 +1469,7 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
       style = skin(b, r);
     const classic = style === 'plaster' || style === 'brick';
     const modern = style === 'modern' || style === 'stone';
-    const grammar = Math.floor(noise(seed, b.blockId + '/' + (b.sections ? b.id.replace(/-\d+$/, '') : b.id) + '/elevation')() * 3);
+    const rhythmVariant = Math.floor(noise(seed, b.blockId + '/' + (b.parentId ?? b.id) + '/elevation')() * 3);
     const economy = style === 'modern' && /econom|standard|mass|эконом|стандарт/i.test(b.housingClass || '');
     const tint = new THREE.Color(
       (b.finish && estateTints[b.finish]) || select(economy ? palettes.panel : palettes[style], r),
@@ -1528,8 +1529,8 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
         p.length === 4 && e.len < edges[major].len * 0.54;
       const stairs = style === 'panel' && n >= 4 ? entries.filter(d => residentialDoor(b, d, shopDoor)) : [];
       const rhythm = b.kind !== 'house' || blindEnd || e.len < 12 ? [1] :
-        classic && street ? [[0.92, 0.92, 1.16], [1.12, 0.91, 0.91, 1.06], [1.15, 0.90, 0.90, 1.05]][grammar] :
-        modern ? [[1.14, 0.86], [1], [1.10, 1.10, 0.80]][grammar] : [1];
+        classic && street ? [[0.92, 0.92, 1.16], [1.12, 0.91, 0.91, 1.06], [1.15, 0.90, 0.90, 1.05]][rhythmVariant] :
+        modern ? [[1.14, 0.86], [1], [1.10, 1.10, 0.80]][rhythmVariant] : [1];
       const bays = windowBays(e, targetBay, rhythm, stairs);
       return { bays, street, entries, blindEnd, runs: adjoining[i] ? [] : steppedPlinth(e, bays, baseY, grade) };
     });
@@ -1650,12 +1651,12 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
       if (modern && b.kind === 'house' && n >= 3 && e.len >= 10) {
         // Express the section with either tall piers, paired openings or
         // continuous spandrels. The plinth remains shared along each section.
-        if (grammar === 1) {
+        if (rhythmVariant === 1) {
           for (let j = 1; j < n; j++)
             face(solid, e, 0.08, e.len - 0.08, groundTop + j * upperH - 0.08,
               groundTop + j * upperH + (j + 1 < n ? 0.065 : 0), 0.10, trim);
         } else {
-          for (let k = grammar === 0 ? 1 : 2; k < bays.length; k += grammar === 0 ? 1 : 3) {
+          for (let k = rhythmVariant === 0 ? 1 : 2; k < bays.length; k += rhythmVariant === 0 ? 1 : 3) {
             const x = bays[k].lo;
             ledge(solid, e, x - 0.12, x + 0.12, groundTop, b.eavesM - groundTop - 0.04, 0, 0.13, trim);
           }
@@ -1665,16 +1666,16 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
           if (street) ledge(solid, e, 0.02, e.len - 0.02, groundTop - 0.04, 0.075, 0, 0.15, trim);
         }
       }
-      const loggias = style === 'panel' && !blindEnd || modern && !street && grammar === 2;
+      const loggias = (style === 'panel' && !blindEnd) || (modern && !street && rhythmVariant === 2);
       if (loggias && n >= 3 && e.len >= 14 && e.len > 0.62 * edges[major].len) {
         const candidates = bays.filter(bay => !bay.stair && bay.hi - bay.lo >= 2.45);
         const stacks = Math.min(style === 'panel' ? 4 : 2, Math.floor((candidates.length + 2) / 4));
         for (let col = 0; col < stacks; col++) {
-          const q = (col + (grammar === 0 ? 0.38 : grammar === 1 ? 0.5 : 0.62)) / stacks;
+          const q = (col + [0.38, 0.5, 0.62][rhythmVariant]) / stacks;
           const { lo, hi } = candidates[Math.floor(q * candidates.length)];
           const width = Math.min(3.2, (hi - lo) * (style === 'panel' ? 0.96 : 0.82));
           for (let j = 1; j < n; j++) {
-            const enclosed = style === 'panel' && j + 1 < n && (grammar !== 0 || (j + col) % 4 !== 0);
+            const enclosed = style === 'panel' && j + 1 < n && (rhythmVariant !== 0 || (j + col) % 4 !== 0);
             balcony(solid, e, (lo + hi) / 2, groundTop + (j - 1) * upperH + 0.02,
               width, style, trim, enclosed ? upperH - 0.02 : 0);
           }
