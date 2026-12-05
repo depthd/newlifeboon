@@ -1,3 +1,4 @@
+import { carOutline } from './parked-cars.ts';
 import { humpFaces } from './traffic-calming.ts';
 import type { District, Mode } from './district.ts';
 import LayoutWorker from './layout-worker.ts?worker&inline';
@@ -227,6 +228,15 @@ function draw() {
       polygon(lot.connection.poly, '#c4c0af');
       for (const s of lot.spaces) polygon(s.poly, '#b7b5a7', detailed ? '#f8f6e8' : undefined, 0.16);
     }
+    if (detailed) for (const car of plan.parkedCars) {
+      if (!onScreen(car.at)) continue;
+      const hull = carOutline(car);
+      polygon(hull, car.paint, '#535955', 0.14);
+      if (scale > 4) {
+        const left = mix(hull[0], hull[1], 0.68), right = mix(hull[3], hull[2], 0.68);
+        segment(mix(left, right, 0.12), mix(left, right, 0.88), 0.34, '#758996');
+      }
+    }
     for (const f of plan.fences) segment(f.a, f.b, detailed ? 0.4 : 0.55, '#586b58');
     for (const t of plan.trees)
       if (onScreen(t.at))
@@ -437,6 +447,7 @@ function present(key: string, result: District) {
       ['Кварталы', plan.blocks.length],
       ['Станции метро', plan.transit.places.filter((p) => p.kind === 'metro').length],
       ['Парки и скверы', plan.parks.length],
+      ['Припарковано машин', plan.parkedCars.length],
       ['Места для машин', plan.parking.reduce((n, l) => n + l.spaces.length, 0)],
       ['Здания', plan.buildings.length],
       ['Подъезды и входы', plan.buildings.reduce((n, b) => n + b.doors.length, 0)],

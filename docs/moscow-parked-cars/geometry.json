@@ -1,0 +1,14 @@
+[
+  {
+    "multi": true,
+    "cars": 646,
+    "meshes": 1,
+    "geometryBytes": 5097216
+  },
+  {
+    "multi": false,
+    "cars": 646,
+    "meshes": 202,
+    "geometryBytes": 29065848
+  }
+]

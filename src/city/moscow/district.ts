@@ -1,3 +1,4 @@
+import { placeParkedCars } from './parked-cars.ts';
 import { trafficCalming } from './traffic-calming.ts';
 import { cityFringe } from './fringe.ts';
 import { зерно } from '../plan.ts';
@@ -358,6 +359,7 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
   const calming = trafficCalming(plan, limits, [...destinations.signs.map(s => s.at), ...signalPoles]);
   return {
     ...plan, buildings, landscape, frontages, addresses, venues,
+    parkedCars: placeParkedCars(plan),
     cityId: ['RU-MOW',mode,seed,site.kind].join('/'),
     places: cityPlaces(buildings,venues,parks,plan.yards,transit,plan.links,addresses,streets,shore),
     destinations, humps: calming.humps, signs: [...plan.signs, ...calming.signs],

@@ -20,6 +20,8 @@ import type { Link } from './access.ts';
 
 export type { Link } from './access.ts';
 
+export const parkingPavementRise = 0.048;
+
 /** Angles are radians from +x towards +z. Polygons are open rings in metres. */
 export interface ParkingSpace {
   poly: P[];

@@ -8,6 +8,7 @@ import { Instances, Surfaces } from './scene-geometry.ts';
 import { sportsFenceMesh } from './sports-fences.ts';
 import { drawSign, priorityPlate } from './sign-face.ts';
 import { humpFaces, humpHeight, humpLength } from './traffic-calming.ts';
+import { parkingPavementRise } from './courtyard.ts';
 import type { Link } from './access.ts';
 import { driveCorners, type Curb } from './street-surface.ts';
 
@@ -327,12 +328,12 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
   for (const m of plan.markings)
     for (const poly of m.polygons) gradedPolygon(poly, 0.068, '#ecebdd', undefined, 0, m.streetIndex);
   for (const lot of plan.parking) {
-    gradedPolygon(lot.aisle, 0.048, '#888981', 'asphalt');
-    gradedPolygon(lot.connection.poly, 0.048, '#888981', 'asphalt');
+    gradedPolygon(lot.aisle, parkingPavementRise, '#888981', 'asphalt');
+    gradedPolygon(lot.connection.poly, parkingPavementRise, '#888981', 'asphalt');
     for (const space of lot.spaces) {
-      gradedPolygon(space.poly, 0.048, '#898a83', 'asphalt');
+      gradedPolygon(space.poly, parkingPavementRise, '#898a83', 'asphalt');
       for (let i = 0; i < 4; i++)
-        gradedStrip(space.poly[i], space.poly[(i + 1) % 4], 0.09, 0.052, '#e2ddcb');
+        gradedStrip(space.poly[i], space.poly[(i + 1) % 4], 0.09, parkingPavementRise + 0.004, '#e2ddcb');
     }
   }
   const equipped = new Set(plan.equipment.map((item) => item.yardIndex));
