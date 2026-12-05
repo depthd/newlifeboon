@@ -15,7 +15,7 @@ import LayoutWorker from './layout-worker.ts?worker&inline';
 import { parkScene } from './park-scene.ts';
 import { Instances, Surfaces, type Point3 } from './scene-geometry.ts';
 import { signalScene } from './signal-scene.ts';
-import { elevation, type Landform } from './terrain.ts';
+import { terrainSampler, type Landform } from './terrain.ts';
 import { transitScene } from './transit-scene.ts';
 import { urbanScene } from './urban-scene.ts';
 import { waterfrontScene } from './waterfront-scene.ts';
@@ -150,7 +150,7 @@ function staticCollisions(plan: District, rails: ReturnType<typeof waterfrontSce
 export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   const group = new THREE.Group();
   group.name = 'Москва';
-  const base = (x: number, z: number) => elevation(plan.site, x, z);
+  const base = terrainSampler(plan.site);
   const water = plan.shore?.water.points;
   const riverbed = (water?.[0]?.y ?? 0) - 2.8;
   const ground = (x: number, z: number) =>

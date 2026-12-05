@@ -48,18 +48,41 @@ function surveyed(s: Site, x: number, z: number) {
   );
 }
 export const TERRAIN_STEP = 32;
-/** Heights on the same triangles that are drawn as the ground and used by vehicle contacts. */
+/** Survey a finite, immutable site once. Physics and meshes interpolate the same
+ * Float64 samples. Positions outside the surveyed rectangle use the same formula. */
+function surveyGrid(s: Site) {
+  const k = TERRAIN_STEP;
+  const cols = Math.ceil(s.width / k) + 1, rows = Math.ceil(s.height / k) + 1;
+  const grid = new Float64Array(cols * rows);
+  for (let j = 0; j < rows; j++)
+    for (let i = 0; i < cols; i++) grid[j * cols + i] = surveyed(s, i * k, j * k);
+  return (x: number, z: number) => {
+    const i = Math.floor(x / k), j = Math.floor(z / k);
+    const x0 = i * k, z0 = j * k;
+    const u = (x - x0) / k, v = (z - z0) / k;
+    const at = j * cols + i;
+    if (i >= 0 && j >= 0 && i + 1 < cols && j + 1 < rows) {
+      return u >= v
+        ? grid[at] * (1 - u) + grid[at + 1] * (u - v) + grid[at + cols + 1] * v
+        : grid[at] * (1 - v) + grid[at + cols] * (v - u) + grid[at + cols + 1] * u;
+    }
+    const h0 = surveyed(s, x0, z0), h1 = surveyed(s, x0 + k, z0 + k);
+    return u >= v
+      ? h0 * (1 - u) + surveyed(s, x0 + k, z0) * (u - v) + h1 * v
+      : h0 * (1 - v) + surveyed(s, x0, z0 + k) * (v - u) + h1 * u;
+  };
+}
+const samplers = new WeakMap<Site, ReturnType<typeof surveyGrid>>();
+export function terrainSampler(s: Site) {
+  let sample = samplers.get(s);
+  if (!sample) {
+    sample = surveyGrid(s);
+    samplers.set(s, sample);
+  }
+  return sample;
+}
 export function elevation(s: Site, x: number, z: number) {
-  const k = TERRAIN_STEP,
-    x0 = Math.floor(x / k) * k,
-    z0 = Math.floor(z / k) * k,
-    u = (x - x0) / k,
-    v = (z - z0) / k;
-  const h0 = surveyed(s, x0, z0),
-    h1 = surveyed(s, x0 + k, z0 + k);
-  return u >= v
-    ? h0 * (1 - u) + surveyed(s, x0 + k, z0) * (u - v) + h1 * v
-    : h0 * (1 - v) + surveyed(s, x0, z0 + k) * (v - u) + h1 * u;
+  return terrainSampler(s)(x, z);
 }
 export function localGrade(s: Site, p: P) {
   const x = (elevation(s, p.x + 4, p.z) - elevation(s, p.x - 4, p.z)) / 8;

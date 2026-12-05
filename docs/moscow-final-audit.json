@@ -1,10 +1,10 @@
 {
-  "gameCommit": "1b66590f43c1686d20523ae5b2f67c891e4b7b5b",
+  "gameCommit": "7d37c63fe5ff0fd720d3ecce3cd784f5e627dfc4",
   "sourceBranch": "codex/moscow-city-integration",
   "command": "node tools/moscow-acceptance/run.mjs",
   "node": "v24.22.1",
-  "exitCode": 1,
-  "result": "fail",
+  "exitCode": 0,
+  "result": "pass",
   "sampleFile": "tools/moscow-acceptance/sample.json",
   "sampleSha256": "2de8d55007590367259332f2c860ede97f2c3a8e58861bb56b4ddecdb6aac50e",
   "seeds": [
@@ -34,24 +34,20 @@
     1357325418
   ],
   "runnerSha256": "9a87a2c8f7aea702a52316bd76f786d94eb6133efa2e67a8805e9510295f1904",
-  "rawSummarySha256": "795220031ea6fc366163f439ae193a72cbc9a25bfa45817c2d642a4fa457f949",
+  "rawSummarySha256": "c1f06edf06fd8c9fbfc12abb0dd54d48603dbd673286cd1ba1a1c416f7ab6a3b",
   "completedCities": 24,
-  "failedSeeds": [
-    2069688390,
-    3724330785,
-    4098561767
-  ],
+  "failedSeeds": [],
   "conditionCount": 90,
   "totals": {
-    "checked": 5441121,
-    "failed": 3
+    "checked": 5441185,
+    "failed": 0
   },
   "housing": {
     "emptyHouses": 0,
     "housesChecked": 14905,
     "unavailableGroundFloorEntrances": 0,
     "entrancesChecked": 34300,
-    "openEntrancesWithoutFlats": 3,
+    "openEntrancesWithoutFlats": 0,
     "openEntrancesChecked": 34300,
     "sampledHousesWithClashingNumbers": 0,
     "sampledEntrancesWithClashingNumbers": 0
@@ -94,30 +90,30 @@
     "catchment": {"checked": 1098, "failed": 0},
     "cityHousing": {"checked": 24, "failed": 0},
     "commercialResidentialOverlap": {"checked": 7600, "failed": 0},
-    "consecutiveHouseNumber": {"checked": 1338851, "failed": 0},
+    "consecutiveHouseNumber": {"checked": 1338865, "failed": 0},
     "cycleBank": {"checked": 17, "failed": 0},
     "cycleCity": {"checked": 24, "failed": 0},
     "cycleContinuity": {"checked": 192, "failed": 0},
     "cycleMetro": {"checked": 96, "failed": 0},
     "cyclePark": {"checked": 48, "failed": 0},
     "entranceInterior": {"checked": 34300, "failed": 0},
-    "exportApartmentNumber": {"checked": 1338851, "failed": 0},
+    "exportApartmentNumber": {"checked": 1338865, "failed": 0},
     "exportFloorCount": {"checked": 320373, "failed": 0},
     "exportUnitRange": {"checked": 34300, "failed": 0},
     "exteriorLink": {"checked": 39484, "failed": 0},
-    "flatDetailedAddress": {"checked": 290863, "failed": 0},
-    "flatFootprintOverlap": {"checked": 290863, "failed": 0},
-    "flatId": {"checked": 290863, "failed": 0},
-    "flatInternalAccess": {"checked": 290863, "failed": 0},
-    "flatNumberWithinEntrance": {"checked": 290863, "failed": 0},
-    "flatPostalNumber": {"checked": 290863, "failed": 0},
+    "flatDetailedAddress": {"checked": 290869, "failed": 0},
+    "flatFootprintOverlap": {"checked": 290869, "failed": 0},
+    "flatId": {"checked": 290869, "failed": 0},
+    "flatInternalAccess": {"checked": 290869, "failed": 0},
+    "flatNumberWithinEntrance": {"checked": 290869, "failed": 0},
+    "flatPostalNumber": {"checked": 290869, "failed": 0},
     "floorAvailable": {"checked": 68022, "failed": 0},
     "generation": {"checked": 24, "failed": 0},
     "greenCity": {"checked": 24, "failed": 0},
     "houseHasFlats": {"checked": 14905, "failed": 0},
     "lineService": {"checked": 96, "failed": 0},
     "metroPlannedStation": {"checked": 48, "failed": 0},
-    "openEntranceHasFlats": {"checked": 34300, "failed": 3},
+    "openEntranceHasFlats": {"checked": 34300, "failed": 0},
     "parkActive": {"checked": 48, "failed": 0},
     "parkZoneWalk": {"checked": 288, "failed": 0},
     "placeAttachment": {"checked": 44754, "failed": 0},
@@ -148,142 +144,256 @@
     "yardEdgeLink": {"checked": 3318, "failed": 0},
     "zebraDismount": {"checked": 333, "failed": 0}
   },
-  "failures": [
+  "suiteGitTree": "400249c4d8101338caab3783325353fc5d8cbd08",
+  "regressionBaselineCommit": "1b66590f43c1686d20523ae5b2f67c891e4b7b5b",
+  "previouslyEmptyEntrances": [
     {
       "seed": 2069688390,
-      "name": "openEntranceHasFlats",
-      "details": {
-        "b": "center-21-0",
-        "door": 1,
-        "at": {
-          "x": 412.24756449016684,
-          "z": 688.8708591149845
-        },
-        "floor": 1,
-        "status": "partial",
-        "notes": [
-          "Часть секции отделена выемкой или узкой перемычкой.",
-          "Целая квартира в доступных пролётах не помещается.",
-          "Косые остатки и свободная площадь за ядром включены в площадь секции."
-        ]
-      },
       "placeId": "center-21-0/door/1",
-      "reproduction": {
-        "gameQuery": "?mode=city&seed=2069688390&building=center-21-0&door=1",
-        "entranceNumber": 2,
-        "apartmentsByFloorFromFirst": [
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "statusOnEveryFloor": "partial",
-        "exportedRangesByExteriorDoor": [
-          {
-            "door": 0,
-            "first": 1,
-            "last": 5,
-            "count": 5
-          },
-          {
-            "door": 1,
-            "first": null,
-            "last": null,
-            "count": 0
-          }
-        ]
-      }
+      "entranceNumber": 2,
+      "exteriorDoor": 1,
+      "previousApartments": 0,
+      "currentApartments": 5,
+      "exportedFirst": 6,
+      "exportedLast": 10,
+      "exportMatches": true,
+      "unreachableApartmentIds": [],
+      "floors": [
+        {
+          "floor": 1,
+          "status": "partial",
+          "apartments": [
+            6
+          ]
+        },
+        {
+          "floor": 2,
+          "status": "partial",
+          "apartments": [
+            7
+          ]
+        },
+        {
+          "floor": 3,
+          "status": "partial",
+          "apartments": [
+            8
+          ]
+        },
+        {
+          "floor": 4,
+          "status": "partial",
+          "apartments": [
+            9
+          ]
+        },
+        {
+          "floor": 5,
+          "status": "partial",
+          "apartments": [
+            10
+          ]
+        }
+      ],
+      "planNotes": [
+        "Часть секции отделена выемкой или узкой перемычкой.",
+        "Косые остатки и свободная площадь за ядром включены в площадь секции."
+      ],
+      "verified": true
     },
     {
       "seed": 3724330785,
-      "name": "openEntranceHasFlats",
-      "details": {
-        "b": "center-18-0",
-        "door": 1,
-        "at": {
-          "x": 1242.5176641458904,
-          "z": 1113.6369960204609
-        },
-        "floor": 1,
-        "status": "partial",
-        "notes": [
-          "Часть секции отделена выемкой или узкой перемычкой.",
-          "Целая квартира в доступных пролётах не помещается.",
-          "Косые остатки и свободная площадь за ядром включены в площадь секции."
-        ]
-      },
       "placeId": "center-18-0/door/1",
-      "reproduction": {
-        "gameQuery": "?mode=city&seed=3724330785&building=center-18-0&door=1",
-        "entranceNumber": 2,
-        "apartmentsByFloorFromFirst": [
-          0,
-          0,
-          0,
-          0,
-          0
-        ],
-        "statusOnEveryFloor": "partial",
-        "exportedRangesByExteriorDoor": [
-          {
-            "door": 0,
-            "first": 1,
-            "last": 5,
-            "count": 5
-          },
-          {
-            "door": 1,
-            "first": null,
-            "last": null,
-            "count": 0
-          }
-        ]
-      }
+      "entranceNumber": 2,
+      "exteriorDoor": 1,
+      "previousApartments": 0,
+      "currentApartments": 5,
+      "exportedFirst": 6,
+      "exportedLast": 10,
+      "exportMatches": true,
+      "unreachableApartmentIds": [],
+      "floors": [
+        {
+          "floor": 1,
+          "status": "partial",
+          "apartments": [
+            6
+          ]
+        },
+        {
+          "floor": 2,
+          "status": "partial",
+          "apartments": [
+            7
+          ]
+        },
+        {
+          "floor": 3,
+          "status": "partial",
+          "apartments": [
+            8
+          ]
+        },
+        {
+          "floor": 4,
+          "status": "partial",
+          "apartments": [
+            9
+          ]
+        },
+        {
+          "floor": 5,
+          "status": "partial",
+          "apartments": [
+            10
+          ]
+        }
+      ],
+      "planNotes": [
+        "Часть секции отделена выемкой или узкой перемычкой.",
+        "Косые остатки и свободная площадь за ядром включены в площадь секции."
+      ],
+      "verified": true
     },
     {
       "seed": 4098561767,
-      "name": "openEntranceHasFlats",
-      "details": {
-        "b": "center-0-0",
-        "door": 0,
-        "at": {
-          "x": 1123.0635858726198,
-          "z": 714.8615052586279
-        },
-        "floor": 1,
-        "status": "partial",
-        "notes": [
-          "Целая квартира в доступных пролётах не помещается.",
-          "Косые остатки и свободная площадь за ядром включены в площадь секции."
-        ]
-      },
       "placeId": "center-0-0/door/0",
-      "reproduction": {
-        "gameQuery": "?mode=city&seed=4098561767&building=center-0-0&door=0",
-        "entranceNumber": 1,
-        "apartmentsByFloorFromFirst": [
-          0,
-          0,
-          0,
-          0
-        ],
-        "statusOnEveryFloor": "partial",
-        "exportedRangesByExteriorDoor": [
-          {
-            "door": 0,
-            "first": null,
-            "last": null,
-            "count": 0
-          },
-          {
-            "door": 1,
-            "first": 1,
-            "last": 4,
-            "count": 4
-          }
-        ]
-      }
+      "entranceNumber": 1,
+      "exteriorDoor": 0,
+      "previousApartments": 0,
+      "currentApartments": 4,
+      "exportedFirst": 1,
+      "exportedLast": 4,
+      "exportMatches": true,
+      "unreachableApartmentIds": [],
+      "floors": [
+        {
+          "floor": 1,
+          "status": "partial",
+          "apartments": [
+            1
+          ]
+        },
+        {
+          "floor": 2,
+          "status": "partial",
+          "apartments": [
+            2
+          ]
+        },
+        {
+          "floor": 3,
+          "status": "partial",
+          "apartments": [
+            3
+          ]
+        },
+        {
+          "floor": 4,
+          "status": "partial",
+          "apartments": [
+            4
+          ]
+        }
+      ],
+      "planNotes": [
+        "Косые остатки и свободная площадь за ядром включены в площадь секции."
+      ],
+      "verified": true
     }
-  ]
+  ],
+  "failures": [],
+  "perSeedCountsNote": "Each array uses the published seeds order. Null means the condition did not apply on that seed. The failures array records every unsuccessful check.",
+  "checkedByConditionAndSeed": {
+    "actualWalk_bus": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    "actualWalk_court": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    "actualWalk_home": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    "actualWalk_metro": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    "actualWalk_nursery": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    "actualWalk_park": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    "actualWalk_retail": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    "actualWalk_school": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    "actualWalk_street": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    "actualWalk_waterfront": [1, null, null, 1, null, 1, 1, 1, null, 1, 1, 1, 1, 1, 1, null, 1, null, 1, 1, 1, null, 1, 1],
+    "advertisedShop": [228, 164, 177, 126, 158, 177, 140, 185, 197, 114, 186, 150, 192, 195, 227, 162, 140, 186, 195, 183, 175, 138, 173, 138],
+    "arrival_bus": [44, 48, 46, 44, 44, 48, 42, 42, 48, 46, 48, 42, 44, 44, 48, 46, 44, 44, 42, 44, 48, 48, 46, 42],
+    "arrival_court": [153, 140, 145, 121, 147, 129, 128, 141, 129, 115, 146, 147, 159, 158, 147, 128, 135, 139, 160, 129, 125, 124, 129, 144],
+    "arrival_home": [1578, 1400, 1436, 1352, 1413, 1381, 1357, 1371, 1551, 1361, 1480, 1354, 1470, 1386, 1499, 1455, 1407, 1477, 1447, 1460, 1435, 1431, 1389, 1410],
+    "arrival_metro": [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+    "arrival_nursery": [6, 10, 14, 9, 7, 9, 7, 10, 4, 7, 7, 8, 8, 8, 3, 9, 14, 2, 8, 11, 6, 10, 11, 8],
+    "arrival_park": [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8],
+    "arrival_retail": [228, 164, 177, 126, 158, 177, 140, 185, 197, 114, 186, 150, 192, 195, 227, 162, 140, 186, 195, 183, 175, 138, 173, 138],
+    "arrival_school": [4, 4, 4, 3, 4, 3, 4, 4, 4, 3, 3, 3, 4, 3, 3, 4, 3, 3, 3, 4, 4, 4, 3, 3],
+    "arrival_street": [49, 47, 48, 45, 48, 42, 47, 47, 47, 43, 44, 42, 44, 43, 44, 46, 43, 39, 40, 45, 48, 48, 42, 43],
+    "arrival_waterfront": [22, null, null, 22, null, 11, 21, 11, null, 22, 21, 22, 11, 22, 22, null, 22, null, 22, 22, 11, null, 11, 11],
+    "buildingAddress": [852, 703, 738, 621, 667, 628, 667, 675, 747, 613, 677, 564, 701, 602, 744, 794, 643, 633, 642, 757, 752, 769, 638, 652],
+    "buildingDry": [852, null, null, 621, null, 628, 667, 675, null, 613, 677, 564, 701, 602, 744, null, 643, null, 642, 757, 752, null, 638, 652],
+    "busOnStreet": [36, 36, 34, 31, 33, 31, 34, 35, 32, 34, 30, 32, 33, 31, 32, 36, 32, 31, 33, 35, 36, 36, 28, 32],
+    "busPlannedStop": [44, 48, 46, 44, 44, 48, 42, 42, 48, 46, 48, 42, 44, 44, 48, 46, 44, 44, 42, 44, 48, 48, 46, 42],
+    "catalog_bus": [44, 48, 46, 44, 44, 48, 42, 42, 48, 46, 48, 42, 44, 44, 48, 46, 44, 44, 42, 44, 48, 48, 46, 42],
+    "catalog_court": [153, 140, 145, 121, 147, 129, 128, 141, 129, 115, 146, 147, 159, 158, 147, 128, 135, 139, 160, 129, 125, 124, 129, 144],
+    "catalog_home": [1578, 1400, 1436, 1352, 1413, 1381, 1357, 1371, 1551, 1361, 1480, 1354, 1470, 1386, 1499, 1455, 1407, 1477, 1447, 1460, 1435, 1431, 1389, 1410],
+    "catalog_metro": [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+    "catalog_nursery": [6, 10, 14, 9, 7, 9, 7, 10, 4, 7, 7, 8, 8, 8, 3, 9, 14, 2, 8, 11, 6, 10, 11, 8],
+    "catalog_park": [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8],
+    "catalog_retail": [228, 164, 177, 126, 158, 177, 140, 185, 197, 114, 186, 150, 192, 195, 227, 162, 140, 186, 195, 183, 175, 138, 173, 138],
+    "catalog_school": [4, 4, 4, 3, 4, 3, 4, 4, 4, 3, 3, 3, 4, 3, 3, 4, 3, 3, 3, 4, 4, 4, 3, 3],
+    "catalog_waterfront": [22, null, null, 22, null, 11, 21, 11, null, 22, 21, 22, 11, 22, 22, null, 22, null, 22, 22, 11, null, 11, 11],
+    "catchment": [50, 47, 48, 45, 46, 43, 47, 48, 46, 45, 43, 45, 46, 43, 45, 50, 43, 43, 43, 47, 48, 50, 44, 43],
+    "cityHousing": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    "commercialResidentialOverlap": [399, 332, 339, 221, 268, 328, 217, 302, 420, 180, 425, 280, 371, 430, 398, 222, 253, 427, 380, 352, 315, 167, 344, 230],
+    "consecutiveHouseNumber": [58488, 51358, 56125, 46870, 51301, 58750, 49364, 51482, 60570, 48369, 59957, 56694, 56705, 57479, 66016, 57287, 55083, 58686, 63568, 56764, 50670, 52198, 59333, 55748],
+    "cycleBank": [1, null, null, 1, null, 1, 1, 1, null, 1, 1, 1, 1, 1, 1, null, 1, null, 1, 1, 1, null, 1, 1],
+    "cycleCity": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    "cycleContinuity": [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8],
+    "cycleMetro": [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+    "cyclePark": [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+    "entranceInterior": [1578, 1400, 1436, 1352, 1413, 1381, 1357, 1371, 1551, 1361, 1480, 1354, 1470, 1386, 1499, 1455, 1407, 1477, 1447, 1460, 1435, 1431, 1389, 1410],
+    "exportApartmentNumber": [58488, 51358, 56125, 46870, 51301, 58750, 49364, 51482, 60570, 48369, 59957, 56694, 56705, 57479, 66016, 57287, 55083, 58686, 63568, 56764, 50670, 52198, 59333, 55748],
+    "exportFloorCount": [14375, 12143, 12967, 11789, 12440, 13604, 12174, 12391, 14364, 12232, 14291, 13724, 13725, 14079, 14894, 12922, 13427, 14630, 14952, 13279, 12406, 12403, 13903, 13259],
+    "exportUnitRange": [1578, 1400, 1436, 1352, 1413, 1381, 1357, 1371, 1551, 1361, 1480, 1354, 1470, 1386, 1499, 1455, 1407, 1477, 1447, 1460, 1435, 1431, 1389, 1410],
+    "exteriorLink": [1844, 1614, 1669, 1527, 1616, 1607, 1544, 1606, 1780, 1523, 1706, 1549, 1705, 1623, 1760, 1665, 1602, 1694, 1684, 1695, 1652, 1618, 1609, 1592],
+    "flatDetailedAddress": [13197, 11945, 12669, 11100, 11933, 12038, 11329, 11341, 13247, 11296, 12553, 11222, 12224, 11382, 13193, 13154, 11737, 11976, 12183, 12605, 12077, 12407, 11962, 12099],
+    "flatFootprintOverlap": [13197, 11945, 12669, 11100, 11933, 12038, 11329, 11341, 13247, 11296, 12553, 11222, 12224, 11382, 13193, 13154, 11737, 11976, 12183, 12605, 12077, 12407, 11962, 12099],
+    "flatId": [13197, 11945, 12669, 11100, 11933, 12038, 11329, 11341, 13247, 11296, 12553, 11222, 12224, 11382, 13193, 13154, 11737, 11976, 12183, 12605, 12077, 12407, 11962, 12099],
+    "flatInternalAccess": [13197, 11945, 12669, 11100, 11933, 12038, 11329, 11341, 13247, 11296, 12553, 11222, 12224, 11382, 13193, 13154, 11737, 11976, 12183, 12605, 12077, 12407, 11962, 12099],
+    "flatNumberWithinEntrance": [13197, 11945, 12669, 11100, 11933, 12038, 11329, 11341, 13247, 11296, 12553, 11222, 12224, 11382, 13193, 13154, 11737, 11976, 12183, 12605, 12077, 12407, 11962, 12099],
+    "flatPostalNumber": [13197, 11945, 12669, 11100, 11933, 12038, 11329, 11341, 13247, 11296, 12553, 11222, 12224, 11382, 13193, 13154, 11737, 11976, 12183, 12605, 12077, 12407, 11962, 12099],
+    "floorAvailable": [3128, 2774, 2854, 2682, 2802, 2745, 2700, 2708, 3072, 2698, 2934, 2692, 2912, 2757, 2976, 2877, 2789, 2942, 2872, 2897, 2825, 2831, 2751, 2804],
+    "generation": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    "greenCity": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    "houseHasFlats": [769, 639, 660, 559, 600, 565, 592, 597, 692, 552, 629, 508, 640, 547, 676, 709, 578, 584, 586, 686, 680, 686, 577, 594],
+    "lineService": [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+    "metroPlannedStation": [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+    "openEntranceHasFlats": [1578, 1400, 1436, 1352, 1413, 1381, 1357, 1371, 1551, 1361, 1480, 1354, 1470, 1386, 1499, 1455, 1407, 1477, 1447, 1460, 1435, 1431, 1389, 1410],
+    "parkActive": [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
+    "parkZoneWalk": [12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12],
+    "placeAttachment": [2096, 1825, 1882, 1734, 1833, 1812, 1758, 1823, 1992, 1723, 1947, 1780, 1944, 1871, 2005, 1862, 1820, 1902, 1929, 1910, 1864, 1815, 1816, 1811],
+    "placeId": [2096, 1825, 1882, 1734, 1833, 1812, 1758, 1823, 1992, 1723, 1947, 1780, 1944, 1871, 2005, 1862, 1820, 1902, 1929, 1910, 1864, 1815, 1816, 1811],
+    "ride_bus": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    "ride_metro": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    "shoreDemand": [1, null, null, 1, null, 1, 1, 1, null, 1, 1, 1, 1, 1, 1, null, 1, null, 1, 1, 1, null, 1, 1],
+    "shoreLandform": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    "shoreModel": [1, null, null, 1, null, 1, 1, 1, null, 1, 1, 1, 1, 1, 1, null, 1, null, 1, 1, 1, null, 1, 1],
+    "shoreRoadJoin": [4, null, null, 3, null, 1, 4, 1, null, 2, 3, 3, 1, 2, 3, null, 4, null, 3, 3, 1, null, 1, 1],
+    "storesDisjoint": [228, 164, 177, 126, 158, 177, 140, 185, 197, 114, 186, 150, 192, 195, 227, 162, 140, 186, 195, 183, 175, 138, 173, 138],
+    "streetName": [49, 47, 48, 45, 48, 42, 47, 47, 47, 43, 44, 42, 44, 43, 44, 46, 43, 39, 40, 45, 48, 48, 42, 43],
+    "transitCall": [48, 52, 50, 48, 48, 52, 46, 46, 52, 50, 52, 46, 48, 48, 52, 50, 48, 48, 46, 48, 52, 52, 50, 46],
+    "transportModes": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+    "treeRoad": [7125, 7737, 7433, 8234, 7758, 8179, 8076, 7959, 7203, 7961, 7689, 8315, 7707, 8110, 7505, 7246, 7920, 7994, 7936, 7798, 7816, 7697, 8157, 8167],
+    "venueDoor": [228, 164, 177, 126, 158, 177, 140, 185, 197, 114, 186, 150, 192, 195, 227, 162, 140, 186, 195, 183, 175, 138, 173, 138],
+    "venueFloor": [228, 164, 177, 126, 158, 177, 140, 185, 197, 114, 186, 150, 192, 195, 227, 162, 140, 186, 195, 183, 175, 138, 173, 138],
+    "walk_bus": [44, 48, 46, 44, 44, 48, 42, 42, 48, 46, 48, 42, 44, 44, 48, 46, 44, 44, 42, 44, 48, 48, 46, 42],
+    "walk_court": [153, 140, 145, 121, 147, 129, 128, 141, 129, 115, 146, 147, 159, 158, 147, 128, 135, 139, 160, 129, 125, 124, 129, 144],
+    "walk_home": [1578, 1400, 1436, 1352, 1413, 1381, 1357, 1371, 1551, 1361, 1480, 1354, 1470, 1386, 1499, 1455, 1407, 1477, 1447, 1460, 1435, 1431, 1389, 1410],
+    "walk_metro": [4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4],
+    "walk_nursery": [6, 10, 14, 9, 7, 9, 7, 10, 4, 7, 7, 8, 8, 8, 3, 9, 14, 2, 8, 11, 6, 10, 11, 8],
+    "walk_park": [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8],
+    "walk_retail": [228, 164, 177, 126, 158, 177, 140, 185, 197, 114, 186, 150, 192, 195, 227, 162, 140, 186, 195, 183, 175, 138, 173, 138],
+    "walk_school": [4, 4, 4, 3, 4, 3, 4, 4, 4, 3, 3, 3, 4, 3, 3, 4, 3, 3, 3, 4, 4, 4, 3, 3],
+    "walk_street": [49, 47, 48, 45, 48, 42, 47, 47, 47, 43, 44, 42, 44, 43, 44, 46, 43, 39, 40, 45, 48, 48, 42, 43],
+    "walk_waterfront": [22, null, null, 22, null, 11, 21, 11, null, 22, 21, 22, 11, 22, 22, null, 22, null, 22, 22, 11, null, 11, 11],
+    "yardEdgeLink": [153, 140, 145, 121, 147, 129, 128, 141, 129, 115, 146, 147, 159, 158, 147, 128, 135, 139, 160, 129, 125, 124, 129, 144],
+    "zebraDismount": [16, 18, 19, 15, 17, 13, 12, 18, 9, 18, 14, 16, 13, 13, 10, 18, 12, 12, 11, 12, 9, 13, 15, 10]
+  }
 }

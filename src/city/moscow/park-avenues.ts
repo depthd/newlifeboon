@@ -36,7 +36,7 @@ function cuts(poly: P[], corridor: Pick<Path, 'a' | 'b' | 'widthM'>, setback: nu
 // https://www.mos.ru/upload/documents/files/788/f2170122GIKEGoncharovskiipryd%281%29.pdf#page=12
 export function parkAvenues(park: ParkFrontage, cyclePaths: readonly CyclePath[]): ParkAvenues {
   const result: ParkAvenues = { beds: [], restBays: [], shrubs: [] };
-  const paths = park.paths.filter((p) => p.role !== 'entry' && p.role !== 'approach' && dist(p.a, p.b) > 5);
+  const paths = park.paths.filter((p) => p.role !== 'approach' && dist(p.a, p.b) > (p.role === 'entry' ? 12 : 5));
   if (!paths.length) return result;
 
   const minX = Math.min(...park.boundary.map(p => p.x)), maxX = Math.max(...park.boundary.map(p => p.x));

@@ -244,6 +244,7 @@ let показанныйРакурс = наводка !== null ? 'наводка
   : (viewer.ракурсы()[startView] ? startView : 'road');
 if (показанныйРакурс !== startView) подменено('ракурс', startView, показанныйРакурс);
 const canvas = document.querySelector('canvas');
+if (moscow && canvas) canvas.tabIndex = 0;
 
 /**
  * Пересобрать мир. Если постройка такая, что мир её принять не может,
@@ -1472,6 +1473,7 @@ if (moscow) {
       if(driving)seat(false);
       doorCheckX=Infinity;следНог=null;
       afoot(true,{x:start.x,z:start.z,курс:start.yaw,y:start.y});
+      canvas?.focus({preventScroll:true});
       return true;
     },
   });

@@ -367,7 +367,7 @@ class Pavement {
     this.surfaces = surfaces;
     this.ground = ground;
   }
-  patch(poly: P[], lift: number, tint: string, material?: Material, cover = material) {
+  patch(poly: P[], lift: number, tint: string, material?: Material, cover = material, pavingBearing?: number) {
     if (poly.length < 3) return;
     const step = TERRAIN_STEP / 2;
     const xmin = Math.floor(Math.min(...poly.map((p) => p.x)) / step),
@@ -393,12 +393,12 @@ class Pavement {
           if (half.length < 3) continue;
           const vertices = half.map((p) => ({ ...p, y: this.ground(p) + lift }));
           for (let k = 1; k + 1 < vertices.length; k++)
-            this.surfaces.triangle(vertices[0], vertices[k], vertices[k + 1], tint, material, cover);
+            this.surfaces.triangle(vertices[0], vertices[k], vertices[k + 1], tint, material, cover, 0, pavingBearing);
         }
       }
     }
   }
-  strip(a: P, b: P, w: number, h: number, tint: string, material?: Material) {
+  strip(a: P, b: P, w: number, h: number, tint: string, material?: Material, flags = false) {
     const len = dist(a, b);
     if (len < 0.0001 || w <= 0) return;
     const x = ((a.z - b.z) * w) / (len * 2),
@@ -412,10 +412,10 @@ class Pavement {
       ],
       h,
       tint,
-      material,
+      material, material, flags ? Math.atan2(b.z - a.z, b.x - a.x) : undefined,
     );
   }
-  disk(p: P, r: number, h: number, tint: string, mat: Material, n = 12) {
+  disk(p: P, r: number, h: number, tint: string, mat: Material, n = 12, pavingBearing?: number) {
     this.patch(
       Array.from({ length: n }, (_, i) => ({
         x: p.x + r * Math.cos((i * TAU) / n),
@@ -423,7 +423,7 @@ class Pavement {
       })),
       h,
       tint,
-      mat,
+      mat, mat, pavingBearing,
     );
   }
 }
@@ -496,7 +496,7 @@ function pathEdges(
   path: Park['paths'][number], style: ReturnType<typeof pathStyle>, pave: Pavement,
   bays: ParkAvenues['restBays'],
 ) {
-  if (path.role === 'entry' || path.role === 'approach') return;
+  if (path.role === 'approach') return;
   const len = dist(path.a, path.b), half = path.widthM / 2;
   const first = half + 0.85, last = len - first;
   if (last - first < 1) return;
@@ -557,7 +557,7 @@ function groundCover(p: Park, pave: Pavement, avenues?: ParkAvenues) {
   const joins = new Map<string, { at: P; degree: number; path: Park['paths'][number] }>();
   for (const path of p.paths) {
     const style = pathStyle(p, path.role);
-    pave.strip(path.a, path.b, path.widthM, style.lift, style.surface, 'sidewalk');
+    pave.strip(path.a, path.b, path.widthM, style.lift, style.surface, 'sidewalk', style.pitch > 0);
     for (const at of [path.a, path.b]) {
       const key = at.x + ',' + at.z,
         join = joins.get(key);
@@ -576,12 +576,13 @@ function groundCover(p: Park, pave: Pavement, avenues?: ParkAvenues) {
   for (const { at, degree, path } of joins.values()) {
     if (degree < 2) continue;
     const style = pathStyle(p, path.role);
-    pave.disk(at, path.widthM / 2, style.lift, style.surface, 'sidewalk', 16);
+    pave.disk(at, path.widthM / 2, style.lift, style.surface, 'sidewalk', 16,
+      style.pitch > 0 ? Math.atan2(path.b.z-path.a.z,path.b.x-path.a.x) : undefined);
   }
   if (!avenues) return;
   for (const { poly, path } of avenues.restBays) {
     const lift = pathStyle(p, path.role).lift;
-    pave.patch(poly, lift - 0.0015, p.type === 'district' ? '#c1ab90' : '#cbb89c', 'sidewalk');
+    pave.patch(poly, lift - 0.0015, p.type === 'district' ? '#c1ab90' : '#cbb89c', 'sidewalk', 'sidewalk', Math.atan2(path.b.z-path.a.z,path.b.x-path.a.x));
     // The edge stones stop at the mouth, leaving a continuous step-free floor.
     for (let i = 1; i < poly.length; i++) {
       pave.strip(poly[i], poly[(i + 1) % poly.length], 0.085, lift + 0.007, '#8a7b67');

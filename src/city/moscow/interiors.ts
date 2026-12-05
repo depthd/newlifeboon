@@ -48,7 +48,7 @@ type Segment = { x: number; z: number; X: number; Z: number };
 type LocalSpace = Segment & { id: string; role: Role; apartment?: string };
 type LocalPortal = Segment & Pick<Portal, 'from' | 'to' | 'kind'>;
 type HallSide = 'balanced' | 'near' | 'far';
-type BayGrid = { width: number; phase: number; across: boolean; hallSide: HallSide };
+type BayGrid = { hallAcrossBands: boolean; width: number; phase: number; across: boolean; hallSide: HallSide };
 type Cell = { hallSide?: HallSide; box: Rect; swap: boolean; ports: { x: number; z: number; entry?: boolean }[] };
 type Bay = { cell: Cell; u: number; U: number; v: number; V: number; side: number };
 const eps = 1e-6;
@@ -607,21 +607,26 @@ function sectionInterior(
   }
   consider(stack(true));
   if (complete(best)) return best;
-  for (const band of entranceGrids()) {
-    const plan = stack(true, band);
-    if (complete(plan)) return plan;
-    consider(plan);
+  // A corridor following each cell's longest side can consume the whole
+  // habitable depth of a shallow wing. Try a corridor across successive
+  // bands once the usual layouts have failed to fit the core and a home.
+  for (const hallAcrossBands of [false, true]) {
+    for (const band of entranceGrids(hallAcrossBands)) {
+      const plan = stack(true, band);
+      if (complete(plan)) return plan;
+      consider(plan);
+    }
   }
   return best;
 }
 // Fit bands on either axis of the doorway, first with a central hall, then
 // a single bank along either wall. Half-metre spans and quarter-bay offsets
 // allow the stair to clear a section seam or an oblique shop wall.
-function* entranceGrids(): Generator<BayGrid> {
+function* entranceGrids(hallAcrossBands: boolean): Generator<BayGrid> {
   for (const hallSide of ['balanced', 'near', 'far'] as const) {
     for (const across of [true, false]) {
       for (const phase of [0, 0.5, 0.25, 0.75]) {
-        for (let width = 5; width <= 13; width += 0.5) yield { width, phase, across, hallSide };
+        for (let width = 5; width <= 13; width += 0.5) yield { width, phase, across, hallSide, hallAcrossBands };
       }
     }
   }
@@ -729,7 +734,10 @@ function buildInteriorFloor(
     return s;
   };
   entry.ports.push({ x: 0, z: 0, entry: true });
-  if (band) for (const cell of cells) cell.hallSide = band.hallSide;
+  if (band) for (const cell of cells) {
+    cell.hallSide = band.hallSide;
+    if (band.hallAcrossBands) cell.swap = band.across;
+  }
   const connected = connectCells(cells, [entry], band && profile.hall);
   // Extra rooms above the shops attach to the same core. Reserve their future
   // access points on both floors before fixing any stair or lift footprint.
