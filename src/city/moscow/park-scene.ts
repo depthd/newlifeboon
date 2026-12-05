@@ -122,12 +122,14 @@ function pergola(f: Frame, l: number, d: number, height: number) {
   for (let i = 0; i < 10; i++) f.box(l * (i / 9 - 0.5) * 0.96, height - 0.035, 0, 0.09, 0.07, d, lightWood);
   bench(f, Math.min(2.4, l * 0.77), -d * 0.18);
 }
-function lamp(f: Frame) {
+function lamp(f: Frame, props: Instances, heading: number) {
   f.leg(0, 0, [0, 0.65, 0], 0.16, iron);
   f.rod([0, 0.6, 0], [0, 4.05, 0], 0.088, iron);
   f.rod([0, 4.02, 0], [0.46, 4.17, 0], 0.056, iron);
   f.box(0.48, 4.15, 0, 0.48, 0.086, 0.23, iron);
   f.box(0.48, 4.092, 0, 0.4, 0.032, 0.17, '#f1deb2');
+  const lens = f.point([0.48, 4.068, 0]);
+  props.lamps.push({ x: lens.x, y: lens.y, z: lens.z, dx: Math.cos(heading), dz: Math.sin(heading), kind: 'park' });
 }
 function chess(f: Frame) {
   f.leg(0, 0, [0, 0.735, 0], 0.19, iron);
@@ -740,7 +742,7 @@ function parkObjects(park: Park, props: Instances, pave: Pavement, avenues?: Par
         bench(f, 1.86);
         break;
       case 'lamp':
-        lamp(f);
+        lamp(f, props, item.headingRad);
         break;
       case 'chess-table':
         chess(f);

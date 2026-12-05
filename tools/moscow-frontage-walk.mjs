@@ -1,7 +1,14 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 const sections = process.argv.includes('--sections');
+const reference = process.env.BASELINE_SECTIONS
+  ? (await readFile(process.env.BASELINE_SECTIONS, 'utf8'))
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+  : null;
 const server = await createServer({
   root: process.env.WORLD_ROOT,
   server: { host: '127.0.0.1', port: 0, hmr: false },
@@ -10,7 +17,7 @@ const server = await createServer({
 let browser;
 try {
   await server.listen();
-  browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+  browser = await chromium.launch({ channel: 'chromium', executablePath: process.env.CHROMIUM_PATH });
   for (const seed of [44, 170121, 3911727596, 1731380363]) {
     const page = await browser.newPage();
     try {
@@ -164,6 +171,23 @@ try {
         },
         { seed, sections },
       );
+      if (sections && reference) {
+        const previous = reference.find((s) => s.seed === seed)?.samples;
+        assert(previous && previous.length === result.samples.length);
+        const transitions = {};
+        for (const [i, sample] of result.samples.entries()) {
+          const old = previous[i];
+          assert.deepEqual(old.slice(0, -1), sample.slice(0, -1));
+          const from = old.at(-1),
+            to = sample.at(-1);
+          if (from === 'asphalt')
+            assert.equal(to, from, 'Paving encroached on a driveway at ' + old.slice(0, -1));
+          const key = from + '_' + to;
+          transitions[key] = (transitions[key] ?? 0) + 1;
+        }
+        console.log(JSON.stringify({ seed, samples: previous.length, transitions }));
+        continue;
+      }
       console.log(JSON.stringify(result));
       if (sections) continue;
       assert(result.counts.beds > 3 && result.counts.rails && result.counts.doorSteps && result.counts.curbJoins);

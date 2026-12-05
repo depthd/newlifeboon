@@ -178,7 +178,7 @@ try {
       return found;
     }
     return { windows, plaques, addressPier: [fullWindowAtAddress(), fullWindowAtAddress({
-      at: { x: 33, z: -0.14 }, normal: { x: 0, z: -1 }, height: 2.75,
+      at: { x: 33, z: -0.14 }, normal: { x: 0, z: -1 },
     })] };
   });
   assert.deepEqual(axes.windows, { '8.25': 8, '21.63': 8 }, 'The stair windows share the measured door axes');

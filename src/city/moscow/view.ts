@@ -463,6 +463,8 @@ function present(key: string, result: District) {
     const gameURL = new URL('./index.html', location.href);
     gameURL.searchParams.set('mode', plan.mode);
     gameURL.searchParams.set('seed', String(plan.seed));
+    const light = params.get('light');
+    if (light === 'evening' || light === 'night') gameURL.searchParams.set('light', light);
     if(!plan.signalsEnabled)gameURL.searchParams.set('signals','0');
     if (landscape.value!=='auto') gameURL.searchParams.set('landscape',landscape.value);
     el<HTMLAnchorElement>('playCity').href = gameURL.href;

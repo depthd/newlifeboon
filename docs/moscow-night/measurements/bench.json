@@ -1,0 +1,1021 @@
+[
+  {
+    "label": "centre",
+    "query": "mode=center&seed=44",
+    "info": {
+      "seed": 44,
+      "mode": "center",
+      "light": "night",
+      "buildings": 703,
+      "driving": true,
+      "indoors": false,
+      "signalTime": 3.7331999999999996,
+      "signals": 2,
+      "signalsEnabled": true,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "lamps": {
+      "counts": {
+        "street": 252,
+        "avenue": 104,
+        "park": 17
+      },
+      "ms": 80.69999999552965,
+      "width": 822,
+      "height": 622,
+      "bytes": 2045136,
+      "lenses": 373,
+      "visible": true
+    },
+    "samples": [
+      {
+        "pair": 0,
+        "enabled": false,
+        "ms": 2604.4000000059605,
+        "frame": 4,
+        "calls": 176,
+        "triangles": 585789,
+        "points": 0,
+        "lines": 867,
+        "camera": [
+          676.1701833108475,
+          9.323844999656888,
+          361.7280968051349
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 0,
+        "enabled": true,
+        "ms": 2657,
+        "frame": 6,
+        "calls": 177,
+        "triangles": 585789,
+        "points": 373,
+        "lines": 867,
+        "camera": [
+          676.1701833108475,
+          9.323844999656888,
+          361.7280968051349
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 1,
+        "enabled": true,
+        "ms": 2731.8000000044703,
+        "frame": 8,
+        "calls": 177,
+        "triangles": 585789,
+        "points": 373,
+        "lines": 867,
+        "camera": [
+          676.1701833108475,
+          9.323844999656888,
+          361.7280968051349
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 1,
+        "enabled": false,
+        "ms": 2536,
+        "frame": 10,
+        "calls": 176,
+        "triangles": 585789,
+        "points": 0,
+        "lines": 867,
+        "camera": [
+          676.1701833108475,
+          9.323844999656888,
+          361.7280968051349
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 2,
+        "enabled": false,
+        "ms": 2424.5,
+        "frame": 12,
+        "calls": 176,
+        "triangles": 585789,
+        "points": 0,
+        "lines": 867,
+        "camera": [
+          676.1701833108475,
+          9.323844999656888,
+          361.7280968051349
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 2,
+        "enabled": true,
+        "ms": 2437.10000000149,
+        "frame": 14,
+        "calls": 177,
+        "triangles": 585789,
+        "points": 373,
+        "lines": 867,
+        "camera": [
+          676.1701833108475,
+          9.323844999656888,
+          361.7280968051349
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 3,
+        "enabled": true,
+        "ms": 3080.89999999851,
+        "frame": 16,
+        "calls": 177,
+        "triangles": 585789,
+        "points": 373,
+        "lines": 867,
+        "camera": [
+          676.1701833108475,
+          9.323844999656888,
+          361.7280968051349
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 3,
+        "enabled": false,
+        "ms": 2411.1999999955297,
+        "frame": 18,
+        "calls": 176,
+        "triangles": 585789,
+        "points": 0,
+        "lines": 867,
+        "camera": [
+          676.1701833108475,
+          9.323844999656888,
+          361.7280968051349
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 4,
+        "enabled": false,
+        "ms": 2431.39999999851,
+        "frame": 20,
+        "calls": 176,
+        "triangles": 585789,
+        "points": 0,
+        "lines": 867,
+        "camera": [
+          676.1701833108475,
+          9.323844999656888,
+          361.7280968051349
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 4,
+        "enabled": true,
+        "ms": 2416.60000000149,
+        "frame": 22,
+        "calls": 177,
+        "triangles": 585789,
+        "points": 373,
+        "lines": 867,
+        "camera": [
+          676.1701833108475,
+          9.323844999656888,
+          361.7280968051349
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 5,
+        "enabled": true,
+        "ms": 2487.6999999955297,
+        "frame": 24,
+        "calls": 177,
+        "triangles": 585789,
+        "points": 373,
+        "lines": 867,
+        "camera": [
+          676.1701833108475,
+          9.323844999656888,
+          361.7280968051349
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 5,
+        "enabled": false,
+        "ms": 2508.39999999851,
+        "frame": 26,
+        "calls": 176,
+        "triangles": 585789,
+        "points": 0,
+        "lines": 867,
+        "camera": [
+          676.1701833108475,
+          9.323844999656888,
+          361.7280968051349
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      }
+    ],
+    "presets": [
+      {
+        "light": "evening",
+        "batch": [
+          {
+            "ms": 3140.7000000029802,
+            "frame": 28,
+            "calls": 176,
+            "triangles": 595803,
+            "points": 0,
+            "lines": 867,
+            "camera": [
+              676.1701833108475,
+              9.323844999656888,
+              361.7280968051349
+            ],
+            "shadow": true,
+            "size": [
+              608,
+              360
+            ]
+          },
+          {
+            "ms": 3267.7000000029802,
+            "frame": 29,
+            "calls": 176,
+            "triangles": 595803,
+            "points": 0,
+            "lines": 867,
+            "camera": [
+              676.1701833108475,
+              9.323844999656888,
+              361.7280968051349
+            ],
+            "shadow": true,
+            "size": [
+              608,
+              360
+            ]
+          },
+          {
+            "ms": 6203.0999999940395,
+            "frame": 30,
+            "calls": 250,
+            "triangles": 1071730,
+            "points": 0,
+            "lines": 867,
+            "camera": [
+              676.1701833108475,
+              9.323844999656888,
+              361.7280968051349
+            ],
+            "shadow": true,
+            "size": [
+              608,
+              360
+            ]
+          }
+        ]
+      },
+      {
+        "light": "night",
+        "batch": [
+          {
+            "ms": 2882.0999999940395,
+            "frame": 32,
+            "calls": 177,
+            "triangles": 585789,
+            "points": 373,
+            "lines": 867,
+            "camera": [
+              676.1701833108475,
+              9.323844999656888,
+              361.7280968051349
+            ],
+            "shadow": false,
+            "size": [
+              608,
+              360
+            ]
+          },
+          {
+            "ms": 2790.89999999851,
+            "frame": 33,
+            "calls": 177,
+            "triangles": 585789,
+            "points": 373,
+            "lines": 867,
+            "camera": [
+              676.1701833108475,
+              9.323844999656888,
+              361.7280968051349
+            ],
+            "shadow": false,
+            "size": [
+              608,
+              360
+            ]
+          },
+          {
+            "ms": 2504.5999999940395,
+            "frame": 34,
+            "calls": 177,
+            "triangles": 585789,
+            "points": 373,
+            "lines": 867,
+            "camera": [
+              676.1701833108475,
+              9.323844999656888,
+              361.7280968051349
+            ],
+            "shadow": false,
+            "size": [
+              608,
+              360
+            ]
+          }
+        ]
+      },
+      {
+        "light": "night",
+        "batch": [
+          {
+            "ms": 2468.0999999940395,
+            "frame": 36,
+            "calls": 177,
+            "triangles": 585789,
+            "points": 373,
+            "lines": 867,
+            "camera": [
+              676.1701833108475,
+              9.323844999656888,
+              361.7280968051349
+            ],
+            "shadow": false,
+            "size": [
+              608,
+              360
+            ]
+          },
+          {
+            "ms": 2361,
+            "frame": 37,
+            "calls": 177,
+            "triangles": 585789,
+            "points": 373,
+            "lines": 867,
+            "camera": [
+              676.1701833108475,
+              9.323844999656888,
+              361.7280968051349
+            ],
+            "shadow": false,
+            "size": [
+              608,
+              360
+            ]
+          },
+          {
+            "ms": 2773.8000000044703,
+            "frame": 38,
+            "calls": 177,
+            "triangles": 585789,
+            "points": 373,
+            "lines": 867,
+            "camera": [
+              676.1701833108475,
+              9.323844999656888,
+              361.7280968051349
+            ],
+            "shadow": false,
+            "size": [
+              608,
+              360
+            ]
+          }
+        ]
+      },
+      {
+        "light": "evening",
+        "batch": [
+          {
+            "ms": 2456.89999999851,
+            "frame": 40,
+            "calls": 176,
+            "triangles": 595803,
+            "points": 0,
+            "lines": 867,
+            "camera": [
+              676.1701833108475,
+              9.323844999656888,
+              361.7280968051349
+            ],
+            "shadow": true,
+            "size": [
+              608,
+              360
+            ]
+          },
+          {
+            "ms": 2515.89999999851,
+            "frame": 41,
+            "calls": 176,
+            "triangles": 595803,
+            "points": 0,
+            "lines": 867,
+            "camera": [
+              676.1701833108475,
+              9.323844999656888,
+              361.7280968051349
+            ],
+            "shadow": true,
+            "size": [
+              608,
+              360
+            ]
+          },
+          {
+            "ms": 4573.29999999702,
+            "frame": 42,
+            "calls": 250,
+            "triangles": 1071730,
+            "points": 0,
+            "lines": 867,
+            "camera": [
+              676.1701833108475,
+              9.323844999656888,
+              361.7280968051349
+            ],
+            "shadow": true,
+            "size": [
+              608,
+              360
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "label": "yard",
+    "query": "mode=micro&seed=58921&building=m0-1&look=out",
+    "info": {
+      "seed": 58921,
+      "mode": "micro",
+      "light": "night",
+      "buildings": 116,
+      "driving": false,
+      "indoors": false,
+      "signalTime": 3.0663999999999985,
+      "signals": 4,
+      "signalsEnabled": true,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "lamps": {
+      "counts": {
+        "avenue": 328,
+        "street": 78,
+        "park": 60,
+        "court": 201
+      },
+      "ms": 42.69999999552965,
+      "width": 848,
+      "height": 648,
+      "bytes": 2198016,
+      "lenses": 667,
+      "visible": true
+    },
+    "samples": [
+      {
+        "pair": 0,
+        "enabled": false,
+        "ms": 4452.69999999553,
+        "frame": 12,
+        "calls": 163,
+        "triangles": 827340,
+        "points": 0,
+        "lines": 449,
+        "camera": [
+          315.0640713582323,
+          2.4840931748715054,
+          96.3942502527419
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 0,
+        "enabled": true,
+        "ms": 3273.4000000059605,
+        "frame": 18,
+        "calls": 164,
+        "triangles": 827340,
+        "points": 667,
+        "lines": 449,
+        "camera": [
+          315.0640713582323,
+          2.4840931748715054,
+          96.3942502527419
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 1,
+        "enabled": true,
+        "ms": 3268.89999999851,
+        "frame": 24,
+        "calls": 164,
+        "triangles": 827340,
+        "points": 667,
+        "lines": 449,
+        "camera": [
+          315.0640713582323,
+          2.4840931748715054,
+          96.3942502527419
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 1,
+        "enabled": false,
+        "ms": 3367.7000000029802,
+        "frame": 30,
+        "calls": 163,
+        "triangles": 827340,
+        "points": 0,
+        "lines": 449,
+        "camera": [
+          315.0640713582323,
+          2.4840931748715054,
+          96.3942502527419
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 2,
+        "enabled": false,
+        "ms": 5493.80000000447,
+        "frame": 36,
+        "calls": 163,
+        "triangles": 827340,
+        "points": 0,
+        "lines": 449,
+        "camera": [
+          315.0640713582323,
+          2.4840931748715054,
+          96.3942502527419
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 2,
+        "enabled": true,
+        "ms": 3795.7000000029802,
+        "frame": 42,
+        "calls": 164,
+        "triangles": 827340,
+        "points": 667,
+        "lines": 449,
+        "camera": [
+          315.0640713582323,
+          2.4840931748715054,
+          96.3942502527419
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 3,
+        "enabled": true,
+        "ms": 3320.2999999970198,
+        "frame": 48,
+        "calls": 164,
+        "triangles": 827340,
+        "points": 667,
+        "lines": 449,
+        "camera": [
+          315.0640713582323,
+          2.4840931748715054,
+          96.3942502527419
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 3,
+        "enabled": false,
+        "ms": 3174.8000000044703,
+        "frame": 54,
+        "calls": 163,
+        "triangles": 827340,
+        "points": 0,
+        "lines": 449,
+        "camera": [
+          315.0640713582323,
+          2.4840931748715054,
+          96.3942502527419
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 4,
+        "enabled": false,
+        "ms": 3057.39999999851,
+        "frame": 60,
+        "calls": 163,
+        "triangles": 827340,
+        "points": 0,
+        "lines": 449,
+        "camera": [
+          315.0640713582323,
+          2.4840931748715054,
+          96.3942502527419
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 4,
+        "enabled": true,
+        "ms": 3334,
+        "frame": 66,
+        "calls": 164,
+        "triangles": 827340,
+        "points": 667,
+        "lines": 449,
+        "camera": [
+          315.0640713582323,
+          2.4840931748715054,
+          96.3942502527419
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 5,
+        "enabled": true,
+        "ms": 5507,
+        "frame": 72,
+        "calls": 164,
+        "triangles": 827340,
+        "points": 667,
+        "lines": 449,
+        "camera": [
+          315.0640713582323,
+          2.4840931748715054,
+          96.3942502527419
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      },
+      {
+        "pair": 5,
+        "enabled": false,
+        "ms": 3375.3000000044703,
+        "frame": 78,
+        "calls": 163,
+        "triangles": 827340,
+        "points": 0,
+        "lines": 449,
+        "camera": [
+          315.0640713582323,
+          2.4840931748715054,
+          96.3942502527419
+        ],
+        "shadow": false,
+        "size": [
+          608,
+          360
+        ]
+      }
+    ],
+    "presets": [
+      {
+        "light": "evening",
+        "batch": [
+          {
+            "ms": 3710.6999999955297,
+            "frame": 84,
+            "calls": 163,
+            "triangles": 830109,
+            "points": 0,
+            "lines": 449,
+            "camera": [
+              315.0640713582323,
+              2.4840931748715054,
+              96.3942502527419
+            ],
+            "shadow": true,
+            "size": [
+              608,
+              360
+            ]
+          },
+          {
+            "ms": 3177.60000000149,
+            "frame": 87,
+            "calls": 163,
+            "triangles": 830109,
+            "points": 0,
+            "lines": 449,
+            "camera": [
+              315.0640713582323,
+              2.4840931748715054,
+              96.3942502527419
+            ],
+            "shadow": true,
+            "size": [
+              608,
+              360
+            ]
+          },
+          {
+            "ms": 5963.29999999702,
+            "frame": 90,
+            "calls": 230,
+            "triangles": 1333346,
+            "points": 0,
+            "lines": 449,
+            "camera": [
+              315.0640713582323,
+              2.4840931748715054,
+              96.3942502527419
+            ],
+            "shadow": true,
+            "size": [
+              608,
+              360
+            ]
+          }
+        ]
+      },
+      {
+        "light": "night",
+        "batch": [
+          {
+            "ms": 3230,
+            "frame": 96,
+            "calls": 164,
+            "triangles": 827340,
+            "points": 667,
+            "lines": 449,
+            "camera": [
+              315.0640713582323,
+              2.4840931748715054,
+              96.3942502527419
+            ],
+            "shadow": false,
+            "size": [
+              608,
+              360
+            ]
+          },
+          {
+            "ms": 3320.2000000029802,
+            "frame": 99,
+            "calls": 164,
+            "triangles": 827340,
+            "points": 667,
+            "lines": 449,
+            "camera": [
+              315.0640713582323,
+              2.4840931748715054,
+              96.3942502527419
+            ],
+            "shadow": false,
+            "size": [
+              608,
+              360
+            ]
+          },
+          {
+            "ms": 4771.19999999553,
+            "frame": 102,
+            "calls": 164,
+            "triangles": 827340,
+            "points": 667,
+            "lines": 449,
+            "camera": [
+              315.0640713582323,
+              2.4840931748715054,
+              96.3942502527419
+            ],
+            "shadow": false,
+            "size": [
+              608,
+              360
+            ]
+          }
+        ]
+      },
+      {
+        "light": "night",
+        "batch": [
+          {
+            "ms": 3218.6999999955297,
+            "frame": 108,
+            "calls": 164,
+            "triangles": 827340,
+            "points": 667,
+            "lines": 449,
+            "camera": [
+              315.0640713582323,
+              2.4840931748715054,
+              96.3942502527419
+            ],
+            "shadow": false,
+            "size": [
+              608,
+              360
+            ]
+          },
+          {
+            "ms": 3308.60000000149,
+            "frame": 111,
+            "calls": 164,
+            "triangles": 827340,
+            "points": 667,
+            "lines": 449,
+            "camera": [
+              315.0640713582323,
+              2.4840931748715054,
+              96.3942502527419
+            ],
+            "shadow": false,
+            "size": [
+              608,
+              360
+            ]
+          },
+          {
+            "ms": 3305.5999999940395,
+            "frame": 114,
+            "calls": 164,
+            "triangles": 827340,
+            "points": 667,
+            "lines": 449,
+            "camera": [
+              315.0640713582323,
+              2.4840931748715054,
+              96.3942502527419
+            ],
+            "shadow": false,
+            "size": [
+              608,
+              360
+            ]
+          }
+        ]
+      },
+      {
+        "light": "evening",
+        "batch": [
+          {
+            "ms": 3341.8000000044703,
+            "frame": 120,
+            "calls": 163,
+            "triangles": 830109,
+            "points": 0,
+            "lines": 449,
+            "camera": [
+              315.0640713582323,
+              2.4840931748715054,
+              96.3942502527419
+            ],
+            "shadow": true,
+            "size": [
+              608,
+              360
+            ]
+          },
+          {
+            "ms": 3351.5,
+            "frame": 123,
+            "calls": 163,
+            "triangles": 830109,
+            "points": 0,
+            "lines": 449,
+            "camera": [
+              315.0640713582323,
+              2.4840931748715054,
+              96.3942502527419
+            ],
+            "shadow": true,
+            "size": [
+              608,
+              360
+            ]
+          },
+          {
+            "ms": 5857,
+            "frame": 126,
+            "calls": 230,
+            "triangles": 1333346,
+            "points": 0,
+            "lines": 449,
+            "camera": [
+              315.0640713582323,
+              2.4840931748715054,
+              96.3942502527419
+            ],
+            "shadow": true,
+            "size": [
+              608,
+              360
+            ]
+          }
+        ]
+      }
+    ]
+  }
+]

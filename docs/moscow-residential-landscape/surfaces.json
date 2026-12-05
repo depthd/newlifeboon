@@ -1,0 +1,102 @@
+{
+  "historicFrontage": [
+    {
+      "seed": 44,
+      "samples": 207,
+      "transitions": {
+        "asphalt_asphalt": 25,
+        "grass_grass": 24,
+        "grass_sidewalk": 125,
+        "sidewalk_sidewalk": 33
+      }
+    },
+    {
+      "seed": 170121,
+      "samples": 198,
+      "transitions": {
+        "asphalt_asphalt": 10,
+        "grass_grass": 20,
+        "grass_sidewalk": 137,
+        "sidewalk_sidewalk": 31
+      }
+    },
+    {
+      "seed": 3911727596,
+      "samples": 135,
+      "transitions": {
+        "asphalt_asphalt": 15,
+        "grass_grass": 12,
+        "grass_sidewalk": 89,
+        "sidewalk_sidewalk": 19
+      }
+    },
+    {
+      "seed": 1731380363,
+      "samples": 153,
+      "transitions": {
+        "asphalt_asphalt": 7,
+        "grass_grass": 7,
+        "grass_sidewalk": 111,
+        "sidewalk_sidewalk": 28
+      }
+    }
+  ],
+  "nativeWorld": [
+    {
+      "seed": 44,
+      "counts": {
+        "beds": 44,
+        "parkBeds": 31,
+        "rails": 9,
+        "aprons": 42,
+        "doorSteps": 44,
+        "clearGrass": 45,
+        "curbJoins": 11
+      },
+      "maxLip": 0.01376641998661654,
+      "failures": []
+    },
+    {
+      "seed": 170121,
+      "counts": {
+        "beds": 46,
+        "parkBeds": 32,
+        "rails": 8,
+        "aprons": 44,
+        "doorSteps": 46,
+        "clearGrass": 44,
+        "curbJoins": 13
+      },
+      "maxLip": 0.013541809705057695,
+      "failures": []
+    },
+    {
+      "seed": 3911727596,
+      "counts": {
+        "beds": 45,
+        "parkBeds": 32,
+        "rails": 8,
+        "aprons": 41,
+        "doorSteps": 45,
+        "clearGrass": 45,
+        "curbJoins": 11
+      },
+      "maxLip": 0.006577842595481442,
+      "failures": []
+    },
+    {
+      "seed": 1731380363,
+      "counts": {
+        "beds": 36,
+        "parkBeds": 30,
+        "rails": 8,
+        "aprons": 44,
+        "doorSteps": 36,
+        "clearGrass": 45,
+        "curbJoins": 13
+      },
+      "maxLip": 0.008151558103124401,
+      "failures": []
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Material } from '../../surface/index.ts';
 import type { Spot } from '../../car/ground.ts';
+import type { Lamp } from './night-light.ts';
 import { streetFinish } from './ground-finish.ts';
 import { dist, mix, type P } from './geometry.ts';
 export interface Point3 extends P {
@@ -94,6 +95,7 @@ export class MeshBatch {
   }
 }
 export class Instances {
+  readonly lamps: Lamp[] = [];
   private shapes = new Map<string, THREE.BufferGeometry>();
   groups = new Map<string, { geo: THREE.BufferGeometry; matrices: THREE.Matrix4[]; colors: THREE.Color[] }>();
   add(kind: 'box' | 'trunk' | 'crown' | 'pine', at: Point3, size: Point3, tint: string, yaw = 0) {

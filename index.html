@@ -126,7 +126,7 @@
         backdrop-filter: blur(8px);
       }
 
-      .views button, .views a {
+      .views button, .views a, #moscow-light {
         appearance: none;
         border: 0;
         background: transparent;
@@ -140,6 +140,7 @@
         cursor: pointer;
         transition: color 0.15s, background 0.15s;
       }
+      #moscow-light { appearance: auto; color-scheme: dark; }
       .views button:hover, .views a:hover { color: var(--text); }
       .views button[aria-pressed='true'] { background: var(--mark); color: #14181a; }
       .views button:focus-visible, .views a:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
@@ -387,7 +388,7 @@
             <a id="moscow-road" href="./index.html">Москва</a>
             <a id="moscow-map" href="./moscow.html">План Москвы</a>
             <a id="moscow-lab" href="./index.html?view=plan">Другие сцены</a>
-            <span id="moscow-tools" hidden><button type="button" id="moscow-door" hidden>Войти в подъезд · F</button> <button type="button" id="moscow-light">Сумерки</button></span>
+            <span id="moscow-tools" hidden><button type="button" id="moscow-door" hidden>Войти в подъезд · F</button> <select id="moscow-light" aria-label="Освещение Москвы" title="Освещение Москвы"><option value="day">День</option><option value="evening">Сумерки</option><option value="night">Ночь</option></select></span>
             <a href="./trial.html?car=logan&amp;exercise=road&amp;drive=driver">Полигон</a>
             <a href="./trial.html?car=niva&amp;exercise=mud&amp;terrain=forest-trail&amp;drive=driver">Бездорожье</a>
           </div>

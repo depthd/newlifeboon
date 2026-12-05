@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { District } from './district.ts';
 
+export const addressMountHeightM = 2.75;
 export const streetPlate = { center: -0.25, width: 1.19, height: 0.25 };
 export const housePlate = { center: 0.54, width: 0.32, height: 0.28 };
 
@@ -38,7 +39,7 @@ export function addressPlates(book: District['addresses'], groundAt: (x: number,
   const tiles = new Map<string, { pos: number[]; uv: number[] }>();
   for (const a of data) {
     const { at, normal: n } = a.plaque,
-      height = groundAt(at.x, at.z) + 2.75,
+      height = groundAt(at.x, at.z) + addressMountHeightM,
       key = Math.floor(at.x / 140) + ',' + Math.floor(at.z / 140);
     const tile = tiles.get(key) ?? { pos: [], uv: [] };
     tiles.set(key, tile);

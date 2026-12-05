@@ -1,0 +1,442 @@
+[
+  {
+    "label": "fixed-drive",
+    "query": "mode=city&seed=2354163086&street=city-79&along=0.08&direction=1",
+    "info": {
+      "seed": 2354163086,
+      "mode": "city",
+      "light": "night",
+      "buildings": 692,
+      "driving": true,
+      "indoors": false,
+      "signalTime": 30.032099999999986,
+      "signals": 2,
+      "signalsEnabled": true,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "lamps": {
+      "counts": {
+        "street": 416,
+        "avenue": 486,
+        "park": 136,
+        "court": 483
+      },
+      "ms": 269.40000000596046,
+      "width": 1422,
+      "height": 1094,
+      "bytes": 6222672,
+      "lenses": 1521,
+      "visible": true
+    },
+    "first": {
+      "ms": 26826.80000000447,
+      "frame": 1,
+      "calls": 194,
+      "triangles": 1095240,
+      "points": 1521,
+      "lines": 1897,
+      "camera": [
+        2073.8280780676278,
+        20.634404544944676,
+        1568.4234288429088
+      ],
+      "shadow": false,
+      "size": [
+        900,
+        520
+      ]
+    },
+    "legs": [
+      {
+        "ticks": 648,
+        "distance": 75.18994583991957,
+        "from": [
+          2073.8143341112564,
+          1567.9528213700034
+        ],
+        "to": [
+          2017.7907634788667,
+          1517.8041674597769
+        ],
+        "frame": {
+          "ms": 17799.5,
+          "frame": 2,
+          "calls": 199,
+          "triangles": 1037400,
+          "points": 1521,
+          "lines": 1897,
+          "camera": [
+            2017.8069809693795,
+            20.701639780740404,
+            1518.274557624479
+          ],
+          "shadow": false,
+          "size": [
+            900,
+            520
+          ]
+        }
+      },
+      {
+        "ticks": 317,
+        "distance": 75.06514838965757,
+        "from": [
+          2017.7907634788667,
+          1517.8041674597769
+        ],
+        "to": [
+          1961.8683095769738,
+          1467.729666440276
+        ],
+        "frame": {
+          "ms": 21987.39999999851,
+          "frame": 3,
+          "calls": 197,
+          "triangles": 1140779,
+          "points": 1521,
+          "lines": 1897,
+          "camera": [
+            1961.8840354413796,
+            20.56100744979686,
+            1468.1972605779827
+          ],
+          "shadow": false,
+          "size": [
+            900,
+            520
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "label": "fixed-walk",
+    "query": "mode=city&seed=44&building=m20-1&door=4",
+    "info": {
+      "seed": 44,
+      "mode": "city",
+      "light": "night",
+      "buildings": 781,
+      "driving": false,
+      "indoors": false,
+      "signalTime": 11.6328,
+      "signals": 11,
+      "signalsEnabled": true,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "lamps": {
+      "counts": {
+        "street": 407,
+        "avenue": 487,
+        "park": 110,
+        "court": 480
+      },
+      "ms": 129.89999999850988,
+      "width": 1422,
+      "height": 1089,
+      "bytes": 6194232,
+      "lenses": 1484,
+      "visible": true
+    },
+    "first": {
+      "ms": 18064.30000000447,
+      "frame": 3,
+      "calls": 139,
+      "triangles": 707940,
+      "points": 1484,
+      "lines": 2108,
+      "camera": [
+        1048.4425380872851,
+        17.397666664760106,
+        1197.9612653379259
+      ],
+      "shadow": false,
+      "size": [
+        900,
+        520
+      ]
+    },
+    "legs": [
+      {
+        "ticks": 203,
+        "distance": 4.515382132434745,
+        "from": [
+          1048.4425380872851,
+          1197.9612653379259
+        ],
+        "to": [
+          1048.716810201305,
+          1193.4542207841876
+        ],
+        "frame": {
+          "ms": 22249.10000000149,
+          "frame": 6,
+          "calls": 235,
+          "triangles": 1122081,
+          "points": 1484,
+          "lines": 2108,
+          "camera": [
+            1048.724614863303,
+            17.24832449645491,
+            1193.4542795410018
+          ],
+          "shadow": false,
+          "size": [
+            900,
+            520
+          ]
+        }
+      },
+      {
+        "ticks": 193,
+        "distance": 4.5033333333544014,
+        "from": [
+          1048.716810201305,
+          1193.4542207841876
+        ],
+        "to": [
+          1048.7507122488403,
+          1188.95101506354
+        ],
+        "frame": {
+          "ms": 12028.70000000298,
+          "frame": 9,
+          "calls": 235,
+          "triangles": 1173956,
+          "points": 1484,
+          "lines": 2108,
+          "camera": [
+            1048.758678421691,
+            17.23041753392341,
+            1188.9510750362765
+          ],
+          "shadow": false,
+          "size": [
+            900,
+            520
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "label": "independent-drive",
+    "query": "mode=city&seed=76193&street=city-13&along=0.1&direction=1",
+    "info": {
+      "seed": 76193,
+      "mode": "city",
+      "light": "night",
+      "buildings": 602,
+      "driving": true,
+      "indoors": false,
+      "signalTime": 20.199199999999994,
+      "signals": 4,
+      "signalsEnabled": true,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "lamps": {
+      "counts": {
+        "street": 417,
+        "avenue": 468,
+        "park": 119,
+        "court": 518
+      },
+      "ms": 159.70000000298023,
+      "width": 1423,
+      "height": 1096,
+      "bytes": 6238432,
+      "lenses": 1522,
+      "visible": true
+    },
+    "first": {
+      "ms": 21434.80000000447,
+      "frame": 1,
+      "calls": 186,
+      "triangles": 759270,
+      "points": 1522,
+      "lines": 2042,
+      "camera": [
+        848.8372427856739,
+        7.53529435067714,
+        408.5478643096421
+      ],
+      "shadow": false,
+      "size": [
+        900,
+        520
+      ]
+    },
+    "legs": [
+      {
+        "ticks": 491,
+        "distance": 50.18683950580238,
+        "from": [
+          849.280145418365,
+          408.72820167627015
+        ],
+        "to": [
+          893.9145938374472,
+          385.78294347538133
+        ],
+        "frame": {
+          "ms": 5160.30000000447,
+          "frame": 2,
+          "calls": 174,
+          "triangles": 556034,
+          "points": 1522,
+          "lines": 2042,
+          "camera": [
+            893.4681874388174,
+            6.741902769844138,
+            385.6098148684354
+          ],
+          "shadow": false,
+          "size": [
+            900,
+            520
+          ]
+        }
+      },
+      {
+        "ticks": 232,
+        "distance": 50.21865713237844,
+        "from": [
+          893.9145938374472,
+          385.78294347538133
+        ],
+        "to": [
+          938.4378089848893,
+          362.55371970199695
+        ],
+        "frame": {
+          "ms": 6227,
+          "frame": 3,
+          "calls": 182,
+          "triangles": 540593,
+          "points": 1522,
+          "lines": 2042,
+          "camera": [
+            937.9937684450177,
+            5.9873818497034925,
+            362.38709854466424
+          ],
+          "shadow": false,
+          "size": [
+            900,
+            520
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "label": "independent-walk",
+    "query": "mode=micro&seed=58921&building=m0-1&look=out",
+    "info": {
+      "seed": 58921,
+      "mode": "micro",
+      "light": "night",
+      "buildings": 116,
+      "driving": false,
+      "indoors": false,
+      "signalTime": 5.433100000000007,
+      "signals": 4,
+      "signalsEnabled": true,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "lamps": {
+      "counts": {
+        "avenue": 328,
+        "street": 78,
+        "park": 60,
+        "court": 201
+      },
+      "ms": 92.40000000596046,
+      "width": 848,
+      "height": 648,
+      "bytes": 2198016,
+      "lenses": 667,
+      "visible": true
+    },
+    "first": {
+      "ms": 10143.59999999404,
+      "frame": 3,
+      "calls": 164,
+      "triangles": 833879,
+      "points": 667,
+      "lines": 449,
+      "camera": [
+        315.0640713582323,
+        2.4840931748715054,
+        96.3942502527419
+      ],
+      "shadow": false,
+      "size": [
+        900,
+        520
+      ]
+    },
+    "legs": [
+      {
+        "ticks": 390,
+        "distance": 9.007859648875398,
+        "from": [
+          315.0640713582323,
+          96.3942502527419
+        ],
+        "to": [
+          306.229539032436,
+          94.63567866241709
+        ],
+        "frame": {
+          "ms": 3634.7999999970198,
+          "frame": 6,
+          "calls": 164,
+          "triangles": 870571,
+          "points": 667,
+          "lines": 449,
+          "camera": [
+            306.22965785994427,
+            2.274705958661328,
+            94.63507607911752
+          ],
+          "shadow": false,
+          "size": [
+            900,
+            520
+          ]
+        }
+      },
+      {
+        "ticks": 386,
+        "distance": 9.006666666658285,
+        "from": [
+          306.229539032436,
+          94.63567866241709
+        ],
+        "to": [
+          297.3930443401593,
+          92.8931500406552
+        ],
+        "frame": {
+          "ms": 3430.39999999851,
+          "frame": 9,
+          "calls": 164,
+          "triangles": 881862,
+          "points": 667,
+          "lines": 449,
+          "camera": [
+            297.39323867690035,
+            2.220546262165428,
+            92.89216454431423
+          ],
+          "shadow": false,
+          "size": [
+            900,
+            520
+          ]
+        }
+      }
+    ]
+  }
+]

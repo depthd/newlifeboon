@@ -1,0 +1,218 @@
+[
+  {
+    "label": "centre",
+    "query": "mode=center&seed=44",
+    "info": {
+      "seed": 44,
+      "mode": "center",
+      "light": "day",
+      "buildings": 703,
+      "driving": true,
+      "indoors": false,
+      "signalTime": 15.849399999999997,
+      "signals": 2,
+      "signalsEnabled": true,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "views": {
+      "day": {
+        "ms": 46349.29999999702,
+        "frame": 1,
+        "calls": 257,
+        "triangles": 1263945,
+        "points": 0,
+        "lines": 0,
+        "camera": [
+          676.1652240887665,
+          9.324755511003502,
+          361.72373859071445
+        ],
+        "shadow": true,
+        "size": [
+          900,
+          520
+        ]
+      },
+      "evening": {
+        "ms": 23815.60000000149,
+        "frame": 2,
+        "calls": 257,
+        "triangles": 1273750,
+        "points": 0,
+        "lines": 867,
+        "camera": [
+          676.1652240887665,
+          9.324755511003502,
+          361.72373859071445
+        ],
+        "shadow": true,
+        "size": [
+          900,
+          520
+        ]
+      },
+      "night": {
+        "ms": 18356.30000000447,
+        "frame": 3,
+        "calls": 181,
+        "triangles": 687641,
+        "points": 373,
+        "lines": 867,
+        "camera": [
+          676.1652240887665,
+          9.324755511003502,
+          361.72373859071445
+        ],
+        "shadow": false,
+        "size": [
+          900,
+          520
+        ]
+      }
+    }
+  },
+  {
+    "label": "shop",
+    "query": "mode=center&seed=44&building=center-0-3&door=0",
+    "info": {
+      "seed": 44,
+      "mode": "center",
+      "light": "day",
+      "buildings": 703,
+      "driving": false,
+      "indoors": false,
+      "signalTime": 7.6330000000000044,
+      "signals": 2,
+      "signalsEnabled": true,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "views": {
+      "day": {
+        "ms": 10706.40000000596,
+        "frame": 3,
+        "calls": 218,
+        "triangles": 595255,
+        "points": 0,
+        "lines": 0,
+        "camera": [
+          1117.4704835137027,
+          1.6917382744456582,
+          0.8257621776715709
+        ],
+        "shadow": true,
+        "size": [
+          900,
+          520
+        ]
+      },
+      "evening": {
+        "ms": 5707.39999999851,
+        "frame": 6,
+        "calls": 219,
+        "triangles": 590018,
+        "points": 0,
+        "lines": 867,
+        "camera": [
+          1117.4704835137027,
+          1.6917382744456582,
+          0.8257621776715709
+        ],
+        "shadow": true,
+        "size": [
+          900,
+          520
+        ]
+      },
+      "night": {
+        "ms": 9239.90000000596,
+        "frame": 9,
+        "calls": 185,
+        "triangles": 390336,
+        "points": 373,
+        "lines": 867,
+        "camera": [
+          1117.4704835137027,
+          1.6917382744456582,
+          0.8257621776715709
+        ],
+        "shadow": false,
+        "size": [
+          900,
+          520
+        ]
+      }
+    }
+  },
+  {
+    "label": "yard",
+    "query": "mode=micro&seed=58921&building=m0-1&look=out",
+    "info": {
+      "seed": 58921,
+      "mode": "micro",
+      "light": "day",
+      "buildings": 116,
+      "driving": false,
+      "indoors": false,
+      "signalTime": 10.699599999999997,
+      "signals": 4,
+      "signalsEnabled": true,
+      "renderer": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)"
+    },
+    "views": {
+      "day": {
+        "ms": 46712.20000000298,
+        "frame": 3,
+        "calls": 236,
+        "triangles": 2371758,
+        "points": 0,
+        "lines": 0,
+        "camera": [
+          315.0640713582323,
+          2.4840931748715054,
+          96.3942502527419
+        ],
+        "shadow": true,
+        "size": [
+          900,
+          520
+        ]
+      },
+      "evening": {
+        "ms": 44837.5,
+        "frame": 6,
+        "calls": 236,
+        "triangles": 2365106,
+        "points": 0,
+        "lines": 449,
+        "camera": [
+          315.0640713582323,
+          2.4840931748715054,
+          96.3942502527419
+        ],
+        "shadow": true,
+        "size": [
+          900,
+          520
+        ]
+      },
+      "night": {
+        "ms": 16947.10000000149,
+        "frame": 9,
+        "calls": 167,
+        "triangles": 1343331,
+        "points": 667,
+        "lines": 449,
+        "camera": [
+          315.0640713582323,
+          2.4840931748715054,
+          96.3942502527419
+        ],
+        "shadow": false,
+        "size": [
+          900,
+          520
+        ]
+      }
+    }
+  }
+]
