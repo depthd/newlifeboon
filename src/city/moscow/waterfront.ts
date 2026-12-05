@@ -31,6 +31,9 @@ export interface WaterfrontSurface {
   id: string;
   points: WaterfrontPoint[];
 }
+export interface WaterfrontBank extends WaterfrontSurface {
+  finish: 'grass' | 'granite' | 'revetment' | 'terrace';
+}
 export interface WaterfrontCrossing {
   id: string;
   kind: 'bike' | 'walk';
@@ -75,12 +78,21 @@ export interface Waterfront {
   roads: WaterfrontRoad[];
   paths: WaterfrontPath[];
   water: WaterfrontSurface;
-  banks: WaterfrontSurface[]; // Terrain facets with elevations. Straight vertical river walls are separate facets.
+  banks: WaterfrontBank[]; // Terrain facets and retaining walls.
+  quayEdge: WaterfrontPoint[]; // Top of the river wall, including the lower terrace.
   plaza?: WaterfrontSurface;
   crossings: WaterfrontCrossing[];
   signs: WaterfrontSign[];
   cityJoins: WaterfrontJoin[];
-  piers: { roadId: string; at: P; baseY: number; topY: number; widthM: number; depthM: number }[];
+  piers: {
+    roadId: string;
+    kind: 'pier' | 'abutment';
+    at: P;
+    baseY: number;
+    topY: number;
+    widthM: number;
+    depthM: number;
+  }[];
   gradeSeparation?: {
     at: P;
     upperRoadId: string;
@@ -358,36 +370,16 @@ function build(
     paths: [],
     water: { id: 'river', points: [] },
     banks: [],
+    quayEdge: [],
     crossings: [],
     signs: [],
     cityJoins: [],
     piers: [],
   };
   const shoreDepth = (x: number) => 6 * Math.sin(x / 158 + phase);
-  const xs = Array.from({ length: Math.ceil(width / 18) + 1 }, (_, i) => (width * i) / Math.ceil(width / 18));
-  const profile = (x: number) => [
-    at(x, 0, -0.1),
-    at(x, shoreQ + shoreDepth(x), -0.1),
-    at(x, shoreQ + shoreDepth(x), -3.7),
-    at(x, farShore + shoreDepth(x) * 0.5, -3.7),
-    at(x, farShore + shoreDepth(x) * 0.5, -0.1),
-    at(x, farQ - 12, farY - 0.1),
-    at(x, farQ + 36, farY - 0.1),
-  ];
-  const rows = xs.map(profile);
-  w.water.points = [
-    ...rows.map((r) => r[3]),
-    ...rows
-      .slice()
-      .reverse()
-      .map((r) => r[2]),
-  ];
-  for (let i = 1; i < rows.length; i++)
-    for (const k of [0, 1, 3, 4, 5]) {
-      const a = rows[i - 1],
-        b = rows[i];
-      w.banks.push({ id: 'bank-' + k + '-' + i, points: [a[k + 1], b[k + 1], b[k], a[k]] });
-    }
+  const waterY = -3.7;
+  const nearLip = (x: number) => shoreQ + shoreDepth(x);
+  const farLip = (x: number) => farShore + 0.5 * shoreDepth(x);
   const road = (
     id: string,
     kind: WaterfrontRoad['kind'],
@@ -430,10 +422,16 @@ function build(
       mouthWidthM: r.widthM,
     });
   const elevatedY = 7.6;
-  const farTop = (q: number) => farY * smooth((q - walkQ - 5) / (farQ - 12 - walkQ - 5));
+  // Keep the walking crossings level at the near landing and lift the central
+  // spans above the navigation channel. Ends meet the opposite quay on grade.
+  const spanY = (q: number, rise: number) =>
+    rise * smooth((q - walkQ - 5) / 58) -
+    (rise - farY) * smooth((q - farShore + 3) / (farQ - 17 - farShore + 3));
+  const farTop = (q: number) => spanY(q, 3.2);
+  const cycleTop = (q: number) => spanY(q, Math.max(farY, 2.85));
   const highY = (q: number) =>
     elevatedY * smooth((q - 10) / (quayQ - 15)) -
-    (elevatedY - farY) * smooth((q - walkQ - 2) / (farQ - walkQ - 5));
+    (elevatedY - farY) * smooth((q - shoreQ - 5) / (farQ - shoreQ - 8));
   let main: WaterfrontRoad | undefined;
   for (const [i, g] of chosen.entries()) {
     if (g === high) continue;
@@ -485,10 +483,16 @@ function build(
     w.piers.push({
       at: approachPier,
       roadId: entry.id,
+      kind: 'pier',
       baseY: -0.55,
       topY: highY(merge * 0.58) - entry.deckDepthM,
       widthM: 3.1,
       depthM: 1.55,
+    });
+    const viaductQ = (merge + quayQ) / 2;
+    w.piers.push({
+      at: at(x, viaductQ), roadId: main.id, kind: 'pier', baseY: -0.6,
+      topY: highY(viaductQ) - main.deckDepthM, widthM: 4.8, depthM: 1.85,
     });
     for (const s of [-1, 1]) {
       const clearance = Math.min(
@@ -563,15 +567,23 @@ function build(
     ] as const) {
       farRoads.push(road('far-quay-' + i, 'quay', from, to, along(a, b, farQ, farY), demand > 0.65 ? 4 : 2));
     }
-    for (const q of [shoreQ + 23, farShore - 19]) {
+    const roadY = high ? highY : farTop;
+    for (const q of [nearLip(x) + 17, farLip(x) - 16]) {
       const p = at(x, q);
       w.piers.push({
         at: p,
         roadId: main.id,
+        kind: 'pier',
         baseY: -6.4,
-        topY: (high ? highY(q) : farTop(q)) - main.deckDepthM,
-        widthM: bridgeLanes,
-        depthM: 1.55,
+        topY: roadY(q) - main.deckDepthM,
+        widthM: main.widthM * 0.58,
+        depthM: 1.65,
+      });
+    }
+    for (const q of [...(high ? [] : [nearLip(x) - 3]), farLip(x) + 14]) {
+      w.piers.push({
+        at: at(x, q), roadId: main.id, kind: 'abutment', baseY: waterY - 0.4,
+        topY: roadY(q) - main.deckDepthM, widthM: main.widthM + 0.45, depthM: 3.2,
       });
     }
   }
@@ -631,39 +643,84 @@ function build(
     }
   }
   const excluded = chosen.map((g) => ({ x: g.x, r: g === high ? 143 : 27 }));
-  let park: Gate | undefined,
-    best = Infinity;
-  for (const i of rim) {
-    const s = streets[i],
-      margin = Math.max(31, 1.5 * s.width);
-    const lo = Math.min(s.a.x, s.b.x) + margin,
-      hi = Math.max(s.a.x, s.b.x) - margin;
-    if (lo > hi) continue;
-    const ideal = clamp(valley, lo, hi);
-    for (const x of [
-      ideal,
-      (lo + hi) / 2,
-      lo,
-      hi,
-      ...excluded.flatMap((o) => [o.x - o.r - 1, o.x + o.r + 1]),
-    ]) {
-      if (
-        x < lo ||
-        x > hi ||
-        excluded.some((o) => Math.abs(o.x - x) <= o.r) ||
-        near.some((n) => Math.abs(x - n.x) < 18)
-      )
-        continue;
-      const cost = Math.abs(x - valley);
-      if (cost < best) {
-        best = cost;
-        park = { x, i, t: (x - s.a.x) / (s.b.x - s.a.x), root: -1, inward: 0, capacity: 0, score: 0 };
+  function frontagePath(target: number, reserved: { x: number; r: number }[]) {
+    let best: { x: number; i: number } | undefined;
+    for (const i of rim) {
+      const s = streets[i],
+        margin = Math.max(31, 1.5 * s.width);
+      const lo = Math.min(s.a.x, s.b.x) + margin,
+        hi = Math.max(s.a.x, s.b.x) - margin;
+      if (lo > hi) continue;
+      for (const x of [
+        clamp(target, lo, hi),
+        (lo + hi) / 2,
+        lo,
+        hi,
+        ...reserved.flatMap((o) => [o.x - o.r - 1, o.x + o.r + 1]),
+      ]) {
+        if (x < lo || x > hi || reserved.some((o) => Math.abs(o.x - x) <= o.r) ||
+            near.some((n) => Math.abs(x - n.x) < 18)) continue;
+        if (!best || Math.abs(target - x) < Math.abs(target - best.x)) best = { x, i };
       }
     }
+    return best;
   }
+  const park = frontagePath(valley, excluded);
+  const walkEntry = frontagePath(park ? park.x + 17 : valley,
+    park ? [...excluded, { x: park.x, r: 12 }] : excluded);
   const edgeL = 4,
     edgeR = width - 4,
-    deckX = bridge ? bridge.x - 18 : undefined;
+    deckX = bridge ? bridge.x - 18 : undefined,
+    walkDeckX = deckX === undefined ? undefined : deckX - 4.1;
+
+  // Keep the river's original sampling and outline. The lower terrace follows
+  // a free reach of the near wall, with level connections at both ends.
+  const count = Math.ceil(width / 18);
+  const xs = Array.from({ length: count + 1 }, (_, i) => (width * i) / count);
+  const terraceHalf = 60;
+  const reservedTerrace = [bridge?.x, walkDeckX].filter((x): x is number => x !== undefined);
+  const center = xs
+    .filter((x) => x > terraceHalf + 18 && x < width - terraceHalf - 18 &&
+      reservedTerrace.every((p) => Math.abs(p - x) > terraceHalf + 18) &&
+      xs.filter((p) => Math.abs(p - x) < terraceHalf + 16).every((p) => nearLip(p) - walkQ >= 12))
+    .sort((a, b) => Math.abs(a - (walkEntry?.x ?? valley)) - Math.abs(b - (walkEntry?.x ?? valley)))[0];
+  const terraceHeight = (x: number) => center === undefined ? 0
+    : -2.05 * smooth((terraceHalf - Math.abs(x - center)) / 41);
+  const rows = xs.map((x) => {
+    const lip = nearLip(x), far = farLip(x), low = terraceHeight(x);
+    const slope = 12 + 6 * (0.5 + 0.5 * Math.sin(x / 177 + phase));
+    return [
+      at(x, 0, -0.1),
+      at(x, lip - 7.5, -0.1),
+      at(x, lip - 4.4, low - 0.1),
+      at(x, lip, low - 0.1),
+      at(x, lip, waterY),
+      at(x, far, waterY),
+      at(x, far + 3.8, waterY + 1.05),
+      at(x, far + slope * 0.55, -0.45),
+      at(x, far + slope, farY - 0.1),
+      at(x, farQ + 36, farY - 0.1),
+    ];
+  });
+  w.quayEdge = rows.map((r) => r[3]);
+  w.water.points = [...rows.map((r) => r[5]), ...rows.slice().reverse().map((r) => r[4])];
+  for (let i = 1; i < rows.length; i++) {
+    const a = rows[i - 1], b = rows[i];
+    const lowered = Math.min(a[3].y, b[3].y) < -0.13;
+    const finishes = ['grass', lowered ? 'granite' : 'grass', 'terrace',
+      'granite', null, 'revetment', 'revetment', 'grass', 'grass'] as const;
+    finishes.forEach((finish, k) => {
+      if (finish) w.banks.push({ id: 'bank-' + k + '-' + i, finish, points: [a[k + 1], b[k + 1], b[k], a[k]] });
+    });
+  }
+  // Interpolate the actual bank facets, including their heights, for the ramp.
+  const lower = (x: number) => {
+    const i = Math.min(count - 1, Math.floor(x * count / width));
+    const a = rows[i][3], b = rows[i + 1][3], t = (x - a.x) / (b.x - a.x);
+    const p = mix(a, b, t);
+    return { x: p.x, z: p.z + 2.2, y: a.y + (b.y - a.y) * t + 0.10 };
+  };
+  const terraceEnds = center === undefined ? [] : [center - terraceHalf, center + terraceHalf];
   function promenade(kind: 'bike' | 'walk', q: number) {
     const size = kind === 'bike' ? cw : sw,
       st: Station[] = [
@@ -684,6 +741,11 @@ function build(
       else interrupt(deckX, cw / 2, 'walk-deck', 'path:bike-landing');
     }
     if (park && kind === 'bike') st.push({ x: park.x, node: 'bike-park-turn' });
+    if (kind === 'walk') {
+      if (walkEntry) st.push({ x: walkEntry.x, node: 'city-walk-turn' });
+      if (walkDeckX !== undefined) st.push({ x: walkDeckX, node: 'walk-deck-origin' });
+      terraceEnds.forEach((x, i) => st.push({ x, node: 'terrace-turn-' + i }));
+    }
     st.sort((a, b) => a.x - b.x);
     for (let i = 1; i < st.length; i++) {
       const a = st[i - 1],
@@ -702,6 +764,13 @@ function build(
   }
   promenade('bike', bikeQ);
   promenade('walk', walkQ);
+  if (terraceEnds.length) {
+    const [a, b] = terraceEnds;
+    path('walk-lower-terrace', 'walk', 'terrace-0', 'terrace-1',
+      [a, ...xs.filter((x) => x > a && x < b), b].map(lower), 2.5);
+    terraceEnds.forEach((x, i) => path('walk-terrace-access-' + i, 'walk',
+      'terrace-turn-' + i, 'terrace-' + i, between(at(x, walkQ), lower(x)), 2.5));
+  }
   if (park) {
     const { x, i } = park,
       s = streets[i],
@@ -723,27 +792,37 @@ function build(
     crossAt('cycle-city', 'bike', 'city:' + i, ca, cb, s.width >= 14);
     path('bike-park', 'bike', 'cycle-city-b', 'park-anchor', between(cb, anchor), cw);
     signedEnd(anchor, -Math.PI / 2);
-    if (
-      demand > 0.4 &&
-      x + 32 < width - 4 &&
-      chosen.every((g) => Math.abs(g.x - (x + 18)) > (g === high ? 142 : 25))
-    ) {
-      const p = x + 16,
-        q = quayQ * 0.58;
+  }
+  if (walkEntry) {
+    const { x, i } = walkEntry, street = streets[i], half = street.width / 2;
+    const a = at(x, half), b = at(x, -half);
+    crossAt('walk-city', 'walk', 'city:' + i, a, b, street.width >= 14);
+    path('walk-city-sidewalk', 'walk', 'walk-city-b', 'city-sidewalk',
+      between(b, at(x, -half - sidewalkWidth(half) / 2)), sw);
+    const bike = w.paths.find((p) => p.id.startsWith('bike-bank-') &&
+      p.points[0].x < x && p.points.at(-1)!.x > x)!;
+    const bikeHalf = crossSpan(x, bike.widthM / 2);
+    crossAt('walk-cycle-track', 'walk', 'path:' + bike.id,
+      at(x, bikeQ - bikeHalf), at(x, bikeQ + bikeHalf));
+    const quay = over(nearRoads, x);
+    if (quay) {
+      const d = crossSpan(x, quay.widthM / 2);
+      crossAt('walk-quay', 'walk', quay.id, at(x, quayQ - d), at(x, quayQ + d), quay.lanes > 2);
+      path('walk-quay-link', 'walk', 'walk-quay-b', 'walk-cycle-track-a',
+        across(x, quayQ + d, bikeQ - bikeHalf), sw);
+    }
+    path('walk-to-city', 'walk', 'walk-city-a', quay ? 'walk-quay-a' : 'walk-cycle-track-a',
+      across(x, half, quay ? quayQ - crossSpan(x, quay.widthM / 2) : bikeQ - bikeHalf), sw);
+    path('walk-to-water', 'walk', 'walk-cycle-track-b', 'city-walk-turn',
+      across(x, bikeQ + bikeHalf, walkQ), sw);
+    const plazaQ = quayQ * 0.58;
+    if (demand > 0.4 && park && Math.abs(park.x - x) > 15 &&
+        chosen.every((g) => Math.abs(g.x - x) > (g === high ? 151 : 36))) {
       w.plaza = {
         id: 'civic-terrace',
-        points: [at(x + 8, q + 12), at(x + 30, q + 12), at(x + 30, q - 11), at(x + 8, q - 11)],
+        points: [at(x - 9, plazaQ + 12, 0.014), at(x + 9, plazaQ + 12, 0.014),
+          at(x + 9, plazaQ - 11, 0.014), at(x - 9, plazaQ - 11, 0.014)],
       };
-      path('plaza-walk', 'walk', 'plaza', 'plaza-street-a', between(at(p, q - 11), at(p, half)), sw);
-      crossAt('plaza-street', 'walk', 'city:' + i, at(p, half), at(p, -half), s.width >= 14);
-      path(
-        'plaza-city',
-        'walk',
-        'plaza-street-b',
-        'plaza-sidewalk',
-        between(at(p, -half), at(p, -half - sidewalkWidth(half) / 2)),
-        sw,
-      );
     }
   }
   if (main && deckX !== undefined) {
@@ -757,7 +836,7 @@ function build(
       'bike',
       'bike-deck-south',
       'far-cycle-a',
-      across(x, walkQ + 5, farQ - half, farTop),
+      across(x, walkQ + 5, farQ - half, cycleTop),
       cw,
       0.55,
     );
@@ -775,7 +854,26 @@ function build(
       [1, x, edgeR, 'far-cycle-junction', 'far-cycle-east'],
     ] as const)
       path('far-bike-' + i, 'bike', n, m, along(a, b, upperQ, farY), cw);
-    path('far-walk', 'walk', 'far-walk-west', 'far-walk-east', along(edgeL, edgeR, farQ + 25, farY), sw);
+    const wx = walkDeckX!;
+    const walkHalf = crossSpan(wx, farRoad.widthM / 2),
+      trackHalf = crossSpan(wx, cw / 2),
+      walkQFar = farQ + 25,
+      walkDeckWidth = 3.2;
+    path('walk-bridge-landing', 'walk', 'walk-deck-origin', 'walk-deck-south',
+      across(wx, walkQ, walkQ + 5), walkDeckWidth);
+    path('walk-bridge', 'walk', 'walk-deck-south', 'far-walk-road-a',
+      across(wx, walkQ + 5, farQ - walkHalf, cycleTop), walkDeckWidth, 0.55);
+    crossAt('far-walk-road', 'walk', farRoad.id, at(wx, farQ - walkHalf, farY), at(wx, farQ + walkHalf, farY));
+    path('far-walk-landing', 'walk', 'far-walk-road-b', 'far-walk-bike-a',
+      across(wx, farQ + walkHalf, upperQ - trackHalf, () => farY), sw);
+    crossAt('far-walk-bike', 'walk', 'path:far-bike-0',
+      at(wx, upperQ - trackHalf, farY), at(wx, upperQ + trackHalf, farY));
+    path('far-walk-link', 'walk', 'far-walk-bike-b', 'far-walk-junction',
+      across(wx, upperQ + trackHalf, walkQFar, () => farY), sw);
+    path('far-walk-west', 'walk', 'far-walk-west', 'far-walk-junction',
+      along(edgeL, wx, walkQFar, farY), sw);
+    path('far-walk-east', 'walk', 'far-walk-junction', 'far-walk-east',
+      along(wx, edgeR, walkQFar, farY), sw);
     for (const [x0, dir] of [
       [edgeL, 1],
       [edgeR, -1],
@@ -784,14 +882,17 @@ function build(
         q = at(x0 + dir, upperQ, farY);
       signedEnd(p, Math.atan2(q.z - p.z, q.x - p.x));
     }
-    for (const q of [shoreQ + 23, farShore - 19])
+    // Both light decks share crossheads. Their river piers line up with the
+    // road crossing, leaving the same uninterrupted navigation opening.
+    for (const q of [nearLip(bridge!.x) + 17, farLip(bridge!.x) - 16])
       w.piers.push({
-        roadId: 'path:cycle-deck',
-        at: at(x, q),
-        baseY: -6.4,
-        topY: farTop(q) - 0.55,
-        widthM: 1.1,
-        depthM: 1.4,
+        roadId: 'path:cycle-deck', kind: 'pier', at: at((x + wx) / 2, q),
+        baseY: -6.4, topY: cycleTop(q) - 0.55, widthM: 4.65, depthM: 1.35,
+      });
+    for (const q of [nearLip(x) - 3, farLip(x) + 14])
+      w.piers.push({
+        roadId: 'path:cycle-deck', kind: 'abutment', at: at((x + wx) / 2, q),
+        baseY: waterY - 0.4, topY: cycleTop(q) - 0.55, widthM: 7.7, depthM: 2.45,
       });
   }
   const degrees = new Map<string, number>();
