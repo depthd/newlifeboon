@@ -4,7 +4,7 @@ import { area, center, dist, inside, mix, project, type P } from './geometry.ts'
 
 import { isShoreWalkLink, shoreWalkAnchor } from './shore-routing.ts';
 import { publicJourney, type TransitJourney } from './transit.ts';
-import { interiorTarget } from './interior-target.ts';
+import { exportApartmentNumbers, interiorTarget } from './interior-target.ts';
 import { openInterior } from './interior-view.ts';
 import { drawSign, priorityPlate } from './sign-face.ts';
 
@@ -717,7 +717,8 @@ canvas.onkeydown = (e) => {
   e.preventDefault();
 };
 el('openData').onclick = () => {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(plan)], { type: 'application/json' }));
+  if (!plan) return;
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ ...plan, apartmentNumbers: exportApartmentNumbers(plan) })], { type: 'application/json' }));
   const a = document.createElement('a');
   a.href = url;
   a.download = 'moscow-' + plan.mode + '-' + plan.seed + '.json';

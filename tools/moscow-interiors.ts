@@ -116,7 +116,7 @@ function checkStack(ground: InteriorPlan, second: InteriorPlan, shops: Shop[]) {
   for (const plan of [ground, second]) for (const flat of plan.apartments) {
     assert.ok(flat.rooms.every(r => plan.spaces.find(s => s.id === r)?.apartment === flat.id));
   }
-  if (second.apartments.length) assert.equal(second.apartments[0].number, ground.apartments.length + 1);
+  if (second.apartments.length) assert.equal(second.apartments[0].number, (ground.apartmentNumbers?.first ?? 1) + ground.apartments.length);
 }
 const city = generateDistrict('city', 44);
 const stores: Shop[] = city.buildings.filter(b => b.kind === 'house').flatMap(b =>

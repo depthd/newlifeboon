@@ -16,6 +16,7 @@
  * Roof voids, duplexes, building services and statutory design checks are
  * outside this model. Non-rectangular clearance appears in areas.coverage.
  */
+import { apartmentId, firstOnFloor, type ApartmentNumbers } from './apartment-numbers.ts';
 import type { P, Random } from './geometry.ts';
 import { interiorProfile, twoStoreyHeights, type InteriorHouse } from './interior-profile.ts';
 import { cutShop, partitionShops, shopOutline, type Rect } from './interior-footprint.ts';
@@ -227,6 +228,7 @@ export interface InteriorPlan {
   localDoorIndex: number;
   sectionIndex: number;
   apartmentCountInSection: number;
+  apartmentNumbers?: ApartmentNumbers;
   floorNumber: number;
   floors: number;
   floorElevationM: number;
@@ -495,6 +497,20 @@ export function residentialInterior(
   doorIndex: number,
   floorNumber: number,
 ): InteriorPlan {
+  const plan = sectionInterior(building, housingClass, random, doorIndex, floorNumber);
+  const numbers = building.apartmentNumbers;
+  if (numbers) {
+    plan.apartmentNumbers = numbers;
+    plan.apartmentCountInSection = numbers.first === null ? 0 : numbers.last! - numbers.first + 1;
+    const first = firstOnFloor(numbers, floorNumber);
+    if (first !== null) plan.apartments.forEach((flat, i) => { flat.number = first + i; });
+  }
+  return plan;
+}
+
+function sectionInterior(
+  building: InteriorHouse, housingClass: HousingClass, random: Random, doorIndex: number, floorNumber: number,
+): InteriorPlan {
   // Keep the familiar room grid in ordinary sections. For acute sections,
   // use a finer inscribed grid if the first pass cannot reach or fit the core.
   const attempt = (level: number, draw: Random, refine: boolean) =>
@@ -708,8 +724,7 @@ function buildInteriorFloor(
     for (let j = 0; j < count; j++) {
       const part = { ...b, u: b.u + (w * j) / count, U: b.u + (w * (j + 1)) / count };
       const r = boxOf(part), number = preceding + plan.apartments.length + 1;
-      const id = encodeURIComponent(plan.buildingId) + '/D' + plan.doorIndex +
-        '/S' + (plan.sectionIndex + 1) + '/F' + floorNumber + '/A' + number;
+      const id = apartmentId(plan.buildingId, plan.doorIndex, plan.sectionIndex, floorNumber, number);
       const n = spaces.length;
       pattern = (Math.imul(pattern, 1664525) + 1013904223) | 0;
       furnish(part, id, family, pattern < 0, add);
