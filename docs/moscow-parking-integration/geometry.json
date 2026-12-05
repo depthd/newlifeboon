@@ -1,0 +1,907 @@
+{
+  "build": "84f4c3b5fbca18f0360cd1036c4e58b2f78eebd4",
+  "requested": [
+    {
+      "seed": 595722793,
+      "cars": 532,
+      "byFabric": {
+        "center": {
+          "blocks": 14,
+          "rows": 2,
+          "spaces": 9,
+          "cars": 4
+        },
+        "micro": {
+          "blocks": 19,
+          "rows": 132,
+          "spaces": 717,
+          "cars": 517
+        },
+        "estate": {
+          "blocks": 8,
+          "rows": 6,
+          "spaces": 25,
+          "cars": 11
+        }
+      },
+      "byUse": {
+        "historic": {
+          "blocks": 14,
+          "rows": 2,
+          "spaces": 9,
+          "cars": 4
+        },
+        "residential": {
+          "blocks": 14,
+          "rows": 95,
+          "spaces": 519,
+          "cars": 389
+        },
+        "employment": {
+          "blocks": 4,
+          "rows": 7,
+          "spaces": 42,
+          "cars": 32
+        },
+        "redevelopment": {
+          "blocks": 4,
+          "rows": 4,
+          "spaces": 16,
+          "cars": 6
+        },
+        "park": {
+          "blocks": 2,
+          "rows": 0,
+          "spaces": 0,
+          "cars": 0
+        },
+        "education": {
+          "blocks": 3,
+          "rows": 32,
+          "spaces": 165,
+          "cars": 101
+        }
+      },
+      "samples": {
+        "renderedSidewalkTriangles": 85911,
+        "yardFences": 832,
+        "yardBenchesAndBins": 216,
+        "pavedFrontagesAndLandings": 2145,
+        "gardenRails": 307,
+        "parcelFences": 113,
+        "parcelGates": 83,
+        "bollards": 52,
+        "parkBenches": 123,
+        "parkZones": 12,
+        "yard-garden": 124,
+        "yard-play": 130,
+        "yard-pitch": 29,
+        "playEquipment": 453,
+        "estateEquipment": 325,
+        "parkingAisles": 140,
+        "entryThroats": 140,
+        "nativeObstacleOutlines": 12605
+      },
+      "hits": {},
+      "onAsphalt": 2128,
+      "solidCars": 532,
+      "maxWheelErrorM": 0.0018673118842151837
+    },
+    {
+      "seed": 4026347063,
+      "cars": 545,
+      "byFabric": {
+        "center": {
+          "blocks": 18,
+          "rows": 6,
+          "spaces": 23,
+          "cars": 13
+        },
+        "micro": {
+          "blocks": 20,
+          "rows": 135,
+          "spaces": 738,
+          "cars": 532
+        },
+        "estate": {
+          "blocks": 3,
+          "rows": 0,
+          "spaces": 0,
+          "cars": 0
+        }
+      },
+      "byUse": {
+        "historic": {
+          "blocks": 17,
+          "rows": 5,
+          "spaces": 20,
+          "cars": 11
+        },
+        "employment": {
+          "blocks": 4,
+          "rows": 6,
+          "spaces": 28,
+          "cars": 22
+        },
+        "park": {
+          "blocks": 2,
+          "rows": 0,
+          "spaces": 0,
+          "cars": 0
+        },
+        "residential": {
+          "blocks": 13,
+          "rows": 102,
+          "spaces": 573,
+          "cars": 432
+        },
+        "redevelopment": {
+          "blocks": 2,
+          "rows": 0,
+          "spaces": 0,
+          "cars": 0
+        },
+        "education": {
+          "blocks": 3,
+          "rows": 28,
+          "spaces": 140,
+          "cars": 80
+        }
+      },
+      "samples": {
+        "renderedSidewalkTriangles": 89387,
+        "yardFences": 749,
+        "yardBenchesAndBins": 282,
+        "pavedFrontagesAndLandings": 2291,
+        "gardenRails": 323,
+        "parcelFences": 144,
+        "parcelGates": 107,
+        "bollards": 54,
+        "parkBenches": 99,
+        "parkZones": 12,
+        "yard-garden": 122,
+        "yard-play": 109,
+        "yard-pitch": 18,
+        "playEquipment": 452,
+        "estateEquipment": 162,
+        "parkingAisles": 141,
+        "entryThroats": 141,
+        "nativeObstacleOutlines": 12248
+      },
+      "hits": {},
+      "onAsphalt": 2180,
+      "solidCars": 545,
+      "maxWheelErrorM": 0.002739005414702067
+    },
+    {
+      "seed": 992448573,
+      "cars": 519,
+      "byFabric": {
+        "center": {
+          "blocks": 21,
+          "rows": 9,
+          "spaces": 38,
+          "cars": 23
+        },
+        "micro": {
+          "blocks": 22,
+          "rows": 124,
+          "spaces": 669,
+          "cars": 495
+        },
+        "estate": {
+          "blocks": 4,
+          "rows": 1,
+          "spaces": 3,
+          "cars": 1
+        }
+      },
+      "byUse": {
+        "historic": {
+          "blocks": 20,
+          "rows": 9,
+          "spaces": 38,
+          "cars": 23
+        },
+        "employment": {
+          "blocks": 5,
+          "rows": 12,
+          "spaces": 64,
+          "cars": 52
+        },
+        "residential": {
+          "blocks": 14,
+          "rows": 88,
+          "spaces": 476,
+          "cars": 356
+        },
+        "education": {
+          "blocks": 4,
+          "rows": 24,
+          "spaces": 129,
+          "cars": 87
+        },
+        "park": {
+          "blocks": 2,
+          "rows": 0,
+          "spaces": 0,
+          "cars": 0
+        },
+        "redevelopment": {
+          "blocks": 2,
+          "rows": 1,
+          "spaces": 3,
+          "cars": 1
+        }
+      },
+      "samples": {
+        "renderedSidewalkTriangles": 91398,
+        "yardFences": 806,
+        "yardBenchesAndBins": 322,
+        "pavedFrontagesAndLandings": 2258,
+        "gardenRails": 307,
+        "parcelFences": 162,
+        "parcelGates": 127,
+        "bollards": 79,
+        "parkBenches": 109,
+        "parkZones": 12,
+        "yard-garden": 134,
+        "yard-play": 111,
+        "yard-pitch": 18,
+        "playEquipment": 476,
+        "estateEquipment": 165,
+        "parkingAisles": 134,
+        "entryThroats": 134,
+        "nativeObstacleOutlines": 12791
+      },
+      "hits": {},
+      "onAsphalt": 2076,
+      "solidCars": 519,
+      "maxWheelErrorM": 0.0024173743085869046
+    }
+  ],
+  "additional": [
+    {
+      "seed": 2354163086,
+      "cars": 601,
+      "byFabric": {
+        "center": {
+          "blocks": 18,
+          "rows": 5,
+          "spaces": 20,
+          "cars": 11
+        },
+        "estate": {
+          "blocks": 6,
+          "rows": 1,
+          "spaces": 6,
+          "cars": 3
+        },
+        "micro": {
+          "blocks": 23,
+          "rows": 143,
+          "spaces": 797,
+          "cars": 587
+        }
+      },
+      "byUse": {
+        "historic": {
+          "blocks": 18,
+          "rows": 5,
+          "spaces": 20,
+          "cars": 11
+        },
+        "redevelopment": {
+          "blocks": 4,
+          "rows": 0,
+          "spaces": 0,
+          "cars": 0
+        },
+        "employment": {
+          "blocks": 5,
+          "rows": 19,
+          "spaces": 101,
+          "cars": 79
+        },
+        "residential": {
+          "blocks": 14,
+          "rows": 90,
+          "spaces": 514,
+          "cars": 398
+        },
+        "education": {
+          "blocks": 4,
+          "rows": 35,
+          "spaces": 188,
+          "cars": 113
+        },
+        "park": {
+          "blocks": 2,
+          "rows": 0,
+          "spaces": 0,
+          "cars": 0
+        }
+      },
+      "samples": {
+        "renderedSidewalkTriangles": 91819,
+        "yardFences": 894,
+        "yardBenchesAndBins": 292,
+        "pavedFrontagesAndLandings": 2292,
+        "gardenRails": 341,
+        "parcelFences": 168,
+        "parcelGates": 129,
+        "bollards": 72,
+        "parkBenches": 79,
+        "parkZones": 12,
+        "yard-garden": 123,
+        "yard-play": 131,
+        "yard-pitch": 26,
+        "playEquipment": 522,
+        "estateEquipment": 247,
+        "parkingAisles": 149,
+        "entryThroats": 149,
+        "nativeObstacleOutlines": 12144
+      },
+      "hits": {},
+      "onAsphalt": 2404,
+      "solidCars": 601,
+      "maxWheelErrorM": 0.0018076411077037058
+    },
+    {
+      "seed": 3222181716,
+      "cars": 607,
+      "byFabric": {
+        "center": {
+          "blocks": 17,
+          "rows": 3,
+          "spaces": 14,
+          "cars": 8
+        },
+        "micro": {
+          "blocks": 24,
+          "rows": 153,
+          "spaces": 826,
+          "cars": 596
+        },
+        "estate": {
+          "blocks": 7,
+          "rows": 2,
+          "spaces": 8,
+          "cars": 3
+        }
+      },
+      "byUse": {
+        "historic": {
+          "blocks": 17,
+          "rows": 3,
+          "spaces": 14,
+          "cars": 8
+        },
+        "employment": {
+          "blocks": 5,
+          "rows": 20,
+          "spaces": 106,
+          "cars": 84
+        },
+        "residential": {
+          "blocks": 16,
+          "rows": 99,
+          "spaces": 534,
+          "cars": 393
+        },
+        "redevelopment": {
+          "blocks": 4,
+          "rows": 2,
+          "spaces": 8,
+          "cars": 3
+        },
+        "education": {
+          "blocks": 4,
+          "rows": 34,
+          "spaces": 186,
+          "cars": 119
+        },
+        "park": {
+          "blocks": 2,
+          "rows": 0,
+          "spaces": 0,
+          "cars": 0
+        }
+      },
+      "samples": {
+        "renderedSidewalkTriangles": 88912,
+        "yardFences": 842,
+        "yardBenchesAndBins": 304,
+        "pavedFrontagesAndLandings": 2166,
+        "gardenRails": 348,
+        "parcelFences": 159,
+        "parcelGates": 121,
+        "bollards": 79,
+        "parkBenches": 89,
+        "parkZones": 12,
+        "yard-garden": 132,
+        "yard-play": 118,
+        "yard-pitch": 26,
+        "playEquipment": 483,
+        "estateEquipment": 218,
+        "parkingAisles": 158,
+        "entryThroats": 158,
+        "nativeObstacleOutlines": 12625
+      },
+      "hits": {},
+      "onAsphalt": 2428,
+      "solidCars": 607,
+      "maxWheelErrorM": 0.0021059839913517564
+    },
+    {
+      "seed": 3270427717,
+      "cars": 543,
+      "byFabric": {
+        "center": {
+          "blocks": 24,
+          "rows": 3,
+          "spaces": 15,
+          "cars": 10
+        },
+        "estate": {
+          "blocks": 6,
+          "rows": 0,
+          "spaces": 0,
+          "cars": 0
+        },
+        "micro": {
+          "blocks": 20,
+          "rows": 134,
+          "spaces": 750,
+          "cars": 533
+        }
+      },
+      "byUse": {
+        "historic": {
+          "blocks": 21,
+          "rows": 3,
+          "spaces": 15,
+          "cars": 10
+        },
+        "redevelopment": {
+          "blocks": 3,
+          "rows": 0,
+          "spaces": 0,
+          "cars": 0
+        },
+        "employment": {
+          "blocks": 4,
+          "rows": 0,
+          "spaces": 0,
+          "cars": 0
+        },
+        "residential": {
+          "blocks": 16,
+          "rows": 103,
+          "spaces": 583,
+          "cars": 436
+        },
+        "park": {
+          "blocks": 2,
+          "rows": 0,
+          "spaces": 0,
+          "cars": 0
+        },
+        "education": {
+          "blocks": 4,
+          "rows": 31,
+          "spaces": 167,
+          "cars": 97
+        }
+      },
+      "samples": {
+        "renderedSidewalkTriangles": 95885,
+        "yardFences": 783,
+        "yardBenchesAndBins": 302,
+        "pavedFrontagesAndLandings": 2321,
+        "gardenRails": 330,
+        "parcelFences": 142,
+        "parcelGates": 109,
+        "bollards": 64,
+        "parkBenches": 90,
+        "parkZones": 12,
+        "yard-garden": 142,
+        "yard-play": 109,
+        "yard-pitch": 17,
+        "playEquipment": 484,
+        "estateEquipment": 138,
+        "parkingAisles": 137,
+        "entryThroats": 137,
+        "nativeObstacleOutlines": 11803
+      },
+      "hits": {},
+      "onAsphalt": 2172,
+      "solidCars": 543,
+      "maxWheelErrorM": 0.0006610673181901569
+    },
+    {
+      "seed": 4043431258,
+      "cars": 610,
+      "byFabric": {
+        "center": {
+          "blocks": 25,
+          "rows": 12,
+          "spaces": 51,
+          "cars": 32
+        },
+        "estate": {
+          "blocks": 3,
+          "rows": 1,
+          "spaces": 9,
+          "cars": 5
+        },
+        "micro": {
+          "blocks": 22,
+          "rows": 136,
+          "spaces": 764,
+          "cars": 573
+        }
+      },
+      "byUse": {
+        "historic": {
+          "blocks": 24,
+          "rows": 11,
+          "spaces": 47,
+          "cars": 29
+        },
+        "employment": {
+          "blocks": 4,
+          "rows": 20,
+          "spaces": 117,
+          "cars": 94
+        },
+        "redevelopment": {
+          "blocks": 2,
+          "rows": 0,
+          "spaces": 0,
+          "cars": 0
+        },
+        "residential": {
+          "blocks": 14,
+          "rows": 86,
+          "spaces": 496,
+          "cars": 377
+        },
+        "park": {
+          "blocks": 2,
+          "rows": 0,
+          "spaces": 0,
+          "cars": 0
+        },
+        "education": {
+          "blocks": 4,
+          "rows": 32,
+          "spaces": 164,
+          "cars": 110
+        }
+      },
+      "samples": {
+        "renderedSidewalkTriangles": 95606,
+        "yardFences": 781,
+        "yardBenchesAndBins": 332,
+        "pavedFrontagesAndLandings": 2403,
+        "gardenRails": 325,
+        "parcelFences": 126,
+        "parcelGates": 96,
+        "bollards": 64,
+        "parkBenches": 93,
+        "parkZones": 12,
+        "yard-garden": 140,
+        "yard-play": 103,
+        "yard-pitch": 13,
+        "playEquipment": 466,
+        "estateEquipment": 97,
+        "parkingAisles": 149,
+        "entryThroats": 149,
+        "nativeObstacleOutlines": 11819
+      },
+      "hits": {},
+      "onAsphalt": 2440,
+      "solidCars": 610,
+      "maxWheelErrorM": 0.0015377153753011186
+    },
+    {
+      "seed": 419919375,
+      "cars": 580,
+      "byFabric": {
+        "center": {
+          "blocks": 21,
+          "rows": 7,
+          "spaces": 27,
+          "cars": 14
+        },
+        "estate": {
+          "blocks": 4,
+          "rows": 4,
+          "spaces": 18,
+          "cars": 9
+        },
+        "micro": {
+          "blocks": 22,
+          "rows": 147,
+          "spaces": 807,
+          "cars": 557
+        }
+      },
+      "byUse": {
+        "historic": {
+          "blocks": 20,
+          "rows": 7,
+          "spaces": 27,
+          "cars": 14
+        },
+        "employment": {
+          "blocks": 4,
+          "rows": 15,
+          "spaces": 80,
+          "cars": 63
+        },
+        "residential": {
+          "blocks": 15,
+          "rows": 96,
+          "spaces": 538,
+          "cars": 386
+        },
+        "redevelopment": {
+          "blocks": 2,
+          "rows": 1,
+          "spaces": 6,
+          "cars": 2
+        },
+        "park": {
+          "blocks": 2,
+          "rows": 0,
+          "spaces": 0,
+          "cars": 0
+        },
+        "education": {
+          "blocks": 4,
+          "rows": 39,
+          "spaces": 201,
+          "cars": 115
+        }
+      },
+      "samples": {
+        "renderedSidewalkTriangles": 92983,
+        "yardFences": 819,
+        "yardBenchesAndBins": 328,
+        "pavedFrontagesAndLandings": 2323,
+        "gardenRails": 338,
+        "parcelFences": 178,
+        "parcelGates": 137,
+        "bollards": 62,
+        "parkBenches": 87,
+        "parkZones": 12,
+        "yard-garden": 128,
+        "yard-play": 117,
+        "yard-pitch": 23,
+        "playEquipment": 496,
+        "estateEquipment": 188,
+        "parkingAisles": 158,
+        "entryThroats": 158,
+        "nativeObstacleOutlines": 12252
+      },
+      "hits": {},
+      "onAsphalt": 2320,
+      "solidCars": 580,
+      "maxWheelErrorM": 0.0004630626179631392
+    },
+    {
+      "seed": 44,
+      "cars": 615,
+      "byFabric": {
+        "center": {
+          "blocks": 21,
+          "rows": 13,
+          "spaces": 53,
+          "cars": 29
+        },
+        "estate": {
+          "blocks": 6,
+          "rows": 4,
+          "spaces": 22,
+          "cars": 15
+        },
+        "micro": {
+          "blocks": 21,
+          "rows": 147,
+          "spaces": 783,
+          "cars": 571
+        }
+      },
+      "byUse": {
+        "historic": {
+          "blocks": 20,
+          "rows": 13,
+          "spaces": 53,
+          "cars": 29
+        },
+        "park": {
+          "blocks": 2,
+          "rows": 0,
+          "spaces": 0,
+          "cars": 0
+        },
+        "employment": {
+          "blocks": 5,
+          "rows": 10,
+          "spaces": 65,
+          "cars": 53
+        },
+        "residential": {
+          "blocks": 14,
+          "rows": 110,
+          "spaces": 585,
+          "cars": 434
+        },
+        "redevelopment": {
+          "blocks": 3,
+          "rows": 3,
+          "spaces": 15,
+          "cars": 9
+        },
+        "education": {
+          "blocks": 4,
+          "rows": 28,
+          "spaces": 140,
+          "cars": 90
+        }
+      },
+      "samples": {
+        "renderedSidewalkTriangles": 93499,
+        "yardFences": 765,
+        "yardBenchesAndBins": 292,
+        "pavedFrontagesAndLandings": 2320,
+        "gardenRails": 319,
+        "parcelFences": 145,
+        "parcelGates": 110,
+        "bollards": 61,
+        "parkBenches": 78,
+        "parkZones": 12,
+        "yard-garden": 119,
+        "yard-play": 108,
+        "yard-pitch": 18,
+        "playEquipment": 459,
+        "estateEquipment": 171,
+        "parkingAisles": 164,
+        "entryThroats": 164,
+        "nativeObstacleOutlines": 12277
+      },
+      "hits": {},
+      "onAsphalt": 2460,
+      "solidCars": 615,
+      "maxWheelErrorM": 0.002513794178052642
+    }
+  ],
+  "deliberateOverlaps": {
+    "renderedSidewalkTriangles": [
+      0,
+      2,
+      1
+    ],
+    "yardBenchesAndBins": [
+      2
+    ],
+    "pavedFrontagesAndLandings": [
+      0,
+      2
+    ],
+    "parcelFences": [
+      1
+    ],
+    "yard-play": [
+      3
+    ],
+    "playEquipment": [
+      3
+    ],
+    "nativeObstacleOutlines": [
+      1,
+      0,
+      2
+    ]
+  },
+  "legacyParkingAudit": [
+    {
+      "mode": "city",
+      "seed": 2354163086,
+      "lots": 149,
+      "spaces": 823,
+      "cars": 601,
+      "minRowFree": 1,
+      "maxTyreError": 0.001807641107704594,
+      "colors": 16,
+      "models": {
+        "sedan": 253,
+        "hatch": 115,
+        "wagon": 126,
+        "crossover": 107
+      }
+    },
+    {
+      "mode": "city",
+      "seed": 76193,
+      "lots": 177,
+      "spaces": 981,
+      "cars": 715,
+      "minRowFree": 1,
+      "maxTyreError": 0.0024370696208915197,
+      "colors": 16,
+      "models": {
+        "sedan": 304,
+        "hatch": 121,
+        "wagon": 148,
+        "crossover": 142
+      }
+    },
+    {
+      "mode": "center",
+      "seed": 44,
+      "lots": 10,
+      "spaces": 37,
+      "cars": 21,
+      "minRowFree": 1,
+      "maxTyreError": 0.00031782075408504085,
+      "colors": 13,
+      "models": {
+        "sedan": 4,
+        "hatch": 3,
+        "wagon": 8,
+        "crossover": 6
+      }
+    },
+    {
+      "mode": "micro",
+      "seed": 58921,
+      "lots": 59,
+      "spaces": 317,
+      "cars": 234,
+      "minRowFree": 1,
+      "maxTyreError": 0.0006327273791448818,
+      "colors": 16,
+      "models": {
+        "sedan": 111,
+        "hatch": 33,
+        "wagon": 47,
+        "crossover": 43
+      }
+    },
+    {
+      "mode": "estate",
+      "seed": 77341,
+      "lots": 14,
+      "spaces": 75,
+      "cars": 31,
+      "minRowFree": 2,
+      "maxTyreError": 0.0003054873627674486,
+      "colors": 15,
+      "models": {
+        "sedan": 10,
+        "hatch": 8,
+        "wagon": 6,
+        "crossover": 7
+      }
+    },
+    {
+      "mode": "city",
+      "seed": 3222181716,
+      "lots": 158,
+      "spaces": 848,
+      "cars": 607,
+      "minRowFree": 1,
+      "maxTyreError": 0.0021059839913513123,
+      "colors": 16,
+      "models": {
+        "sedan": 262,
+        "hatch": 101,
+        "wagon": 120,
+        "crossover": 124
+      }
+    }
+  ]
+}
