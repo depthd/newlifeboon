@@ -647,6 +647,35 @@ function parkObjects(park: Park, props: Instances, pave: Pavement, avenues?: Par
     }
   }
 }
+// Two playable levels, a short suspension bridge and a side-facing slide.
+function bridgeTower(f: Frame, length: number, width: number) {
+  const x = length * 0.28, z = -width * 0.20, span = 0.50;
+  for (const [side, deck] of [[-1, 0.94], [1, 1.24]]) {
+    const center = side * x;
+    for (const dx of [-span, span]) for (const dz of [-span, span])
+      f.leg(center + dx, z + dz, [center + dx, deck + 1.30, z + dz], 0.085, wood);
+    f.box(center, deck, z, 1.14, 0.12, 1.14, lightWood);
+    f.box(center, deck + 0.39, z - span, 1.02, 0.55, 0.065, blue);
+    for (const dz of [-1, 1])
+      f.board([center, deck + 1.64, z], [center, deck + 1.35, z + dz * 0.72], 1.37, 0.065, side < 0 ? coral : blue);
+  }
+  for (let i = 0; i < 10; i++) {
+    const t = (i + 0.5) / 10;
+    const px = (-x + span) * (1 - 2 * t), y = 0.94 + 0.30 * t - 0.16 * Math.sin(Math.PI * t);
+    f.box(px, y, z, (2 * x - 2 * span) * 0.09, 0.075, 0.77, lightWood);
+    if (i % 2 === 0) for (const dz of [-0.38, 0.38])
+      f.rod([px, y, z + dz], [px, 1.78 + 0.30 * t, z + dz], 0.035, rope);
+  }
+  for (const dz of [-0.38, 0.38])
+    f.rod([-x + span, 1.78, z + dz], [x - span, 2.08, z + dz], 0.047, rope);
+  for (const dx of [-0.31, 0.31])
+    f.rod([-x + dx, 0.08, width * 0.46], [-x + dx, 0.96, z + span], 0.06, steel);
+  for (let i = 1; i < 5; i++) {
+    const t = i / 5, pz = width * 0.46 * (1 - t) + (z + span) * t;
+    f.rod([-x - 0.31, 0.08 + t * 0.88, pz], [-x + 0.31, 0.08 + t * 0.88, pz], 0.052, steel);
+  }
+  f.board([x, 1.24, z + 0.45], [length * 0.47, 0.24, width * 0.44], 0.55, 0.07, '#b7c5c6');
+}
 function yardObject(e: YardEquipment, props: Instances, pave: Pavement) {
   const f = new Frame(props, pave.ground, e.at, e.headingRad, 0.122);
   const l = e.lengthM,
@@ -656,7 +685,7 @@ function yardObject(e: YardEquipment, props: Instances, pave: Pavement) {
       e.at,
       e.clearRadiusM * 0.88,
       0.122,
-      e.kind === 'sandbox' || e.kind === 'shaded-sandbox' ? '#b8ab8b' : '#b18c74',
+      e.finish === 'sport' ? '#567c75' : e.finish === 'junior' ? '#d2ad79' : '#b77862',
       'sidewalk',
       20,
     );
@@ -672,6 +701,40 @@ function yardObject(e: YardEquipment, props: Instances, pave: Pavement) {
       break;
     case 'shaded-sandbox':
       shadedSandbox(f, l, d);
+      break;
+    case 'bridge-tower':
+      bridgeTower(f, l, d);
+      break;
+    case 'toddler-house':
+      slide(f, l * 0.72, d, 2.05);
+      f.box(-0.45, 0.52, -0.5, 0.9, 0.75, 0.07, blue);
+      break;
+    case 'nest-swing':
+      swing(f, l, d, true, 2.38);
+      break;
+    case 'rope-pyramid':
+      pyramid(f, l, d, 2.95);
+      break;
+    case 'spring-rider':
+      rider(f, l, d);
+      break;
+    case 'hopscotch':
+      for (let i = 0; i < 7; i++) {
+        const px = (i - 3) * l / 7, w = i % 2 ? d * 0.52 : d * 0.27;
+        for (const dz of [-w, w]) f.box(px, 0.015, dz, l / 7, 0.008, 0.046, cream);
+        f.box(px - l / 14, 0.015, 0, 0.046, 0.008, 2 * w, cream);
+        if (i % 2) f.box(px, 0.015, 0, l / 7, 0.008, 0.046, cream);
+      }
+      break;
+    case 'pull-up-bars':
+      pullups(f, l, 0);
+      break;
+    case 'parallel-bars':
+      parallels(f, l, d, 0);
+      break;
+    case 'exercise-bench':
+      for (const x of [-l * 0.36, l * 0.36]) f.leg(x, 0, [x, 0.49, 0], 0.075, steel);
+      f.board([-l * 0.5, 0.31, 0], [l * 0.5, 0.66, 0], d * 0.76, 0.11, blue);
       break;
     case 'climber':
       climber(f, l, d);

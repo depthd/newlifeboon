@@ -2,8 +2,8 @@
 // Usage: node tools/moscow-review.mjs <game URL> <output folder> [seed ...]
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { resolve, join } from 'node:path';
+import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { basename, dirname, resolve, join } from 'node:path';
 import { chromium } from 'playwright';
 
 const [home, folder, ...requested] = process.argv.slice(2);
@@ -16,10 +16,12 @@ const seeds = requested.length
       return Number(n);
     })
   : Array.from({ length: 3 }, () => randomBytes(4).readUInt32LE());
+assert.equal(new Set(seeds).size, seeds.length, 'Each seed must identify a different city');
 await writeFile(join(out, 'seeds.json'), JSON.stringify(seeds), { flag: 'wx' });
 const baseline = process.env.MOSCOW_REVIEW_BASELINE
   ? JSON.parse(await readFile(process.env.MOSCOW_REVIEW_BASELINE, 'utf8'))
   : undefined;
+if (baseline) await mkdir(join(out, 'before'), { recursive: true });
 const results = [],
   errors = [];
 function choose(list, seed, key) {
@@ -54,6 +56,11 @@ try {
         null,
         { timeout: 210000 },
       );
+
+      record.build = await page.locator('#build').textContent();
+      record.viewport = page.viewportSize();
+      const earlier = baseline?.results.find((r) => r.seed === seed);
+      if (baseline) assert(earlier, 'Missing baseline seed ' + seed);
 
       async function capture(kind, place) {
         await page.waitForFunction(() => !window.__walker() || window.__walker().lids < 0.04);
@@ -94,6 +101,17 @@ try {
         assert(data.frame.треугольников > 500);
         const link = new URL(url);
         if (place) link.searchParams.set('place', place.id);
+        const previous = earlier?.views.find((v) => v.kind === kind && v.place === place?.id);
+        let before;
+        if (previous?.file && basename(previous.file) === previous.file) {
+          try {
+            await copyFile(join(dirname(process.env.MOSCOW_REVIEW_BASELINE), previous.file), join(out, 'before', file));
+            before = 'before/' + file;
+          } catch (error) {
+            // A manifest shared without photographs still identifies the original destinations.
+            if (error.code !== 'ENOENT') throw error;
+          }
+        }
         record.views.push({
           kind,
           file,
@@ -103,6 +121,7 @@ try {
           at: data.walker ? { x: data.walker.x, z: data.walker.z } : { x: data.car.x, z: data.car.z },
           triangles: data.frame.треугольников,
           exposure,
+          before,
         });
         console.log(seed, kind, place?.id ?? 'spawn');
       }
@@ -225,8 +244,6 @@ try {
           'street',
         ),
       ]);
-      const earlier = baseline?.results.find((r) => r.seed === seed);
-      if (baseline) assert(earlier, 'Missing baseline seed ' + seed);
       for (const [kind, candidate] of list) {
         try {
           const previous = earlier?.views.find((v) => v.kind === kind)?.place;
@@ -332,10 +349,12 @@ const sections = results.map((city) => {
         escape(v.label ?? '') +
         '<br><a href="' +
         escape(v.url) +
-        '">Открыть место в игре</a></figcaption></figure>',
+        '">Открыть место в игре</a></figcaption>' +
+        (v.before ? '<details><summary>Предыдущая проверка этого места</summary><img loading="lazy" src="' +
+          escape(v.before) + '" alt="То же место в предыдущей сборке"></details>' : '') + '</figure>',
     )
     .join('');
-  return '<section><h2>Город ' + city.seed + '</h2>' + failures + '<div>' + photos + '</div></section>';
+  return '<section><h2>Город ' + city.seed + '</h2><p>' + escape(city.build ?? '') + '</p>' + failures + '<div>' + photos + '</div></section>';
 });
 await writeFile(
   join(out, 'index.html'),

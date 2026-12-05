@@ -1,3 +1,4 @@
+import { cityFringe } from './fringe.ts';
 import { зерно } from '../plan.ts';
 import type { Road } from '../../world/road.ts';
 import { centerFabric } from './center.ts';
@@ -69,6 +70,17 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
           homes: blocks.reduce((sum, b) => sum + b.demand.homes, 0),
         })
       : null;
+  const fringe = mode === 'city' ? cityFringe(site, streets, shore, зерно(seed ^ 0x7eaa107b)) : null;
+  const returnPoint = fringe?.trail.at(-1);
+  if (shore && fringe && returnPoint) {
+    const promenade = shore.paths.find(path => path.points.includes(returnPoint));
+    if (promenade) {
+      const n = promenade.points.indexOf(returnPoint);
+      const to = n === 0 ? promenade.from : n === promenade.points.length - 1 ? promenade.to : promenade.id + '/' + n;
+      shore.paths.push({id: 'woodland-loop', kind: 'walk', twoWay: true, widthM: 2.45,
+        from: 'far-walk-junction', to, points: fringe.trail, finish: 'gravel'});
+    }
+  }
   const bounds = { minX: 0, minZ: 0, maxX: width, maxZ: height };
   if (shore)
     for (const poly of [shore.water, ...shore.banks])
@@ -269,6 +281,7 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
     estateItems,
     parkAvenues: parks.map(park => parkAvenues(park, cycling.paths)),
     shore,
+    fringe,
     shoreFurniture: shore ? shorePlanting(shore, зерно(seed ^ 0x6749)) : [],
     bounds,
     transit,
