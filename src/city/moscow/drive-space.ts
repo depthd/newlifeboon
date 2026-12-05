@@ -1,0 +1,120 @@
+import { dist, inside, project, rect, type P } from './geometry.ts';
+import { зерно } from '../plan.ts';
+import type { District } from './district.ts';
+
+export function spawnPoint(plan: District) {
+  const rand = зерно(plan.seed ^ 0x682b);
+  const candidates = plan.streets.filter(
+    (s) =>
+      dist(s.a, s.b) > 58 &&
+      ![s.a, s.b].every((p) => p.x === 0 || p.z === 0 || p.x === plan.width || p.z === plan.height),
+  );
+  const road = candidates[Math.floor(rand() * candidates.length)] ?? plan.streets[0];
+  const d = dist(road.a, road.b),
+    ux = (road.b.x - road.a.x) / d,
+    uz = (road.b.z - road.a.z) / d;
+  const dir = rand() < 0.5 ? 1 : -1,
+    t = 0.36 + 0.28 * rand(),
+    offset = (road.width / 2 - 1.75) * dir;
+  return {
+    x: road.a.x + ux * d * t - uz * offset,
+    z: road.a.z + uz * d * t + ux * offset,
+    yaw: Math.atan2(uz * dir, ux * dir),
+  };
+}
+
+type Rail = { a: P & { y: number }; b: P & { y: number } };
+export type Obstacle = { poly: P[]; closed: boolean; level?: number };
+
+export function obstacleOutlines(plan: District, rails: Rail[] = []): Obstacle[] {
+  const outlines: Obstacle[] = [];
+  function add(poly: P[], closed: boolean, level?: number) {
+    outlines.push({ poly, closed, level });
+  }
+  for (const b of plan.buildings) add(b.poly, true);
+  for (const f of plan.fences) add([f.a, f.b], false);
+  for (const tree of plan.trees) add(rect(tree.at, 0, tree.crownM * 0.06, tree.crownM * 0.06), true);
+  for (const park of plan.parks) {
+    for (const tree of park.trees) add(rect(tree.at, 0, tree.crownM * 0.065, tree.crownM * 0.065), true);
+    for (const f of park.furniture) {
+      if (f.kind === 'bench') add(rect(f.at, f.headingRad, 1.86, 0.52), true);
+      if (f.kind === 'lamp') add(rect(f.at, 0, 0.14, 0.14), true);
+    }
+  }
+  for (const f of plan.shoreFurniture)
+    add(
+      rect(f.at, f.heading, f.kind === 'bench' ? 1.85 : 0.29, f.kind === 'bench' ? 0.46 : 0.29),
+      true,
+      -0.09,
+    );
+  const poles = new Set<string>();
+  for (const s of plan.signs) {
+    if (!poles.has(s.supportId)) {
+      poles.add(s.supportId);
+      add(rect(s.pole, 0, 0.095, 0.095), true);
+    }
+  }
+  for (const { a, b } of rails) add([a, b], false, (a.y + b.y) / 2);
+  return outlines;
+}
+
+export function obstacles(plan: District, rails: Rail[] = []) {
+  const cells = new Map<string, Obstacle[]>();
+  for (const object of obstacleOutlines(plan, rails)) {
+    const xs = object.poly.map((p) => p.x),
+      zs = object.poly.map((p) => p.z);
+    for (let i = Math.floor((Math.min(...xs) - 2) / 32); i <= Math.floor((Math.max(...xs) + 2) / 32); i++)
+      for (let j = Math.floor((Math.min(...zs) - 2) / 32); j <= Math.floor((Math.max(...zs) + 2) / 32); j++) {
+        const key = i + ',' + j;
+        if (!cells.has(key)) cells.set(key, []);
+        cells.get(key)!.push(object);
+      }
+  }
+  return (p: P, radius: number, height?: number) => {
+    for (const o of cells.get(Math.floor(p.x / 32) + ',' + Math.floor(p.z / 32)) ?? []) {
+      if (o.level !== undefined && (height === undefined || Math.abs(height - o.level) > 1.65)) continue;
+      if (o.closed && inside(p, o.poly)) return true;
+      for (let i = 0; i < (o.closed ? o.poly.length : o.poly.length - 1); i++)
+        if (dist(p, project(p, o.poly[i], o.poly[(i + 1) % o.poly.length])) < radius) return true;
+    }
+    return false;
+  };
+}
+
+/** A user may choose any generated street on the map. A normal new game uses spawnPoint. */
+export function selectedSpawn(plan: District, id: string | null, progress: number, direction = 1) {
+  const ordinary = id?.match(/^city-(\d+)$/);
+  const road = ordinary ? plan.streets[Number(ordinary[1])] : undefined;
+  const shore = plan.shore?.roads.find((s) => id === 'water-' + s.id);
+  if (!road && !shore) return;
+  const points = shore?.points ?? [
+      { ...road!.a, y: 0 },
+      { ...road!.b, y: 0 },
+    ],
+    width = shore?.widthM ?? road!.width;
+  const ds = points.slice(1).map((p, i) => dist(p, points[i]));
+  let travel =
+    Math.min(0.94, Math.max(0.06, Number.isFinite(progress) ? progress : 0.5)) *
+    ds.reduce((a, b) => a + b, 0);
+  for (let i = 0; i < ds.length; i++) {
+    const d = ds[i];
+    if (d < 0.001) continue;
+    if (travel > d && i < ds.length - 1) {
+      travel -= d;
+      continue;
+    }
+    const a = points[i],
+      b = points[i + 1],
+      u = travel / d,
+      dx = (b.x - a.x) / d,
+      dz = (b.z - a.z) / d;
+    const dir = shore?.oneWay || direction >= 0 ? 1 : -1;
+    const lane = shore?.oneWay ? 0 : (width / 2 - 1.75) * dir;
+    return {
+      x: a.x + dx * travel - dz * lane,
+      z: a.z + dz * travel + dx * lane,
+      y: shore ? a.y + (b.y - a.y) * u : undefined,
+      yaw: Math.atan2(dz * dir, dx * dir),
+    };
+  }
+}

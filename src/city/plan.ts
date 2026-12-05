@@ -203,7 +203,7 @@ export interface Посёлок {
 }
 
 /** Одно и то же зерно даёт один и тот же посёлок. Всегда. */
-function зерно(сид: number): () => number {
+export function зерно(сид: number): () => number {
   let s = (сид ^ 0x9e3779b9) >>> 0;
   return () => {
     s = (Math.imul(s ^ (s >>> 15), 0x2c1b3c6d) + 0x9e3779b9) >>> 0;

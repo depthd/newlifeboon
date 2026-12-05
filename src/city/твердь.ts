@@ -122,6 +122,8 @@ export function формыВещи(
 /** Твердь, разложенная по клеткам: спрашивают всегда о малом месте. */
 export interface Твердь {
   readonly формы: readonly Форма[];
+  /** На настиле и под ним у одной точки плана бывают разные ограждения. */
+  readonly наУровне?: (номер: number) => boolean;
   readonly клетки: ReadonlyMap<number, readonly number[]>;
 }
 
@@ -154,7 +156,7 @@ function рядом(т: Твердь, x: number, z: number, r: number, куда:
       for (const n of т.клетки.get(ключ(i, j)) ?? []) {
         if (видели.has(n)) continue;
         видели.add(n);
-        куда.push(т.формы[n]);
+        if (!т.наУровне || т.наУровне(n)) куда.push(т.формы[n]);
       }
     }
   }

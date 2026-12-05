@@ -1,0 +1,322 @@
+import { junctionLimits } from './street-surface.ts';
+import {
+  cross,
+  dist,
+  inside,
+  inset,
+  sidewalkWidth,
+  mix,
+  project,
+  segmentDistance,
+  type Block,
+  type Building,
+  type P,
+  type Street,
+  type Yard,
+} from './geometry.ts';
+
+export interface Link {
+  a: P;
+  b: P;
+  kind: 'sidewalk' | 'drive' | 'foot' | 'crossing';
+}
+interface Barrier {
+  poly: P[];
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
+function barrier(poly: P[]): Barrier {
+  return {
+    poly,
+    left: Math.min(...poly.map((p) => p.x)),
+    right: Math.max(...poly.map((p) => p.x)),
+    top: Math.min(...poly.map((p) => p.z)),
+    bottom: Math.max(...poly.map((p) => p.z)),
+  };
+}
+function open(a: P, b: P, walls: Barrier[], clearance: number): boolean {
+  const x0 = Math.min(a.x, b.x) - clearance,
+    x1 = Math.max(a.x, b.x) + clearance;
+  const z0 = Math.min(a.z, b.z) - clearance,
+    z1 = Math.max(a.z, b.z) + clearance;
+  for (const w of walls) {
+    if (x1 < w.left || x0 > w.right || z1 < w.top || z0 > w.bottom) continue;
+    if (inside(a, w.poly) || inside(b, w.poly)) return false;
+    for (let i = 0; i < w.poly.length; i++)
+      if (segmentDistance(a, b, w.poly[i], w.poly[(i + 1) % w.poly.length]) < clearance) return false;
+  }
+  return true;
+}
+function join(p: P, link: Link, links: Link[]) {
+  if (dist(link.a, p) < 1e-5 || dist(link.b, p) < 1e-5) return;
+  links.push({ a: p, b: link.b, kind: link.kind });
+  link.b = p;
+}
+function facadeNormal(door: P, poly: P[]): P {
+  let nearest = Infinity,
+    normal = { x: 0, z: 0 };
+  const winding = Math.sign(
+    poly.reduce(
+      (s, p, i) => s + p.x * poly[(i + 1) % poly.length].z - p.z * poly[(i + 1) % poly.length].x,
+      0,
+    ),
+  );
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i],
+      b = poly[(i + 1) % poly.length],
+      d = dist(door, project(door, a, b)),
+      length = dist(a, b);
+    if (d < nearest && length > 0) {
+      nearest = d;
+      normal = { x: (winding * (b.z - a.z)) / length, z: (winding * (a.x - b.x)) / length };
+    }
+  }
+  return normal;
+}
+/** Use a visibility graph only for a hidden entrance. Clearance keeps paths off corners. */
+function detour(start: P, end: P, walls: Barrier[], boundary: P[], clearance: number): P[] {
+  const nodes = [start, end];
+  for (const w of walls) {
+    const poly = w.poly;
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i],
+        a = poly[(i + poly.length - 1) % poly.length],
+        b = poly[(i + 1) % poly.length];
+      const na = facadeNormal(mix(a, p, 0.5), poly),
+        nb = facadeNormal(mix(p, b, 0.5), poly);
+      const factor = (clearance + 0.18) / Math.max(0.18, 1 + na.x * nb.x + na.z * nb.z);
+      const q = { x: p.x + (na.x + nb.x) * factor, z: p.z + (na.z + nb.z) * factor };
+      if (inside(q, boundary) && open(q, q, walls, clearance)) nodes.push(q);
+    }
+  }
+  const scores = nodes.map(() => Infinity),
+    parents = nodes.map(() => -1),
+    done = new Set<number>();
+  scores[0] = 0;
+  while (done.size < nodes.length) {
+    let at = -1,
+      best = Infinity;
+    for (let i = 0; i < nodes.length; i++) {
+      const cost = scores[i] + dist(nodes[i], end);
+      if (!done.has(i) && cost < best) {
+        best = cost;
+        at = i;
+      }
+    }
+    if (at < 0) break;
+    if (at === 1) {
+      const out: P[] = [];
+      for (let i = at; i >= 0; i = parents[i]) out.push(nodes[i]);
+      return out.reverse();
+    }
+    done.add(at);
+    for (let i = 1; i < nodes.length; i++) {
+      const candidate = scores[at] + dist(nodes[at], nodes[i]);
+      if (!done.has(i) && candidate < scores[i] && open(nodes[at], nodes[i], walls, clearance)) {
+        parents[i] = at;
+        scores[i] = candidate;
+      }
+    }
+  }
+  return [];
+}
+function attach(start: P, kind: 'drive' | 'foot', links: Link[], walls: Barrier[], boundary: P[]): boolean {
+  const clearance = kind === 'drive' ? 2.4 : 0.63;
+  const choices = links
+    .filter((l) => kind === 'foot' || l.kind === 'drive')
+    .map((l) => {
+      const p = project(start, l.a, l.b);
+      return { l, p, d: dist(start, p) };
+    })
+    .sort((a, b) => a.d - b.d);
+  let target = choices.find((c) => open(start, c.p, walls, clearance));
+  let path: P[] = [];
+  if (target) path = [start, target.p];
+  else {
+    for (const c of choices.slice(0, 4)) {
+      path = detour(start, c.p, walls, boundary, clearance);
+      if (path.length) {
+        target = c;
+        break;
+      }
+    }
+  }
+  if (!target) return false;
+  join(target.p, target.l, links);
+  for (let i = 1; i < path.length; i++)
+    if (dist(path[i - 1], path[i]) > 1e-5) links.push({ a: path[i - 1], b: path[i], kind });
+  return true;
+}
+export function blockAccess(
+  block: Block,
+  buildings: Building[],
+  yards: Yard[],
+  micro: boolean,
+  gateAllowed: (p: P) => boolean = () => true,
+) {
+  const links: Link[] = [];
+  const ring = inset(
+    block.poly,
+    block.widths.map((w) => w + sidewalkWidth(w) / 2),
+  );
+  for (let i = 0; i < ring.length; i++)
+    links.push({ a: ring[i], b: ring[(i + 1) % ring.length], kind: 'sidewalk' });
+  const walls = [
+    ...buildings.map((b) => barrier(b.poly)),
+    ...yards.filter((y) => y.kind !== 'garden').map((y) => barrier(y.poly)),
+  ];
+  const gates: { a: P; b: P; axis: P; side: number; cost: number }[] = [];
+  for (let i = 0; i < block.poly.length; i++) {
+    const a = block.poly[i],
+      b = block.poly[(i + 1) % block.poly.length],
+      length = dist(a, b);
+    if (length < 20) continue;
+    const n = { x: (a.z - b.z) / length, z: (b.x - a.x) / length };
+    for (let k = 1; k <= 7; k++) {
+      const axis = mix(a, b, k / 8),
+        offset = block.widths[i] + sidewalkWidth(block.widths[i]) / 2;
+      const curb = { x: axis.x + n.x * offset, z: axis.z + n.z * offset };
+      const landing = { x: curb.x + n.x * 5, z: curb.z + n.z * 5 };
+      if (gateAllowed(axis) && inside(curb, block.poly) && open(curb, landing, walls, 2.4))
+        gates.push({ a: curb, b: landing, axis, side: i, cost: block.widths[i] * 4 + Math.abs(k - 4) });
+    }
+  }
+  gates.sort((a, b) => a.cost - b.cost);
+  if (gates.length) {
+    const gate = gates[0];
+    function openGate(g: typeof gate) {
+      const nearest = links
+        .filter((l) => l.kind === 'sidewalk')
+        .map((l) => ({ l, p: project(g.a, l.a, l.b) }))
+        .sort((a, b) => dist(a.p, g.a) - dist(b.p, g.a))[0];
+      join(nearest.p, nearest.l, links);
+      links.push({ a: g.axis, b: nearest.p, kind: 'drive' }, { a: nearest.p, b: g.b, kind: 'drive' });
+    }
+    openGate(gate);
+    // Form short service branches along building fronts before connecting individual doors.
+    const stops: P[] = [];
+    for (const building of buildings) {
+      const door = building.doors[Math.floor(building.doors.length / 2)];
+      if (!door) continue;
+      const n = facadeNormal(door, building.poly),
+        offset = micro ? 11 : 6;
+      const p = { x: door.x + n.x * offset, z: door.z + n.z * offset };
+      if (!inside(p, ring) || !open(p, p, walls, 2.4) || stops.some((s) => dist(s, p) < (micro ? 34 : 48)))
+        continue;
+      stops.push(p);
+    }
+    stops.sort((a, b) => dist(a, gate.b) - dist(b, gate.b));
+    for (const stop of stops.slice(0, micro ? 20 : 5)) attach(stop, 'drive', links, walls, ring);
+    // Through access on blocks with clear space. When both mouths are close together
+    // they behave like one entrance, so prefer a different street and a separated exit.
+    const exits = gates.filter((g) => g.side !== gate.side && dist(g.b, gate.b) > (micro ? 75 : 45));
+    for (const exit of exits.slice(0, 8)) {
+      if (attach(exit.b, 'drive', links, walls, ring)) {
+        openGate(exit);
+        break;
+      }
+    }
+  }
+  for (const building of buildings)
+    for (const door of building.doors) {
+      const n = facadeNormal(door, building.poly),
+        offset = 1.2;
+      const out = { x: door.x + n.x * offset, z: door.z + n.z * offset };
+      if (!attach(out, 'foot', links, walls, block.poly))
+        throw new Error('Нет подхода к подъезду ' + building.id);
+      links.push({ a: door, b: out, kind: 'foot' });
+    }
+  for (const yard of yards) {
+    if (yard.kind === 'garden') continue;
+    // The protected area was an obstacle during routing. Give it a real approach,
+    // crossing its boundary just once, before the fence and its gate are placed.
+    const options = yard.poly
+      .map((v, i) => {
+        const edge = mix(v, yard.poly[(i + 1) % yard.poly.length], 0.5);
+        const n = facadeNormal(edge, yard.poly);
+        const out = { x: edge.x + n.x * 1.35, z: edge.z + n.z * 1.35 };
+        const landing = { x: edge.x - n.x * 1.1, z: edge.z - n.z * 1.1 };
+        const nearby = Math.min(...links.map((l) => dist(out, project(out, l.a, l.b))));
+        return { out, landing, nearby };
+      })
+      .sort((a, b) => a.nearby - b.nearby);
+    for (const { out, landing } of options) {
+      if (!inside(out, ring) || !open(out, out, walls, 0.66)) continue;
+      if (attach(out, 'foot', links, walls, ring)) {
+        links.push({ a: out, b: landing, kind: 'foot' });
+        break;
+      }
+    }
+  }
+  return links;
+}
+/** Both ends of every zebra are vertices on real sidewalks on opposite sides of its street. */
+export function addCrossings(
+  blocks: Block[],
+  streets: Street[],
+  perBlock: Link[][],
+  limits = junctionLimits(streets),
+): Link[] {
+  const result: Link[] = [];
+  streets.forEach((street, streetId) => {
+    const { a, b } = street,
+      length = dist(a, b);
+    const [start, end] = limits[streetId];
+    // Keep the crossing, landings and posts outside the neighbouring carriageway.
+    const lo = start + 5.2,
+      hi = length - end - 5.2;
+    if (lo > hi) return;
+    const stops = length > 185 ? [lo, hi] : [lo];
+    for (const [index, desired] of stops.entries()) {
+      // A driveway needs its own lowered kerb. Try the next clear position on this approach.
+      for (const offset of [0, 4, 8, 12, 16, 24, 32]) {
+        const station = desired + (index === 0 ? offset : -offset);
+        if (station < lo || station > hi) continue;
+        const probe = mix(a, b, station / length);
+        const sides: { l: Link; p: P; links: Link[] }[] = [];
+        for (let i = 0; i < blocks.length; i++) {
+          const poly = blocks[i].poly;
+          if (!poly.some((edge, j) => dist(probe, project(probe, edge, poly[(j + 1) % poly.length])) < 0.01))
+            continue;
+          const links = perBlock[i];
+          const target = links
+            .filter((l) => l.kind === 'sidewalk')
+            .map((l) => ({ l, p: project(probe, l.a, l.b), links }))
+            .sort((u, v) => dist(probe, u.p) - dist(probe, v.p))[0];
+          if (!target) continue;
+          const dx = target.p.x - probe.x,
+            dz = target.p.z - probe.z;
+          if (
+            Math.abs(dx * (b.x - a.x) + dz * (b.z - a.z)) / length > 0.02 ||
+            Math.abs(Math.hypot(dx, dz) - street.width / 2 - sidewalkWidth(street.width / 2) / 2) > 0.02
+          )
+            continue;
+          if (links.some((l) => l.kind === 'drive' && dist(target.p, project(target.p, l.a, l.b)) < 5.4))
+            continue;
+          sides.push(target);
+        }
+        if (sides.length !== 2 || cross(a, b, sides[0].p) * cross(a, b, sides[1].p) >= 0) continue;
+        for (const s of sides) join(s.p, s.l, s.links);
+        result.push({ a: sides[0].p, b: sides[1].p, kind: 'crossing' });
+        break;
+      }
+    }
+  });
+  return result;
+}
+
+export function connectApproach(spur: Link, links: Link[]) {
+  const target = links.find((l) => dist(spur.a, project(spur.a, l.a, l.b)) < 0.0001);
+  if (!target) throw Error('Калитка без подхода');
+  join(spur.a, target, links);
+  links.push(spur);
+}
+
+export function anchorSidewalk(at: P, links: Link[]) {
+  const sidewalk = links.find((l) => l.kind === 'sidewalk' && dist(at, project(at, l.a, l.b)) < 0.001);
+  if (!sidewalk) throw Error('Вход за пределами тротуара');
+  join(at, sidewalk, links);
+}

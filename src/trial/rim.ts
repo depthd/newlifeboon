@@ -7,7 +7,7 @@ export const wheelLock = (p: Passport) => p.steerLock * p.рулевое;
 /** Both driving modes use the same projected rim, hand placement and ratio. */
 export function bindCabinRim(
   rim: HTMLElement,
-  active: () => { cabin: NivaCabin; driver: Driver; passport: Passport } | undefined,
+  active: () => { cabin: Pick<NivaCabin, 'pointerAngle'> & Partial<Pick<NivaCabin, 'grips'>>; driver: Driver; passport: Passport } | undefined,
   wheelAngle: () => number,
   onGrab?: () => void,
   panel: HTMLElement = rim,
@@ -17,7 +17,7 @@ export function bindCabinRim(
     const state = active();
     if (!state) return;
     state.driver.gripRim(held);
-    state.cabin.grips.hold(held ? angle ?? null : null, wheelAngle());
+    state.cabin.grips?.hold(held ? angle ?? null : null, wheelAngle());
   }, radians => {
     const state = active();
     if (state) state.driver.turnRim(radians / wheelLock(state.passport));

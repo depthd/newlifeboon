@@ -16,10 +16,14 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { chromium } from 'playwright';
+import { pathToFileURL } from 'node:url';
+import { resolve } from 'node:path';
 
 const BRANCH = 'gh-pages';
 const FILES = [
   ['build/pages/index.html', 'index.html'],
+  ['build/pages/moscow.html', 'moscow.html'],
+  ['build/pages/moscow-game.html', 'moscow-game.html'],
   ['build/pages/trial.html', 'trial.html'],
 ];
 
@@ -102,6 +106,10 @@ async function itDrives(path) {
 
 try {
   await itDrives('build/pages/index.html');
+  execFileSync(process.execPath, ['tools/moscow-play.mjs'], {
+    env: { ...process.env, MOSCOW_URL: pathToFileURL(resolve('build/pages/index.html')).href },
+    stdio: 'inherit',
+  });
 } catch (error) {
   console.log('НЕ ВЫЛОЖЕНО: в собранном файле не выросла трава или не поехала машина.');
   console.log('  ' + String(error instanceof Error ? error.message : error).split('\n')[0]);

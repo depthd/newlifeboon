@@ -4,6 +4,7 @@
  */
 
 import * as THREE from 'three';
+import { createMoscowSky } from './city/moscow/sky.ts';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { Material, Surface } from './surface/index.ts';
@@ -17,7 +18,8 @@ import { ЛУНА, лунаНад, создатьНебо, погода, сол�
 import { type Трава, ГАЗОН, создатьТраву } from './растения/показ.ts';
 import { модельВещи } from './модели.ts';
 import { крайМира } from './car/ground.ts';
-import { type Passport, доНоса } from './car/passport.ts';
+import { sedanView } from './city/moscow/sedan-view.ts';
+import { LOGAN, type Passport, доНоса } from './car/passport.ts';
 import type { Car, ПозаКузова } from './car/car.ts';
 import type { CabinCamera } from './trial/niva-layout.ts';
 import { bodyFaces, runningGearFaces } from './trial/view-car.ts';
@@ -91,6 +93,7 @@ export interface CarView {
   readonly car: Car;
   readonly паспорт: Passport;
   readonly speed: number;
+  readonly steeringWheel?: number;
   readonly roadCamera?: { groundHeight(x: number, z: number): number };
 }
 
@@ -594,6 +597,7 @@ export function show(
    * в код. Город менялся, ракурсы смотрели в одно и то же место.
    */
   ещё: Record<string, View> = {},
+  scenery?: { group: THREE.Object3D; plan: { seed: number } },
 ): Viewer {
   /** Все ракурсы: постоянные и наведённые. Один список, других нет. */
   const ВСЕ: Record<string, View> = { ...VIEWS, ...ещё };
@@ -625,14 +629,17 @@ export function show(
   }
 
   const scene = new THREE.Scene();
+  if (scenery) scene.add(scenery.group);
+  const citySky = scenery ? createMoscowSky(scenery.plan.seed) : null;
+  if (citySky) scene.add(citySky.group);
   // цвет фона и дымки — цвет неба у горизонта в этот час (`свет`)
   scene.background = new THREE.Color(0x9fc4dd);
   const fog = new THREE.Fog(0x9fc4dd, 200, 480);
   scene.fog = fog;
   /** `?экспозиция=0.15` — заведомо тёмный кадр для проверки «кадр читаем» (`tools/обход.ts`). */
   const ЭКСПОЗИЦИЯ = Number(new URLSearchParams(location.search).get('экспозиция')) || null;
-  const небосвод = создатьНебо();
-  scene.add(небосвод.купол);
+  const небосвод = citySky ? null : создатьНебо();
+  if (небосвод) scene.add(небосвод.купол);
   /** Час, на который сейчас выставлен свет (`свет`). */
   let часСвета = NaN;
 
@@ -780,6 +787,15 @@ export function show(
   steering.rotation.set(0, Math.PI / 2, -Math.PI / 9);
   interior.add(steering);
   carGroup.add(interior);
+  const citySedan = scenery ? sedanView() : undefined;
+  if (citySedan) {
+    citySedan.root.visible = false;
+    carGroup.add(citySedan.root);
+  }
+  function showBasicBody(on: boolean) {
+    body.mesh.visible = on && !citySedan?.root.visible;
+    gear.mesh.visible = carGroup.visible && body.mesh.visible;
+  }
   /** Голова водителя в осях кузова: из паспорта; торпедо, руль, капот — от неё. */
   const голова = new THREE.Vector3();
   const собратьКузов = (p: Passport, car: Car): void => {
@@ -1015,7 +1031,7 @@ export function show(
    */
   const трава = создатьТраву(scene, sun);
   // облака плывут по тому же ветру и по тому же времени, что трава и листья
-  небосвод.ветер(трава.ветерОбщий);
+  небосвод?.ветер(трава.ветерОбщий);
   /** `?редеть=ступенями` — заведомо сломанная листва для проверки проявления (`tools/обход.ts`). */
   const деревья = создатьДеревья(scene, sun, трава.ветерОбщий,
     new URLSearchParams(location.search).get('редеть') === 'ступенями' ? { редеть: 'ступенями' } : {});
@@ -1029,6 +1045,7 @@ export function show(
   const работаЗелени: { трава: number; деревья: number; рамы: number }[] = [];
   const кадрТравы = (): void => {
     // квадрат тени — тоже от глаза и тоже перед кадром, когда камера уже стоит
+    citySky?.update(camera.position.x, camera.position.y, camera.position.z);
     теньЗаГлазом();
     const t0 = performance.now();
     трава.кадр(camera, времяТравы);
@@ -1105,7 +1122,13 @@ export function show(
   }
   const cabUp = new THREE.Vector3();
   const cabAim = new THREE.Vector3();
+  function setNearPlane(distance: number): void {
+    if (camera.near === distance) return;
+    camera.near = distance;
+    camera.updateProjectionMatrix();
+  }
   function lookFromCab(view: DriverCamera): void {
+    setNearPlane(citySedan?.root.visible ? 0.035 : 0.5);
     const { width, height, f, cy, head, up, forward } = view;
     drivingLens(width, height, f, cy);
     camera.position.set(head.x, head.y, head.z).applyQuaternion(carGroup.quaternion).add(carGroup.position);
@@ -1119,6 +1142,7 @@ export function show(
     width: number,
     height: number,
   ): void {
+    setNearPlane(0.5);
     const { x, y, z } = car;
     rearHeading = followRoadHeading(rearHeading ?? car.yaw, car, dt);
     rearHeight = chaseHeight(rearHeight, y + rearView.height, dt);
@@ -1136,18 +1160,18 @@ export function show(
     if (rightWidth <= 0) return;
     renderer.setScissorTest(true);
     try {
-      body.mesh.visible = gear.mesh.visible = false;
+      showBasicBody(false);
       renderer.setViewport(0, 0, width, height);
       renderer.setScissor(0, 0, width, height);
       lookFromCab(view);
       рисовать();
-      body.mesh.visible = gear.mesh.visible = true;
+      showBasicBody(true);
       renderer.setViewport(rightX, 0, rightWidth, height);
       renderer.setScissor(rightX, 0, rightWidth, height);
       lookFromRoad(car, road, dt, rightWidth, height);
       рисовать();
     } finally {
-      body.mesh.visible = gear.mesh.visible = true;
+      showBasicBody(true);
       renderer.setScissorTest(false);
       renderer.setViewport(0, 0, innerWidth, innerHeight);
     }
@@ -1156,6 +1180,11 @@ export function show(
   let walkEye:
     { x: number; y: number; z: number; yaw: number; pitch: number; roll: number; headRate: number }
     | null = null;
+  // OrbitControls may capture a pointer only while the free camera owns the canvas.
+  const updateOrbitInput = () => {
+    controls.enabled = !chase && walkEye === null && document.pointerLockElement !== renderer.domElement;
+  };
+  document.addEventListener('pointerlockchange', updateOrbitInput);
   /** Глаз: наводка, смаз, свечение, мягкие края. Заводится, когда пошли пешком. */
   let sight: Sight | null = null;
   /** Глаз выключается целиком — чтобы было с чем сравнить. */
@@ -1360,11 +1389,12 @@ export function show(
     setCar(view) {
       playerView = view;
       carGroup.visible = view !== null;
-      gear.mesh.visible = view !== null && body.mesh.visible;
+      if (citySedan) citySedan.root.visible = view?.паспорт.ярлык === LOGAN.ярлык;
+      showBasicBody(!chase || eye !== 'из салона');
       if (!view) return;
       const { car, паспорт } = view;
       if (собранДля !== паспорт) {
-        собратьКузов(паспорт, car);
+        if (!citySedan?.root.visible) собратьКузов(паспорт, car);
         собранДля = паспорт;
       }
       carGroup.position.set(car.x, car.y, car.z);
@@ -1373,7 +1403,15 @@ export function show(
       carGroup.userData.yaw = car.yaw;
       carGroup.userData.speed = view.speed;
       steering.rotation.z = -Math.PI / 9 - car.wheels[0].steer * паспорт.рулевое;
-      if (gear.mesh.visible) gear.draw(runningGearFaces(car, паспорт, car));
+      if (citySedan?.root.visible) {
+        for (const [i, wheel] of car.wheels.entries()) {
+          citySedan.wheels[i].position.y = wheel.крепление - wheel.rest + wheel.travel;
+          citySedan.wheels[i].rotation.y = -wheel.steer;
+          citySedan.wheelSpins[i].rotation.z = -wheel.spinAngle;
+        }
+        citySedan.steering.rotation.z = -(view.steeringWheel ?? car.steer * паспорт.рулевое);
+        citySedan.setInstruments(view.speed, car.rpm);
+      } else if (gear.mesh.visible) gear.draw(runningGearFaces(car, паспорт, car));
     },
     setTraffic(cars) { едущие(cars); },
     setСтоянка(cars) { стоящие(cars); },
@@ -1418,6 +1456,7 @@ export function show(
       const ч = Math.round((((час % 24) + 24) % 24) * 600) / 600;
       if (ч === часСвета) return;
       часСвета = ч;
+      citySky?.setDusk(час >= 18 || час < 6);
       const солнце = солнцеВЧас(ч);
       const п = погода(солнце.y);
       // солнце погасло — светит луна: тот же свет, другое небо (`ЛУНА`)
@@ -1430,7 +1469,7 @@ export function show(
       светНеба.groundColor.copy(п.земля);
       светНеба.intensity = п.силаНеба;
       renderer.toneMappingExposure = ЭКСПОЗИЦИЯ ?? п.экспозиция;
-      небосвод.задать(солнце, п);
+      небосвод?.задать(солнце, п);
       fog.color.copy(п.горизонт);
       (scene.background as THREE.Color).copy(п.горизонт);
       окнаСвет.uLit.value = доляГорящих(ч);
@@ -1816,6 +1855,7 @@ export function show(
     setWalk(next) {
       const wasWalking = walkEye !== null;
       walkEye = next;
+      if (wasWalking !== (next !== null)) updateOrbitInput();
       if (next !== null && !wasWalking) {
         /**
          * Пешком — воздух, как в ясный день: при видимости 15–20 км земля
@@ -1852,20 +1892,21 @@ export function show(
     setEye(from) {
       eye = from;
       // изнутри кузов не рисуем: иначе видно его изнанку. Салон — наоборот.
-      body.mesh.visible = from !== 'из салона';
+      showBasicBody(from !== 'из салона');
       rearHeading = rearHeight = undefined;
-      interior.visible = from === 'из салона' && driverCamera === null;
+      interior.visible = !citySedan?.root.visible && from === 'из салона' && driverCamera === null;
       chaseEye.сброс(); chaseAim.сброс();
       camera.up.set(0, 1, 0);
     },
     setCabinView(view) {
       driverCamera = view;
-      interior.visible = chase && eye === 'из салона' && view === null;
+      interior.visible = !citySedan?.root.visible && chase && eye === 'из салона' && view === null;
     },
     setChase(on) {
+      if (!on) setNearPlane(0.5);
       chase = on;
       chaseEye.сброс(); chaseAim.сброс();
-      controls.enabled = !on;
+      updateOrbitInput();
       if (!on) {
         if (originalFov !== undefined) {
           camera.fov = originalFov;
@@ -1874,7 +1915,7 @@ export function show(
           camera.clearViewOffset();
         }
         rearHeading = rearHeight = undefined;
-        body.mesh.visible = true;
+        showBasicBody(true);
         interior.visible = false;
         camera.up.set(0, 1, 0);
       }

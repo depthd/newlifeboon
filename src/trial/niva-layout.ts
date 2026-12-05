@@ -42,7 +42,7 @@ const dipSin = Math.sin(cameraDip),
 export const focalLength = (w: number, h: number) => Math.min(w * 0.78, h * 0.65);
 export const principalY = (height: number) => height * 0.495;
 
-export function cabinCamera(w: number, h: number, look: number) {
+export function cabinCamera(w: number, h: number, look: number, seat = cabin) {
   const co = Math.cos(look),
     si = Math.sin(look);
   const f = focalLength(w, h),
@@ -52,9 +52,9 @@ export function cabinCamera(w: number, h: number, look: number) {
   const right = { x: -si, y: 0, z: co };
   const up = { x: co * dipSin, y: dipCos, z: si * dipSin };
   const project = (p: Point) => {
-    const dx = p.x - nivaEye.x,
-      dy = p.y - nivaEye.y,
-      dz = p.z - nivaEye.z;
+    const dx = p.x - seat.eye.x,
+      dy = p.y - seat.eye.y,
+      dz = p.z - seat.eye.z;
     const ahead = dx * co + dz * si;
     return { x: dz * co - dx * si, y: -dy * dipCos - ahead * dipSin, d: ahead * dipCos - dy * dipSin };
   };
@@ -69,8 +69,8 @@ export function cabinCamera(w: number, h: number, look: number) {
     const dx = forward.x + sx * right.x + sy * up.x;
     const dy = forward.y + sy * up.y;
     const dz = forward.z + sx * right.z + sy * up.z;
-    const hit = nivaRimHit(cabin, nivaEye, { x: dx, y: dy, z: dz });
-    if (!hit || (holding ? hit.radiusM < rimRadius * 0.28 : Math.abs(hit.radiusM - rimRadius) > 0.034)) return null;
+    const hit = nivaRimHit(seat, seat.eye, { x: dx, y: dy, z: dz });
+    if (!hit || (holding ? hit.radiusM < seat.rimRadiusM * 0.28 : Math.abs(hit.radiusM - seat.rimRadiusM) > 0.034)) return null;
     return hit.angle;
   };
   return { forward, right, up, f, cx, cy, project, screen, pointerAngle };

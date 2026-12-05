@@ -20,11 +20,14 @@ import { DEFAULT_VARIANT, VARIANTS, buildGhost, buildSurface } from './surface/i
 import { type DrivingView, type View, show, viewFromQuery } from './render.ts';
 import { createBuilder } from './build.ts';
 import { GroundIndex } from './car/ground.ts';
+import { loadMoscowPlan, buildMoscowWorld } from './city/moscow/native-world.ts';
+import { openInterior } from './city/moscow/interior-view.ts';
 import { type Плита, крыльцо, площадкаПодСледом } from './city/площадка.ts';
-import { МАШИНЫ, type Passport, SETUPS } from './car/passport.ts';
+import { LOGAN, МАШИНЫ, type Passport, SETUPS } from './car/passport.ts';
 import { type Car, type Controls, type Кватернион, type ПозаКузова, createCar, driveFrameTime, forwardSpeed, settleOnGround, step, PHYSICS_STEP, подвесить, подкрутить, центрКолеса } from './car/car.ts';
 import { createDriver, DEFAULT_COCKPIT_GAS } from './car/controls.ts';
 import { resizeCanvas } from './canvas.ts';
+import { sedanSeat } from './city/moscow/sedan-view.ts';
 import { NivaCabin } from './trial/niva-cabin.ts';
 import { cabinCamera, createCabinLook, driverEye } from './trial/niva-layout.ts';
 import { bindCabinRim, wheelLock } from './trial/rim.ts';
@@ -62,15 +65,36 @@ import type { Вещь } from './city/двор.ts';
 await new Promise<void>((дальше) => requestAnimationFrame(() => requestAnimationFrame(() => дальше())));
 
 const query = new URLSearchParams(location.search);
-/**
- * РЕЖИМ ИГРОКА — адрес без параметров (так открывается сайт): сразу
- * большой город с трафиком, сразу за рулём, стенд спрятан за значком
- * настроек. С любым параметром — стенд, как раньше: проверки всегда
- * передают сцену, и их этот режим не касается. `?игрок=1` — игрок явно.
- * 28.09 Алекс: «спрячь половину панелей, чтобы сразу грузился большой
- * город с трафиком и ничего не отвлекало».
- */
-const ИГРОК = location.search.replace('?', '') === '' || query.get('игрок') === '1';
+const cityKeys = new Set(['seed', 'mode', 'building', 'door', 'street', 'along', 'direction', 'light', 'full', 'quality']);
+let cityAddress = true;
+query.forEach((_value, key) => { if (!cityKeys.has(key)) cityAddress = false; });
+const isMoscow = query.get('scene') === 'Москва' || cityAddress;
+async function loadCity() {
+  const selected = query.get('mode');
+  const mode = selected === 'center' || selected === 'micro' || selected === 'estate' ? selected : 'city';
+  const seed = /^\d{1,10}$/.test(query.get('seed') ?? '')
+    ? Number(query.get('seed')) >>> 0 : crypto.getRandomValues(new Uint32Array(1))[0];
+  const url = new URL(location.href);
+  url.searchParams.set('mode', mode);
+  url.searchParams.set('seed', String(seed));
+  try { history.replaceState(null, '', url.href); } catch { /* Offline viewers may restrict history. */ }
+  const link = document.querySelector<HTMLAnchorElement>('#moscow-map');
+  if (link) link.href = './moscow.html?mode=' + mode + '&seed=' + seed;
+  try {
+    const plan = await loadMoscowPlan(mode, seed);
+    return buildMoscowWorld(plan, query);
+  } catch (error) {
+    const message = document.querySelector('#загрузка p');
+    if (message) message.textContent = 'Не удалось построить город. ' + String(error);
+    throw error;
+  }
+}
+const moscow = isMoscow ? await loadCity() : null;
+if (moscow) {
+  // The procedural plan owns these layers. Editing terrain and road pieces is available in the laboratory.
+  for (const id of ['tools', 'variants', 'terrains']) document.getElementById(id)?.closest('.group')?.remove();
+}
+const ИГРОК = isMoscow || query.get('игрок') === '1';
 const cockpitControls = query.get('drive') === 'driver' || (ИГРОК && query.get('drive') !== 'classic');
 /**
  * В какой машине игрок. `?машина=viper` — выбрать адресом (так делает
@@ -80,7 +104,7 @@ const cockpitControls = query.get('drive') === 'driver' || (ИГРОК && query.
 let МАШИНА: Passport = МАШИНЫ.find((p) => p.ярлык === query.get('машина')) ?? МАШИНЫ[0];
 
 const startView = query.get('view') ?? 'road';
-const startScene = query.get('scene') ?? (ИГРОК ? 'большой город' : DEFAULT_SCENE);
+const startScene = isMoscow ? 'Москва' : query.get('scene') ?? (ИГРОК ? 'большой город' : DEFAULT_SCENE);
 if (ИГРОК) {
   document.body.classList.add('игрок');
   document.getElementById('настройки')?.addEventListener('click', () => document.body.classList.toggle('стенд'));
@@ -107,9 +131,9 @@ const подменено = (что: string, просили: string, взяли: 
   подмены.push(`${что}: «${просили}» не знаю, взял «${взяли}»`);
 };
 
-let sceneName = ИМЕНА_СЦЕН.includes(startScene) ? startScene : DEFAULT_SCENE;
+let sceneName = isMoscow || ИМЕНА_СЦЕН.includes(startScene) ? startScene : DEFAULT_SCENE;
 if (sceneName !== startScene) подменено('сцена', startScene, sceneName);
-const roads: Road[] = [...дорогиСцены(sceneName)];
+const roads: Road[] = moscow ? [] : [...дорогиСцены(sceneName)];
 /**
  * Рельеф по имени. Принимается и ключ (`hills`), и подпись с кнопки
  * (`холмы`) — человек пишет в адресе то, что видит на экране, и это
@@ -128,7 +152,7 @@ let variant = query.get('variant')?.toUpperCase() ?? DEFAULT_VARIANT;
 if (!VARIANTS[variant]) { подменено('вариант', variant, DEFAULT_VARIANT); variant = DEFAULT_VARIANT; }
 
 let world = buildWorld(roads, terrainName);
-let surface = buildSurface(world, variant);
+let surface = moscow?.surface ?? buildSurface(world, variant);
 let rebuildMs = 0;
 let lastGood: Road[] = [...roads];
 let refusal = '';
@@ -201,7 +225,7 @@ function ракурсДвора(): Record<string, View> {
 }
 
 const наводка = viewFromQuery(query);
-const viewer = show(surface, startView, наводка, ракурсДвора());
+const viewer = show(surface, startView, наводка, ракурсДвора(), moscow ?? undefined);
 /**
  * Какой ракурс показан НА САМОМ ДЕЛЕ. Своя наводка (`from`/`at` в адресе)
  * бьёт список готовых; неизвестное имя даёт «вдоль».
@@ -232,7 +256,7 @@ const canvas = document.querySelector('canvas');
  * там, где ставят знаки. Отдельного списка преград нет.
  */
 const твёрдое: { дома: Форма[]; зелень: Форма[]; столбы: Форма[] } = { дома: [], зелень: [], столбы: [] };
-let твердь: Твердь = ПУСТО;
+let твердь: Твердь = moscow?.solid ?? ПУСТО;
 const пересобратьТвердь = (): void => {
   твердь = собратьТвердь([...твёрдое.дома, ...твёрдое.зелень, ...твёрдое.столбы]);
 };
@@ -381,6 +405,7 @@ function зеленьСцены(): void {
 }
 
 function rebuild(): void {
+  if (moscow) return;
   const started = performance.now();
   try {
     const next = buildWorld(roads, terrainName);
@@ -412,6 +437,12 @@ function rebuild(): void {
 }
 
 function readout(): void {
+  if (moscow) {
+    const name = document.getElementById('road-name'), facts = document.getElementById('facts');
+    if (name) name.textContent = 'Москва · ' + moscow.plan.seed;
+    if (facts) facts.textContent = moscow.plan.blocks.length + ' кварталов · ' + moscow.plan.buildings.length + ' зданий';
+    return;
+  }
   const facts = document.getElementById('facts');
   const name = document.getElementById('road-name');
   const length = world.shapes.reduce((sum, shape) => sum + (shape.stations.at(-1)?.s ?? 0), 0);
@@ -450,7 +481,7 @@ const builder = createBuilder({
     viewer.setGhost(road ? buildGhost(world, road) : null);
   },
   // мышь держит тело — пешеход или руль; строить можно только со стороны
-  свободна: () => walker === null && !driving,
+  свободна: () => !moscow && walker === null && !driving,
   наЗемле: (event) => {
     const { o, d } = viewer.луч(event);
     return ground.луч(o.x, o.y, o.z, d.x, d.y, d.z);
@@ -642,13 +673,18 @@ if (variants) {
 // --- кнопки сцены ---
 const scenes = document.getElementById('scenes');
 if (scenes) {
-  scenes.innerHTML = ИМЕНА_СЦЕН
+  scenes.innerHTML = ['Москва', ...ИМЕНА_СЦЕН]
     .map((key) => `<button type="button" data-scene="${key}" aria-pressed="${key === sceneName}">${key}</button>`)
     .join('');
   scenes.addEventListener('click', (event) => {
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-scene]');
     if (!button) return;
-    sceneName = button.dataset.scene ?? DEFAULT_SCENE;
+    const next = button.dataset.scene ?? DEFAULT_SCENE;
+    if (moscow || next === 'Москва') {
+      location.search = next === 'Москва' ? '' : new URLSearchParams({ scene: next }).toString();
+      return;
+    }
+    sceneName = next;
     roads.splice(0, roads.length, ...дорогиСцены(sceneName));
     lastGood = [...roads];
     rebuild();
@@ -706,7 +742,11 @@ requestAnimationFrame(() => requestAnimationFrame(() => {
   const загрузка = document.getElementById('загрузка');
   загрузка?.classList.add('готово');
   setTimeout(() => загрузка?.remove(), 700);
-  if (ИГРОК) seat(true);
+  if (moscow?.walkSpawn) {
+    const start = moscow.walkSpawn;
+    car = spawnCar();
+    afoot(true, { x: start.x, z: start.z, курс: start.yaw, y: start.y });
+  } else if (ИГРОК) seat(true);
 }));
 
 
@@ -724,7 +764,9 @@ let eye: DrivingView = cockpitControls ? 'из салона' : 'сзади';
 let eyePending = false;
 
 /** Опора под колесом. Те же треугольники, что нарисованы на экране. */
-let ground = new GroundIndex(surface);
+type Ground = Pick<GroundIndex, 'sample' | 'луч'>;
+// Picking belongs to the road editor; Moscow uses the district map to select a street.
+let ground: Ground = moscow ? { sample: moscow.sample, луч: () => null } : new GroundIndex(surface);
 /** Опора заведена: до этого мига спрашивать высоту земли не у кого. */
 const опораГотова = true;
 
@@ -752,7 +794,7 @@ let mirrorTrees: readonly { x: number; y: number; z: number }[] = [];
  * у дома): коробка 26×14 на неровной земле, поставленная по одной точке
  * своей середины, пробивалась землёй полосами. Раз на вещь и на землю.
  */
-const полВещей = new WeakMap<Вещь, { земля: GroundIndex; пол: number }>();
+const полВещей = new WeakMap<Вещь, { земля: Ground; пол: number }>();
 function полВещи(в: Вещь): number {
   const было = полВещей.get(в);
   if (было !== undefined && было.земля === ground) return было.пол;
@@ -785,13 +827,14 @@ let отрисованаСтоянка = -1;
 const ЧАС_СТАРТА = Number.isFinite(Number(query.get('час'))) && query.get('час') !== null
   ? Number(query.get('час')) : ЧАС_УТРА;
 /** Который час от начала жизни города — не по кругу суток: после полуночи 24, 25… */
-const часЖизни = (): number => ЧАС_СТАРТА + cityTime / СЕКУНД_В_ЧАСЕ;
+let evening = moscow !== null && query.get('light') === 'evening';
+const часЖизни = (): number => (evening ? 20 : ЧАС_СТАРТА) + cityTime / СЕКУНД_В_ЧАСЕ;
 /**
  * `?traffic=1` — завести город сразу, без нажатия кнопки. Нужно снимкам из
  * терминала: пустую улицу снять было можно, а живую — только руками, и
  * поэтому её ни разу и не сняли.
  */
-const СРАЗУ_ГОРОД = query.get('traffic') === '1' || ИГРОК;
+const СРАЗУ_ГОРОД = !moscow && (query.get('traffic') === '1' || ИГРОК);
 /** Городские часы: по ним живут светофоры. Не связаны с кадрами. */
 let cityTime = 0;
 // свет — до первого кадра: иначе первый кадр ночного города рисуется днём,
@@ -817,8 +860,12 @@ cabCanvas.hidden = true;
 cabCanvas.setAttribute('aria-hidden', 'true');
 document.body.append(cabCanvas);
 let cabin: NivaCabin | undefined;
-const releaseCabinRim = bindCabinRim(canvas ?? document.body, () =>
-  inCabin() && cabin ? { cabin, driver, passport: МАШИНА } : undefined,
+let sedanOptics: ReturnType<typeof cabinCamera> | undefined;
+const inMoscowSedan = () => moscow !== null && МАШИНА.ярлык === LOGAN.ярлык;
+const releaseCabinRim = bindCabinRim(canvas ?? document.body, () => {
+  const panel = inMoscowSedan() ? sedanOptics : cabin;
+  return inCabin() && panel ? { cabin: panel, driver, passport: МАШИНА } : undefined;
+},
   () => driver.command * wheelLock(МАШИНА), undefined, cabCanvas);
 
 function updateCabinVisibility(): void {
@@ -832,11 +879,15 @@ function updateCabinVisibility(): void {
   document.body.classList.toggle('двойной-вид', inCabin() && eye === 'двойной');
 }
 
-function sampleRoad(x: number, z: number) { return ground.sample(x, z); }
+function sampleRoad(x: number, z: number) { return moscow?.sample(x, z, car?.y) ?? ground.sample(x, z); }
 const cityRoadCamera = { groundHeight: (x: number, z: number) => sampleRoad(x, z).height };
 
-function placePlayerCar(x: number, z: number, yaw: number): Car {
+function placePlayerCar(x: number, z: number, yaw: number, level?: number): Car {
   const next = createCar(МАШИНА, x, z, yaw);
+  if (moscow) {
+    next.y = (level ?? moscow.sample(x, z).height) + МАШИНА.cgHeight;
+    return settleOnGround(next, МАШИНА, (px, pz) => moscow.sample(px, pz, next.y));
+  }
   return cockpitControls ? settleOnGround(next, МАШИНА, sampleRoad) : next;
 }
 
@@ -967,21 +1018,43 @@ addEventListener('keyup', (e) => { afootKeys.delete(e.code); });
 
 const grabWalk = (): void => { aim.take(); };
 
+const actionMessage = document.getElementById('moscow-action');
+let hideAction: ReturnType<typeof setTimeout>;
+function explainAction(message: string) {
+  if (!actionMessage) return;
+  clearTimeout(hideAction);
+  actionMessage.textContent = message;
+  if (message) hideAction = setTimeout(() => { actionMessage.textContent = ''; }, 3500);
+}
 /**
  * Выйти из машины и пойти пешком — или сесть обратно.
  * Человек ставится у левой двери и смотрит туда же, куда смотрела машина.
  */
-function afoot(on: boolean, где: { x: number; z: number; курс: number } | null = null): void {
+function afoot(on: boolean, где: { x: number; z: number; курс: number; y?: number } | null = null): void {
   if (on) {
+    const from = car ?? { x: 0, z: 0, yaw: 0, y: 0 };
+    const level = где?.y ?? from.y - МАШИНА.cgHeight;
+    const floor = moscow ? { sample: (x: number, z: number) => moscow.sample(x, z, level) } : ground;
+    const side = МАШИНА.width / 2 + ПЛЕЧИ + 0.35;
+    const space = где ?? (moscow ? [side, -side].map(offset => ({
+      x: from.x - Math.sin(from.yaw) * offset, z: from.z + Math.cos(from.yaw) * offset, курс: from.yaw,
+    })).find(p => !moscow.blocked(p, ПЛЕЧИ, level) && Math.abs(floor.sample(p.x, p.z).height - level) < 0.65)
+    : { x: from.x - Math.sin(from.yaw) * 1.7, z: from.z + Math.cos(from.yaw) * 1.7, курс: from.yaw });
+    if (moscow && driving && car && Math.hypot(car.vx, car.vz) > 1) {
+      explainAction('Для выхода остановите машину пробелом и нажмите E.');
+      return;
+    }
+    if (!space) {
+      explainAction('У дверей мало места. Остановитесь чуть дальше.');
+      return;
+    }
+    if (moscow) explainAction('');
     if (driving) seat(false);
-    const from = car ?? { x: 0, z: 0, yaw: 0 };
-    walker = где !== null ? createPerson(где.x, где.z, ground, где.курс) : createPerson(
-      from.x - Math.sin(from.yaw) * 1.7,
-      from.z + Math.cos(from.yaw) * 1.7,
-      ground, from.yaw,
-    );
+    walker = createPerson(space.x, space.z, floor, space.курс);
+    viewer.setWalk(eyesOf(walker));
     canvas?.addEventListener('mousedown', grabWalk);
-    aim.take();
+    // Opening a doorway from the map has no user gesture for pointer lock until the first click.
+    if (!moscow || где === null) aim.take();
   } else {
     walker = null;
     afootKeys.clear();
@@ -1016,13 +1089,17 @@ function сменитьМашину(): void {
     cabin?.reset();
   }
   if (car !== null) {
-    car = placePlayerCar(car.x, car.z, car.yaw);
+    car = placePlayerCar(car.x, car.z, car.yaw, car.y - МАШИНА.cgHeight);
     позаДо = null;
   }
   drivePanel();
 }
 
 function spawnCar(): Car {
+  if (moscow) {
+    const { x, z, yaw, y } = moscow.spawn;
+    return placePlayerCar(x, z, yaw, y);
+  }
   const shape = world.shapes[0];
   const st = shape?.stations ?? [];
   if (st.length < 2) return placePlayerCar(0, 0, 0);
@@ -1040,6 +1117,15 @@ function spawnCar(): Car {
 }
 
 function seat(on: boolean): void {
+  if (moscow && on && walker && car && (
+    Math.hypot(walker.x - car.x, walker.z - car.z) > 4 ||
+    Math.abs(walker.ground - (car.y - МАШИНА.cgHeight)) > 1.2
+  )) {
+    explainAction('Подойдите к оставленной машине и нажмите E.');
+    return;
+  }
+  if (moscow && on) explainAction('');
+  if (moscow && on && walker) afoot(false);
   if (on && car === null) { car = spawnCar(); direction = 'forward'; lowRange = diffLock = false; }
   if (on) { driver.anchor(); viewer.setEye(eye); } // руль в ноль: садимся с прямыми колёсами
   else {
@@ -1085,7 +1171,7 @@ function drivePanel(): void {
     `<button type="button" class="plain" data-drive="assist" aria-pressed="${driver.assist}">помощь рулю</button>` +
     `<button type="button" class="plain" data-drive="машина">машина: ${МАШИНА.ярлык}</button>` +
     (cockpitControls ? '' : `<button type="button" class="plain" data-drive="setup">подвеска: ${МАШИНА.suspension.label}</button>`) +
-    `<button type="button" class="plain" data-drive="traffic" aria-pressed="${городЖив}">трафик</button>` +
+    (moscow ? '' : `<button type="button" class="plain" data-drive="traffic" aria-pressed="${городЖив}">трафик</button>`) +
     (cockpitControls
       ? drivingViews.map(({ view, label }) => `<button type="button" class="plain" data-drive="view" data-view="${view}" aria-pressed="${eye === view}" title="Ракурс · переключение на C">${label}</button>`).join('')
       : `<button type="button" class="plain" data-drive="eye">вид: ${eye}</button>`) +
@@ -1096,11 +1182,11 @@ function drivePanel(): void {
     `<button type="button" class="plain" data-drive="audio" aria-pressed="${audioEnabled}" ${audioStarting ? 'disabled' : ''}>` +
     (audioFailed ? 'повторить запуск звука' : audioEnabled ? 'выключить звук' : 'включить звук') +
     '</button>' +
-    (car === null ? '' : '<button type="button" class="plain" data-drive="park">убрать машину</button>');
+    (moscow || car === null ? '' : '<button type="button" class="plain" data-drive="park">убрать машину</button>');
   const tip = el('d-tip');
   if (tip) {
     tip.textContent = cockpitControls
-      ? 'W — газ, Shift / S — сила газа, пробел — тормоз. A / D или мышь на ободе. J / L — взгляд, Q — направление, C — вид.'
+      ? 'W — газ, Shift / S — сила газа, пробел — тормоз. A / D или мышь на ободе. J / L — взгляд, Q — направление, C — вид.' + (moscow ? ' E — выйти или сесть обратно.' : '')
       : driver.pad()
       ? 'геймпад подключён: левый стик — руль, курки — газ и тормоз'
       : 'щёлкни по картинке — мышь возьмёт руль. Влево-вправо — руль, W/S — газ '
@@ -1136,8 +1222,8 @@ el('drive')?.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-drive]');
   if (!button) return;
   const what = button.dataset.drive;
-  if (what === 'seat') seat(!driving);
-  else if (what === 'afoot') afoot(walker === null);
+  if (what === 'seat') { if (moscow && driving) afoot(true); else seat(!driving); }
+  else if (what === 'afoot') { if (moscow && walker) seat(true); else afoot(walker === null); }
   else if (what === 'sight') { viewer.setSight(!viewer.sight()); drivePanel(); }
   else if (what === 'park') { car = null; viewer.setCar(null); seat(false); }
   else if (what === 'audio') void toggleVehicleAudio();
@@ -1179,6 +1265,14 @@ el('drive')?.addEventListener('click', (event) => {
  * настройку на ходу.
  */
 addEventListener('keydown', (event) => {
+  if (moscow && !indoors && !(event.target as HTMLElement | null)?.closest?.('input, textarea, select')) {
+    if (event.code === 'KeyF' && !event.repeat) { enterMoscowDoor(); return; }
+    if (event.code === 'KeyE' || (event.code === 'Enter' && !(event.target as HTMLElement | null)?.closest?.('button, a'))) {
+      event.preventDefault();
+      if (!event.repeat) { if (driving) afoot(true); else seat(true); }
+      return;
+    }
+  }
   if (event.code === 'KeyO' && walker !== null) { viewer.setSight(!viewer.sight()); drivePanel(); return; }
   if (event.code === 'Enter' && walker !== null) { afoot(false); return; }
   if (event.code === 'Enter' && dash !== null && !(event.target as HTMLElement | null)?.closest?.('button, a')) { seat(!driving); return; }
@@ -1291,7 +1385,52 @@ let hundredAt: number | null = null;
 /** Где были ноги и колёса на прошлом кадре: трава мнётся ОТРЕЗКОМ, а не точкой. */
 let следНог: { x: number; z: number } | null = null;
 let следКолёс: ({ x: number; z: number } | null)[] = [];
+const doorButton = document.getElementById('moscow-door');
+let doorCheckX = Infinity, doorCheckZ = Infinity;
+let indoors = false;
+function enterMoscowDoor() {
+  const door = moscow && walker && !indoors ? moscow.nearestDoor(walker) : undefined;
+  if (!door) return;
+  afootKeys.clear();
+  aim.give();
+  indoors = true;
+  try {
+    openInterior(door.building, door.housingClass, door.doorIndex, door.seed, () => {
+      indoors = false;
+      afootKeys.clear();
+      canvas?.focus();
+    }, door.entranceNumber);
+  } catch (error) {
+    indoors = false;
+    throw error;
+  }
+}
+if (moscow) {
+  const tools = document.getElementById('moscow-tools');
+  if (tools) tools.hidden = false;
+  doorButton?.addEventListener('click', enterMoscowDoor);
+  const lightButton = document.getElementById('moscow-light');
+  const updateLight = () => {
+    moscow.lights.visible = evening;
+    if (lightButton) lightButton.textContent = evening ? 'День' : 'Сумерки';
+    viewer.свет(часЖизни());
+  };
+  lightButton?.addEventListener('click', () => { evening = !evening; updateLight(); });
+  updateLight();
+  Object.assign(window, { __moscow: () => ({
+    seed: moscow.plan.seed, mode: moscow.plan.mode, buildings: moscow.plan.buildings.length, driving, indoors,
+  }) });
+}
+const footGround = moscow ? { sample: (x: number, z: number) => moscow.sample(x, z, walker?.ground) } : ground;
 viewer.onFrame((dt, elapsed) => {
+  if (indoors) return;
+  if (doorButton && moscow) {
+    if (!walker) { doorButton.hidden = true; doorCheckX = Infinity; }
+    else if (Math.hypot(walker.x - doorCheckX, walker.z - doorCheckZ) > 0.25) {
+      doorCheckX = walker.x; doorCheckZ = walker.z;
+      doorButton.hidden = !moscow.nearestDoor(walker);
+    }
+  }
   if (eyePending) {
     eyePending = false;
     if (driving) viewer.setEye(eye);
@@ -1426,8 +1565,9 @@ viewer.onFrame((dt, elapsed) => {
     }
     // своя машина, брошенная у тротуара, тоже твёрдая
     const своя = car === null ? [] : [коробка(car.x, car.z, car.yaw, МАШИНА.length, МАШИНА.width)];
-    stepPerson(walker, ground, wish, Math.min(dt, 0.1), {
-      упор: (x0, z0, x1, z1) => пройти(твердь, x0, z0, x1, z1, ПЛЕЧИ, [...машиныРядом, ...своя]),
+    const walkingSolid = moscow?.solidAt(walker.ground) ?? твердь;
+    stepPerson(walker, moscow ? footGround : ground, wish, Math.min(dt, 0.1), {
+      упор: (x0, z0, x1, z1) => пройти(walkingSolid, x0, z0, x1, z1, ПЛЕЧИ, [...машиныРядом, ...своя]),
     });
     // нога раздвигает траву в стороны и немного по ходу
     if (следНог !== null) примятость.примять(следНог.x, следНог.z, walker.x, walker.z, 0.3, false);
@@ -1454,7 +1594,7 @@ viewer.onFrame((dt, elapsed) => {
     if (tick === stepsThisFrame - 1) позаДо = позаМашины(car);
     step(car, МАШИНА, МАШИНА.шина, sampleRoad, controls, PHYSICS_STEP);
     // твердь — на КАЖДОМ шаге физики: раз в кадр машина успевала зайти в стену на 14 см
-    упереть(твердь, car, { длина: МАШИНА.length, ширина: МАШИНА.width }, МАШИНА.mass, МАШИНА.yawInertia);
+    упереть(moscow?.solidAt(car.y - МАШИНА.cgHeight) ?? твердь, car, { длина: МАШИНА.length, ширина: МАШИНА.width }, МАШИНА.mass, МАШИНА.yawInertia);
     bank = Math.max(0, bank - PHYSICS_STEP);
     simTime += PHYSICS_STEP;
   }
@@ -1491,18 +1631,22 @@ viewer.onFrame((dt, elapsed) => {
       ...car, ...видно,
       wheels: видно.колёса.map((w, i) => ({ ...шины[i], travel: w.travel, steer: w.steer })),
     },
-    паспорт: МАШИНА, speed,
+    паспорт: МАШИНА, speed, steeringWheel: driver.command * wheelLock(МАШИНА),
     roadCamera: cockpitControls ? cityRoadCamera : undefined,
   });
   if (inCabin() && !cabCanvas.hidden) {
     const { ctx, w, h } = resizeCanvas(cabCanvas);
     if (w > 0 && h > 0) {
       const look = cabinLook.read(vehicleDt);
-      const optics = cabinCamera(w, h, look);
-      viewer.setCabinView({ ...optics, width: w, height: h, head: driverEye(МАШИНА) });
+      const seat = inMoscowSedan() ? sedanSeat : undefined;
+      const optics = cabinCamera(w, h, look, seat);
+      sedanOptics = seat ? optics : undefined;
+      viewer.setCabinView({ ...optics, width: w, height: h, head: seat?.eye ?? driverEye(МАШИНА) });
       ctx.clearRect(0, 0, w, h);
-      cabin ??= new NivaCabin();
-      cabin.draw(ctx, car, МАШИНА.глаз[1], driver.command * wheelLock(МАШИНА), look, vehicleDt, w, h, optics, mirrorTrees, sampleRoad);
+      if (!seat) {
+        cabin ??= new NivaCabin();
+        cabin.draw(ctx, car, МАШИНА.глаз[1], driver.command * wheelLock(МАШИНА), look, vehicleDt, w, h, optics, mirrorTrees, sampleRoad);
+      }
     }
   }
   // колесо на земле кладёт траву по ходу — полосой шириной с шину
@@ -1664,9 +1808,8 @@ viewer.onFrame((dt, elapsed) => {
     подкрутить(car, тангаж, крен);
   };
 
-// первая застройка: мир собран, опора заведена, смотрелка есть
-застройка();
-зеленьСцены();
+// The generated district already supplies its streets, buildings and vegetation.
+if (!moscow) { застройка(); зеленьСцены(); }
 
 /**
  * ?пешком=x,z,курс — начать пешком в этом месте мира, курс в радианах

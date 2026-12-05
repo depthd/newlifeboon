@@ -92,6 +92,9 @@ writeFileSync(PAGES, html);
 // Обе копии города содержат ссылку на автономный полигон рядом.
 execFileSync(process.execPath, ['tools/build-trial.mjs', 'build/pages/trial.html', '--fleet-review'], { stdio: 'inherit' });
 copyFileSync('build/pages/trial.html', 'build/trial.html');
+execFileSync(process.execPath, ['tools/build-moscow.mjs', 'build/pages/moscow.html'], { stdio: 'inherit' });
+copyFileSync('build/pages/moscow.html', 'build/moscow.html');
+copyFileSync('build/pages/moscow-game.html','build/moscow-game.html');
 
 rmSync(DIST, { recursive: true, force: true });
 console.log(`мир одним файлом: ${OUT}, ${(page.length / 1024 / 1024).toFixed(2)} МБ`);

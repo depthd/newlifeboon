@@ -1,0 +1,757 @@
+import * as THREE from 'three';
+import { center, dist, inside, mix, type P } from './geometry.ts';
+import { TERRAIN_STEP } from './terrain.ts';
+import type { Park } from './park.ts';
+import type { YardEquipment } from './courtyard.ts';
+import type { Instances, Surfaces } from './scene-geometry.ts';
+
+type Ground = (p: P) => number;
+type XYZ = [x: number, y: number, z: number];
+type EstateItem = { kind: string; at: P; poly: P[]; headingRad?: number; angle?: number; height?: number };
+type Material = Parameters<Surfaces['triangle']>[4];
+const TAU = 2 * Math.PI;
+const wood = '#ae7949',
+  lightWood = '#c99b65',
+  iron = '#404d4d',
+  steel = '#8c9996';
+const rope = '#5c5044',
+  coral = '#bf644a',
+  blue = '#527e87',
+  cream = '#e0cfac';
+const colors = new Map<string, THREE.Color>();
+const up = new THREE.Vector3(0, 1, 0);
+
+// The existing batch accepts yaw. Full instance matrices also handle sloping chutes,
+// diagonal braces and suspended ropes without creating a mesh per component.
+class Frame {
+  private co: number;
+  private si: number;
+  private base: number;
+  private readonly props: Instances;
+  private readonly ground: Ground;
+  private readonly origin: P;
+  private readonly angle: number;
+  constructor(props: Instances, ground: Ground, origin: P, angle: number, lift: number) {
+    this.props = props;
+    this.ground = ground;
+    this.origin = origin;
+    this.angle = angle;
+    this.base = ground(origin) + lift;
+    this.co = Math.cos(angle);
+    this.si = Math.sin(angle);
+  }
+  point([x, y, z]: XYZ): THREE.Vector3 {
+    return new THREE.Vector3(
+      this.origin.x + x * this.co - z * this.si,
+      this.base + y,
+      this.origin.z + x * this.si + z * this.co,
+    );
+  }
+  box(x: number, y: number, z: number, l: number, h: number, d: number, tint: string) {
+    this.props.add('box', this.point([x, y, z]), { x: l, y: h, z: d }, tint, -this.angle);
+  }
+  private instance(key: 'park-tube' | 'park-ring', mat: THREE.Matrix4, tint: string) {
+    let group = this.props.groups.get(key);
+    if (!group) {
+      const geo =
+        key === 'park-tube'
+          ? new THREE.CylinderGeometry(0.5, 0.5, 1, 8)
+          : new THREE.TorusGeometry(0.482, 0.018, 6, 20).rotateX(-Math.PI / 2);
+      group = { geo, matrices: [], colors: [] };
+      this.props.groups.set(key, group);
+    }
+    if (!colors.has(tint)) colors.set(tint, new THREE.Color(tint));
+    group.matrices.push(mat);
+    group.colors.push(colors.get(tint)!);
+  }
+  rod(a: XYZ, b: XYZ, diameter: number, tint: string) {
+    const start = this.point(a),
+      end = this.point(b);
+    const delta = end.clone().sub(start),
+      length = delta.length();
+    if (length < 0.0001) return;
+    const q = new THREE.Quaternion().setFromUnitVectors(up, delta.multiplyScalar(1 / length));
+    this.instance(
+      'park-tube',
+      new THREE.Matrix4().compose(start.lerp(end, 0.5), q, new THREE.Vector3(diameter, length, diameter)),
+      tint,
+    );
+  }
+  leg(x: number, z: number, top: XYZ, diameter: number, tint: string) {
+    const p = this.point([x, 0, z]);
+    this.rod([x, this.ground(p) - this.base - 0.06, z], top, diameter, tint);
+  }
+  ring(x: number, y: number, z: number, diameter: number, tint: string) {
+    this.instance(
+      'park-ring',
+      new THREE.Matrix4().makeScale(diameter, diameter, diameter).setPosition(this.point([x, y, z])),
+      tint,
+    );
+  }
+  board(a: XYZ, b: XYZ, width: number, thick: number, tint: string) {
+    const start = this.point(a),
+      end = this.point(b);
+    const axis = end.clone().sub(start),
+      length = axis.length();
+    if (length < 0.0001) return;
+    axis.multiplyScalar(1 / length);
+    const across = new THREE.Vector3(-axis.z, 0, axis.x).normalize();
+    const normal = across.clone().cross(axis);
+    const size = new THREE.Vector3(length, thick, width),
+      at = start.lerp(end, 0.5);
+    this.props.add('box', at, size, tint).makeBasis(axis, normal, across).scale(size).setPosition(at);
+  }
+}
+
+function bench(f: Frame, length: number, z = 0) {
+  for (const x of [-0.35, 0.35].map((t) => t * length)) {
+    for (const side of [-0.17, 0.17]) f.leg(x, z + side, [x, 0.42, z + side], 0.057, iron);
+    f.box(x, 0.397, z, 0.075, 0.065, 0.52, iron);
+    f.rod([x, 0.38, z - 0.17], [x, 0.84, z - 0.29], 0.048, iron);
+  }
+  for (let i = 0; i < 4; i++)
+    f.box(0, 0.452, z - 0.18 + i * 0.12, length, 0.047, 0.105, i % 2 ? lightWood : wood);
+  for (const y of [0.64, 0.79]) f.box(0, y, z - 0.24 - (y - 0.64) * 0.23, length, 0.105, 0.046, lightWood);
+}
+function pergola(f: Frame, l: number, d: number, height: number) {
+  for (const x of [-1, 1])
+    for (const z of [-1, 1])
+      f.leg(x * l * 0.44, z * d * 0.43, [x * l * 0.44, height - 0.1, z * d * 0.43], 0.125, wood);
+  for (const z of [-1, 1]) f.box(0, height - 0.13, z * d * 0.43, l, 0.16, 0.13, wood);
+  for (let i = 0; i < 10; i++) f.box(l * (i / 9 - 0.5) * 0.96, height - 0.035, 0, 0.09, 0.07, d, lightWood);
+  bench(f, Math.min(2.4, l * 0.77), -d * 0.18);
+}
+function lamp(f: Frame) {
+  f.leg(0, 0, [0, 0.65, 0], 0.16, iron);
+  f.rod([0, 0.6, 0], [0, 4.05, 0], 0.088, iron);
+  f.rod([0, 4.02, 0], [0.46, 4.17, 0], 0.056, iron);
+  f.box(0.48, 4.15, 0, 0.48, 0.086, 0.23, iron);
+  f.box(0.48, 4.092, 0, 0.4, 0.032, 0.17, '#f1deb2');
+}
+function chess(f: Frame) {
+  f.leg(0, 0, [0, 0.735, 0], 0.19, iron);
+  f.box(0, 0.748, 0, 0.77, 0.055, 0.77, lightWood);
+  const step = 0.075;
+  f.box(0, 0.779, 0, step * 8, 0.014, step * 8, cream);
+  for (let i = 0; i < 8; i++)
+    for (let j = i % 2; j < 8; j += 2)
+      f.box((i - 3.5) * step, 0.788, (j - 3.5) * step, step, 0.006, step, '#515950');
+  for (const z of [-0.73, 0.73]) {
+    f.leg(0, z, [0, 0.43, z], 0.085, iron);
+    f.box(0, 0.45, z, 0.42, 0.055, 0.37, wood);
+  }
+}
+function swing(f: Frame, l: number, d: number, nest: boolean, h: number) {
+  const x = l * 0.455,
+    z = d * 0.44;
+  for (const side of [-1, 1]) {
+    for (const leg of [-1, 1]) f.leg(side * x, leg * z, [side * x, h, 0], 0.105, steel);
+    f.rod([side * x, 0.86, -z * (1 - 0.86 / h)], [side * x, 0.86, z * (1 - 0.86 / h)], 0.055, steel);
+  }
+  f.rod([-x - 0.05, h, 0], [x + 0.05, h, 0], 0.115, blue);
+  if (!nest) {
+    for (const seat of [-l * 0.225, l * 0.225]) {
+      for (const side of [-1, 1]) {
+        const hook = seat + side * 0.22;
+        f.rod([hook, h - 0.02, 0], [hook, 0.5, -0.085], 0.017, iron);
+        f.rod([hook, h - 0.02, 0], [hook, 0.5, 0.085], 0.017, iron);
+      }
+      f.box(seat, 0.47, 0, 0.47, 0.065, 0.22, '#363f3c');
+    }
+    return;
+  }
+  const r = Math.min(0.57, z * 0.78);
+  f.ring(0, 0.55, 0, r * 2, coral);
+  f.ring(0, 0.44, 0, r * 0.95, rope);
+  for (let i = 0; i < 8; i++) {
+    const a = (TAU * (i + 0.5)) / 8,
+      sx = r * Math.cos(a),
+      sz = r * Math.sin(a);
+    f.rod([sx, 0.55, sz], [0, 0.41, 0], 0.027, rope);
+    if (i === 1 || i === 2 || i === 5 || i === 6)
+      f.rod([sx, 0.55, sz], [Math.sign(sx) * r * 1.1, h - 0.05, 0], 0.032, rope);
+  }
+}
+function slide(f: Frame, l: number, d: number, h: number) {
+  const deck = Math.min(1.42, l * 0.3),
+    w = Math.min(d * 0.67, 1.14);
+  const station = -l * 0.2,
+    end = l * 0.48,
+    bottom = end - l * 0.12,
+    lip = station + 0.4;
+  for (const x of [station - 0.42, lip])
+    for (const z of [-w * 0.46, w * 0.46]) f.leg(x, z, [x, h - 0.15, z], 0.082, wood);
+  for (const z of [-w * 0.46, w * 0.46]) f.box(station, h - 0.19, z, 0.99, 0.105, 0.068, wood);
+  f.box(station, deck, 0, 0.89, 0.095, w, lightWood);
+  for (const z of [-w / 2, w / 2]) f.box(station, deck + 0.39, z, 0.86, 0.62, 0.06, blue);
+  for (const z of [-1, 1]) {
+    f.board([station, h, 0], [station, h - 0.22, z * w * 0.7], 1.03, 0.064, coral);
+    f.leg(-l * 0.48, z * 0.27, [-l * 0.48, 0.1, z * 0.27], 0.045, steel);
+    f.rod([-l * 0.48, 0.1, z * 0.27], [station - 0.39, deck, z * 0.27], 0.045, steel);
+    f.rod([station - 0.39, deck, z * 0.27], [station - 0.39, deck + 0.48, z * 0.27], 0.045, steel);
+  }
+  for (let i = 1; i <= 5; i++) {
+    const t = i / 5,
+      x = -l * 0.48 + (station - 0.39 + l * 0.48) * t;
+    const y = 0.1 + (deck - 0.1) * t;
+    f.rod([x, y, -0.27], [x, y, 0.27], 0.047, steel);
+  }
+  const chute = Math.min(0.62, w * 0.84);
+  for (const z of [-chute * 0.31, chute * 0.31]) f.leg(bottom, z, [bottom, 0.217, z], 0.05, steel);
+  f.board([lip, deck, 0], [bottom, 0.23, 0], chute, 0.054, '#b3c1bf');
+  f.board([bottom, 0.23, 0], [end, 0.2, 0], chute, 0.054, '#b3c1bf');
+  for (const z of [-chute / 2, chute / 2]) {
+    f.board([lip, deck + 0.09, z], [bottom, 0.31, z], 0.048, 0.19, coral);
+    f.board([bottom, 0.31, z], [end, 0.27, z], 0.048, 0.16, coral);
+  }
+}
+function sandbox(f: Frame, l: number, d: number, table: boolean) {
+  const h = table ? 0.57 : 0.23;
+  if (table)
+    for (const x of [-1, 1])
+      for (const z of [-1, 1]) f.leg(x * l * 0.4, z * d * 0.39, [x * l * 0.4, h, z * d * 0.39], 0.1, wood);
+  f.box(0, h - 0.08, 0, l - 0.16, table ? 0.13 : 0.25, d - 0.16, '#d7bd85');
+  for (const s of [-1, 1]) {
+    f.box(0, h - 0.027, s * (d / 2 - 0.064), l, 0.15, 0.128, lightWood);
+    f.box(s * (l / 2 - 0.064), h - 0.027, 0, 0.128, 0.15, d - 0.256, wood);
+  }
+}
+function climber(f: Frame, l: number, d: number) {
+  const a = l * 0.44,
+    b = d * 0.35,
+    h = 1.92;
+  for (const x of [-a, a]) for (const z of [-b, b]) f.leg(x, z, [x, h, z], 0.083, blue);
+  for (const z of [-b, b]) f.rod([-a, h, z], [a, h, z], 0.051, steel);
+  for (let i = 0; i <= 6; i++) {
+    const x = a * (i / 3 - 1);
+    f.rod([x, h, -b], [x, h, b], 0.039, coral);
+  }
+  for (const x of [-a, a])
+    for (let i = 1; i < 6; i++) f.rod([x, (i * h) / 6, -b], [x, (i * h) / 6, b], 0.04, steel);
+}
+function pyramid(f: Frame, l: number, d: number, height: number) {
+  f.leg(0, 0, [0, height, 0], 0.14, wood);
+  const corners: XYZ[] = [
+    [-l * 0.46, 0.08, -d * 0.46],
+    [l * 0.46, 0.08, -d * 0.46],
+    [l * 0.46, 0.08, d * 0.46],
+    [-l * 0.46, 0.08, d * 0.46],
+  ];
+  for (let i = 0; i < 4; i++) {
+    const [x, y, z] = corners[i],
+      [nx, , nz] = corners[(i + 1) % 4];
+    f.rod([x, y, z], [0, height, 0], 0.038, rope);
+    f.rod([(x + nx) / 2, y, (z + nz) / 2], [0, height, 0], 0.025, rope);
+    for (const t of [0.22, 0.42, 0.6, 0.77])
+      f.rod([x * (1 - t), height * t, z * (1 - t)], [nx * (1 - t), height * t, nz * (1 - t)], 0.028, coral);
+  }
+}
+function rider(f: Frame, l: number, d: number) {
+  let prev: XYZ = [0.105, 0.04, 0];
+  for (let i = 1; i <= 18; i++) {
+    const a = (i / 18) * TAU * 3,
+      p: XYZ = [0.105 * Math.cos(a), 0.04 + i * 0.022, 0.105 * Math.sin(a)];
+    f.rod(prev, p, 0.047, iron);
+    prev = p;
+  }
+  f.box(0, 0.55, 0, l * 0.72, 0.26, d * 0.33, coral);
+  f.box(-l * 0.08, 0.69, 0, l * 0.42, 0.068, d * 0.53, lightWood);
+  f.box(l * 0.3, 0.71, 0, l * 0.21, 0.28, d * 0.3, coral);
+  f.rod([l * 0.31, 0.81, -d * 0.47], [l * 0.31, 0.81, d * 0.47], 0.044, iron);
+  f.rod([l * 0.19, 0.4, -d * 0.47], [l * 0.19, 0.4, d * 0.47], 0.055, steel);
+}
+function pullups(f: Frame, length: number, z: number) {
+  const a = length * 0.45;
+  for (const [x, h] of [
+    [-a, 2.4],
+    [0, 2.4],
+    [a, 1.96],
+  ])
+    f.leg(x, z, [x, h, z], 0.086, blue);
+  f.rod([-a, 2.33, z], [0, 2.33, z], 0.036, steel);
+  f.rod([0, 1.89, z], [a, 1.89, z], 0.036, steel);
+}
+function parallels(f: Frame, length: number, width: number, offset: number) {
+  const a = length * 0.46,
+    spacing = Math.min(0.57, width - 0.1);
+  for (const z of [offset - spacing / 2, offset + spacing / 2]) {
+    for (const x of [-a * 0.87, a * 0.87]) f.leg(x, z, [x, 1.29, z], 0.057, blue);
+    f.rod([-a, 1.3, z], [a, 1.3, z], 0.043, steel);
+  }
+}
+function goal(f: Frame, length: number, width: number) {
+  const h = 2,
+    x = length * 0.45,
+    z = width / 2 - 0.045,
+    back = -x;
+  for (const side of [-z, z]) {
+    f.leg(x, side, [x, h, side], 0.08, '#e1e2d7');
+    f.rod([x, h, side], [back, h * 0.67, side], 0.046, steel);
+    f.leg(back, side, [back, h * 0.67, side], 0.049, steel);
+    f.rod([back, 0.055, side], [x, 0.055, side], 0.047, steel);
+    for (let i = 1; i < 5; i++) {
+      const u = i / 5,
+        dx = back + u * (x - back);
+      f.rod([dx, 0.065, side], [dx, h * (0.67 + 0.33 * u), side], 0.012, cream);
+    }
+  }
+  f.rod([x, h, -z], [x, h, z], 0.08, '#e1e2d7');
+  for (const y of [0.055, h * 0.67]) f.rod([back, y, -z], [back, y, z], 0.04, steel);
+  for (let i = 1; i < 14; i++) {
+    const u = z * (i / 7 - 1);
+    f.rod([back, 0.055, u], [back, h * 0.67, u], 0.011, cream);
+    f.rod([back, h * 0.67, u], [x, h, u], 0.011, cream);
+  }
+  for (let i = 1; i < 7; i++) {
+    const y = (h * 0.67 * i) / 7;
+    f.rod([back, y, -z], [back, y, z], 0.011, cream);
+    for (const side of [-z, z]) f.rod([back, y, side], [x, y, side], 0.011, cream);
+  }
+}
+function hoop(f: Frame) {
+  f.leg(-0.5, 0, [-0.5, 3.37, 0], 0.115, iron);
+  f.rod([-0.5, 2.78, 0], [0.03, 3.4, 0], 0.06, steel);
+  f.rod([-0.5, 3.37, 0], [0.03, 3.37, 0], 0.078, steel);
+  f.box(0.03, 3.45, 0, 0.065, 1.04, 1.8, '#d1d8ce');
+  for (const z of [-0.27, 0.27]) f.box(0.066, 3.31, z, 0.014, 0.43, 0.035, coral);
+  for (const y of [3.11, 3.51]) f.box(0.066, y, 0, 0.014, 0.032, 0.57, coral);
+  f.box(0.139, 3.05, 0, 0.17, 0.041, 0.09, coral);
+  f.ring(0.44, 3.0413, 0, 0.485, coral);
+  for (let i = 0; i < 8; i++) {
+    const a = (TAU * i) / 8;
+    f.rod(
+      [0.44 + 0.22 * Math.cos(a), 3.03, 0.22 * Math.sin(a)],
+      [0.44 + 0.14 * Math.cos(a + 0.32), 2.7, 0.14 * Math.sin(a + 0.32)],
+      0.012,
+      cream,
+    );
+  }
+  f.ring(0.44, 2.7, 0, 0.295, cream);
+}
+
+function clip(poly: P[], signed: (p: P) => number): P[] {
+  const result: P[] = [];
+  for (let i = 0; i < poly.length; i++) {
+    const p = poly[i],
+      q = poly[(i + 1) % poly.length],
+      a = signed(p),
+      b = signed(q);
+    if (a >= 0) result.push(p);
+    if (a < 0 !== b < 0) result.push(mix(p, q, a / (a - b)));
+  }
+  return result;
+}
+
+// Clip to the SAME grid diagonal as elevation(). Interpolating a single large park
+// polygon would span a valley or cut through a hill. Convex pieces are enough here.
+class Pavement {
+  private readonly surfaces: Surfaces;
+  readonly ground: Ground;
+  constructor(surfaces: Surfaces, ground: Ground) {
+    this.surfaces = surfaces;
+    this.ground = ground;
+  }
+  patch(poly: P[], lift: number, tint: string, material?: Material) {
+    if (poly.length < 3) return;
+    const step = TERRAIN_STEP / 2;
+    const xmin = Math.floor(Math.min(...poly.map((p) => p.x)) / step),
+      xmax = Math.floor(Math.max(...poly.map((p) => p.x)) / step);
+    const zmin = Math.floor(Math.min(...poly.map((p) => p.z)) / step),
+      zmax = Math.floor(Math.max(...poly.map((p) => p.z)) / step);
+    for (let i = xmin; i <= xmax; i++) {
+      const x = i * step;
+      const strip = clip(
+        clip(poly, (p) => p.x - x),
+        (p) => x + step - p.x,
+      );
+      if (strip.length < 3) continue;
+      for (let j = zmin; j <= zmax; j++) {
+        const z = j * step;
+        const cell = clip(
+          clip(strip, (p) => p.z - z),
+          (p) => z + step - p.z,
+        );
+        if (cell.length < 3) continue;
+        for (const sign of [-1, 1]) {
+          const half = clip(cell, (p) => sign * (p.x - x - p.z + z));
+          if (half.length < 3) continue;
+          const vertices = half.map((p) => ({ ...p, y: this.ground(p) + lift }));
+          for (let k = 1; k + 1 < vertices.length; k++)
+            this.surfaces.triangle(vertices[0], vertices[k], vertices[k + 1], tint, material);
+        }
+      }
+    }
+  }
+  strip(a: P, b: P, w: number, h: number, tint: string, material?: Material) {
+    const len = dist(a, b);
+    if (len < 0.0001 || w <= 0) return;
+    const x = ((a.z - b.z) * w) / (len * 2),
+      z = ((b.x - a.x) * w) / (len * 2);
+    this.patch(
+      [
+        { x: a.x + x, z: a.z + z },
+        { x: b.x + x, z: b.z + z },
+        { x: b.x - x, z: b.z - z },
+        { x: a.x - x, z: a.z - z },
+      ],
+      h,
+      tint,
+      material,
+    );
+  }
+  disk(p: P, r: number, h: number, tint: string, mat: Material, n = 12) {
+    this.patch(
+      Array.from({ length: n }, (_, i) => ({
+        x: p.x + r * Math.cos((i * TAU) / n),
+        z: p.z + r * Math.sin((i * TAU) / n),
+      })),
+      h,
+      tint,
+      mat,
+    );
+  }
+}
+function courtLines(pave: Pavement, poly: P[]) {
+  // A rectangular court may have an extra collinear vertex for the entrance.
+  const c = center(poly);
+  let u = { x: 1, z: 0 },
+    longest = 0;
+  poly.forEach((p, i) => {
+    const q = poly[(i + 1) % poly.length],
+      l = dist(p, q);
+    if (l > longest) {
+      longest = l;
+      u = { x: (q.x - p.x) / l, z: (q.z - p.z) / l };
+    }
+  });
+  const point = (x: number, z: number) => ({ x: c.x + x * u.x - z * u.z, z: c.z + x * u.z + z * u.x });
+  const extent = (p: P) => Math.abs((p.z - c.z) * u.x - (p.x - c.x) * u.z);
+  const a = longest / 2 - 1.05,
+    b = Math.max(...poly.map(extent)) - 0.85;
+  if (a < 7 || b < 4) return;
+  const line = (x: number, z: number, x2: number, z2: number) =>
+    pave.strip(point(x, z), point(x2, z2), 0.073, 0.142, '#e1decb');
+  function arc(x: number, r: number, start: number, span: number, steps: number) {
+    for (let i = 0; i < steps; i++) {
+      const p = start + (span * i) / steps,
+        q = start + (span * (i + 1)) / steps;
+      line(x + r * Math.cos(p), r * Math.sin(p), x + r * Math.cos(q), r * Math.sin(q));
+    }
+  }
+  line(-a, -b, a, -b);
+  line(a, -b, a, b);
+  line(a, b, -a, b);
+  line(-a, b, -a, -b);
+  line(0, -b, 0, b);
+  arc(0, 1.8, 0, TAU, 24);
+  for (const s of [-1, 1]) {
+    const x = s * (a - 5.8),
+      z = 2.45;
+    line(s * a, -z, x, -z);
+    line(x, -z, x, z);
+    line(x, z, s * a, z);
+    arc(x, 1.8, s < 0 ? -Math.PI / 2 : Math.PI / 2, Math.PI, 12);
+  }
+}
+const pathStyle = {
+  avenue: ['#b2aea1', 0.151],
+  entry: ['#b2aea1', 0.151],
+  walk: ['#b4ac96', 0.143],
+  loop: ['#c5b99d', 0.136],
+  approach: ['#c5b99d', 0.136],
+} as const;
+function groundCover(p: Park, pave: Pavement) {
+  pave.patch(p.boundary, 0.028, '#86956b', 'grass');
+  for (const zone of p.zones) {
+    const swatches: Record<string, string> = {
+      grass: '#9bab79',
+      rubber: '#bb856c',
+      sport: '#6e9080',
+      pavers: '#b5ac9e',
+      gravel: '#c3b9a2',
+    };
+    pave.patch(
+      zone.poly,
+      0.128,
+      swatches[zone.surface] ?? '#a89e86',
+      zone.surface === 'grass' ? 'grass' : 'sidewalk',
+    );
+    if (zone.kind === 'court') courtLines(pave, zone.poly);
+  }
+  const joins = new Map<string, { at: P; degree: number; path: Park['paths'][number] }>();
+  for (const path of p.paths) {
+    const [tint, h] = pathStyle[path.role];
+    pave.strip(path.a, path.b, path.widthM, h, tint, 'sidewalk');
+    for (const at of [path.a, path.b]) {
+      const key = at.x + ',' + at.z,
+        join = joins.get(key);
+      if (!join) {
+        joins.set(key, { at, degree: 1, path });
+        continue;
+      }
+      join.degree++;
+      if (
+        path.widthM > join.path.widthM ||
+        (path.widthM === join.path.widthM && h > pathStyle[join.path.role][1])
+      )
+        join.path = path;
+    }
+  }
+  for (const { at, degree, path } of joins.values()) {
+    if (degree < 2) continue;
+    const [tint, h] = pathStyle[path.role];
+    pave.disk(at, path.widthM / 2, h, tint, 'sidewalk', 16);
+  }
+}
+
+const foliage = {
+  linden: ['#648249', '#6c8c50', '#789457', '#7c9a5c'],
+  birch: ['#789653', '#85a25c', '#8fab60', '#91aa63'],
+  maple: ['#5f794a', '#6b8551', '#77925c', '#819860'],
+  rowan: ['#738855', '#80965b', '#8b9e63', '#91a76a'],
+} as const;
+// Deform one shared leaf cluster. Equal unit directions get equal offsets at seams.
+// Blended radial and face normals keep the small facets visible at walking distance.
+function leafGeometry() {
+  const geo = new THREE.IcosahedronGeometry(0.5, 1);
+  const pos = geo.getAttribute('position'),
+    radial = new THREE.Vector3(),
+    face = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i++) {
+    radial.fromBufferAttribute(pos, i).normalize();
+    const { x, y, z } = radial;
+    const r =
+      0.454 + 0.027 * Math.sin(5.2 * x - 4.1 * y + 2.9 * z) + 0.018 * Math.cos(4.2 * z + 6.3 * y + 1.6 * x);
+    pos.setXYZ(i, x * r + 0.023 * y * y, y * r, z * r + 0.012 * x * y);
+  }
+  geo.computeVertexNormals();
+  const normals = geo.getAttribute('normal');
+  for (let i = 0; i < pos.count; i++) {
+    radial.fromBufferAttribute(pos, i).normalize();
+    face.fromBufferAttribute(normals, i).lerp(radial, 0.58).normalize();
+    normals.setXYZ(i, face.x, face.y, face.z);
+  }
+  geo.computeBoundingSphere();
+  return geo;
+}
+function leaves(
+  props: Instances,
+  at: THREE.Vector3,
+  x: number,
+  y: number,
+  z: number,
+  tint: string,
+  yaw: number,
+) {
+  let group = props.groups.get('park-leaves');
+  if (!group) {
+    group = { geo: leafGeometry(), matrices: [], colors: [] };
+    props.groups.set('park-leaves', group);
+  }
+  if (!colors.has(tint)) colors.set(tint, new THREE.Color(tint));
+  group.matrices.push(
+    new THREE.Matrix4()
+      .makeRotationY(yaw)
+      .scale(new THREE.Vector3(x, y, z))
+      .setPosition(at),
+  );
+  group.colors.push(colors.get(tint)!);
+}
+// One central crown, three displaced lobes and two visible forks per tree.
+// No Math.random() or world-wide mutable seed: the same tree has the same silhouette.
+function tree(props: Instances, ground: Ground, t: Park['trees'][number]) {
+  const { at, crownM: w, species } = t;
+  if (!(w > 0)) return;
+  let state =
+    (Math.imul(Math.round(at.x * 100), 73856093) ^
+      Math.imul(Math.round(at.z * 100), 19349663) ^
+      0xb5297a4d) >>>
+    0;
+  const rnd = () => (state = (Math.imul(state, 1664525) + 1013904223) >>> 0) / 4294967296;
+  const yaw = rnd() * TAU,
+    f = new Frame(props, ground, at, yaw, 0.028),
+    shades = foliage[species];
+  const tall = species === 'birch',
+    broad = species === 'maple',
+    small = species === 'rowan';
+  const h = w * ((tall ? 1.83 : small ? 1.28 : broad ? 1.23 : 1.43) + rnd() * 0.19) + 0.65;
+  const bark = tall ? '#d2d0b9' : small ? '#817a69' : '#766b59';
+  const d = w * (tall ? 0.047 : small ? 0.052 : 0.068);
+  props.add('trunk', f.point([0, h * 0.275 - 0.05, 0]), { x: d, y: h * 0.55 + 0.1, z: d }, bark, -yaw);
+  if (tall)
+    for (let i = 0; i < 3; i++) {
+      const a = TAU * rnd(),
+        y = h * (0.12 + i * 0.092),
+        r = d * (0.49 - (y / h) * 0.18);
+      props.add(
+        'box',
+        f.point([r * Math.cos(a), y, r * Math.sin(a)]),
+        { x: d * 0.58, y: 0.026 + rnd() * 0.025, z: 0.013 },
+        '#766f60',
+        -(yaw + a + Math.PI / 2),
+      );
+    }
+  const tint = Math.floor(rnd() * 2);
+  leaves(
+    props,
+    f.point([w * (rnd() - 0.5) * 0.11, h * (broad ? 0.67 : 0.72), w * (rnd() - 0.5) * 0.12]),
+    w * (broad ? 0.92 : tall ? 0.63 : 0.8),
+    h * (small ? 0.46 : tall ? 0.66 : 0.57),
+    w * (broad ? 0.84 : tall ? 0.59 : 0.74),
+    shades[tint + 1],
+    yaw,
+  );
+  for (let i = 0; i < 3; i++) {
+    const a = (TAU * (i + rnd() * 0.34)) / 3,
+      drift = w * (0.16 + rnd() * 0.045);
+    const x = Math.cos(a) * drift,
+      z = Math.sin(a) * drift,
+      y = h * (0.55 + i * 0.052 + rnd() * 0.04);
+    if (i < 2) f.rod([0, h * (0.32 + i * 0.08), 0], [x, y, z], d * 0.44, bark);
+    leaves(
+      props,
+      f.point([x, y, z]),
+      w * (0.44 + rnd() * 0.12),
+      h * (tall ? 0.43 : broad ? 0.32 : 0.39),
+      w * (0.45 + rnd() * 0.1),
+      shades[(tint + i) % 4],
+      yaw + a,
+    );
+  }
+}
+
+function parkObjects(park: Park, props: Instances, pave: Pavement) {
+  for (const t of park.trees) tree(props, pave.ground, t);
+  for (const item of park.furniture) {
+    const h = park.zones.some((z) => inside(item.at, z.poly)) ? 0.128 : 0.028;
+    const f = new Frame(
+      props,
+      pave.ground,
+      item.at,
+      item.headingRad - (item.kind === 'bench' ? Math.PI / 2 : 0),
+      h,
+    );
+    switch (item.kind) {
+      case 'bench':
+        bench(f, 1.86);
+        break;
+      case 'lamp':
+        lamp(f);
+        break;
+      case 'chess-table':
+        chess(f);
+        break;
+      case 'nest-swing':
+        swing(f, 3.55, 2.1, true, 2.45);
+        break;
+      case 'workout-bars':
+        pullups(f, 2.35, -0.67);
+        parallels(f, 1.74, 0.72, 0.48);
+        break;
+      case 'hoop':
+        hoop(f);
+        break;
+    }
+  }
+}
+function yardObject(e: YardEquipment, props: Instances, pave: Pavement) {
+  const f = new Frame(props, pave.ground, e.at, e.headingRad, 0.122);
+  const l = e.lengthM,
+    d = e.widthM;
+  if (e.kind !== 'goal')
+    pave.disk(
+      e.at,
+      e.clearRadiusM * 0.88,
+      0.122,
+      e.kind === 'sandbox' ? '#b8ab8b' : '#b18c74',
+      'sidewalk',
+      20,
+    );
+  switch (e.kind) {
+    case 'slide':
+      slide(f, l, d, 2.73);
+      break;
+    case 'swing':
+      swing(f, l, d, false, 2.38);
+      break;
+    case 'sandbox':
+      sandbox(f, l, d, false);
+      break;
+    case 'climber':
+      climber(f, l, d);
+      break;
+    case 'goal':
+      goal(f, l, d);
+      break;
+  }
+}
+function estateObject(item: EstateItem, props: Instances, pave: Pavement) {
+  const { poly, at } = item;
+  if (poly.length < 3) return;
+  const angle = item.headingRad ?? item.angle ?? Math.atan2(poly[1].z - poly[0].z, poly[1].x - poly[0].x);
+  const co = Math.cos(angle),
+    si = Math.sin(angle);
+  const span = (u: number, v: number) => {
+    const s = poly.map((p) => (p.x - at.x) * u + (p.z - at.z) * v);
+    return Math.max(...s) - Math.min(...s);
+  };
+  const l = span(co, si),
+    d = span(-si, co);
+  if (l < 0.1 || d < 0.1) return;
+  const f = new Frame(props, pave.ground, at, angle, 0.125);
+  let surface = '#ad8270';
+  switch (item.kind) {
+    case 'sand-table':
+      sandbox(f, l, d, true);
+      surface = '#bfad8b';
+      break;
+    case 'slide-tower':
+      slide(f, l, d, item.height ?? 3.2);
+      break;
+    case 'nest-swing':
+      swing(f, l, d, true, item.height ?? 2.4);
+      break;
+    case 'rope-pyramid':
+      pyramid(f, l, d, item.height ?? 3.7);
+      break;
+    case 'spring-rider':
+      rider(f, l, d);
+      break;
+    case 'pull-up-bars':
+      pullups(f, l, 0);
+      break;
+    case 'parallel-bars':
+      parallels(f, l, d, 0);
+      break;
+    case 'bench':
+      bench(f, l);
+      surface = '#b2aa98';
+      break;
+    case 'pergola-seat':
+      pergola(f, l, d, item.height ?? 2.7);
+      surface = '#b2aa98';
+      break;
+    default:
+      return;
+  }
+  pave.patch(poly, 0.125, surface, 'sidewalk');
+}
+
+/** Append once before build(). Furniture is instanced, ground covers also enter the surface index.
+ * Plan angles run from +x towards +z and path widths are in metres. */
+export function parkScene(
+  parks: Park[],
+  courtyardEquipment: YardEquipment[],
+  estateItems: EstateItem[],
+  surfaces: Surfaces,
+  props: Instances,
+  ground: Ground,
+): void {
+  const pave = new Pavement(surfaces, ground);
+  for (const park of parks) {
+    groundCover(park, pave);
+    parkObjects(park, props, pave);
+  }
+  for (const eq of courtyardEquipment) yardObject(eq, props, pave);
+  for (const item of estateItems) estateObject(item, props, pave);
+}

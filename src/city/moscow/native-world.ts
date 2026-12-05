@@ -1,0 +1,231 @@
+import * as THREE from 'three';
+import type { Material, Surface, SurfaceGroup } from '../../surface/index.ts';
+import { коробка, глубинаКруга, собратьТвердь, type Твердь, type Форма } from '../твердь.ts';
+import type { District, Mode } from './district.ts';
+import { obstacleOutlines, obstacles, selectedSpawn, spawnPoint } from './drive-space.ts';
+import { cityFacades } from './facades-3d.ts';
+import { facadeLights } from './facade-lights.ts';
+import { dist, inside, mix, project, type P } from './geometry.ts';
+import { interiorTarget } from './interior-target.ts';
+import LayoutWorker from './layout-worker.ts?worker&inline';
+import { parkScene } from './park-scene.ts';
+import { Instances, Surfaces, type Point3 } from './scene-geometry.ts';
+import { elevation } from './terrain.ts';
+import { transitScene } from './transit-scene.ts';
+import { urbanScene } from './urban-scene.ts';
+import { waterfrontScene } from './waterfront-scene.ts';
+
+export function loadMoscowPlan(mode: Mode, seed: number): Promise<District> {
+  const worker = new LayoutWorker();
+  return new Promise((resolve, reject) => {
+    worker.onerror = (error) => {
+      worker.terminate();
+      reject(new Error(error.message));
+    };
+    worker.onmessage = ({ data }: MessageEvent<{ plan: District } | { error: string }>) => {
+      worker.terminate();
+      if ('error' in data) reject(new Error(data.error));
+      else resolve(data.plan);
+    };
+    worker.postMessage({ mode, seed });
+  });
+}
+
+/** Surface submitted to the main renderer. Each triangle arrives from the same
+ * call that registered its height and normal in the multi-level wheel index. */
+function roadMesh() {
+  const byMaterial = new Map<Material, number[]>();
+  function triangle(a: Point3, b: Point3, c: Point3, material: Material) {
+    let positions = byMaterial.get(material);
+    if (!positions) byMaterial.set(material, (positions = []));
+    positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+  }
+  function finish(): Surface {
+    const length = Array.from(byMaterial.values()).reduce((sum, p) => sum + p.length, 0);
+    const positions = new Float32Array(length),
+      indices = new Uint32Array(length / 3);
+    const groups: SurfaceGroup[] = [];
+    let offset = 0;
+    for (const [material, data] of byMaterial) {
+      positions.set(data, offset);
+      groups.push({ material, start: offset / 3, count: data.length / 3 });
+      offset += data.length;
+    }
+    for (let i = 0; i < indices.length; i++) indices[i] = i;
+    byMaterial.clear();
+    return { positions, indices, groups, stats: { vertices: indices.length, triangles: indices.length / 3 } };
+  }
+  return { triangle, finish };
+}
+
+function staticCollisions(plan: District, rails: ReturnType<typeof waterfrontScene>) {
+  const shapes: Форма[] = [],
+    levels: (number | undefined)[] = [];
+  function add(shape: Форма, level?: number) {
+    shapes.push(shape);
+    levels.push(level);
+  }
+  function barrier(a: P, b: P, level?: number, width = 0.12) {
+    const length = dist(a, b);
+    if (length < 0.001) return;
+    const steps = Math.ceil(length / 18),
+      yaw = Math.atan2(b.z - a.z, b.x - a.x);
+    for (let i = 0; i < steps; i++) {
+      const p = mix(a, b, (i + 0.5) / steps);
+      add(коробка(p.x, p.z, yaw, length / steps, width), level);
+    }
+  }
+  for (const { poly, closed, level } of obstacleOutlines(plan, rails)) {
+    if (closed && poly.length === 4) {
+      const [a, b, c, d] = poly,
+        x = b.x - a.x,
+        z = b.z - a.z;
+      // Use a single native solid for rectangles. For skewed or concave
+      // footprints the walls follow every actual edge, including courtyard gaps.
+      if (
+        Math.abs(x * (d.x - a.x) + z * (d.z - a.z)) < 0.0001 &&
+        Math.hypot(a.x + c.x - b.x - d.x, a.z + c.z - b.z - d.z) < 0.001
+      ) {
+        const p = mix(a, c, 0.5);
+        add(коробка(p.x, p.z, Math.atan2(z, x), dist(a, b), dist(a, d)), level);
+        continue;
+      }
+    }
+    for (let i = 0; i < (closed ? poly.length : poly.length - 1); i++)
+      barrier(poly[i], poly[(i + 1) % poly.length], level);
+  }
+  // The outermost roads use both sides of their centreline. End the playable
+  // district beyond the outside sidewalk, including roads along the city edge.
+  const pad = Math.max(...plan.streets.map((s) => s.width / 2)) + 5;
+  const { minX, minZ, maxX, maxZ } = plan.bounds;
+  const edges = [
+    { x: minX - pad, z: minZ - pad },
+    { x: maxX + pad, z: minZ - pad },
+    { x: maxX + pad, z: maxZ + pad },
+    { x: minX - pad, z: maxZ + pad },
+  ];
+  for (let i = 0; i < edges.length; i++) barrier(edges[i], edges[(i + 1) % edges.length]);
+  if (plan.shore) {
+    const shore = plan.shore,
+      water = shore.water.points;
+    const crossings = [...shore.roads, ...shore.paths].filter((s) => s.deckDepthM);
+    const onBridge = (p: P) =>
+      crossings.some((s) =>
+        s.points.slice(1).some((b, i) => dist(p, project(p, s.points[i], b)) <= s.widthM / 2 + 0.8),
+      );
+    // Stop at the river wall; leave the full lane or path opening at each bridge.
+    for (let i = 0; i < water.length; i++) {
+      const a = water[i],
+        b = water[(i + 1) % water.length],
+        steps = Math.ceil(dist(a, b) / 2);
+      for (let j = 0; j < steps; j++)
+        if (!onBridge(mix(a, b, (j + 0.5) / steps)))
+          barrier(mix(a, b, j / steps), mix(a, b, (j + 1) / steps));
+    }
+  }
+  const solid = собратьТвердь(shapes);
+  function solidAt(height: number): Твердь {
+    return { ...solid, наУровне: (i) => levels[i] === undefined || Math.abs(height - levels[i]!) <= 1.65 };
+  }
+  return { solid, solidAt };
+}
+
+/** A Moscow map supplies geometry, support and locations. It creates no player,
+ * camera, renderer, controls or update loop. Coordinates stay in survey metres. */
+export function buildMoscowWorld(plan: District, params: URLSearchParams) {
+  const group = new THREE.Group();
+  group.name = 'Москва';
+  const base = (x: number, z: number) => elevation(plan.site, x, z);
+  const water = plan.shore?.water.points;
+  const riverbed = (water?.[0]?.y ?? 0) - 2.8;
+  const ground = (x: number, z: number) =>
+    water && z < 0 && inside({ x, z }, water) ? riverbed : base(x, z);
+  const native = roadMesh(),
+    surfaces = new Surfaces(ground, native.triangle),
+    props = new Instances();
+  const sample = (x: number, z: number, referenceY = base(x, z)) => surfaces.sample(x, z, referenceY);
+  group.add(urbanScene(plan, surfaces, props));
+  const facades = plan.buildings.flatMap((b) =>
+    b.sections?.length
+      ? b.sections.map((s, i) => ({
+          ...b,
+          id: b.id + '-' + i,
+          poly: s.poly,
+          doors: [s.entry, ...(s.frontage.door ? [s.frontage.door] : [])],
+          floors: s.floors,
+          heightM: s.height,
+          eavesM: s.height - 0.55,
+          storefront: s.storefront,
+          finish: s.material,
+        }))
+      : [b],
+  );
+  const buildings = cityFacades(facades, plan.seed);
+  buildings.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.castShadow = true;
+  });
+  group.add(buildings);
+  const height = (p: P) => base(p.x, p.z);
+  surfaces.coloured(() => parkScene(plan.parks, plan.equipment, plan.estateItems, surfaces, props, height));
+  const rails = plan.shore ? waterfrontScene(plan.shore, surfaces, props, plan.shoreFurniture) : [];
+  group.add(transitScene(plan.transit, props, height, obstacles(plan, rails)));
+  const { solid, solidAt } = staticCollisions(plan, rails);
+  const blocked = (p: P, radius: number, referenceY = base(p.x, p.z)) =>
+    глубинаКруга(solidAt(referenceY), p.x, p.z, radius) > 0;
+  const lights = facadeLights(plan);
+  lights.visible = false;
+  const furniture = props.build(),
+    painted = surfaces.paint.build();
+  for (const mesh of painted.children) mesh.receiveShadow = true;
+  for (const mesh of furniture.children) {
+    mesh.receiveShadow = true;
+    mesh.castShadow = true;
+  }
+  group.add(painted, furniture, lights);
+  const picked = selectedSpawn(
+    plan,
+    params.get('street'),
+    Number(params.get('along') ?? 0.5),
+    Number(params.get('direction') ?? 1),
+  );
+  const origin = picked ?? spawnPoint(plan);
+  const spawn = { ...origin, y: sample(origin.x, origin.z, picked?.y).height };
+  const house = plan.buildings.find((b) => b.id === params.get('building'));
+  const entry = house?.entrances[Number(params.get('door')) || 0] ?? house?.entrances[0];
+  const walkSpawn = entry
+    ? (() => {
+        const x = entry.at.x + entry.outward.x * 1.35,
+          z = entry.at.z + entry.outward.z * 1.35;
+        return { x, z, y: sample(x, z).height, yaw: Math.atan2(-entry.outward.z, -entry.outward.x) };
+      })()
+    : undefined;
+  function nearestDoor(p: P) {
+    let closest: { building: District['buildings'][number]; index: number } | undefined;
+    let distance = 3;
+    for (const b of plan.buildings) {
+      if (b.kind !== 'house') continue;
+      for (let i = 0; i < b.entrances.length; i++) {
+        const door = b.entrances[i],
+          d = dist(door.at, p);
+        if (door.kind === 'stairwell' && d < distance) {
+          closest = { building: b, index: i };
+          distance = d;
+        }
+      }
+    }
+    if (closest) return interiorTarget(closest.building, closest.index, plan.seed);
+  }
+  return {
+    plan,
+    group,
+    surface: native.finish(),
+    lights,
+    spawn,
+    walkSpawn,
+    sample,
+    blocked,
+    solid,
+    solidAt,
+    nearestDoor,
+  };
+}

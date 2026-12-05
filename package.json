@@ -24,6 +24,7 @@
     "where": "node --experimental-strip-types tools/where.ts",
     "load": "node --experimental-strip-types tools/load.ts",
     "walk": "node --experimental-strip-types tools/walk.ts",
+    "moscow": "node tools/moscow.ts",
     "plan": "node --experimental-strip-types tools/plan.ts",
     "inside": "node tools/inside.mjs",
     "report": "node --experimental-strip-types tools/report.ts",

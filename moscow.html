@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Процедурная Москва · Лайфбон</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #243a32;
+        --muted: #52645a;
+        --hair: #d1d4c8;
+        --paper: #f8f7ef;
+        --accent: #245d4b;
+        font:
+          15px/1.45 'IBM Plex Sans',
+          'Segoe UI',
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--paper);
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+        background: var(--paper);
+        border: 1px solid #aeb8a9;
+        border-radius: 4px;
+        padding: 0.47rem 0.7rem;
+      }
+      button:hover,
+      select:hover {
+        background: #e8eee1;
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      canvas:focus-visible {
+        outline: 3px solid #3980a1;
+        outline-offset: 1px;
+      }
+      button.primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: white;
+      }
+      button.primary:hover {
+        background: #194735;
+      }
+      header {
+        height: 74px;
+        padding: 0 28px;
+        border-bottom: 1px solid var(--hair);
+        display: flex;
+        align-items: center;
+        gap: 20px;
+      }
+      header b {
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.13em;
+        color: var(--accent);
+      }
+      header h1 {
+        font-size: clamp(20px, 3vw, 30px);
+        margin: 0;
+        letter-spacing: -0.04em;
+        font-weight: 650;
+      }
+      main {
+        display: grid;
+        grid-template-columns: 256px 1fr;
+        height: calc(100dvh - 74px);
+        min-height: 450px;
+      }
+      aside {
+        padding: 21px 19px;
+        overflow: auto;
+        border-right: 1px solid var(--hair);
+      }
+      aside h2,
+      aside label.title {
+        display: block;
+        font-size: 12px;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        font-weight: 700;
+        margin: 0 0 9px;
+        color: var(--muted);
+      }
+      aside section {
+        padding: 15px 0;
+        border-bottom: 1px solid var(--hair);
+      }
+      aside section:first-child {
+        padding-top: 0;
+      }
+      aside section:last-child {
+        border: 0;
+      }
+      select,
+      input[type='number'] {
+        background: #fffef8;
+        border: 1px solid #aeb8a9;
+        border-radius: 4px;
+        padding: 7px;
+        min-width: 0;
+      }
+      select {
+        width: 100%;
+      }
+      .seed {
+        display: flex;
+        gap: 6px;
+      }
+      .seed input {
+        width: 48%;
+      }
+      .seed button {
+        flex: 1;
+      }
+      .layers label {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+        padding: 2px 0;
+        cursor: pointer;
+        font-size: 14px;
+      }
+      .layers input {
+        accent-color: var(--accent);
+      }
+      .stat {
+        display: flex;
+        justify-content: space-between;
+        font-size: 14px;
+        padding: 3px 0;
+      }
+      .stat strong {
+        font-variant-numeric: tabular-nums;
+      }
+      #selection {
+        margin-top: 5px;
+        font-size: 14px;
+      }
+      #openData {
+        margin-top: 8px;
+      }
+      .swatch {
+        display: inline-block;
+        width: 11px;
+        height: 9px;
+        border-radius: 1px;
+        border: 1px solid #0003;
+      }
+      .legend {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 5px 12px;
+        font-size: 12px;
+        color: var(--muted);
+        margin: 0;
+      }
+      .legend span {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .frame {
+        position: relative;
+        min-width: 0;
+        overflow: hidden;
+        background: #e8e8d9;
+      }
+      canvas {
+        width: 100%;
+        height: 100%;
+        display: block;
+        touch-action: none;
+        cursor: grab;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      .focus-map {position:absolute; left:15px; top:15px; display:flex; gap:4px;}
+      .focus-map button {background:#faf9f0e8; font-size:13px;}
+      .zoom {
+        position: absolute;
+        right: 15px;
+        bottom: 15px;
+        display: flex;
+        gap: 3px;
+      }
+      .zoom button {
+        height: 38px;
+        min-width: 38px;
+        box-shadow: 0 1px 5px #31342e24;
+      }
+      .north {
+        pointer-events: none;
+        position: absolute;
+        right: 23px;
+        top: 17px;
+        text-align: center;
+        line-height: 1.1;
+        font-size: 12px;
+        color: #294a3d;
+      }
+      .north i {
+        display: block;
+        font-size: 19px;
+        font-style: normal;
+      }
+      .scale {
+        position: absolute;
+        bottom: 20px;
+        left: 15px;
+        padding: 4px 8px;
+        background: #faf9efdd;
+        border-radius: 3px;
+        text-align: center;
+        font-size: 12px;
+      }
+      .scale i {
+        display: block;
+        border: 1px solid #34463a;
+        border-top: 0;
+        height: 5px;
+      }
+      #message:not(:empty) {
+        border-radius: 4px;
+        padding: 7px 11px;
+      }
+      #message {
+        position: absolute;
+        top: 54px;
+        left: 14px;
+        margin: 0;
+        background: #fff4cf;
+      }
+      @media (max-width: 720px) {
+        header {
+          height: 54px;
+          padding: 0 14px;
+          gap: 12px;
+        }
+        main {
+          height: calc(100dvh - 54px);
+          grid-template-columns: 1fr;
+          grid-template-rows: auto minmax(330px, 1fr);
+          min-height: 0;
+        }
+        aside {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: end;
+          gap: 7px 12px;
+          padding: 8px 12px;
+          border-right: 0;
+          border-bottom: 1px solid var(--hair);
+          max-height: 36vh;
+        }
+        aside section,
+        aside section:first-child {
+          border: 0;
+          padding: 0;
+        }
+        aside h2,
+        aside label.title {
+          margin: 0 0 2px;
+          font-size: 10px;
+        }
+        .seed {
+          max-width: 205px;
+        }
+        .layers {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 4px 8px;
+        }
+        .extra.inspect.chosen {
+          display: block;
+        }
+        .extra.inspect #openData {
+          display: none;
+        }
+        .layers h2,
+        .summary,
+        .extra {
+          display: none;
+        }
+        .layers label {
+          gap: 2px;
+          font-size: 12px;
+        }
+        .layers input {
+          margin: 0;
+        }
+        .north {
+          right: 12px;
+        }
+        .zoom {
+          right: 8px;
+          bottom: 8px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <b>Лайфбон</b>
+      <h1>Процедурная Москва</h1><a id="playCity" style="margin-left:auto;color:#245d4b" href="./index.html">В город 3D</a>
+    </header>
+    <main>
+      <aside>
+        <section>
+          <label class="title" for="mode">Тип района</label
+          ><select id="mode">
+            <option value="city">Город целиком</option>
+            <option value="center">Исторический центр</option>
+            <option value="micro">Панельный микрорайон</option><option value="estate">Современный ЖК</option>
+          </select>
+        </section>
+        <section>
+          <label class="title" for="seed">Зерно генерации</label>
+          <div class="seed">
+            <input type="number" id="seed" value="42" step="1" min="0" max="4294967295" /><button
+              class="primary"
+              id="next"
+            >
+              Новый план
+            </button>
+          </div>
+        </section>
+        <section class="layers">
+          <h2>Слои</h2>
+          <label><input id="fabric" type="checkbox" checked /> Здания</label
+          ><label><input id="yards" type="checkbox" checked /> Дворы и площадки</label
+          ><label><input id="routes" type="checkbox" checked /> Проезды и проходы</label
+          ><label title="Знаки видны при приближении"
+            ><input id="signs" type="checkbox" checked /> Знаки и разметка</label
+          >
+        </section>
+        <section class="layers"><label><input id="transitLayer" type="checkbox" /> Метро и автобусы</label>
+          <label><input id="cycles" type="checkbox" /> Веломаршруты</label><label><input id="demandLayer" type="checkbox" /> Утренние прибытия</label></section>
+        <section class="journeys"><button id="journey">Маршрут между зданиями</button>
+          <label style="display:block;font-size:12px"><input id="useTransit" type="checkbox" /> Обязательно с поездкой</label>
+          <div id="itinerary" aria-live="polite" style="font-size:13px"></div></section>
+        <section class="summary">
+          <h2>На плане</h2>
+          <div id="stats"></div>
+        </section>
+        <section class="extra">
+          <h2>Обозначения</h2>
+          <div class="legend">
+            <span><i class="swatch" style="background: #c29576"></i>Жильё</span
+            ><span><i class="swatch" style="background: #bc7760"></i>Торговля</span
+            ><span><i class="swatch" style="background: #baa95f"></i>Образование</span
+            ><span><i class="swatch" style="background: #87a578"></i>Сад</span
+            ><span><i class="swatch" style="background: #c6a575"></i>Площадка</span
+            ><span
+              ><i class="swatch" style="background: #3a5893; width: 6px; height: 6px"></i>Дорожные знаки</span
+            >
+          </div>
+        </section>
+        <section class="extra inspect">
+          <div id="selection" aria-live="polite">Выберите здание или знак на карте.</div>
+          <a id="visit" hidden>Открыть место в 3D</a> <button id="housePlan" hidden>Войти в подъезд</button> <button id="openData">Скачать план JSON</button>
+        </section>
+      </aside>
+      <div class="frame">
+        <canvas
+          id="map"
+          tabindex="0"
+          aria-label="Интерактивная карта района. Стрелки перемещают карту, плюс и минус меняют масштаб."
+        ></canvas>
+        <div class="north" title="Направление на север">С<i id="compass">▴</i></div>
+        <div class="scale"><span></span><i></i></div>
+        <div class="focus-map"><button id="toYard">Во двор</button><button id="toCrossing">К переходу</button></div>
+        <div class="zoom">
+          <button id="out" aria-label="Отдалить">−</button><button id="in" aria-label="Приблизить">+</button
+          ><button id="fit" aria-label="Показать весь район">Весь район</button>
+        </div>
+        <p id="message" role="status"></p>
+      </div>
+    </main>
+    <script type="module" src="./src/city/moscow/view.ts"></script>
+  </body>
+</html>
