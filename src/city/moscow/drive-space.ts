@@ -1,4 +1,5 @@
-import { dist, inside, project, rect, type P } from './geometry.ts';
+import { dist, inside, mix, project, rect, type P } from './geometry.ts';
+import { elevation } from './terrain.ts';
 import { зерно } from '../plan.ts';
 import type { District } from './district.ts';
 
@@ -30,6 +31,24 @@ export function obstacleOutlines(plan: District, rails: Rail[] = []): Obstacle[]
   const outlines: Obstacle[] = [];
   function add(poly: P[], closed: boolean, level?: number) {
     outlines.push({ poly, closed, level });
+  }
+  const boundaryLevel = (p: P) => elevation(plan.site, p.x, p.z);
+  for (const site of plan.parcelBoundaries ?? []) {
+    for (const span of site.spans) {
+      const length = dist(span.a, span.b), count = Math.ceil(length / 10);
+      const yaw = Math.atan2(span.b.z - span.a.z, span.b.x - span.a.x);
+      for (let i = 0; i < count; i++) {
+        const p = mix(span.a, span.b, (i + 0.5) / count);
+        add(rect(p, yaw, length / count, site.kind === 'verge' ? 0.06 : 0.09), true, boundaryLevel(p));
+      }
+    }
+    if (site.kind !== 'verge') {
+      for (const gate of site.gates) {
+        const yaw = Math.atan2(gate.b.z - gate.a.z, gate.b.x - gate.a.x);
+        for (const post of [gate.a, gate.b]) add(rect(post, yaw, 0.19, 0.19), true, boundaryLevel(post));
+      }
+    }
+    for (const p of site.bollards) add(rect(p, 0, 0.14, 0.14), true, boundaryLevel(p));
   }
   for (const b of plan.buildings) add(b.poly, true);
   for (const f of plan.fences) add([f.a, f.b], false);

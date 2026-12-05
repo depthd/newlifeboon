@@ -1,3 +1,4 @@
+import { parcelBoundaries } from './parcel-boundaries.ts';
 import { trafficCalming } from './traffic-calming.ts';
 import { cityFringe } from './fringe.ts';
 import { зерно } from '../plan.ts';
@@ -47,7 +48,7 @@ function layout(mode: Mode, seed: number, site: Site) {
   const { blocks, streets } = districtStreets(mode === 'estate' ? 'micro' : mode, random);
   return { width: 1200, height: 900, streets, blocks: blocks.map((b) => ({ ...b, fabric: mode })) };
 }
-export function generateDistrict(mode: Mode, seed: number, landscape: Landform = 'auto', signalsEnabled=true) {
+function districtLayout(mode: Mode, seed: number, landscape: Landform = 'auto', signalsEnabled=true) {
   const site = moscowSite(зерно(seed ^ 0x5591), mode === 'city' ? 2100 : 1200, mode === 'city' ? 1600 : 900, landscape);
   const { streets, blocks: initial, width, height } = layout(mode, seed, site);
   const zones = landUse(initial, site, mode, зерно(seed ^ 0x767f));
@@ -362,6 +363,11 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
     places: cityPlaces(buildings,venues,parks,plan.yards,transit,plan.links,addresses,streets,shore),
     destinations, humps: calming.humps, signs: [...plan.signs, ...calming.signs],
   };
+}
+export type DistrictLayout = ReturnType<typeof districtLayout>;
+export function generateDistrict(...args: Parameters<typeof districtLayout>) {
+  const plan = districtLayout(...args);
+  return { ...plan, parcelBoundaries: parcelBoundaries(plan) };
 }
 export type District = ReturnType<typeof generateDistrict>;
 
