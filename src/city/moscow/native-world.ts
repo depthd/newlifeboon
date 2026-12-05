@@ -13,12 +13,13 @@ import { interiorTarget } from './interior-target.ts';
 import LayoutWorker from './layout-worker.ts?worker&inline';
 import { parkScene } from './park-scene.ts';
 import { Instances, Surfaces, type Point3 } from './scene-geometry.ts';
+import { signalScene } from './signal-scene.ts';
 import { elevation } from './terrain.ts';
 import { transitScene } from './transit-scene.ts';
 import { urbanScene } from './urban-scene.ts';
 import { waterfrontScene } from './waterfront-scene.ts';
 
-export function loadMoscowPlan(mode: Mode, seed: number): Promise<District> {
+export function loadMoscowPlan(mode: Mode, seed: number, signalsEnabled = true): Promise<District> {
   const worker = new LayoutWorker();
   return new Promise((resolve, reject) => {
     worker.onerror = (error) => {
@@ -30,7 +31,7 @@ export function loadMoscowPlan(mode: Mode, seed: number): Promise<District> {
       if ('error' in data) reject(new Error(data.error));
       else resolve(data.plan);
     };
-    worker.postMessage({ mode, seed });
+    worker.postMessage({ mode, seed, signalsEnabled });
   });
 }
 
@@ -233,6 +234,7 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
     глубинаКруга(solidAt(referenceY), p.x, p.z, radius) > 0;
   const lights = facadeLights(plan);
   lights.visible = false;
+  const signals = signalScene(plan.signals, plan.signalsEnabled, props, (pole) => sample(pole.x, pole.z).height);
   const furniture = props.build(),
     painted = surfaces.paint.build();
   painted.name = 'city-paint';
@@ -241,7 +243,7 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
     mesh.receiveShadow = true;
     mesh.castShadow = true;
   }
-  group.add(painted, furniture, lights);
+  group.add(painted, furniture, lights, signals.group);
   const picked = selectedSpawn(
     plan,
     params.get('street'),
@@ -291,5 +293,6 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
     solid,
     solidAt,
     nearestDoor,
+    updateSignals: signals.update,
   };
 }

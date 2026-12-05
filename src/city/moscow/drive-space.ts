@@ -54,6 +54,14 @@ export function obstacleOutlines(plan: District, rails: Rail[] = []): Obstacle[]
       add(rect(s.pole, 0, 0.095, 0.095), true);
     }
   }
+  for (const signal of plan.signals)
+    for (const approach of [...signal.approaches, ...signal.crossings])
+      for (const head of approach.heads) {
+        const key = head.pole.x + '/' + head.pole.z;
+        if (poles.has(key)) continue;
+        poles.add(key);
+        add(rect(head.pole, 0, 0.16, 0.16), true);
+      }
   for (const { a, b } of rails) add([a, b], false, (a.y + b.y) / 2);
   return outlines;
 }

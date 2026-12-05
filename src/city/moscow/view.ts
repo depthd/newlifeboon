@@ -238,6 +238,12 @@ function draw() {
           ctx.fill();
         }
     }
+  if (signs.checked) {
+    for (const signal of plan.signals) if (onScreen(signal.at)) {
+      disc(signal.at, 4 / scale, '#303c3d');
+      disc(signal.at, 1.8 / scale, plan.signalsEnabled ? '#ebbc60' : '#979c97');
+    }
+  }
   if (signs.checked && detailed) {
     for (const s of plan.destinations.signs)
       if (onScreen(s.at)) drawSign(ctx, s.code, s.at.x, s.at.z, Math.max(0.5, 5 / scale));
@@ -362,7 +368,9 @@ function regenerate() {
       finish();
       el('message').textContent = 'Не удалось построить район. ' + e.message;
     };
-    active.postMessage({ mode: mode.value as Mode, seed: Number(seed.value) >>> 0 });
+    active.postMessage({
+      mode: mode.value as Mode, seed: Number(seed.value) >>> 0, signalsEnabled: params.get('signals') !== '0',
+    });
   } catch (e) {
     el('message').textContent = 'Не удалось запустить генератор. ' + String(e);
   }
@@ -414,6 +422,7 @@ function present(key: string, result: District) {
     const gameURL = new URL('./index.html', location.href);
     gameURL.searchParams.set('mode', plan.mode);
     gameURL.searchParams.set('seed', String(plan.seed));
+    if (!plan.signalsEnabled) gameURL.searchParams.set('signals', '0');
     el<HTMLAnchorElement>('playCity').href = gameURL.href;
     const url = new URL(location.href);
     url.searchParams.set('mode', plan.mode);

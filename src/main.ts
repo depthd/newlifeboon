@@ -65,7 +65,7 @@ import type { Вещь } from './city/двор.ts';
 await new Promise<void>((дальше) => requestAnimationFrame(() => requestAnimationFrame(() => дальше())));
 
 const query = new URLSearchParams(location.search);
-const cityKeys = new Set(['seed', 'mode', 'building', 'door', 'street', 'along', 'direction', 'light', 'full', 'quality', 'look']);
+const cityKeys = new Set(['seed', 'mode', 'building', 'door', 'street', 'along', 'direction', 'light', 'full', 'quality', 'look', 'signals']);
 let cityAddress = true;
 query.forEach((_value, key) => { if (!cityKeys.has(key)) cityAddress = false; });
 const isMoscow = query.get('scene') === 'Москва' || cityAddress;
@@ -79,9 +79,9 @@ async function loadCity() {
   url.searchParams.set('seed', String(seed));
   try { history.replaceState(null, '', url.href); } catch { /* Offline viewers may restrict history. */ }
   const link = document.querySelector<HTMLAnchorElement>('#moscow-map');
-  if (link) link.href = './moscow.html?mode=' + mode + '&seed=' + seed;
+  if (link) link.href = './moscow.html?mode=' + mode + '&seed=' + seed + (query.get('signals') === '0' ? '&signals=0' : '');
   try {
-    const plan = await loadMoscowPlan(mode, seed);
+    const plan = await loadMoscowPlan(mode, seed, query.get('signals') !== '0');
     return buildMoscowWorld(plan, query);
   } catch (error) {
     const message = document.querySelector('#загрузка p');
@@ -1413,6 +1413,7 @@ function enterMoscowDoor() {
     throw error;
   }
 }
+let moscowSignalTime = 0;
 if (moscow) {
   const tools = document.getElementById('moscow-tools');
   if (tools) tools.hidden = false;
@@ -1427,10 +1428,15 @@ if (moscow) {
   updateLight();
   Object.assign(window, { __moscow: () => ({
     seed: moscow.plan.seed, mode: moscow.plan.mode, buildings: moscow.plan.buildings.length, driving, indoors,
+    signalTime: moscowSignalTime, signals: moscow.plan.signals.length, signalsEnabled: moscow.plan.signalsEnabled,
   }) });
 }
 const footGround = moscow ? { sample: (x: number, z: number) => moscow.sample(x, z, walker?.ground) } : ground;
 viewer.onFrame((dt, elapsed) => {
+  if (moscow) {
+    moscowSignalTime += elapsed;
+    moscow.updateSignals(moscowSignalTime);
+  }
   if (indoors) return;
   if (doorButton && moscow) {
     if (!walker) { doorButton.hidden = true; doorCheckX = Infinity; }

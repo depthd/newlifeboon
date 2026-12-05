@@ -30,8 +30,8 @@ export interface TrafficSign {
 }
 export interface TrafficMarking {
   id: string;
-  code: '1.14.1' | '1.14.2' | '1.13';
-  kind: 'zebra' | 'yield-line';
+  code: '1.14.1' | '1.14.2' | '1.13' | '1.12';
+  kind: 'zebra' | 'yield-line' | 'stop-line';
   at: P;
   streetIndex: number;
   groupIds: string[];
