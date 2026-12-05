@@ -26,6 +26,7 @@ import { cycleNetwork } from './cycling.ts';
 import { planTransit, connectTransit } from './transit.ts';
 import { destinationSigns } from './destination-signs.ts';
 import { shorePlanting } from './shore-planting.ts';
+import { cityFringe } from './fringe.ts';
 import { shoreWalkLinks } from './shore-routing.ts';
 import { waterfront } from './waterfront.ts';
 import { estateFabric, estatePlay, type EstateBuilding } from './estate.ts';
@@ -269,6 +270,7 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
     estateItems,
     parkAvenues: parks.map(park => parkAvenues(park, cycling.paths)),
     shore,
+    fringe: mode === 'city' ? cityFringe(site, streets, shore, зерно(seed ^ 0x7d89)) : null,
     shoreFurniture: shore ? shorePlanting(shore, зерно(seed ^ 0x6749)) : [],
     bounds,
     transit,

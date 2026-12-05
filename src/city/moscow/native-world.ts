@@ -13,6 +13,7 @@ import { dist, inside, mix, project, type P } from './geometry.ts';
 import { interiorTarget } from './interior-target.ts';
 import LayoutWorker from './layout-worker.ts?worker&inline';
 import { parkScene } from './park-scene.ts';
+import { fringeGrass, fringeScene } from './fringe.ts';
 import { Instances, Surfaces, type Point3 } from './scene-geometry.ts';
 import { signalScene } from './signal-scene.ts';
 import { terrainSampler, type Landform } from './terrain.ts';
@@ -113,7 +114,7 @@ function staticCollisions(plan: District, rails: ReturnType<typeof waterfrontSce
   // district beyond the outside sidewalk, including roads along the city edge.
   const pad = Math.max(...plan.streets.map((s) => s.width / 2)) + 5;
   const { minX, minZ, maxX, maxZ } = plan.bounds;
-  const edges = [
+  const edges = plan.fringe?.boundary ?? [
     { x: minX - pad, z: minZ - pad },
     { x: maxX + pad, z: minZ - pad },
     { x: maxX + pad, z: maxZ + pad },
@@ -137,6 +138,10 @@ function staticCollisions(plan: District, rails: ReturnType<typeof waterfrontSce
         if (!onBridge(mix(a, b, (j + 0.5) / steps)))
           barrier(mix(a, b, j / steps), mix(a, b, (j + 1) / steps));
     }
+    // The river continues past the surveyed ends of both banks.
+    if (plan.fringe) for (const [x, sign] of [[minX, -1], [maxX, 1]])
+      for (const p of water.filter(p => Math.abs(p.x - x) < 0.01))
+        barrier(p, { x: x + sign * pad, z: p.z });
   }
   const solid = собратьТвердь(shapes);
   function solidAt(height: number): Твердь {
@@ -194,6 +199,7 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   const height = (p: P) => base(p.x, p.z);
   surfaces.coloured(() => parkScene(plan.parks, plan.equipment, plan.estateItems, surfaces, props, height, plan.parkAvenues));
   const rails = plan.shore ? waterfrontScene(plan.shore, surfaces, props, plan.shoreFurniture) : [];
+  if (plan.fringe) fringeScene(plan.fringe, surfaces);
   group.add(transitScene(plan.transit, props, height, obstacles(plan, rails), { plan, surfaces }));
   const roads = surfaces.compileSampler();
   sampleSurface = roads;
@@ -218,6 +224,7 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   for (const avenue of plan.parkAvenues) for (const s of avenue.shrubs)
     nativePlant(s.at, s.lilac ? 'сирень' : 'изгородь', s.heightM);
   for (const t of plan.shoreFurniture) if (t.kind === 'native') nativePlant(t.at, t.species, t.height, t.groundY);
+  for (const t of plan.fringe?.trees ?? []) nativePlant(t.at, t.species, t.height, t.at.y);
   // The cut edge of the turf and the exposed earth belong to the same planting.
   // Limit mulch to maintained rows; older garden trees keep their established turf.
   for (const t of plan.trees) {
@@ -305,6 +312,7 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
     group,
     surface: native.finish(),
     grassCover: extraCover.finish(),
+    grassGrowsAt: plan.fringe ? fringeGrass(plan.site, plan.shore) : undefined,
     plantings,
     lights,
     spawn,

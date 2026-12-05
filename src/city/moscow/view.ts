@@ -93,13 +93,27 @@ function draw() {
   ctx.fillRect(0, 0, plan.width, plan.height);
   ctx.save();
   ctx.beginPath();
+  const edges = plan.fringe?.boundary;
+  const clipMinX = edges ? Math.min(...edges.map(p => p.x)) : plan.bounds.minX,
+    clipMaxX = edges ? Math.max(...edges.map(p => p.x)) : plan.bounds.maxX,
+    clipMinZ = edges ? Math.min(...edges.map(p => p.z)) : plan.bounds.minZ,
+    clipMaxZ = edges ? Math.max(...edges.map(p => p.z)) : plan.bounds.maxZ;
   ctx.rect(
-    plan.bounds.minX - 10,
-    plan.bounds.minZ - 10,
-    plan.bounds.maxX - plan.bounds.minX + 20,
-    plan.bounds.maxZ - plan.bounds.minZ + 20,
+    clipMinX - 10,
+    clipMinZ - 10,
+    clipMaxX - clipMinX + 20,
+    clipMaxZ - clipMinZ + 20,
   );
   ctx.clip();
+  if (plan.fringe) {
+    for (const rows of plan.fringe.surfaces)
+      polygon([...rows[0], ...rows.slice(1).map(row => row.at(-1)!),
+        ...rows.at(-1)!.slice(0, -1).reverse(), ...rows.slice(1, -1).reverse().map(row => row[0])], '#d0d5be');
+    const trail = plan.fringe.trail;
+    for (let i = 1; i < trail.length; i++) segment(trail[i - 1], trail[i], 2.7, '#c2b091');
+    if (yards.checked)
+      for (const t of plan.fringe.trees) disc(t.at, t.radius, '#879775');
+  }
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   if (plan.shore) {

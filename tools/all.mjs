@@ -49,6 +49,7 @@ const ПРОЙТИ = [
   ['Адреса, коммерческие помещения и места на карте Москвы', ['tools/moscow-places.ts']],
   ['соприкосновение шин с московским покрытием', ['tools/moscow-tyres.ts']],
   ['посадки на дальнем берегу реки', ['tools/moscow-bank-landscape.ts']],
+  ['лесопарковые окраины и прогулочная петля', ['tools/moscow-fringe.ts']],
   ['аллеи парков, посадки и подходы к скамьям', ['tools/moscow-park-avenues.ts']],
   ['режимы светофоров и стоп-линии', ['tools/moscow-signals.ts']],
   ['геометрия и оформление узлов пересадки', ['tools/moscow-transit-profile.ts']],
