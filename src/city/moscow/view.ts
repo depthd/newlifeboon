@@ -31,6 +31,7 @@ mode.value = ['center', 'micro', 'estate'].includes(params.get('mode') ?? '') ? 
 if (params.has('seed') && /^\d{1,10}$/.test(params.get('seed')!))
   seed.value = String(Number(params.get('seed')) >>> 0);
 let playerPosition:P|null=null;
+let mapExtent: District['bounds'];
 let plan: District,
   selected: District['buildings'][number] | undefined,
   zoom = 1,
@@ -80,8 +81,8 @@ function draw() {
   }
   scale =
     Math.min(
-      (w - 24) / (plan.bounds.maxX - plan.bounds.minX),
-      (h - 24) / (plan.bounds.maxZ - plan.bounds.minZ),
+      (w - 24) / (mapExtent.maxX - mapExtent.minX),
+      (h - 24) / (mapExtent.maxZ - mapExtent.minZ),
     ) * zoom;
   ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
   ctx.fillStyle = '#e7e8dd';
@@ -89,19 +90,21 @@ function draw() {
   ctx.translate(w / 2, h / 2);
   ctx.scale(scale, scale);
   ctx.translate(-x, -z);
+  if (plan.fringe) polygon(plan.fringe.boundary, '#d4dbc6');
   ctx.fillStyle = '#efeee2';
   ctx.fillRect(0, 0, plan.width, plan.height);
   ctx.save();
   ctx.beginPath();
   ctx.rect(
-    plan.bounds.minX - 10,
-    plan.bounds.minZ - 10,
-    plan.bounds.maxX - plan.bounds.minX + 20,
-    plan.bounds.maxZ - plan.bounds.minZ + 20,
+    mapExtent.minX - 10,
+    mapExtent.minZ - 10,
+    mapExtent.maxX - mapExtent.minX + 20,
+    mapExtent.maxZ - mapExtent.minZ + 20,
   );
   ctx.clip();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+  if (yards.checked) for (const t of plan.fringe?.trees ?? []) disc(t.at, t.radius, '#879775');
   if (plan.shore) {
     for (const bank of plan.shore.banks) polygon(bank.points, '#cbcbb5');
     polygon(plan.shore.water.points, '#8eafb4');
@@ -342,8 +345,8 @@ function invalidate() {
 }
 function fit() {
   zoom = 1;
-  x = plan ? (plan.bounds.maxX + plan.bounds.minX) / 2 : 600;
-  z = plan ? (plan.bounds.maxZ + plan.bounds.minZ) / 2 : 450;
+  x = plan ? (mapExtent.maxX + mapExtent.minX) / 2 : 600;
+  z = plan ? (mapExtent.maxZ + mapExtent.minZ) / 2 : 450;
   invalidate();
 }
 function spot(px: number, py: number) {
@@ -401,6 +404,13 @@ function regenerate() {
 function present(key: string, result: District) {
   try {
     plan = result;
+    mapExtent = { ...plan.bounds };
+    for (const p of plan.fringe?.boundary ?? []) {
+      mapExtent.minX = Math.min(mapExtent.minX, p.x);
+      mapExtent.maxX = Math.max(mapExtent.maxX, p.x);
+      mapExtent.minZ = Math.min(mapExtent.minZ, p.z);
+      mapExtent.maxZ = Math.max(mapExtent.maxZ, p.z);
+    }
     el('compass').style.transform = 'rotate(' + -plan.site.compassBearing + 'deg)';
     recent.set(key, plan);
     if (recent.size > 2) recent.delete(recent.keys().next().value!);
@@ -479,7 +489,7 @@ placeTarget.onchange=()=>{
   visit.hidden=!place;
   if (!place) return;
   x=place.at.x; z=place.at.z;
-  const base=Math.min((canvas.clientWidth-24)/(plan.bounds.maxX-plan.bounds.minX),(canvas.clientHeight-24)/(plan.bounds.maxZ-plan.bounds.minZ));
+  const base=Math.min((canvas.clientWidth-24)/(mapExtent.maxX-mapExtent.minX),(canvas.clientHeight-24)/(mapExtent.maxZ-mapExtent.minZ));
   zoom=Math.min(36,Math.max(2,3/base));selected=plan.buildings.find(b=>b.id===place.buildingId);
   const url=new URL(el<HTMLAnchorElement>('playCity').href);url.searchParams.set('place',place.id);visit.href=url.href;
   if (routeStep) selectJourney(place.at);
@@ -517,8 +527,8 @@ function focusFeature(kind: 'yard' | 'crossing') {
   x = p.x;
   z = p.z;
   const base = Math.min(
-    (canvas.clientWidth - 24) / (plan.bounds.maxX - plan.bounds.minX),
-    (canvas.clientHeight - 24) / (plan.bounds.maxZ - plan.bounds.minZ),
+    (canvas.clientWidth - 24) / (mapExtent.maxX - mapExtent.minX),
+    (canvas.clientHeight - 24) / (mapExtent.maxZ - mapExtent.minZ),
   );
   zoom = Math.min(36, Math.max(2, (kind === 'yard' ? 4.1 : 5.7) / base));
   invalidate();

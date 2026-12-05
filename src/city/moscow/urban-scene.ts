@@ -1,3 +1,4 @@
+import { fringeFaces } from './fringe.ts';
 import * as THREE from 'three';
 import type { Material } from '../../surface/index.ts';
 import type { District } from './district.ts';
@@ -38,6 +39,11 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
         b = water[water.length - 1],
         toward = edge === extent.minX ? -pad : pad;
       surfaces.polygon([a, { ...a, x: edge + toward }, { ...b, x: edge + toward }, b], () => a.y, '#728f94');
+    }
+  for (const patch of plan.fringe?.surfaces ?? [])
+    for (const [a, b, c, d] of fringeFaces(patch)) {
+      surfaces.triangle(a, b, c, '#879176', 'grass');
+      surfaces.triangle(a, c, d, '#879176', 'grass');
     }
   const t = TERRAIN_STEP;
   for (let ix = -t; ix <= plan.width + t; ix += t)

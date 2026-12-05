@@ -113,7 +113,7 @@ function staticCollisions(plan: District, rails: ReturnType<typeof waterfrontSce
   // district beyond the outside sidewalk, including roads along the city edge.
   const pad = Math.max(...plan.streets.map((s) => s.width / 2)) + 5;
   const { minX, minZ, maxX, maxZ } = plan.bounds;
-  const edges = [
+  const edges = plan.fringe?.boundary ?? [
     { x: minX - pad, z: minZ - pad },
     { x: maxX + pad, z: minZ - pad },
     { x: maxX + pad, z: maxZ + pad },
@@ -160,7 +160,11 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
     surfaces = new Surfaces(ground, native.triangle, extraCover.triangle),
     props = new Instances();
   let sampleSurface = surfaces.sample.bind(surfaces);
-  const sample = (x: number, z: number, referenceY = base(x, z)) => sampleSurface(x, z, referenceY);
+  const sample = (x: number, z: number, referenceY?: number) => {
+    const b = plan.bounds;
+    const outside = plan.fringe && (x < b.minX || z < b.minZ || x > b.maxX || z > b.maxZ);
+    return sampleSurface(x, z, referenceY ?? (outside ? Infinity : base(x, z)));
+  };
   group.add(urbanScene(plan, surfaces, props));
   const facades = plan.buildings.flatMap((b) =>
     b.sections?.length
@@ -218,6 +222,7 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   for (const avenue of plan.parkAvenues) for (const s of avenue.shrubs)
     nativePlant(s.at, s.lilac ? 'сирень' : 'изгородь', s.heightM);
   for (const t of plan.shoreFurniture) if (t.kind === 'native') nativePlant(t.at, t.species, t.height, t.groundY);
+  for (const t of plan.fringe?.trees ?? []) nativePlant(t.at, t.species, t.height, t.at.y);
   // The cut edge of the turf and the exposed earth belong to the same planting.
   // Limit mulch to maintained rows; older garden trees keep their established turf.
   for (const t of plan.trees) {

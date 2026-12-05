@@ -1,5 +1,5 @@
 {
-  "gameCommit": "7d37c63fe5ff0fd720d3ecce3cd784f5e627dfc4",
+  "gameCommit": "7c06a2e605e8862a8d2abc31219a4fe36528b1df",
   "sourceBranch": "codex/moscow-city-integration",
   "command": "node tools/moscow-acceptance/run.mjs",
   "node": "v24.22.1",
@@ -34,12 +34,12 @@
     1357325418
   ],
   "runnerSha256": "9a87a2c8f7aea702a52316bd76f786d94eb6133efa2e67a8805e9510295f1904",
-  "rawSummarySha256": "c1f06edf06fd8c9fbfc12abb0dd54d48603dbd673286cd1ba1a1c416f7ab6a3b",
+  "rawSummarySha256": "e558f1e8bfcf0ed613a508a9970b0e7279483013eb252cb4a0a5c599e7465909",
   "completedCities": 24,
   "failedSeeds": [],
   "conditionCount": 90,
   "totals": {
-    "checked": 5441185,
+    "checked": 5441125,
     "failed": 0
   },
   "housing": {
@@ -73,7 +73,7 @@
     "arrival_retail": {"checked": 4106, "failed": 0},
     "arrival_school": {"checked": 84, "failed": 0},
     "arrival_street": {"checked": 1074, "failed": 0},
-    "arrival_waterfront": {"checked": 306, "failed": 0},
+    "arrival_waterfront": {"checked": 317, "failed": 0},
     "buildingAddress": {"checked": 16479, "failed": 0},
     "buildingDry": {"checked": 11428, "failed": 0},
     "busOnStreet": {"checked": 793, "failed": 0},
@@ -86,7 +86,7 @@
     "catalog_park": {"checked": 192, "failed": 0},
     "catalog_retail": {"checked": 4106, "failed": 0},
     "catalog_school": {"checked": 84, "failed": 0},
-    "catalog_waterfront": {"checked": 306, "failed": 0},
+    "catalog_waterfront": {"checked": 317, "failed": 0},
     "catchment": {"checked": 1098, "failed": 0},
     "cityHousing": {"checked": 24, "failed": 0},
     "commercialResidentialOverlap": {"checked": 7600, "failed": 0},
@@ -116,8 +116,8 @@
     "openEntranceHasFlats": {"checked": 34300, "failed": 0},
     "parkActive": {"checked": 48, "failed": 0},
     "parkZoneWalk": {"checked": 288, "failed": 0},
-    "placeAttachment": {"checked": 44754, "failed": 0},
-    "placeId": {"checked": 44754, "failed": 0},
+    "placeAttachment": {"checked": 44765, "failed": 0},
+    "placeId": {"checked": 44765, "failed": 0},
     "ride_bus": {"checked": 24, "failed": 0},
     "ride_metro": {"checked": 24, "failed": 0},
     "shoreDemand": {"checked": 17, "failed": 0},
@@ -128,7 +128,7 @@
     "streetName": {"checked": 1074, "failed": 0},
     "transitCall": {"checked": 1178, "failed": 0},
     "transportModes": {"checked": 24, "failed": 0},
-    "treeRoad": {"checked": 187722, "failed": 0},
+    "treeRoad": {"checked": 187607, "failed": 0},
     "venueDoor": {"checked": 4106, "failed": 0},
     "venueFloor": {"checked": 4106, "failed": 0},
     "walk_bus": {"checked": 1082, "failed": 0},
@@ -140,7 +140,7 @@
     "walk_retail": {"checked": 4106, "failed": 0},
     "walk_school": {"checked": 84, "failed": 0},
     "walk_street": {"checked": 1074, "failed": 0},
-    "walk_waterfront": {"checked": 306, "failed": 0},
+    "walk_waterfront": {"checked": 317, "failed": 0},
     "yardEdgeLink": {"checked": 3318, "failed": 0},
     "zebraDismount": {"checked": 333, "failed": 0}
   },
@@ -325,7 +325,7 @@
     "arrival_retail": [228, 164, 177, 126, 158, 177, 140, 185, 197, 114, 186, 150, 192, 195, 227, 162, 140, 186, 195, 183, 175, 138, 173, 138],
     "arrival_school": [4, 4, 4, 3, 4, 3, 4, 4, 4, 3, 3, 3, 4, 3, 3, 4, 3, 3, 3, 4, 4, 4, 3, 3],
     "arrival_street": [49, 47, 48, 45, 48, 42, 47, 47, 47, 43, 44, 42, 44, 43, 44, 46, 43, 39, 40, 45, 48, 48, 42, 43],
-    "arrival_waterfront": [22, null, null, 22, null, 11, 21, 11, null, 22, 21, 22, 11, 22, 22, null, 22, null, 22, 22, 11, null, 11, 11],
+    "arrival_waterfront": [23, null, null, 23, null, 11, 22, 11, null, 23, 22, 23, 11, 23, 23, null, 23, null, 23, 23, 11, null, 11, 11],
     "buildingAddress": [852, 703, 738, 621, 667, 628, 667, 675, 747, 613, 677, 564, 701, 602, 744, 794, 643, 633, 642, 757, 752, 769, 638, 652],
     "buildingDry": [852, null, null, 621, null, 628, 667, 675, null, 613, 677, 564, 701, 602, 744, null, 643, null, 642, 757, 752, null, 638, 652],
     "busOnStreet": [36, 36, 34, 31, 33, 31, 34, 35, 32, 34, 30, 32, 33, 31, 32, 36, 32, 31, 33, 35, 36, 36, 28, 32],
@@ -338,7 +338,7 @@
     "catalog_park": [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8],
     "catalog_retail": [228, 164, 177, 126, 158, 177, 140, 185, 197, 114, 186, 150, 192, 195, 227, 162, 140, 186, 195, 183, 175, 138, 173, 138],
     "catalog_school": [4, 4, 4, 3, 4, 3, 4, 4, 4, 3, 3, 3, 4, 3, 3, 4, 3, 3, 3, 4, 4, 4, 3, 3],
-    "catalog_waterfront": [22, null, null, 22, null, 11, 21, 11, null, 22, 21, 22, 11, 22, 22, null, 22, null, 22, 22, 11, null, 11, 11],
+    "catalog_waterfront": [23, null, null, 23, null, 11, 22, 11, null, 23, 22, 23, 11, 23, 23, null, 23, null, 23, 23, 11, null, 11, 11],
     "catchment": [50, 47, 48, 45, 46, 43, 47, 48, 46, 45, 43, 45, 46, 43, 45, 50, 43, 43, 43, 47, 48, 50, 44, 43],
     "cityHousing": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     "commercialResidentialOverlap": [399, 332, 339, 221, 268, 328, 217, 302, 420, 180, 425, 280, 371, 430, 398, 222, 253, 427, 380, 352, 315, 167, 344, 230],
@@ -368,8 +368,8 @@
     "openEntranceHasFlats": [1578, 1400, 1436, 1352, 1413, 1381, 1357, 1371, 1551, 1361, 1480, 1354, 1470, 1386, 1499, 1455, 1407, 1477, 1447, 1460, 1435, 1431, 1389, 1410],
     "parkActive": [2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
     "parkZoneWalk": [12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12, 12],
-    "placeAttachment": [2096, 1825, 1882, 1734, 1833, 1812, 1758, 1823, 1992, 1723, 1947, 1780, 1944, 1871, 2005, 1862, 1820, 1902, 1929, 1910, 1864, 1815, 1816, 1811],
-    "placeId": [2096, 1825, 1882, 1734, 1833, 1812, 1758, 1823, 1992, 1723, 1947, 1780, 1944, 1871, 2005, 1862, 1820, 1902, 1929, 1910, 1864, 1815, 1816, 1811],
+    "placeAttachment": [2097, 1825, 1882, 1735, 1833, 1812, 1759, 1823, 1992, 1724, 1948, 1781, 1944, 1872, 2006, 1862, 1821, 1902, 1930, 1911, 1864, 1815, 1816, 1811],
+    "placeId": [2097, 1825, 1882, 1735, 1833, 1812, 1759, 1823, 1992, 1724, 1948, 1781, 1944, 1872, 2006, 1862, 1821, 1902, 1930, 1911, 1864, 1815, 1816, 1811],
     "ride_bus": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     "ride_metro": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
     "shoreDemand": [1, null, null, 1, null, 1, 1, 1, null, 1, 1, 1, 1, 1, 1, null, 1, null, 1, 1, 1, null, 1, 1],
@@ -380,7 +380,7 @@
     "streetName": [49, 47, 48, 45, 48, 42, 47, 47, 47, 43, 44, 42, 44, 43, 44, 46, 43, 39, 40, 45, 48, 48, 42, 43],
     "transitCall": [48, 52, 50, 48, 48, 52, 46, 46, 52, 50, 52, 46, 48, 48, 52, 50, 48, 48, 46, 48, 52, 52, 50, 46],
     "transportModes": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
-    "treeRoad": [7125, 7737, 7433, 8234, 7758, 8179, 8076, 7959, 7203, 7961, 7689, 8315, 7707, 8110, 7505, 7246, 7920, 7994, 7936, 7798, 7816, 7697, 8157, 8167],
+    "treeRoad": [7202, 7791, 7478, 8218, 7808, 8148, 8087, 7855, 7288, 8102, 7663, 8336, 7683, 8067, 7357, 7254, 7948, 7932, 7895, 7724, 7837, 7657, 8174, 8103],
     "venueDoor": [228, 164, 177, 126, 158, 177, 140, 185, 197, 114, 186, 150, 192, 195, 227, 162, 140, 186, 195, 183, 175, 138, 173, 138],
     "venueFloor": [228, 164, 177, 126, 158, 177, 140, 185, 197, 114, 186, 150, 192, 195, 227, 162, 140, 186, 195, 183, 175, 138, 173, 138],
     "walk_bus": [44, 48, 46, 44, 44, 48, 42, 42, 48, 46, 48, 42, 44, 44, 48, 46, 44, 44, 42, 44, 48, 48, 46, 42],
@@ -392,8 +392,86 @@
     "walk_retail": [228, 164, 177, 126, 158, 177, 140, 185, 197, 114, 186, 150, 192, 195, 227, 162, 140, 186, 195, 183, 175, 138, 173, 138],
     "walk_school": [4, 4, 4, 3, 4, 3, 4, 4, 4, 3, 3, 3, 4, 3, 3, 4, 3, 3, 3, 4, 4, 4, 3, 3],
     "walk_street": [49, 47, 48, 45, 48, 42, 47, 47, 47, 43, 44, 42, 44, 43, 44, 46, 43, 39, 40, 45, 48, 48, 42, 43],
-    "walk_waterfront": [22, null, null, 22, null, 11, 21, 11, null, 22, 21, 22, 11, 22, 22, null, 22, null, 22, 22, 11, null, 11, 11],
+    "walk_waterfront": [23, null, null, 23, null, 11, 22, 11, null, 23, 22, 23, 11, 23, 23, null, 23, null, 23, 23, 11, null, 11, 11],
     "yardEdgeLink": [153, 140, 145, 121, 147, 129, 128, 141, 129, 115, 146, 147, 159, 158, 147, 128, 135, 139, 160, 129, 125, 124, 129, 144],
     "zebraDismount": [16, 18, 19, 15, 17, 13, 12, 18, 9, 18, 14, 16, 13, 13, 10, 18, 12, 12, 11, 12, 9, 13, 15, 10]
+  },
+  "supplementaryTests": {
+    "fringeYards": {
+      "command": "node tools/moscow-fringe-yards.ts",
+      "exitCode": 0,
+      "result": "pass",
+      "testSha256": "fee90afeba2a0a8a0056c5301c1c7d4ab69e26b37d827a4d18a1e0a721c96418",
+      "stdoutSha256": "f1c5da0535c8c989d96074c5fa70371c0081f1037788eed0b74f41f7c444f5d1",
+      "perSeed": [
+        {
+          "seed": 3222181716,
+          "fringeTrees": 608,
+          "trailPoints": 68,
+          "yardFixtures": 475,
+          "landform": "river-terrace",
+          "shoreVariant": "crossing",
+          "woodlandLoopLinks": 67,
+          "connectedPathsAtLoopEnds": [
+            [
+              "far-walk-link",
+              "far-walk-west",
+              "far-walk-east"
+            ],
+            [
+              "far-walk-east"
+            ]
+          ],
+          "specificYard": {
+            "yardIndex": 101,
+            "fixtureKinds": [
+              "bridge-tower",
+              "nest-swing",
+              "sandbox",
+              "spring-rider"
+            ]
+          }
+        },
+        {
+          "seed": 616422570,
+          "fringeTrees": 597,
+          "trailPoints": 0,
+          "yardFixtures": 559,
+          "landform": "inland-upland",
+          "shoreVariant": null,
+          "woodlandLoopLinks": 0,
+          "connectedPathsAtLoopEnds": [],
+          "specificYard": {
+            "yardIndex": 228,
+            "fixtureKinds": [
+              "toddler-house",
+              "shaded-sandbox",
+              "nest-swing",
+              "spring-rider"
+            ]
+          }
+        },
+        {
+          "seed": 2354163086,
+          "fringeTrees": 592,
+          "trailPoints": 68,
+          "yardFixtures": 519,
+          "landform": "river-terrace",
+          "shoreVariant": "interchange",
+          "woodlandLoopLinks": 67,
+          "connectedPathsAtLoopEnds": [
+            [
+              "far-walk-link",
+              "far-walk-west",
+              "far-walk-east"
+            ],
+            [
+              "far-walk-east"
+            ]
+          ],
+          "specificYard": null
+        }
+      ]
+    }
   }
 }
