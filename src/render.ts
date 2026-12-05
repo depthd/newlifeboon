@@ -1097,7 +1097,7 @@ export function show(
     const t0 = performance.now();
     трава.кадр(camera, времяТравы);
     const t1 = performance.now();
-    деревья.кадр(camera);
+    деревья.кадр(camera, sun.castShadow && renderer.shadowMap.needsUpdate);
     const t2 = performance.now();
     рамыРядом();
     работаЗелени.push({ трава: t1 - t0, деревья: t2 - t1, рамы: performance.now() - t2 });

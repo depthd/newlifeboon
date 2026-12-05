@@ -19,6 +19,7 @@
  */
 
 import * as THREE from 'three';
+import { casterEnvelope, shadowLayout } from './tree-shadow.ts';
 import { cardShareGLSL, crownImpostor, crownLevels } from './crown-impostor.ts';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { type Вид, ВИДЫ, КУСТЫ, type Скелет, вырастить } from './дерево.ts';
@@ -469,7 +470,7 @@ export interface Деревья {
   поставить(посадки: readonly Посадка[]): void;
   форма(имя: string | null): void;
   котораяФорма(): string | null;
-  кадр(камера: THREE.Camera): void;
+  кадр(камера: THREE.Camera, refreshShadow?: boolean): void;
   цена(): ЦенаДеревьев;
 }
 
@@ -489,7 +490,7 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
   /** Шаблоны: вид × вариант → скелет, кора вблизи и вдали, дальняя крона, где его листья в текстуре. */
   const шаблоны = new Map<string, {
     с: Скелет; вблизи: THREE.BufferGeometry; вдали: THREE.BufferGeometry; крона: THREE.BufferGeometry;
-    начало: number; листьев: number; цвет: THREE.Color;
+    начало: number; листьев: number; цвет: THREE.Color; envelope?: ReturnType<typeof casterEnvelope>;
   }>();
   const листья: number[] = [];
   for (const вид of Object.keys(ВИДЫ) as Вид[]) {
@@ -510,7 +511,7 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
       }
       const п = ВИДЫ[вид];
       шаблоны.set(`${вид}:${в}`, {
-        с, вблизи: кора(с, false), вдали: кора(с, true), крона: дальняяКрона(с), начало, листьев: с.листья.length,
+        с, envelope: как.город ? casterEnvelope(с, ПОЛ) : undefined, вблизи: кора(с, false), вдали: кора(с, true), крона: дальняяКрона(с), начало, листьев: с.листья.length,
         цвет: new THREE.Color().setHSL(п.зелень[0], п.зелень[1], п.зелень[2], THREE.SRGBColorSpace),
       });
     }
@@ -528,6 +529,11 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
   const суммаДанные = new Float32Array(МАКС * 4);
   const суммаТ = new THREE.DataTexture(суммаДанные, МАКС, 1, THREE.RGBAFormat, THREE.FloatType);
   суммаТ.magFilter = суммаТ.minFilter = THREE.NearestFilter;
+
+  const shadowStarts = new THREE.DataTexture(new Float32Array(МАКС), МАКС, 1, THREE.RedFormat, THREE.FloatType);
+  const depthStarts = { value: суммаТ as THREE.Texture };
+  let prepareShadow: (() => ReturnType<typeof shadowLayout>) | undefined;
+  let packedShadow: ReturnType<typeof shadowLayout> | undefined;
 
   const uniforms = {
     ...ветер,
@@ -560,7 +566,7 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
   /** Тень от листьев: та же раскладка, только глубина. Иначе газон под деревом залит солнцем. */
   const теньЛиста = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide });
   теньЛиста.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
+    Object.assign(shader.uniforms, uniforms, { uTreeSum: depthStarts });
     shader.vertexShader = ЛИСТ_ВЕРШИНА + shader.vertexShader
       .replace('#include <begin_vertex>', ЛИСТ_ТЕЛО + '\nvec3 transformed = leafP;');
     // тень растворяется вместе с листом, иначе на газоне лежала бы тень невидимого дерева
@@ -653,13 +659,13 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
     по.sort((a, b) => a.i - b.i);
     uniforms.uTreeFar.value = крайДеревьев;
     // кора
-    const группы = new Map<string, { п: Посадка }[]>();
-    for (const { п, d } of по) {
+    const группы = new Map<string, number[]>();
+    по.forEach(({ п, d }, i) => {
       // с прутьями — все, кто может оказаться ближе черты до следующей раскладки
       const ключ = `${п.вид}:${п.вариант % ВАРИАНТОВ}:${d < БЛИЖНИЕ + ШАГ_РАСКЛАДКИ ? 'в' : 'д'}`;
       const г = группы.get(ключ);
-      if (г) г.push({ п }); else группы.set(ключ, [{ п }]);
-    }
+      if (г) г.push(i); else группы.set(ключ, [i]);
+    });
     for (const [ключ, м] of кораМеши) if (!группы.has(ключ)) { сцена.remove(м); м.dispose(); кораМеши.delete(ключ); }
     const матрица = new THREE.Matrix4(), кв = new THREE.Quaternion(), ось = new THREE.Vector3(0, 1, 0);
     let вершинКоры = 0;
@@ -670,14 +676,15 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
       let м = кораМеши.get(ключ);
       if (!м || м.instanceMatrix.count < г.length) {
         if (м) { сцена.remove(м); м.dispose(); }
-        const bark = как.город && КУСТЫ.includes(г[0].п.вид) ? shrubBark : материалКорыОбщий;
+        const bark = как.город && КУСТЫ.includes(по[г[0]].п.вид) ? shrubBark : материалКорыОбщий;
         м = new THREE.InstancedMesh(geo, bark.кора, Math.max(8, г.length * 2));
         м.customDepthMaterial = bark.тень;
         м.castShadow = true; м.receiveShadow = true; м.frustumCulled = false; м.name = 'кора';
         сцена.add(м);
         кораМеши.set(ключ, м);
       }
-      г.forEach(({ п }, i) => {
+      г.forEach((slot, i) => {
+        const п = по[slot].п;
         кв.setFromAxisAngle(ось, -п.курс);
         матрица.compose(new THREE.Vector3(п.x, п.низ, п.z), кв, new THREE.Vector3(п.масштаб, п.масштаб, п.масштаб));
         м!.setMatrixAt(i, матрица);
@@ -723,6 +730,22 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
       слоты.clearUpdateRanges();
       слоты.addUpdateRange(0, сумма);
       слоты.needsUpdate = true;
+      if (как.город) {
+        packedShadow?.disable();
+        packedShadow = undefined;
+        const leafMesh = листМеш as THREE.Mesh<THREE.InstancedBufferGeometry>;
+        prepareShadow = () => {
+          const casters = по.map(({ п }, i) => {
+            const ш = шаблоны.get(`${п.вид}:${п.вариант % ВАРИАНТОВ}`)!;
+            const { mid, radius, bend } = ш.envelope!;
+            const scale = п.масштаб;
+            return { center: new THREE.Vector3(п.x, п.низ + scale * mid, п.z),
+              radius: scale * radius, bend: scale * bend, leaves: концы[i] - (концы[i - 1] ?? 0) };
+          });
+          return shadowLayout(солнце, casters, Array.from(группы, ([key, ids]) => [кораМеши.get(key)!, ids]),
+            leafMesh, shadowStarts, depthStarts, суммаТ);
+        };
+      }
     }
     цена = {
       деревьев: по.length, листьев: форма === null ? 0 : сумма, вершинКоры,
@@ -828,7 +851,7 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
     форма(новое) { задатьФорму(новое); },
     котораяФорма: () => форма,
     цена: () => цена,
-    кадр(камера) {
+    кадр(камера, refreshShadow) {
       камера.updateMatrixWorld();
       зрениеКрон.setFromProjectionMatrix(проекцияКрон.multiplyMatrices(камера.projectionMatrix, камера.matrixWorldInverse));
       uniforms.uCam.value.copy(камера.position);
@@ -846,6 +869,11 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
         if (ступенями) uniforms.uLeafEye.value.copy(камера.position);
       }
       if (!ступенями) uniforms.uLeafEye.value.copy(камера.position);
+      if (refreshShadow && prepareShadow) {
+        // The full-size sun map already covers the near planting range.
+        if (солнце.shadow.camera.right >= дальДерева + ШАГ_РАСКЛАДКИ) packedShadow?.disable();
+        else (packedShadow ??= prepareShadow()).update(ветер.uWind.value);
+      }
     },
   };
 }
