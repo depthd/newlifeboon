@@ -153,6 +153,15 @@ function staticCollisions(plan: District, rails: ReturnType<typeof waterfrontSce
   return { solid, solidAt };
 }
 
+function publicSpaces(plan: District, surfaces: Surfaces, props: Instances, height: (p: P) => number) {
+  surfaces.coloured(() => parkScene(plan.parks, plan.equipment, plan.estateItems, surfaces, props, height, plan.parkAvenues));
+  const rails = plan.shore ? waterfrontScene(plan.shore, surfaces, props, plan.shoreFurniture) : [];
+  if (plan.fringe) fringeScene(plan.fringe, surfaces);
+  const occupied = obstacles(plan, rails);
+  const transit = transitScene(plan.transit, props, height, occupied, { plan, surfaces });
+  return { rails, occupied, transit };
+}
+
 /** A Moscow map supplies geometry, support and locations. It creates no player,
  * camera, renderer, controls or update loop. Coordinates stay in survey metres. */
 export function buildMoscowWorld(plan: District, params: URLSearchParams) {
@@ -207,11 +216,8 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   });
   group.add(buildings, addressPlates(plan.addresses, thresholdGround));
   const height = (p: P) => base(p.x, p.z);
-  surfaces.coloured(() => parkScene(plan.parks, plan.equipment, plan.estateItems, surfaces, props, height, plan.parkAvenues));
-  const rails = plan.shore ? waterfrontScene(plan.shore, surfaces, props, plan.shoreFurniture) : [];
-  if (plan.fringe) fringeScene(plan.fringe, surfaces);
-  const occupied = obstacles(plan, rails);
-  group.add(transitScene(plan.transit, props, height, occupied, { plan, surfaces }));
+  const { rails, occupied, transit } = publicSpaces(plan, surfaces, props, height);
+  group.add(transit);
   const roads = surfaces.compileSampler();
   sampleSurface = roads;
   const species = { linden: 'липа', maple: 'клён', birch: 'берёза', rowan: 'рябина' } as const;
