@@ -81,6 +81,148 @@ try {
     assert.ok(result.disposed);
   }
   console.log('Facade geometry OK: both ring windings, party wall, street/shop door, neighbouring entrance, two-sided sign.');
+  // Examine the rendered vertices against independently sampled pavement in the audited city.
+  const audit = await page.evaluate(async () => {
+    const { cityFacades } = await import('/src/city/moscow/facades-3d.ts');
+    const { facadeLights } = await import('/src/city/moscow/facade-lights.ts');
+    const { generateDistrict } = await import('/src/city/moscow/district.ts');
+    const { elevation } = await import('/src/city/moscow/terrain.ts');
+    const { urbanScene } = await import('/src/city/moscow/urban-scene.ts');
+    const { Surfaces, Instances } = await import('/src/city/moscow/scene-geometry.ts');
+    const plan = generateDistrict('city', 44);
+    const bare = (x, z) => elevation(plan.site, x, z);
+    const surfaces = new Surfaces(bare);
+    urbanScene(plan, surfaces, new Instances());
+    const pavement = (x, z) => surfaces.sample(x, z, bare(x, z)).height;
+    // Match the native renderer's geometry: a wing becomes separate facade sections.
+    const buildings = plan.buildings.flatMap(b => b.sections?.length ? b.sections.map((s, i) => ({
+      ...b, id: b.id + '-' + i, poly: s.poly, floors: s.floors, doors: [s.entry, ...(s.frontage.door ? [s.frontage.door] : [])],
+      heightM: s.height, eavesM: s.height - 0.55, finish: s.material, storefront: s.storefront,
+    })) : [b]);
+    const key = (x, z) => Math.floor(x) + ',' + Math.floor(z);
+    const result = [];
+    for (const [mode, support] of [['terrain', bare], ['pavement', pavement]]) {
+      const facades = cityFacades(buildings, 44, support);
+      const landings = new Map(), leaves = new Map(), apronLips = new Map();
+      function index(map, x, z, y, width) {
+        const cell = key(x, z);
+        if (!map.has(cell)) map.set(cell, []);
+        map.get(cell).push({x, z, y, width});
+      }
+      for (const mesh of facades.children) {
+        if (!mesh.name.endsWith('/detail') || !mesh.material.isMeshLambertMaterial || mesh.material.map) continue;
+        const pos = mesh.geometry.attributes.position, norm = mesh.geometry.attributes.normal;
+        for (let i = 0; i < pos.count; i += 4) {
+          const width = Math.hypot(pos.getX(i+1) - pos.getX(i), pos.getZ(i+1) - pos.getZ(i));
+          const depth = Math.hypot(pos.getX(i+2) - pos.getX(i+1), pos.getZ(i+2) - pos.getZ(i+1));
+          const x = (pos.getX(i) + pos.getX(i+2)) / 2, z = (pos.getZ(i) + pos.getZ(i+2)) / 2;
+          if (norm.getY(i) > 0.999 && Math.abs(depth - 0.34) < 0.001) {
+            index(landings, x, z, pos.getY(i), width);
+          } else if (norm.getY(i) > 0.7 && Math.abs(depth - 0.38) < 0.001) {
+            for (const j of [i, i+1]) index(apronLips, pos.getX(j), pos.getZ(j), pos.getY(j), 0);
+          } else if (depth < 0.001 && pos.getY(i+2) - pos.getY(i) > 2.0) {
+            index(leaves, x, z, pos.getY(i), width);
+          }
+        }
+      }
+      const find = (map, x, z, width) => {
+        for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
+          const item = map.get(key(x+dx, z+dz))?.find(p =>
+            Math.hypot(p.x - x, p.z - z) < 0.001 && Math.abs(p.width - width) < 0.001);
+          if (item) return item;
+        }
+      };
+      const nightLights = facadeLights(plan, support).geometry.attributes.position;
+      const lights = new Map();
+      for (let i = 0; i < nightLights.count; i += 2) {
+        const position = k => (nightLights[k](i) + nightLights[k](i+1)) / 2;
+        index(lights, position('getX'), position('getZ'), position('getY'), 0);
+      }
+      let count = 0, oldMisses = 0, maxLipError = 0, maxCenterRise = 0, maxApproachRise = 0;
+      const named = [], bad = [];
+      for (const b of buildings) for (const point of b.doors) {
+        const e = b.entrances.find(e => Math.hypot(e.at.x - point.x, e.at.z - point.z) < 0.02);
+        const n = e.outward, label = b.id + '/' + e.doorIndex, w = e.widthM;
+        const at = (s,d) => [point.x + n.x*d + n.z*s, point.z + n.z*d - n.x*s];
+        const landing = find(landings, ...at(0,0.17), w);
+        const shopDoor = b.storefront && Math.hypot(b.storefront.entrance.x-point.x, b.storefront.entrance.z-point.z) < 0.02;
+        const door = find(leaves, ...at(0, shopDoor ? 0.153 : 0.078), w);
+        const light = find(lights, ...at(0,0.28), 0);
+        const samples = [0,0.34].flatMap(d => [-w/2,0,w/2].map(s => support(...at(s,d))));
+        const highest = Math.max(...samples), middle = support(...at(0,0));
+        oldMisses += Math.abs(b.baseM - bare(point.x,point.z)) > 0.5;
+        count++;
+        if (!landing || !door || !light) { bad.push({label, landing:!!landing, door:!!door, light:!!light}); continue; }
+        maxLipError = Math.max(maxLipError, Math.abs(landing.y - highest - 0.015));
+        maxCenterRise = Math.max(maxCenterRise, landing.y - middle);
+        for (const s of [-w/2, 0, w/2]) {
+          const tip = at(s,0.72), lip = find(apronLips, ...tip, 0);
+          if (!lip || Math.abs(lip.y - support(...tip) - 0.01) > 0.001) bad.push({label, lip});
+          else maxApproachRise = Math.max(maxApproachRise, lip.y - support(...tip));
+        }
+        if (Math.abs(door.y - landing.y - 0.02) > 0.001 || Math.abs(light.y - landing.y - 2.42) > 0.001)
+          bad.push({label, leaf:door.y, light:light.y, landing:landing.y});
+        if (label === 'm44-5/0' || label === 'm42-2/1') named.push({label, base:b.baseM, grade:middle, sill:landing.y, leaf:door.y});
+      }
+      facades.userData.dispose();
+      result.push({mode, count, oldMisses, maxLipError, maxCenterRise, maxApproachRise, named, bad:bad.slice(0,10)});
+    }
+    // A long falling wall must reach the ground at every bay, with horizontal plinth
+    // courses. Check the actual shell vertices and compare the entire roof buffer.
+    const big = plan.buildings.find(b => b.id === 'm44-5');
+    const flat = cityFacades([big], 44), graded = cityFacades([big], 44, bare);
+    const roof = g => g.children.find(m => m.material.name === 'city-roof').geometry.attributes.position.array;
+    const a = roof(flat), b = roof(graded);
+    const roofSame = a.length === b.length && a.every((v, i) => v === b[i]);
+    const caps = new Set(), holes = [];
+    for (const m of graded.children.filter(m => !m.name.endsWith('/detail') && !m.material.map)) {
+      const p = m.geometry.attributes.position, c = m.geometry.attributes.color;
+      for (let i = 0; i < p.count; i += 4) {
+        if (i + 3 >= p.count) break;
+        // Only the foundation has this vertex colour (linear sRGB from #928f87).
+        if (Math.abs(c.getX(i) - 0.287441) > 0.001 || Math.abs(c.getZ(i) - 0.242281) > 0.001) continue;
+        const top = p.getY(i+2), bottom = p.getY(i);
+        if (top - bottom < 0.2) continue; // omit the coping and its top surface
+        caps.add(Math.round(1000 * (top - big.baseM)));
+        const walk = Math.ceil(Math.hypot(p.getX(i+1)-p.getX(i), p.getZ(i+1)-p.getZ(i)));
+        for (let j = 0; j <= walk; j++) {
+          const t = j / walk;
+          const ground = bare(p.getX(i)*(1-t)+p.getX(i+1)*t, p.getZ(i)*(1-t)+p.getZ(i+1)*t);
+          if (bottom > ground || top < ground || Math.abs(top - p.getY(i+3)) > 0.001) holes.push([i,j]);
+        }
+      }
+    }
+    // At one interior station per edge, integrate the atlas rows of the complete
+    // wall stack. Each full texture repeat contains four window storeys.
+    const rows = big.poly.map((p, i) => {
+      const q = big.poly[(i + 1) % big.poly.length];
+      const x = 0.627*p.x + 0.373*q.x, z = 0.627*p.z + 0.373*q.z;
+      let total = 0;
+      for (const mesh of graded.children.filter(m => m.material.name.startsWith('city-wall-'))) {
+        const { position: v, uv } = mesh.geometry.attributes;
+        for (let j = 0; j < v.count; j += 4) {
+          const dx = v.getX(j+1) - v.getX(j), dz = v.getZ(j+1) - v.getZ(j);
+          const ax = x - v.getX(j), az = z - v.getZ(j), length = Math.hypot(dx,dz);
+          const along = (ax*dx + az*dz) / length;
+          if (along < 0 || along > length || Math.abs(ax*dz - az*dx) > 0.001 * length) continue;
+          total += 4 * (uv.getY(j+2) - uv.getY(j));
+        }
+      }
+      return total;
+    });
+    flat.userData.dispose(); graded.userData.dispose();
+    return {doors:result, roofSame, rows, floors:big.floors, steps:caps.size, holes:holes.length};
+  });
+  for (const run of audit.doors) {
+    assert.equal(run.count, 1740); assert.equal(run.oldMisses, 283);
+    assert.deepEqual(run.bad, []);
+    assert.ok(run.maxLipError < 0.001 && run.maxApproachRise < 0.011);
+    assert.equal(run.named.length, 2);
+    console.log(run.mode, run.count, 'thresholds; maximum rise over door centre', run.maxCenterRise, 'at approach:', run.maxApproachRise, run.named);
+  }
+  assert.ok(audit.rows.every(n => Math.abs(n - audit.floors) < 0.001), 'Window storeys missing on slope: ' + audit.rows);
+  assert.ok(audit.roofSame && audit.steps > 10 && audit.holes === 0, JSON.stringify(audit));
+  console.log('m44-5 roof unchanged;', audit.steps, 'plinth elevations, no daylight below the shell.');
 } finally {
   await browser?.close();
   await server.close();
