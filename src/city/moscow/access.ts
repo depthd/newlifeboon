@@ -312,7 +312,7 @@ export function addCrossings(
         const from = cross(a, b, sides[0].p), to = cross(a, b, sides[1].p);
         if (from * to >= 0) continue;
         const at = mix(sides[0].p, sides[1].p, from / (from - to));
-        if (!fitsCrossing(streetId, at)) continue;
+        if (!fitsCrossing(streetId, at, sides.flatMap(s => s.links))) continue;
         for (const s of sides) join(s.p, s.l, s.links);
         result.push({ a: sides[0].p, b: sides[1].p, kind: 'crossing' });
         break;

@@ -1,4 +1,4 @@
-import { dist, mix, segmentDistance, streetProfile, type P, type Street } from './geometry.ts';
+import { dist, mix, project, segmentDistance, streetProfile, type P, type Street } from './geometry.ts';
 import type { Link as AccessLink } from './access.ts';
 
 /** Width is pedestrian corridor width ALONG the road, in metres. A plain Link requests 4 m. */
@@ -310,16 +310,23 @@ function crossingOverlapsRoad(at: P, road: Pavement, width: number, other: Pavem
   return overlapsPavement(at, road.u, width / 2 + 0.75 + 0.05, road.half + 1.3, other);
 }
 
+function crossingPost(at: P, travel: P, width: number, halfRoad: number) {
+  return point(at, travel, -width / 2 - 0.75, halfRoad + 1.25);
+}
+
 export function crossingSiteCheck(streets: Street[]) {
   const roads = streets.map(({ a, b, width }) => {
     const len = dist(a, b);
     return { a, b, len, u: scale(minus(b, a), 1 / (len || 1)), half: width / 2 };
   });
-  return (streetIndex: number, at: P) => {
+  return (streetIndex: number, at: P, approaches: AccessLink[] = []) => {
     const road = roads[streetIndex];
-    return !roads.some(other =>
+    if (roads.some(other =>
       other !== road && other.len > eps && crossingOverlapsRoad(at, road, minimumCrossingWidth, other),
-    );
+    )) return false;
+    // Keep the 0.63 m walking clearance beside the 9.5 cm square post on either sidewalk.
+    const posts = [road.u, scale(road.u, -1)].map(u => crossingPost(at, u, minimumCrossingWidth, road.half));
+    return posts.every(p => !approaches.some(l => l.kind === 'foot' && dist(p, project(p, l.a, l.b)) < 0.70));
   };
 }
 
@@ -529,7 +536,7 @@ export function russianTraffic(streets: Street[], crossings: Link[]) {
         return dot(section.u, travel.travel) > 0 ? section.forward : section.reverse;
       };
       const nearGroup = ownerAt(near, g);
-      const pole = point(at, u, near, e.half + 1.25),
+      const pole = crossingPost(at, u, width, e.half),
         support = id + '.side' + g.direction;
       panel('5.19.1', pole, pole, 'roadside', support, nearGroup, id, 'primary');
       panel('5.19.2', pole, pole, 'roadside', support, ownerAt(near, opp), id, 'back');
