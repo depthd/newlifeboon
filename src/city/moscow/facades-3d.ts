@@ -1,5 +1,11 @@
 import * as THREE from 'three';
+import type { Entrance } from './buildings-detail.ts';
+import type { EstateSection } from './estate.ts';
 
+// Moscow visual references (street photographs, not texture assets):
+// Pyatnitskaya 8, sign band and masonry piers: https://www.mos.ru/upload/content/files/pyatnitskaya_u.pdf#page=120
+// P-44 ends and loggias: https://www.mos.ru/upload/documents/files/5717/Aktualizatsiya_Alboma_koloristiki_MKA_itog.pdf#page=69
+// ZILART street-level glazing and perpendicular sign: https://rrg.ru/docs/RRG_presentation.pdf#page=4
 type P = { readonly x: number; readonly z: number };
 interface Building {
   id: string;
@@ -18,6 +24,9 @@ export type FacadeBuilding = Building & {
   housingClass?: string;
   estate?: unknown;
   finish?: string;
+  groundFloorHeight?: number;
+  sections?: readonly EstateSection[];
+  entrances?: readonly Entrance[];
   storefront?: { name: string; kind: string; entrance?: P };
 };
 
@@ -84,7 +93,7 @@ function texture(g: CanvasRenderingContext2D, repeat: boolean) {
 }
 
 // Four bays by four storeys. All window glass and emission share the same UV grid.
-function wallMaterial(style: Style, seed: number) {
+function wallMaterial(style: Style, seed: number, cladBrick: boolean) {
   const g = canvas(512, 512),
     light = canvas(512, 512),
     r = noise(seed, style);
@@ -105,9 +114,9 @@ function wallMaterial(style: Style, seed: number) {
   fill(base[style], 0, 0, 512, 512);
   light.fillStyle = '#000';
   light.fillRect(0, 0, 512, 512);
-  if (style === 'brick' || style === 'school') {
+  if (style === 'brick' || style === 'school' || cladBrick) {
     for (let row = 0; row < 128; row++) {
-      fill('#e2c9b342', 0, row * 4, 512, 1);
+      fill(cladBrick ? '#eee5d472' : '#e2c9b342', 0, row * 4, 512, 1);
       for (let x = ((row % 2) - 2) * 5; x < 512; x += 10) {
         fill(r() < 0.5 ? '#391d1114' : '#ffebcd18', x, row * 4 + 1, 9, 3);
         fill('#d7ba9f55', x, row * 4, 1, 4);
@@ -121,11 +130,11 @@ function wallMaterial(style: Style, seed: number) {
       const x = i * 128,
         y = j * 128;
       if (style === 'panel' || modern) {
-        if (i % 3 === 1 && modern) fill(style === 'stone' ? '#afa798' : '#979695', x + 1, y, 127, 128);
+        if (i % 3 === 1 && modern && !cladBrick) fill(style === 'stone' ? '#afa798' : '#979695', x + 1, y, 127, 128);
         fill('#635e5888', x, y, 2, 128);
         fill('#f4f2dc88', x + 2, y, 1, 128);
         fill('#645f5688', x, y, 128, 2);
-        if (style === 'stone') fill('#766f6244', x, y + 64, 128, 1);
+        if (style === 'stone' && !cladBrick) fill('#766f6244', x, y + 64, 128, 1);
       }
       const w = classic ? 50 : modern ? 79 : style === 'school' ? 96 : i % 2 ? 78 : 62;
       const h = classic ? 76 : modern ? 91 : 61;
@@ -136,6 +145,17 @@ function wallMaterial(style: Style, seed: number) {
         fill('#e5d7c5', a - 5, b - 8, w + 10, h + 11);
         fill('#fcf0d7', a - 7, b - 9, w + 14, 4);
         fill('#a99987', a - 7, b - 5, w + 14, 2);
+        // The middle storeys carry hood moulds, aligned with the vertical bay.
+        // On exposed brick the head is a shallow soldier course.
+        if (style === 'plaster' && j % 2 === 1) {
+          g.fillStyle = '#d7c8b3';
+          g.beginPath();
+          g.moveTo(a - 9, b - 9); g.lineTo(a + w / 2, b - 20); g.lineTo(a + w + 9, b - 9);
+          g.fill();
+          fill('#f1e4ce', a - 9, b - 10, w + 18, 3);
+        } else if (style === 'brick') {
+          for (let k = -3; k < w + 4; k += 5) fill('#956a58', a + k, b - 13, 4, 6);
+        }
       }
       fill('#675f57', a - 2, b - 2, w + 4, h + 5);
       fill(classic ? '#e5e0d1' : modern ? '#474c4e' : '#e1e2d9', a, b, w, h);
@@ -307,6 +327,23 @@ function near(p: P, e: Side) {
   return { s, d: Math.hypot(p.x - e.a.x - e.dx * s, p.z - e.a.z - e.dz * s) };
 }
 
+// Estate wings are rendered as individual sections. Suppress the party wall
+// below the neighbouring roof, including its balconies and coplanar parapet.
+function partyRoof(e: Side, sections: readonly EstateSection[] | undefined, poly: readonly P[]) {
+  for (const section of sections ?? []) {
+    if (section.poly === poly) continue;
+    const ring = section.poly;
+    const outside = ring.some(p => (p.z - e.a.z) * e.dx - (p.x - e.a.x) * e.dz > 0.02);
+    if (!outside) continue;
+    if (ring.some((a, i) => {
+      const b = ring[(i + 1) % ring.length];
+      return (distance(a, e.a) < 0.02 && distance(b, e.b) < 0.02) ||
+        (distance(a, e.b) < 0.02 && distance(b, e.a) < 0.02);
+    })) return section.height;
+  }
+  return 0;
+}
+
 type Plane2 = [number, number, number];
 const heightAt = (f: Plane2, p: P) => f[0] * p.x + f[1] * p.z + f[2];
 const minus = (a: Plane2, b: Plane2): Plane2 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -431,6 +468,7 @@ function roof(
   p: P[],
   edges: Side[],
   b: FacadeBuilding,
+  adjoining: number[],
   color: THREE.Color,
   trim: THREE.Color,
 ) {
@@ -480,7 +518,8 @@ function roof(
   if (flat) {
     const deck = high - Math.min(0.16, (high - low) * 0.45);
     for (const [a, b, c] of triangles) top(v(p[a], deck), v(p[b], deck), v(p[c], deck));
-    for (const s of edges) {
+    for (const [i, s] of edges.entries()) {
+      if (adjoining[i] >= high - 0.01) continue;
       // The top strip is offset inwards, so neither the parapet nor its coping crosses the footprint.
       face(walls, s, 0, s.len, low, high, 0, trim);
       walls.quad(
@@ -581,10 +620,12 @@ const signStyles = [
     bg: '#516344',
     label: 'ПРОДУКТЫ',
   },
+  { type: 'pickup', match: /pickup/i, ink: '#f6edff', bg: '#615579', label: 'ВЫДАЧА' },
+  { type: 'service', match: /atelier|salon/i, ink: '#f8ead9', bg: '#536464', label: 'МАСТЕРСКАЯ' },
   { type: 'other', match: /.*/, ink: '#f3ede1', bg: '#4e5559', label: 'МАГАЗИН' },
 ];
 function signStyle(kind: string) {
-  return signStyles.find((s) => s.match.test(kind)) || signStyles[5];
+  return signStyles.find((s) => s.match.test(kind))!;
 }
 interface SignPage {
   ctx: CanvasRenderingContext2D;
@@ -593,15 +634,15 @@ interface SignPage {
 }
 class Signs {
   pages: SignPage[] = [];
-  entries = new Map<string, { mat: THREE.Material; uv: UV }>();
-  get(store: NonNullable<FacadeBuilding['storefront']>) {
+  entries = new Map<string, { mat: THREE.Material; uv: UV; blade: UV }>();
+  get(store: NonNullable<FacadeBuilding['storefront']>, classic: boolean) {
     const style = signStyle(store.kind),
       name = store.name.trim() || style.label,
-      key = style.type + '|' + name;
+      key = style.type + '|' + name + '|' + classic;
     const known = this.entries.get(key);
     if (known) return known;
     let page = this.pages[this.pages.length - 1];
-    if (!page || page.used === 64) {
+    if (!page || page.used === 32) {
       const ctx = canvas(1024, 1024),
         map = texture(ctx, false);
       const mat = new THREE.MeshLambertMaterial({
@@ -609,19 +650,23 @@ class Signs {
         emissiveMap: map,
         emissive: 0xffffff,
         emissiveIntensity: 0.28,
+        alphaTest: 0.36,
       });
+      mat.name = 'city-shop-signs';
       page = { ctx, mat, used: 0 };
       this.pages.push(page);
     }
     const idx = page.used++,
       x = (idx % 4) * 256,
-      y = Math.floor(idx / 4) * 64,
+      y = Math.floor(idx / 4) * 128,
       ctx = page.ctx;
-    ctx.fillStyle = style.bg;
-    ctx.fillRect(x, y, 256, 64);
-    ctx.fillStyle = style.ink;
-    ctx.fillRect(x + 6, y + 16, 244, 1);
-    ctx.fillRect(x + 6, y + 47, 244, 1);
+    if (!classic) {
+      ctx.fillStyle = style.bg;
+      ctx.fillRect(x, y, 256, 64);
+    }
+    // Individual letters on the historic frieze. The same cutout atlas holds
+    // both sides of the perpendicular sign, so it remains legible along the street.
+    ctx.fillStyle = classic ? style.bg : style.ink;
     const serif = style.type === 'cafe' || style.type === 'boutique' || style.type === 'book';
     ctx.font = serif ? '600 30px Georgia, serif' : 'bold 28px Arial, sans-serif';
     ctx.textAlign = 'center';
@@ -635,8 +680,17 @@ class Signs {
       max -= 30;
     }
     ctx.fillText(name, mid, y + 32, max);
+    ctx.fillStyle = style.bg;
+    ctx.fillRect(x, y + 64, 64, 64);
+    ctx.strokeStyle = style.ink;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 5, y + 69, 54, 54);
+    ctx.fillStyle = style.ink;
+    ctx.font = 'bold 37px Georgia, serif';
+    ctx.fillText(style.type === 'pharmacy' ? '+' : name.charAt(0).toUpperCase(), x + 32, y + 97, 44);
     const entry = {
       mat: page.mat,
+      blade: [(x + 1) / 1024, 1 - (y + 127) / 1024, (x + 63) / 1024, 1 - (y + 65) / 1024] as UV,
       uv: [(x + 2) / 1024, 1 - (y + 50) / 1024, (x + 254) / 1024, 1 - (y + 14) / 1024] as UV,
     };
     page.mat.map!.needsUpdate = true;
@@ -666,7 +720,31 @@ function displayMaterial(seed: number) {
       grad.addColorStop(1, '#464848');
       g.fillStyle = grad;
       g.fillRect(0, 0, 128, 256);
-      if (type === 'cafe') {
+      if (type === 'cafe' && (i === 0 || i === 3)) {
+        // Counter and seating share one lease. A run of four panes should not
+        // suggest four identical rooms, each with its own coffee machine.
+        box('#685449', 5, 65, 117, 129);
+        box('#473c34', 19, 84, 89, 5);
+        for (let k = 0; k < 5; k++) {
+          const left = 20 + k * 17;
+          box('#b79a71', left, 66, 10, 17);
+          box('#d7ba89', left + 2, 70, 6, 4);
+        }
+        box('#413e37', 0, 157, 125, 9);
+        box('#a88460', 4, 166, 115, 49);
+        if (i === 0) {
+          box('#363d3f', 22, 126, 50, 29);
+          box('#b2a898', 26, 132, 41, 5);
+          box('#d5c7ac', 38, 143, 9, 9);
+          box('#b6a48b', 84, 140, 11, 17);
+        } else {
+          box('#b8c0b780', 13, 118, 94, 37);
+          for (let k = 0; k < 5; k++) {
+            g.fillStyle = '#d1a063';
+            g.beginPath(); g.ellipse(26 + k * 16, 144, 7, 4, -0.22, 0, Math.PI * 2); g.fill();
+          }
+        }
+      } else if (type === 'cafe') {
         box('#5a4b41', 7, 70, 113, 123);
         box('#b7a283', 14, 78, 43, 59);
         box('#373c36', 77, 80, 30, 46);
@@ -692,6 +770,21 @@ function displayMaterial(seed: number) {
           box('#443e36', x - 12, 166, 3, 47);
           box('#443e36', x + 8, 188, 3, 24);
         }
+      } else if (type === 'pickup') {
+        box('#d3ccd2', 4, 40, 120, 157);
+        for (let j = 0; j < 3; j++) for (let k = 0; k < 4; k++) {
+          box('#746980', 8 + k * 28, 48 + j * 47, 26, 44);
+          box('#d4cbd2', 28 + k * 28, 67 + j * 47, 3, 5);
+        }
+        box('#807985', 12, 176, 67, 39);
+      } else if (type === 'service') {
+        box('#bab4a4', 9, 36, 110, 142);
+        box('#6a7679', 18, 49, 42, 87);
+        box('#a2b3b0', 20, 51, 38, 81);
+        box('#72685d', 9, 145, 110, 8);
+        box('#504b46', 19, 152, 5, 65);
+        box('#504b46', 107, 152, 5, 65);
+        box('#5a554c', 72, 131, 31, 13);
       } else if (type === 'boutique') {
         box('#b1a089', 15, 58, 98, 152);
         box('#cabcaa', 18, 61, 92, 145);
@@ -747,6 +840,7 @@ function displayMaterial(seed: number) {
     }
   const map = texture(g, true);
   return new THREE.MeshLambertMaterial({
+    name: 'city-shop-windows',
     map,
     emissiveMap: map,
     emissive: 0xe3c7a6,
@@ -781,51 +875,67 @@ const sill = new THREE.Color('#c7c1b2'),
   metal = new THREE.Color('#858c88');
 const lamp = new THREE.Color('#ffe2ab'),
   doorDark = new THREE.Color('#515853');
+const timber = new THREE.Color('#56453b');
 const shopBase = new THREE.Color('#605e56'),
   plinth = new THREE.Color('#928f87');
-function entrance(
-  g: Batch,
-  lights: Batch,
-  e: Side,
-  s: number,
-  b: FacadeBuilding,
-  style: Style,
-  store: boolean,
-) {
-  const broad = store || b.kind === 'school' || b.kind === 'nursery';
-  const half = Math.min(broad ? 0.98 : 0.71, e.len / 2);
-  const x = Math.max(half, Math.min(e.len - half, s)),
-    l = x - half,
-    r = x + half;
-  const h = Math.min(b.eavesM * 0.77, broad ? 2.54 : 2.28),
-    d = store ? 0.12 : 0.065;
-  face(g, e, l - 0.09, r + 0.09, 0.015, h + 0.12, d, frame);
-  face(g, e, l, r, 0.03, h, d + 0.018, broad ? glass : doorDark);
-  if (half > 0.38) {
-    face(g, e, l + 0.11, r - 0.11, h * 0.48, h - 0.14, d + 0.026, glass);
-    if (broad) {
-      face(g, e, l + 0.04, r - 0.04, h * 0.79, h * 0.815, d + 0.034, frame);
-      face(g, e, l + 0.03, r - 0.03, 0.06, 0.2, d + 0.033, metal);
-    }
-    face(g, e, x - 0.026, x + 0.026, 0.06, h, d + 0.036, frame);
-    face(g, e, x + 0.105, x + 0.15, h * 0.38, h * 0.56, d + 0.046, sill);
-  }
-  if (!store && h + 0.3 < b.eavesM && e.len > 2.3) {
-    ledge(
-      g,
-      e,
-      Math.max(0, l - 0.32),
-      Math.min(e.len, r + 0.32),
-      h + 0.13,
-      0.13,
-      0,
-      style === 'panel' ? 0.98 : 0.58,
-      metal,
-    );
-    face(lights, e, x - 0.15, x + 0.15, h + 0.03, h + 0.11, 0.095, lamp);
-  }
+interface FacadeDoor {
+  i: number;
+  s: number;
+  info?: Entrance;
 }
-function balcony(g: Batch, e: Side, x: number, y: number, width: number, style: Style, c: THREE.Color) {
+function locateDoor(q: P, edges: Side[], entries?: readonly Entrance[]): FacadeDoor {
+  // cityFacades cleans and reverses the ring. A section also retains its parent
+  // building's entrance list, so neither the original edge nor door index is local.
+  const info = entries?.find(d => distance(d.at, q) < 0.02);
+  let edge = 0, nearest = near(q, edges[0]);
+  for (let i = 1; i < edges.length; i++) {
+    const next = near(q, edges[i]);
+    if (next.d < nearest.d) { edge = i; nearest = next; }
+  }
+  return { i: edge, s: nearest.s, info };
+}
+function opening(e: Side, door: FacadeDoor, publicEntry: boolean) {
+  const half = Math.min(e.len / 2, Math.max(0.35, (door.info?.widthM ?? (publicEntry ? 1.8 : 1.25)) / 2));
+  return { half, x: Math.max(half, Math.min(e.len - half, door.s)) };
+}
+function entrance(
+  g: Batch, lights: Batch, e: Side, door: FacadeDoor, b: FacadeBuilding, style: Style, store: boolean,
+) {
+  const broad = store || door.info?.kind === 'public' || b.kind === 'school' || b.kind === 'nursery';
+  const lobby = !broad && (style === 'modern' || style === 'stone');
+  const classic = style === 'brick' || style === 'plaster';
+  const { half, x } = opening(e, door, broad);
+  const l = x - half, r = x + half;
+  const h = Math.min(b.eavesM * 0.77, broad || lobby ? 2.54 : 2.24);
+  const d = store ? 0.14 : 0.065;
+  const dark = classic ? timber : frame;
+  face(g, e, Math.max(0, l - 0.08), Math.min(e.len, r + 0.08), 0.012, h + 0.09, d, dark);
+  face(g, e, l, r, 0.02, h, d + 0.013, broad || lobby ? glass : doorDark);
+  if (half > 0.38) {
+    if (broad || lobby) {
+      face(g, e, l + 0.03, r - 0.03, h * 0.79, h * 0.815, d + 0.029, dark);
+      face(g, e, l + 0.03, r - 0.03, 0.06, 0.18, d + 0.029, metal);
+      if (half >= 0.79) face(g, e, x - 0.024, x + 0.024, 0.04, h, d + 0.035, dark);
+    } else {
+      face(g, e, l + 0.11, r - 0.11, h * (style === 'panel' ? 0.63 : 0.46), h - 0.16, d + 0.025, glass);
+    }
+    const handle = half >= 0.79 ? x + 0.09 : r - 0.15;
+    face(g, e, handle, handle + 0.042, h * 0.37, h * (lobby ? 0.68 : 0.55), d + 0.046, sill);
+  }
+  if (store || h + 0.3 >= b.eavesM || e.len < 2.3) return;
+  const secondary = door.info?.kind === 'secondary';
+  const pad = style === 'panel' ? 0.6 : lobby ? 0.54 : 0.2;
+  const left = Math.max(0, l - pad), right = Math.min(e.len, r + pad);
+  if (style === 'panel' || lobby) {
+    if (left < l - 0.08) face(g, e, left, l - 0.08, 0.04, h + 0.14, 0.053, lobby ? glass : plinth);
+    if (right > r + 0.08) face(g, e, r + 0.08, right, 0.04, h + 0.14, 0.053, lobby ? glass : plinth);
+  }
+  ledge(g, e, left, right, h + 0.13, style === 'panel' ? 0.19 : 0.09,
+    0, secondary ? 0.32 : style === 'panel' ? 1.08 : lobby ? 0.95 : 0.48,
+    style === 'panel' ? sill : lobby ? frame : timber);
+  face(lights, e, x - 0.15, x + 0.15, h + 0.03, h + 0.105, 0.11, lamp);
+}
+function balcony(g: Batch, e: Side, x: number, y: number, width: number, style: Style, c: THREE.Color, enclosure: number) {
   const h = style === 'stone' ? 0.98 : 0.9,
     depth = style === 'panel' ? 0.95 : 0.76;
   const l = x - width / 2,
@@ -841,49 +951,89 @@ function balcony(g: Batch, e: Side, x: number, y: number, width: number, style: 
     [at(e, r, y + 0.14, depth), at(e, r, y + 0.14, 0), at(e, r, y + h, 0), at(e, r, y + h, depth)],
     inner,
   );
-  ledge(g, e, l, r, y + h, 0.055, depth - 0.07, depth + 0.035, frame);
-}
-function storeFront(
-  solid: Batch,
-  display: Batch,
-  sign: Batch,
-  uv: UV,
-  e: Side,
-  s: number,
-  store: NonNullable<FacadeBuilding['storefront']>,
-  eaves: number,
-) {
-  const span = Math.min(e.len - 0.12, Math.max(5.5, Math.min(13, store.name.length * 0.43 + 4.4)));
-  if (span < 1.6) return;
-  const x = Math.max(span / 2 + 0.06, Math.min(e.len - span / 2 - 0.06, s)),
-    l = x - span / 2,
-    r = x + span / 2;
-  const top = Math.min(eaves - 0.09, 3.55),
-    bandH = Math.min(0.82, top * 0.24),
-    sillY = 0.28;
-  face(solid, e, l, r, 0.025, top, 0.043, shopBase);
-  const row = signStyles.indexOf(signStyle(store.kind));
-  for (const [a, b] of [
-    [l + 0.14, Math.min(s - 1.1, r - 0.14)],
-    [Math.max(s + 1.1, l + 0.14), r - 0.14],
-  ]) {
-    if (b - a < 0.24) continue;
-    const panes = Math.max(1, Math.round((b - a) / 1.45));
-    face(display, e, a, b, sillY, top - bandH - 0.1, 0.068, white, [
-      0,
-      1 - (row + 1) / 8 + 0.001,
-      panes / 4,
-      1 - row / 8 - 0.001,
-    ]);
-    ledge(solid, e, a, b, sillY - 0.11, 0.11, 0.05, 0.14, sill);
+  if (enclosure > h + 0.4) {
+    face(g, e, l, r, y + h, y + enclosure, depth - 0.035, glass);
+    g.quad([at(e, l, y + h), at(e, l, y + h, depth - 0.035),
+      at(e, l, y + enclosure, depth - 0.035), at(e, l, y + enclosure)], glass);
+    g.quad([at(e, r, y + h, depth - 0.035), at(e, r, y + h), at(e, r, y + enclosure),
+      at(e, r, y + enclosure, depth - 0.035)], glass);
+    face(g, e, x - 0.033, x + 0.033, y + h, y + enclosure, depth, metal);
+    face(g, e, l, r, y + enclosure - 0.055, y + enclosure, depth, frame);
   }
-  const boardW = Math.min(span - 0.12, bandH * 7),
-    boardH = boardW / 7;
-  const midY = top - bandH / 2;
-  face(sign, e, x - boardW / 2, x + boardW / 2, midY - boardH / 2, midY + boardH / 2, 0.11, white, uv);
-  ledge(solid, e, l, r, top, 0.06, 0.045, 0.2, frame);
+  face(g, e, l, r, y + h, y + h + 0.055, depth + 0.025, frame);
 }
-
+// A shop occupies a run of bays on the wall of its *actual* public entrance.
+// The next entrance on that wall bounds the lease even when the assigned door
+// lies near a corner. An estate shop owns the street side of its section.
+function storeFront(
+  solid: Batch, display: Batch, sign: Batch, label: { uv: UV; blade: UV },
+  e: Side, door: FacadeDoor, doors: FacadeDoor[], pitch: number, groundTop: number,
+  store: NonNullable<FacadeBuilding['storefront']>, classic: boolean, estate: boolean, tint: THREE.Color,
+) {
+  const { x, half } = opening(e, door, true);
+  const sideBays = classic ? 1.65 : 2;
+  let l = Math.max(0.08, estate ? 0 : pitch * Math.floor(x / pitch - sideBays));
+  let r = Math.min(e.len - 0.08, estate ? e.len : pitch * Math.ceil(x / pitch + sideBays));
+  for (const other of doors) {
+    if (other === door || other.i !== door.i) continue;
+    const reserve = opening(e, other, other.info?.kind === 'public');
+    if (reserve.x < x) l = Math.max(l, reserve.x + reserve.half + 0.34);
+    else r = Math.min(r, reserve.x - reserve.half - 0.34);
+  }
+  if (r - l < 1.5 || groundTop < 1.55) return;
+  const top = groundTop - 0.09;
+  const band = Math.min(classic ? 0.64 : 0.76, top * 0.22);
+  const sillY = classic ? 0.42 : estate ? 0.11 : 0.25;
+  const head = top - band;
+  const row = signStyles.indexOf(signStyle(store.kind));
+  const casing = classic ? tint : shopBase;
+  face(solid, e, l, r, 0.012, top, 0.045, casing);
+  for (const [lo, hi] of [[l, x - half - 0.09], [x + half + 0.09, r]]) {
+    if (hi - lo < 0.55) continue;
+    // Leave masonry piers on the historic bay grid. Modern units have a thin
+    // metal mullion between floor-height sheets and a continuous transom.
+    let a = lo;
+    for (let k = Math.floor(lo / pitch) + 1; a < hi - 0.001; k++) {
+      const b = Math.min(k * pitch, hi);
+      const inset = classic ? 0.23 : 0.055;
+      if (b - a > inset * 2 + 0.25) {
+        const left = a + inset, right = b - inset;
+        const u = (k % 4) / 4;
+        face(display, e, left, right, sillY, head, 0.072, white,
+          [u + 0.002, 1 - (row + 1) / 8 + 0.002, u + 0.248, 1 - row / 8 - 0.002]);
+        if (classic) {
+          face(solid, e, left - 0.05, right + 0.05, sillY - 0.10, sillY, 0.11, sill);
+          face(solid, e, left - 0.06, right + 0.06, head, head + 0.085, 0.11, sill);
+        } else {
+          face(solid, e, left, right, head - 0.44, head - 0.39, 0.086, frame);
+        }
+      }
+      a = b;
+    }
+  }
+  const doorHead = 2.64;
+  if (head > doorHead + 0.14) {
+    face(solid, e, x - half, x + half, doorHead, head, 0.083, frame);
+    face(solid, e, x - half + 0.055, x + half - 0.055, doorHead + 0.05, head - 0.05, 0.092, glass);
+  }
+  const boardW = Math.min(r - l - 0.12, band * 6.8);
+  const midX = Math.max(l + boardW / 2, Math.min(r - boardW / 2, x));
+  const midY = top - band * 0.49;
+  face(sign, e, midX - boardW / 2, midX + boardW / 2, midY - boardW / 14,
+    midY + boardW / 14, 0.125, white, label.uv);
+  ledge(solid, e, l, r, top, 0.065, 0.04, classic ? 0.18 : 0.12, classic ? sill : frame);
+  const bladeY = head + 0.04, size = Math.min(0.54, top - bladeY - 0.07);
+  if (size < 0.35 || bladeY < 2.45 || r - l < 4.2) return;
+  const jamb = r - x >= x - l ? r - 0.15 : l + 0.15;
+  if (Math.abs(jamb - midX) < boardW / 2 + 0.25) return;
+  ledge(solid, e, jamb - 0.035, jamb + 0.035, bladeY + size - 0.075, 0.06, 0.04, 0.22, frame);
+  const a = at(e, jamb - 0.022, bladeY, 0.20), b = at(e, jamb - 0.022, bladeY, 0.20 + size);
+  const c = at(e, jamb + 0.022, bladeY, 0.20 + size), d = at(e, jamb + 0.022, bladeY, 0.20);
+  const raised = (p: V): V => [p[0], p[1] + size, p[2]];
+  sign.quad([a, b, raised(b), raised(a)], white, label.blade);
+  sign.quad([c, d, raised(d), raised(c)], white, label.blade);
+  solid.quad([b, c, raised(c), raised(b)], frame);
+}
 /** Builds one owned set of materials/textures per city. Dispose it via group.userData.dispose(). */
 export function cityFacades(buildings: FacadeBuilding[], seed: number): THREE.Group {
   const group = new THREE.Group();
@@ -892,7 +1042,7 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number): THREE.Gr
   let roofing: THREE.MeshLambertMaterial | undefined;
   const lit = new THREE.MeshBasicMaterial({ vertexColors: true });
   const signAtlas = new Signs(),
-    skins = new Map<Style, THREE.MeshLambertMaterial>();
+    skins = new Map<string, THREE.MeshLambertMaterial>();
   let displays: THREE.MeshLambertMaterial | undefined;
   const tiles = new Map<string, Map<THREE.Material, Batch>>();
   let foundation = 0;
@@ -926,28 +1076,39 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number): THREE.Gr
     const trim = tint.clone().multiplyScalar(classic ? 0.88 : 0.75);
     const tile = Math.floor(p[0].x / 340) + ',' + Math.floor(p[0].z / 340);
     const detailTile = Math.floor(p[0].x / 144) + ',' + Math.floor(p[0].z / 144) + '/detail';
-    let material = skins.get(style);
+    const cladBrick = /clinker|brick/.test(b.finish ?? '');
+    const finishKey = cladBrick ? 'estate-brick' : style;
+    let material = skins.get(finishKey);
     if (!material) {
-      material = wallMaterial(style, seed);
-      skins.set(style, material);
+      // All brick-clad estate tiers share the same bonded masonry map.
+      material = wallMaterial(cladBrick ? 'stone' : style, seed, cladBrick);
+      material.name = 'city-wall-' + finishKey;
+      skins.set(finishKey, material);
     }
     const wall = batch(tile, material),
       solid = batch(detailTile, base);
     const n = Math.max(1, Math.round(b.floors) || 1),
       baseY = Math.min(0.52, b.eavesM * 0.09);
-    const floorH = (b.eavesM - baseY) / n;
-    const doorEdges = b.doors.map((q) => {
-      let best = { i: 0, ...near(q, edges[0]) };
-      for (let i = 1; i < edges.length; i++) {
-        const hit = near(q, edges[i]);
-        if (hit.d < best.d) best = { i, ...hit };
-      }
-      return best;
-    });
+    const typicalFloor = (b.eavesM - baseY) / n;
+    // The survey height includes the estate parapet; the ground-storey level
+    // is measured from the pavement, not from the top of our plinth.
+    const groundTop = n === 1 ? b.eavesM :
+      Math.min(b.eavesM - 0.1, Math.max(baseY + 0.1, b.groundFloorHeight ?? (baseY + typicalFloor)));
+    const upperH = n > 1 ? (b.eavesM - groundTop) / (n - 1) : typicalFloor;
+    const doorEdges = b.doors.map(q => locateDoor(q, edges, b.entrances));
     const major = edges.reduce((imax, e, i) => (e.len > edges[imax].len ? i : imax), 0);
-    const entry = b.storefront?.entrance;
-    const shopIndex = entry ? b.doors.findIndex((d) => Math.hypot(d.x - entry.x, d.z - entry.z) < 0.02) : 0;
-    const shopDoor = doorEdges[shopIndex] || doorEdges[0] || { i: major, s: edges[major].len * 0.5 };
+    const adjoining = edges.map(e => partyRoof(e, b.sections, b.poly));
+    const store = b.storefront;
+    let shopDoor: FacadeDoor | undefined;
+    if (store) {
+      const entry = store.entrance;
+      const index = entry ? b.doors.findIndex(q => distance(q, entry) < 0.02) : 0;
+      shopDoor = doorEdges[index];
+      if (!shopDoor) {
+        shopDoor = entry ? locateDoor(entry, edges, b.entrances) : { i: major, s: edges[major].len / 2 };
+        doorEdges.push(shopDoor);
+      }
+    }
     for (let i = 0; i < edges.length; i++) {
       const e = edges[i],
         targetBay = classic
@@ -963,12 +1124,36 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number): THREE.Gr
         pitch = e.len / bays;
       const u = Math.floor(r() * 4) / 4,
         v = Math.floor(r() * 4) / 4;
-      face(batch(tile, base), e, 0, e.len, -2.5, baseY, 0, plinth);
-      if (e.len < 1.8) face(batch(tile, base), e, 0, e.len, baseY, b.eavesM, 0, trim);
-      else face(wall, e, 0, e.len, baseY, b.eavesM, 0, tint, [u, v, u + bays / 4, v + n / 4]);
+      const shell = batch(tile, base);
+      if (adjoining[i] > 0) {
+        const start = adjoining[i] - 0.16;
+        if (b.eavesM > start) face(shell, e, 0, e.len, start, b.eavesM, 0, tint);
+        continue;
+      }
+      face(shell, e, 0, e.len, -2.5, baseY, 0, plinth);
+      const hasEntry = doorEdges.some(d => d.i === i);
+      const blindEnd = style === 'panel' && b.kind === 'house' && n >= 5 && !hasEntry &&
+        p.length === 4 && e.len < edges[major].len * 0.54;
+      if (e.len < 1.8) face(shell, e, 0, e.len, baseY, b.eavesM, 0, trim);
+      else if (blindEnd) {
+        // Sample only the seam and the blank margin of a textured panel.
+        // Tiling by structural bay keeps the cross-joints in metre scale.
+        for (let k = 0; k < bays; k++)
+          face(wall, e, k * pitch, (k + 1) * pitch, baseY, b.eavesM, 0, tint, [0, v, 14 / 512, v + n / 4]);
+      } else if (b.groundFloorHeight && n > 1) {
+        face(wall, e, 0, e.len, baseY, groundTop, 0, tint, [u, v, u + bays / 4, v + 0.25]);
+        face(wall, e, 0, e.len, groundTop, b.eavesM, 0, tint, [u, v + 0.25, u + bays / 4, v + n / 4]);
+      } else face(wall, e, 0, e.len, baseY, b.eavesM, 0, tint, [u, v, u + bays / 4, v + n / 4]);
       if (e.len > 2 && classic) {
         ledge(solid, e, 0, e.len, b.eavesM - 0.21, 0.16, 0, 0.18, trim);
-        if (n > 1) ledge(solid, e, 0, e.len, baseY + floorH - 0.06, 0.12, 0, 0.085, trim);
+        if (n > 1) ledge(solid, e, 0, e.len, groundTop - 0.06, 0.12, 0, 0.10, sill);
+        if (hasEntry && bays >= 3 && n > 1) {
+          const pier = Math.min(0.44, pitch * 0.13);
+          for (const start of [0, e.len - pier]) {
+            face(solid, e, start, start + pier, baseY, b.eavesM - 0.21, 0.045, sill);
+            ledge(solid, e, start, start + pier, groundTop - 0.20, 0.19, 0, 0.13, sill);
+          }
+        }
       }
       if (classic && e.len >= 14 && e.len > 0.72 * edges[major].len) {
         const pipe = Math.max(0.35, Math.min(pitch * 0.12, 0.66));
@@ -977,23 +1162,23 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number): THREE.Gr
       const shaftBays = new Set<number>();
       if (style === 'panel' && n >= 4 && bays >= 4)
         for (const door of doorEdges)
-          if (door.i === i) {
+          if (door.i === i && door !== shopDoor && door.info?.kind !== 'secondary') {
             const col = Math.min(bays - 1, Math.floor(door.s / pitch));
             if (shaftBays.has(col)) continue;
             shaftBays.add(col);
             const x = (col + 0.5) * pitch;
             face(solid, e, col * pitch, (col + 1) * pitch, baseY, b.eavesM, 0.026, trim);
             for (let j = 1; j < n; j++) {
-              const y = baseY + (j - 0.12) * floorH;
+              const y = groundTop + (j - 1.12) * upperH;
               face(solid, e, x - 0.63, x + 0.63, y, y + 0.88, 0.043, frame);
               face(solid, e, x - 0.55, x + 0.55, y + 0.07, y + 0.8, 0.054, glass);
               face(solid, e, x - 0.025, x + 0.025, y + 0.07, y + 0.8, 0.062, metal);
               face(solid, e, col * pitch, (col + 1) * pitch, y + 0.96, y + 1.0, 0.04, plinth);
             }
           }
-      if (!classic && style !== 'school' && n >= 3 && e.len >= 14 && e.len > 0.62 * edges[major].len) {
+      if (!classic && !blindEnd && style !== 'school' && n >= 3 && e.len >= 14 && e.len > 0.62 * edges[major].len) {
         const stacks = Math.min(economy ? 2 : 3, Math.max(1, Math.floor(bays / 5)));
-        const step = n > 13 ? 2 : 1,
+        const step = n > 13 && style !== 'panel' ? 2 : 1,
           phase = Math.floor(r() * 2);
         for (let col = 0; col < stacks; col++) {
           const bay = Math.min(bays - 1, Math.floor(((col + 0.5) * bays) / stacks));
@@ -1003,34 +1188,23 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number): THREE.Gr
               solid,
               e,
               (bay + 0.5) * pitch,
-              baseY + j * floorH + 0.02,
+              groundTop + (j - 1) * upperH + 0.02,
               Math.min(2.9, pitch * 0.87),
               style,
               trim,
+              style === 'panel' && j + 1 < n && (j + bay + phase) % 4 !== 0 ? upperH - 0.02 : 0,
             );
           }
         }
       }
-      const store = b.storefront;
-      if (store && shopDoor.i === i) {
+      if (store && shopDoor && shopDoor.i === i) {
         displays ??= displayMaterial(seed);
-        const entry = signAtlas.get(store);
-        storeFront(
-          solid,
-          batch(tile, displays),
-          batch(detailTile, entry.mat),
-          entry.uv,
-          e,
-          shopDoor.s,
-          store,
-          b.eavesM,
-        );
+        const label = signAtlas.get(store, classic);
+        storeFront(solid, batch(tile, displays), batch(detailTile, label.mat), label, e, shopDoor,
+          doorEdges, pitch, groundTop, store, classic, !!b.sections?.length, tint);
       }
       for (const door of doorEdges)
-        if (door.i === i)
-          entrance(solid, batch(detailTile, lit), e, door.s, b, style, !!store && door === shopDoor);
-      if (store && !doorEdges.length && shopDoor.i === i)
-        entrance(solid, batch(detailTile, lit), e, shopDoor.s, b, style, true);
+        if (door.i === i) entrance(solid, batch(detailTile, lit), e, door, b, style, door === shopDoor);
     }
     const roofColor = new THREE.Color(
       select(
@@ -1046,7 +1220,7 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number): THREE.Gr
       roofing = roofMaterial(seed);
       roofing.name = 'city-roof';
     }
-    roof(batch(tile, roofing), batch(tile, base), p, edges, b, roofColor, trim);
+    roof(batch(tile, roofing), batch(tile, base), p, edges, b, adjoining, roofColor, trim);
   }
   const materials = new Set<THREE.Material>([base, lit]);
   for (const [tile, parts] of tiles)
