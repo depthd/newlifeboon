@@ -1,4 +1,5 @@
-import type { P } from './geometry.ts';
+import { area, cutConvex as cutShop, type P } from './geometry.ts';
+export { cutShop };
 import type { CommercialRoom } from './interior-profile.ts';
 
 export type Rect = { x: number; z: number; X: number; Z: number };
@@ -13,39 +14,6 @@ export function shopOutline(s: CommercialRoom, local: (p: P) => P) {
   const [a, b, c] = poly;
   if ((b.x - a.x) * (c.z - a.z) < (b.z - a.z) * (c.x - a.x)) poly.reverse();
   return poly;
-}
-
-function area(poly: P[]) {
-  return Math.abs(poly.reduce((sum, a, i) => {
-    const b = poly[(i + 1) % poly.length];
-    return sum + a.x * b.z - a.z * b.x;
-  }, 0)) / 2;
-}
-
-// Split a convex floor piece at the four real shop walls. Outside pieces are
-// disjoint, including when a second shop overlaps a previously reserved one.
-export function cutShop(poly: P[], shop: P[]) {
-  let inside = poly;
-  const outside: P[][] = [];
-  for (let i = 0; i < shop.length && inside.length; i++) {
-    const a = shop[i], b = shop[(i + 1) % shop.length];
-    const side = (p: P) => (b.x - a.x) * (p.z - a.z) - (b.z - a.z) * (p.x - a.x);
-    const keep: P[] = [], off: P[] = [];
-    for (let j = 0; j < inside.length; j++) {
-      const p = inside[j], q = inside[(j + 1) % inside.length];
-      const u = side(p), v = side(q);
-      (u >= 0 ? keep : off).push(p);
-      if ((u < 0) !== (v < 0)) {
-        const t = u / (u - v);
-        const point = { x: p.x + (q.x - p.x) * t, z: p.z + (q.z - p.z) * t };
-        keep.push(point);
-        off.push(point);
-      }
-    }
-    if (area(off) > eps) outside.push(off);
-    inside = keep;
-  }
-  return area(inside) > eps ? { inside, outside } : { inside: [], outside: [poly] };
 }
 
 function corners(r: Rect) {

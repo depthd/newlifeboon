@@ -36,9 +36,12 @@ for (const seed of seeds) {
     assert.ok(details.entrances.filter(e => e.kind === 'forecourt').length <= 1);
     const reserved = [...park.zones.map(z => z.poly), ...details.beds.map(b => b.poly), ...details.restBays.map(b => b.poly)];
     // Independently sample the actual triangles used for contact and the grass exclusion mask.
-    const grassMask: P[][] = [];
+    const grassMask: P[][] = [], entryPaving: P[][] = [];
     const surfaces = new Surfaces(() => 0, undefined, (a, b, c, mat) => {
-      if (mat === 'sidewalk') grassMask.push([a, b, c]);
+      if (mat === 'sidewalk') {
+        grassMask.push([a, b, c]);
+        if (Math.abs(a.y - 0.151) < 1e-8) entryPaving.push([a, b, c]);
+      }
     });
     parkScene([park], [], [], surfaces, new Instances(), () => 0, [details]);
     const sample = surfaces.compileSampler();
@@ -50,6 +53,11 @@ for (const seed of seeds) {
       assert.deepEqual(place.at, path.a);
       assert.deepEqual(place.facing, {x: path.b.x-path.a.x, z: path.b.z-path.a.z});
       assert.ok(park.paths.includes(path) && path.role === 'entry');
+      // Inside the entry and its round junction, only one surface can supply
+      // the finish. Two coplanar faces alternate as the pedestrian moves.
+      const station = mix(path.b, path.a, 0.317 / dist(path.a, path.b));
+      const probe = { x: station.x + 0.037, z: station.z + 0.013 };
+      assert.equal(entryPaving.filter(poly => inside(probe, poly)).length, 1, seed + ' ' + id + ' path overlap');
       if (fixtures.get(seed) === id) seen.add(entry.kind);
       if (entry.kind === 'side') assert.equal(entry.bays.length, 0);
       if (entry.kind === 'sport') assert.ok(park.zones.some(z =>

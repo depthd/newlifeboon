@@ -80,7 +80,7 @@ export function shape(points: P[], pad = 0): Shape {
   }
   return { points, pad, x0: x0 - pad, x1: x1 + pad, z0: z0 - pad, z1: z1 + pad };
 }
-function nearBoxes(a: Shape, b: Shape) {
+export function nearBoxes(a: Shape, b: Shape) {
   return a.x1 >= b.x0 && a.x0 <= b.x1 && a.z1 >= b.z0 && a.z0 <= b.z1;
 }
 function edgeDistance(p: P, poly: P[]) {

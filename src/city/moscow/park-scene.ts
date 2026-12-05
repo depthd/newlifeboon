@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { center, dist, inside, mix, type P } from './geometry.ts';
+import { center, cutConvex, dist, inside, mix, rect, type P } from './geometry.ts';
 import { TERRAIN_STEP } from './terrain.ts';
 import type { Park } from './park.ts';
 import type { EntranceItem, ParkAvenues } from './park-avenues.ts';
-import type { YardEquipment } from './courtyard.ts';
+import { nearBoxes, shape, type YardEquipment } from './courtyard.ts';
 import type { Instances, Surfaces } from './scene-geometry.ts';
 
 type Ground = (p: P) => number;
@@ -421,8 +421,14 @@ function clip(poly: P[], signed: (p: P) => number): P[] {
   return result;
 }
 
-// Clip to the SAME grid diagonal as elevation(). Interpolating a single large park
-// polygon would span a valley or cut through a hill. Convex pieces are enough here.
+function circlePoints(p: P, r: number, n: number): P[] {
+  return Array.from({ length: n }, (_, i) => ({
+    x: p.x + r * Math.cos(i * TAU / n),
+    z: p.z + r * Math.sin(i * TAU / n),
+  }));
+}
+
+// Clip each convex piece to the same grid diagonal as elevation().
 class Pavement {
   private readonly surfaces: Surfaces;
   readonly ground: Ground;
@@ -479,15 +485,7 @@ class Pavement {
     );
   }
   disk(p: P, r: number, h: number, tint: string, mat: Material, n = 12, pavingBearing?: number) {
-    this.patch(
-      Array.from({ length: n }, (_, i) => ({
-        x: p.x + r * Math.cos((i * TAU) / n),
-        z: p.z + r * Math.sin((i * TAU) / n),
-      })),
-      h,
-      tint,
-      mat, mat, pavingBearing,
-    );
+    this.patch(circlePoints(p, r, n), h, tint, mat, mat, pavingBearing);
   }
 }
 function courtLines(pave: Pavement, poly: P[]) {
@@ -624,9 +622,13 @@ function groundCover(p: Park, pave: Pavement, avenues?: ParkAvenues) {
   const profile = new Map(entrances.map(e => [e.path, e.kind]));
   const styleFor = (path: Park['paths'][number]) => pathStyle(p, path.role, profile.get(path));
   const joins = new Map<string, { at: P; degree: number; path: Park['paths'][number] }>();
+  const surfaces: { outline: ReturnType<typeof shape>; path: Park['paths'][number]; joint: boolean }[] = [];
   for (const path of p.paths) {
     const style = styleFor(path);
-    pave.strip(path.a, path.b, path.widthM, style.lift, style.surface, 'sidewalk', style.pitch > 0);
+    const length = dist(path.a, path.b);
+    if (length < 0.0001) continue;
+    const bearing = Math.atan2(path.b.z - path.a.z, path.b.x - path.a.x);
+    surfaces.push({ outline: shape(rect(mix(path.a, path.b, 0.5), bearing, length, path.widthM)), path, joint: false });
     for (const at of [path.a, path.b]) {
       const key = at.x + ',' + at.z,
         join = joins.get(key);
@@ -644,9 +646,23 @@ function groundCover(p: Park, pave: Pavement, avenues?: ParkAvenues) {
   }
   for (const { at, degree, path } of joins.values()) {
     if (degree < 2) continue;
+    surfaces.push({ outline: shape(circlePoints(at, path.widthM / 2, 16)), path, joint: true });
+  }
+  // Draw each part of the junction once. Continue the main avenue's flagstone
+  // courses across entry paths, and use the round joint only to fill open corners.
+  surfaces.sort((a, b) => styleFor(b.path).lift - styleFor(a.path).lift ||
+    Number(a.joint) - Number(b.joint) ||
+    Number(b.path.role === 'avenue') - Number(a.path.role === 'avenue') || b.path.widthM - a.path.widthM);
+  const laid: ReturnType<typeof shape>[] = [];
+  for (const { outline, path } of surfaces) {
+    let pieces = [outline.points];
+    for (const previous of laid) {
+      if (nearBoxes(outline, previous)) pieces = pieces.flatMap(poly => cutConvex(poly, previous.points).outside);
+    }
     const style = styleFor(path);
-    pave.disk(at, path.widthM / 2, style.lift, style.surface, 'sidewalk', 16,
-      style.pitch > 0 ? Math.atan2(path.b.z-path.a.z,path.b.x-path.a.x) : undefined);
+    const bearing = style.pitch > 0 ? Math.atan2(path.b.z - path.a.z, path.b.x - path.a.x) : undefined;
+    for (const poly of pieces) pave.patch(poly, style.lift, style.surface, 'sidewalk', 'sidewalk', bearing);
+    laid.push(outline);
   }
   if (!avenues) return;
   for (const { poly, path } of avenues.restBays) {
