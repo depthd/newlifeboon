@@ -5,6 +5,7 @@ import { randomBytes } from 'node:crypto';
 import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, resolve, join } from 'node:path';
 import { chromium } from 'playwright';
+import { yardDestinations } from '../src/city/moscow/yard-links.ts';
 
 const [home, folder, ...requested] = process.argv.slice(2);
 if (!home || !folder) throw Error('Pass the game URL and a new capture directory.');
@@ -62,7 +63,7 @@ try {
       const earlier = baseline?.results.find((r) => r.seed === seed);
       if (baseline) assert(earlier, 'Missing baseline seed ' + seed);
 
-      async function capture(kind, place) {
+      async function capture(kind, place, baselineView) {
         await page.waitForFunction(() => !window.__walker() || window.__walker().lids < 0.04);
         await page.evaluate(async () => {
           for (let i = 0; i < 8; i++) await new Promise(requestAnimationFrame);
@@ -101,7 +102,7 @@ try {
         assert(data.frame.треугольников > 500);
         const link = new URL(url);
         if (place) link.searchParams.set('place', place.id);
-        const previous = earlier?.views.find((v) => v.kind === kind && v.place === place?.id);
+        const previous = baselineView ?? earlier?.views.find((v) => v.kind === kind && v.place === place?.id);
         let before;
         if (previous?.file && basename(previous.file) === previous.file) {
           try {
@@ -246,9 +247,20 @@ try {
       ]);
       for (const [kind, candidate] of list) {
         try {
-          const previous = earlier?.views.find((v) => v.kind === kind)?.place;
-          const place = previous ? plan.places.find((p) => p.id === previous) : candidate;
-          assert(place, 'Generated destination disappeared ' + previous);
+          const previous = earlier?.views.find((v) => v.kind === kind);
+          let place = previous?.place ? plan.places.find((p) => p.id === previous.place) : candidate;
+          if (!place && kind === 'court' && previous?.place) {
+            const choices = yardDestinations(plan, previous.place);
+            const matches = choices.filter(c => c.revisions.some(r => earlier.build?.includes(r)));
+            const known = matches.length ? matches : choices;
+            if (known.length === 1) place = known[0].place;
+            else if (previous.at) {
+              const nearby = known.filter(({ place: p }) => p && [p.at, p.approach].some(at =>
+                at && Math.hypot(previous.at.x - at.x, previous.at.z - at.z) < 0.02));
+              if (nearby.length === 1) place = nearby[0].place;
+            }
+          }
+          assert(place, 'Cannot identify original destination ' + previous?.place);
           await frame.locator('#placeKind').selectOption(place.kind);
           await frame.locator('#placeTarget').selectOption(place.id);
           await frame.locator('#visitPlace').click();
@@ -277,7 +289,7 @@ try {
             await page.waitForFunction((id) => window.__moscow().venue === id, place.id, { timeout: 30000 });
             record.shopEntryMs = Date.now() - entered;
           }
-          await capture(kind, place);
+          await capture(kind, place, previous);
         } catch (error) {
           const info = await page.evaluate(() => ({
             city: window.__moscow(),

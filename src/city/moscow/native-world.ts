@@ -1,3 +1,5 @@
+import type { CityPlace } from './places.ts';
+import { resolvePlace } from './yard-links.ts';
 import * as THREE from 'three';
 import { ВИДЫ } from '../../растения/дерево.ts';
 import { ВАРИАНТОВ, type Посадка } from '../../растения/деревья.ts';
@@ -162,9 +164,15 @@ function publicSpaces(plan: District, surfaces: Surfaces, props: Instances, heig
   return { rails, occupied, transit };
 }
 
+/** Standalone consumers can pass either historical or current place URLs. */
+export function buildMoscowWorld(plan: District, params: URLSearchParams) {
+  return buildResolvedMoscowWorld(plan, params, id => resolvePlace(plan, id));
+}
+
 /** A Moscow map supplies geometry, support and locations. It creates no player,
  * camera, renderer, controls or update loop. Coordinates stay in survey metres. */
-export function buildMoscowWorld(plan: District, params: URLSearchParams) {
+export function buildResolvedMoscowWorld(plan: District, params: URLSearchParams,
+  findPlace: (id: string | null) => CityPlace | undefined = id => plan.places.find(p => p.id === id)) {
   const group = new THREE.Group();
   group.name = 'Москва';
   const base = terrainSampler(plan.site);
@@ -293,8 +301,8 @@ export function buildMoscowWorld(plan: District, params: URLSearchParams) {
   const origin = picked ?? spawnPoint(plan);
   const spawn = { ...origin, y: sample(origin.x, origin.z, picked?.y).height };
   function pedestrianStart(params:URLSearchParams) {
-  const place = plan.places.find(p=>p.id===params.get('place'));
-  const house = plan.buildings.find((b) => b.id === (place?.buildingId ?? params.get('building')));
+  const place = findPlace(params.get('place'));
+  const house = plan.buildings.find((b) => b.id === (place ? place.buildingId : params.get('building')));
   const entry = house?.entrances[place?.doorIndex ?? (Number(params.get('door')) || 0)] ?? house?.entrances[0];
   return entry
     ? (() => {

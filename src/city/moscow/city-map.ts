@@ -73,7 +73,15 @@ export function installCityMap(anchor: HTMLAnchorElement, options: Options) {
             return;
           }
           finish();
-          if (target.has('place') || target.has('building')) options.walk(target);
+          if ((target.has('place') || target.has('building')) && options.walk(target)) {
+            const url = new URL(location.href);
+            for (const key of ['place', 'building', 'door', 'look', 'street', 'along', 'direction']) {
+              const value = target.get(key);
+              if (value === null) url.searchParams.delete(key);
+              else url.searchParams.set(key, value);
+            }
+            try { history.replaceState(null, '', url.href); } catch { /* Offline viewers may restrict history. */ }
+          }
         }
       },
       { signal },

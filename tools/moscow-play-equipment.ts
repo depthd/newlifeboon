@@ -1,3 +1,4 @@
+import { resolvePlace } from '../src/city/moscow/yard-links.ts';
 import assert from 'node:assert/strict';
 import { InstancedMesh } from 'three';
 import { generateDistrict, type District, type Mode } from '../src/city/moscow/district.ts';
@@ -7,11 +8,11 @@ import { Instances, Surfaces } from '../src/city/moscow/scene-geometry.ts';
 
 const fixtures = [
   {
-    seed: 3222181716, place: 'yard/27/101', index: 101, main: 'bridge-tower',
+    seed: 3222181716, place: 'yard/27/101', main: 'bridge-tower',
     approach: { x: 1834.0118985397953, z: 148.81632632078487 }, heading: -2.2394578971346375,
   },
   {
-    seed: 616422570, place: 'yard/37/235', index: 235, main: 'toddler-house',
+    seed: 616422570, place: 'yard/37/235', main: 'toddler-house',
     approach: { x: 103.83224430097087, z: 1433.9595091153844 }, heading: 0,
   },
 ] as const;
@@ -93,8 +94,9 @@ function verifyYards(plan: District) {
 
 for (const fixture of fixtures) {
   const plan = generateDistrict('city', fixture.seed);
-  const equipment = verifyYards(plan).get(fixture.index) ?? [];
-  const place = plan.places.find(p => p.id === fixture.place);
+  const place = resolvePlace(plan, fixture.place);
+  assert.ok(place?.yardIndex !== undefined);
+  const equipment = verifyYards(plan).get(place.yardIndex) ?? [];
   assert.ok(place?.approach && dist(place.approach, fixture.approach) < 1e-8, 'Сместилась точка входа для камеры');
   assert.ok(place.facing && Math.abs(Math.atan2(place.facing.z, place.facing.x) - fixture.heading) < 1e-8,
     'Изменилось направление камеры');
