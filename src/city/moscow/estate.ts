@@ -27,7 +27,7 @@ import type { Link } from './access.ts';
 
 export type HousingClass = 'standard' | 'comfort' | 'business' | 'premium';
 type Segment = { a: P; b: P };
-type FrontUse = 'residential' | 'shop' | 'service';
+type FrontUse = 'residential' | 'shop' | 'service' | 'ancillary';
 export interface EstateSection {
   poly: P[];
   floors: number;

@@ -1,11 +1,46 @@
 import * as THREE from 'three';
 import type { Material } from '../../surface/index.ts';
 import type { District } from './district.ts';
-import { dist, mix, project, sidewalkWidth, type P } from './geometry.ts';
+import { dist, fits, mix, project, sidewalkWidth, type P } from './geometry.ts';
 import { elevation, groundFacets, TERRAIN_STEP } from './terrain.ts';
 import { Instances, Surfaces } from './scene-geometry.ts';
 import { sportsFenceMesh } from './sports-fences.ts';
 import { drawSign, priorityPlate } from './sign-face.ts';
+
+const footWidth = 1.45;
+
+export function entranceLandings(plan: District) {
+  const landings = new Map<number, { poly: P[]; bearing: number; width: number }>();
+  const neighbours = plan.blocks.map(() => [] as District['buildings']);
+  for (const b of plan.buildings) neighbours[b.blockId].push(b);
+  for (const b of plan.buildings) {
+    if (b.kind !== 'house') continue;
+    const width = { historic: 1.82, panel: 2.10, estate: 2.44 }[b.housingType];
+    const obstacles = neighbours[b.blockId].filter(other => other !== b).map(other => other.poly);
+    for (const entry of b.entrances) {
+      const { at, linkIndex, edgeIndex, outward: n } = entry;
+      if (entry.kind !== 'stairwell' || linkIndex === null || edgeIndex < 0) continue;
+      const link = plan.links[linkIndex];
+      if (link.kind !== 'foot') continue;
+      const [door, end] = dist(at, link.a) < dist(at, link.b) ? [link.a, link.b] : [link.b, link.a];
+      const length = dist(door, end);
+      if (dist(at, door) > 0.005 || length < 0.70 || length > 1.23 ||
+        (end.x - door.x) * n.x + (end.z - door.z) * n.z < 0.99 * length) continue;
+      const half = Math.min(width / 2, dist(at, b.poly[edgeIndex]) - 0.03,
+        dist(at, b.poly[(edgeIndex + 1) % b.poly.length]) - 0.03);
+      if (half <= footWidth / 2) continue;
+      const side = (p: P, d: number) => ({ x: p.x + n.z * d, z: p.z - n.x * d });
+      // The short approach flares at the door, then meets the original path
+      // at its existing width and grade. No kerb is added to the walking line.
+      const turn = mix(door, end, 0.45);
+      const poly = [side(door, -half), side(turn, -half), side(end, -footWidth / 2),
+        side(end, footWidth / 2), side(turn, half), side(door, half)];
+      if (fits(poly, plan.blocks[b.blockId].poly, obstacles, 0.02))
+        landings.set(linkIndex, { poly, bearing: Math.atan2(n.z, n.x), width: half * 2 });
+    }
+  }
+  return landings;
+}
 
 export function urbanScene(plan: District, surfaces: Surfaces, props: Instances) {
   const base = (p: P) => elevation(plan.site, p.x, p.z);
@@ -159,10 +194,15 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
       }
     }
   }
-  for (const l of plan.links) {
+  const landings = entranceLandings(plan);
+  for (const [i, l] of plan.links.entries()) {
     if ('shorePathId' in l) continue; // waterfrontScene draws these at their surveyed height.
-    if (l.kind === 'drive') gradedStrip(l.a, l.b, 4.8, 0.074, '#81817a', 'asphalt');
-    if (l.kind === 'foot') gradedStrip(l.a, l.b, 1.45, 0.105, '#b2aa95', 'sidewalk');
+    const landing = landings.get(i);
+    if (landing) {
+      for (const cell of groundFacets(landing.poly))
+        surfaces.polygon(cell, surface(0.105), '#b2aa95', 'sidewalk', 'sidewalk', landing.bearing);
+    } else if (l.kind === 'drive') gradedStrip(l.a, l.b, 4.8, 0.074, '#81817a', 'asphalt');
+    else if (l.kind === 'foot') gradedStrip(l.a, l.b, footWidth, 0.105, '#b2aa95', 'sidewalk');
   }
   for (const l of plan.curbs) {
     walkStrip(l.a, l.b, l.blockId, l.startHeightM, l.endHeightM);

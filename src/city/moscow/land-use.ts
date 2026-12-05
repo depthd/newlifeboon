@@ -1,4 +1,4 @@
-import { area, center, dist, type Block, type Building, type P, type Random } from './geometry.ts';
+import { area, center, dist, type Block, type Random } from './geometry.ts';
 import { localGrade, valleyAxis, type Site } from './terrain.ts';
 
 export type Fabric = 'center' | 'micro' | 'estate';
@@ -98,37 +98,6 @@ export function landUse(blocks: Quarter[], site: Site, mode: 'city' | Fabric, ra
       },
     };
   });
-}
-const shops = [
-  ['cafe', 'Тёплый хлеб'],
-  ['grocery', 'Продукты'],
-  ['pharmacy', 'Аптека'],
-  ['boutique', 'Ателье'],
-  ['coffee', 'Кофейня'],
-  ['books', 'Книжный'],
-  ['market', 'Городской пассаж'],
-] as const;
-export function storefront(b: Building, use: LandUse, random: Random, nearStation: boolean) {
-  if (
-    b.kind !== 'shop' &&
-    (b.kind !== 'house' ||
-      b.doors.length < 2 ||
-      random() > (nearStation ? 0.35 : use === 'employment' ? 0.3 : 0.045))
-  )
-    return;
-  const large = b.kind === 'shop' && area(b.poly) > 590;
-  return streetBusiness(b.doors[b.kind === 'house' ? b.doors.length - 1 : 0], random, large);
-}
-export function streetBusiness(entrance: P, random: Random, large = false, service = false) {
-  const options = service
-    ? ([
-        ['pickup', 'Пункт выдачи'],
-        ['atelier', 'Мастерская'],
-        ['salon', 'Парикмахерская'],
-      ] as const)
-    : shops;
-  const [kind, name] = large ? shops[6] : options[Math.floor(random() * (service ? options.length : 6))];
-  return { kind, name, entrance, lit: true };
 }
 export function localSeed(id: string, seed: number) {
   let h = seed >>> 0;

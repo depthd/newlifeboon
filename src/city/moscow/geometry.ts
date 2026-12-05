@@ -26,6 +26,8 @@ export interface Building {
   poly: P[];
   floors: number;
   doors: P[];
+  /** Optional independent street lease in a historic courtyard house. */
+  leaseDoor?: P;
 }
 export interface Yard {
   kind: 'garden' | 'play' | 'pitch';

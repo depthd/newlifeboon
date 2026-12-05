@@ -1105,26 +1105,44 @@ function walkNetwork(streets: Street[], links: WalkingLink[], anchors: WalkPoint
   };
   return { graph, points, sidewalkVertices, nodeOf };
 }
+// Update shortest distances from an additional origin; a previous origin's
+// shorter distance bounds the search. Streets, crossings and overpasses use
+// exactly the same pedestrian graph as an in-game journey.
+function extendWalkDistances(graph: ReturnType<typeof walkNetwork>['graph'], start: string,
+  distance: Map<string, number>, radius: number, previous?: Map<string, string>) {
+  if (!graph.has(start) || distance.get(start) === 0) return;
+  const queue = new Queue<string>();
+  distance.set(start, 0);
+  queue.push(start, 0);
+  for (let n = queue.pop(); n; n = queue.pop()) {
+    if (n.cost !== distance.get(n.id)) continue;
+    for (const e of graph.get(n.id) ?? []) {
+      const d = n.cost + e.length;
+      if (d > radius || d >= (distance.get(e.id) ?? Infinity)) continue;
+      queue.push(e.id, d);
+      distance.set(e.id, d);
+      previous?.set(e.id, n.id);
+    }
+  }
+}
+
+export function walkingCatchment(streets: Street[], links: WalkingLink[], radius = Infinity) {
+  const { graph, nodeOf } = walkNetwork(streets, links);
+  const distance = new Map<string, number>();
+  return {
+    add(at: P) { extendWalkDistances(graph, nodeOf(at), distance, radius); },
+    metres(at: P) { return distance.get(nodeOf(at)) ?? Infinity; },
+  };
+}
+
 function walkTransfers(blueprint: TransitBlueprint, portals: TransitPortal[], links: Link[]) {
   const { graph, points } = walkNetwork(blueprint.streets, links);
   const walks = new Map<string, { distance: Map<string, number>; previous: Map<string, string> }>();
   function tree(start: string) {
     const existing = walks.get(start);
     if (existing) return existing;
-    const distance = new Map([[start, 0]]),
-      previous = new Map<string, string>(),
-      queue = new Queue<string>();
-    queue.push(start, 0);
-    for (let n = queue.pop(); n; n = queue.pop()) {
-      if (n.cost !== distance.get(n.id)) continue;
-      for (const e of graph.get(n.id) ?? []) {
-        const d = n.cost + e.length;
-        if (d > 300 * journeyAssumptions.walkMps || d >= (distance.get(e.id) ?? Infinity)) continue;
-        queue.push(e.id, d);
-        distance.set(e.id, d);
-        previous.set(e.id, n.id);
-      }
-    }
+    const distance = new Map<string, number>(), previous = new Map<string, string>();
+    extendWalkDistances(graph, start, distance, 300 * journeyAssumptions.walkMps, previous);
     const result = { distance, previous };
     walks.set(start, result);
     return result;

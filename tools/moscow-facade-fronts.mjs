@@ -47,6 +47,16 @@ try {
         }
       }
       city.userData.dispose();
+      const mall = cityFacades([{ ...base, id: 'mall', kind: 'shop', sections: undefined,
+        poly: a, floors: 2, eavesM: 8.5, heightM: 9, groundFloorHeight: 4.6,
+        doors: [p(7,0)], storefront: { entrance: p(7,0), kind: 'market', name: 'ТЦ «Городской пассаж»' },
+      }], 42);
+      const lettering = mall.children.find(m => m.material.name === 'city-shop-signs');
+      const signPosition = lettering.geometry.attributes.position, normal = lettering.geometry.attributes.normal;
+      const frontFace = Array.from({length: signPosition.count}, (_, i) => i).filter(i => normal.getZ(i) < -0.99);
+      if (!frontFace.length || frontFace.some(i => signPosition.getZ(i) >= -1.35))
+        throw Error('Mall lettering must face the footway on the outer canopy fascia');
+      mall.userData.dispose();
       const panel = cityFacades([{ ...base, sections: undefined, groundFloorHeight: undefined,
         housingClass: undefined, era: '1971-1991', id: 'slab', poly: rect(0, 40),
         doors: [p(20, 0)], floors: 9, eavesM: 26.4, heightM: 27 }], 42);
@@ -127,6 +137,54 @@ try {
   assert.ok(estates.every((p, i) => !i || p.glazedWidth > estates[i-1].glazedWidth + 0.4), 'Glazing widens by housing class');
   assert.ok(estates[2].glazedHead > estates[0].glazedHead + 0.25, 'Business vestibules have taller transoms');
   console.log('Residential entrances OK: masonry profiles, panel porch, four estate classes, clearance, shared tile.');
+  const axes = await page.evaluate(async () => {
+    const { cityFacades } = await import('/src/city/moscow/facades-3d.ts');
+    const doors = [{ x: 8.25, z: 0 }, { x: 14.19, z: 0 }, { x: 21.63, z: 0 }];
+    const slab = { id: 'axes', blockId: 1, kind: 'house', floors: 9, heightM: 27, eavesM: 26.4,
+      era: '1971-1991', roof: 'flat', doors,
+      poly: [{ x: 0, z: 0 }, { x: 40, z: 0 }, { x: 40, z: 12 }, { x: 0, z: 12 }],
+      entrances: doors.map((at, doorIndex) => ({ at, doorIndex, widthM: 1.25,
+        kind: doorIndex === 1 ? 'public' : 'stairwell' })) };
+    const city = cityFacades([slab], 42);
+    const windows = {}, plaques = [];
+    for (const mesh of city.children.filter(m => m.material.name === 'city-entrance-panels')) {
+      const { position: p, uv } = mesh.geometry.attributes;
+      for (let i = 0; i < p.count; i += 4) {
+        const x = (p.getX(i) + p.getX(i + 1)) / 2;
+        const h = p.getY(i + 2) - p.getY(i);
+        if (Math.abs(p.getZ(i) + 0.053) < 1e-4 && Math.abs(h - 0.77) < 1e-4) {
+          const center = x.toFixed(2);
+          windows[center] = (windows[center] ?? 0) + 1;
+        }
+        if (Math.abs(p.getY(i) - 1.73) < 1e-4 && Math.abs(h - 0.23) < 1e-4) {
+          const digit = Math.round((uv.getX(i) * 512 - 113) / 32);
+          plaques.push(digit);
+        }
+      }
+    }
+    city.userData.dispose();
+    function fullWindowAtAddress(addressPlaque) {
+      const facade = cityFacades([{ ...slab, addressPlaque }], 42);
+      const found = facade.children.filter(m => m.material.name === 'city-wall-panel').some(m => {
+        const { position: p, uv } = m.geometry.attributes;
+        for (let i = 0; i < p.count; i += 4) {
+          if (Math.abs(p.getZ(i)) < 1e-4 && Math.abs(p.getZ(i + 1)) < 1e-4 &&
+            p.getY(i + 2) < 3.6 && p.getX(i) > 33 && p.getX(i + 1) < 33 &&
+            Math.abs(uv.getX(i + 1) - uv.getX(i)) > 0.1) return true;
+        }
+        return false;
+      });
+      facade.userData.dispose();
+      return found;
+    }
+    return { windows, plaques, addressPier: [fullWindowAtAddress(), fullWindowAtAddress({
+      at: { x: 33, z: -0.14 }, normal: { x: 0, z: -1 }, height: 2.75,
+    })] };
+  });
+  assert.deepEqual(axes.windows, { '8.25': 8, '21.63': 8 }, 'The stair windows share the measured door axes');
+  assert.deepEqual(axes.plaques, [1, 2], 'Number the residential doors in order, even beside a public door');
+  assert.deepEqual(axes.addressPier, [true, false], 'Keep the address plates on a solid pier');
+  console.log('Panel stairs align with the doors. Entrance numbers and address piers are reserved.');
   // Examine the rendered vertices against independently sampled pavement in the audited city.
   const audit = await page.evaluate(async () => {
     const { cityFacades } = await import('/src/city/moscow/facades-3d.ts');
@@ -184,7 +242,7 @@ try {
         const position = k => (nightLights[k](i) + nightLights[k](i+1)) / 2;
         index(lights, position('getX'), position('getZ'), position('getY'), 0);
       }
-      let count = 0, oldMisses = 0, maxLipError = 0, maxCenterRise = 0, maxApproachRise = 0;
+      let count = 0, leases = 0, leaseMisses = 0, oldMisses = 0, maxLipError = 0, maxCenterRise = 0, maxApproachRise = 0;
       const named = [], bad = [];
       for (const b of buildings) for (const point of b.doors) {
         const e = b.entrances.find(e => Math.hypot(e.at.x - point.x, e.at.z - point.z) < 0.02);
@@ -196,7 +254,11 @@ try {
         const light = find(lights, ...at(0,0.28), 0);
         const samples = [0,0.34].flatMap(d => [-w/2,0,w/2].map(s => support(...at(s,d))));
         const highest = Math.max(...samples), middle = support(...at(0,0));
-        oldMisses += Math.abs(b.baseM - bare(point.x,point.z)) > 0.5;
+        const highGrade = Math.abs(b.baseM - bare(point.x,point.z)) > 0.5;
+        oldMisses += highGrade;
+        if (b.leaseDoor && Math.hypot(b.leaseDoor.x-point.x, b.leaseDoor.z-point.z) < 0.02) {
+          leases++; leaseMisses += highGrade;
+        }
         count++;
         if (!landing || !door || !light) { bad.push({label, landing:!!landing, door:!!door, light:!!light}); continue; }
         maxLipError = Math.max(maxLipError, Math.abs(landing.y - highest - 0.015));
@@ -211,7 +273,7 @@ try {
         if (label === 'm44-5/0' || label === 'm42-2/1') named.push({label, base:b.baseM, grade:middle, sill:landing.y, leaf:door.y});
       }
       facades.userData.dispose();
-      result.push({mode, count, oldMisses, maxLipError, maxCenterRise, maxApproachRise, named, bad:bad.slice(0,10)});
+      result.push({mode, count, leases, leaseMisses, oldMisses, maxLipError, maxCenterRise, maxApproachRise, named, bad:bad.slice(0,10)});
     }
     // A long falling wall must reach the ground at every bay, with horizontal plinth
     // courses. Check the actual shell vertices and compare the entire roof buffer.
@@ -257,10 +319,17 @@ try {
       return total;
     });
     flat.userData.dispose(); graded.userData.dispose();
-    return {doors:result, roofSame, rows, floors:big.floors, steps:caps.size, holes:holes.length};
+    const plannedDoors = plan.buildings.flatMap(b => b.entrances.map(e => ({ b, e })));
+    const expected = { count: plannedDoors.length,
+      high: plannedDoors.filter(({ b, e }) => Math.abs(b.baseM - bare(e.at.x, e.at.z)) > 0.5).length,
+      leases: plan.buildings.filter(b => b.leaseDoor).length };
+    return {doors:result, expected, roofSame, rows, floors:big.floors, steps:caps.size, holes:holes.length};
   });
   for (const run of audit.doors) {
-    assert.equal(run.count, 1740); assert.equal(run.oldMisses, 306);
+    assert.equal(run.count, audit.expected.count, 'Every planned doorway must have a rendered threshold');
+    assert.equal(run.oldMisses, audit.expected.high);
+    assert.equal(run.leases, audit.expected.leases);
+    assert.ok(run.oldMisses > 0 && run.leases > 0);
     assert.deepEqual(run.bad, []);
     assert.ok(run.maxLipError < 0.001 && run.maxApproachRise < 0.011);
     assert.equal(run.named.length, 2);

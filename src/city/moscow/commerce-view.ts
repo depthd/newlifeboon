@@ -521,7 +521,14 @@ export function furnishVenue(place: Venue, surfaceHeight: (x: number, z: number)
     const count = Math.max(1, Math.floor((depth - start - 0.65) / 3.65));
     const pitch = (depth - start - 0.65) / count;
     const paintBorder = '#8d7b62';
-    const tenants = ['Книжная лавка', 'Булочная', 'Одежда', 'Гастроном'];
+    const tenants = [
+      { name: 'Книжная лавка', stock: 'books', paint: '#486f6d' },
+      { name: 'Кофейня', stock: 'coffee', paint: '#af7752' },
+      { name: 'Одежда', stock: 'clothes', paint: '#7a6674' },
+      { name: 'Гастроном', stock: 'grocery', paint: '#6c7953' },
+      { name: 'Пункт выдачи', stock: 'parcels', paint: '#615579' },
+      { name: 'Булочная', stock: 'bread', paint: '#98714d' },
+    ] as const;
     const first = Math.floor(r() * tenants.length);
     for (const side of [-1, 1]) {
       const wall = edge(side),
@@ -532,26 +539,28 @@ export function furnishVenue(place: Venue, surfaceHeight: (x: number, z: number)
         const z = start + (i + 0.5) * pitch,
           a = (side * Math.PI) / 2;
         const b = fixture(line, z, a),
-          which = (first + i + (side > 0 ? 2 : 0)) % 4;
-        const paint = ['#486f6d', '#af7752', '#7a6674', '#6c7953'][which];
+          { name, stock, paint } = tenants[(first + i + (side > 0 ? count : 0)) % tenants.length];
         const w = pitch - 0.18;
         b.part(0, height - 0.31, 0, w, 0.4, 0.32, paint);
-        b.label(0, height - 0.31, -0.17, tenants[which], Math.min(w - 0.2, 2.4), 0.32, paint);
+        b.label(0, height - 0.31, -0.17, name, Math.min(w - 0.2, 2.4), 0.32, paint);
         for (const u of [-w / 2 + 0.08, w / 2 - 0.08])
           b.part(u, (height - 0.49) / 2, 0, 0.16, height - 0.49, 0.24, wood, true);
         b.part(w / 2 - 0.04, 1.08, reach / 2, 0.08, 2.16, reach - 0.18, '#c6b8a2', true);
         b.part(0, 0.008, reach / 2, w - 0.16, 0.012, reach - 0.22, '#bbad96');
         const back = fixture(wall - side * 0.43, z, a);
-        if (which === 2) rail(back, w - 0.45);
-        else stocked(back, w - 0.36, which === 0 ? 'books' : which === 1 ? 'bread' : 'grocery');
+        if (stock === 'clothes') rail(back, w - 0.45);
+        else if (stock === 'coffee') {
+          worktop(back, w - 0.36, wood);
+          pastry(back, w - 0.36);
+        } else stocked(back, w - 0.36, stock);
         if (reach > 2.45) {
           // A glazed display occupies one side of the frontage. The other side
           // remains a full-height open entrance to this tenant's sales floor.
           const windowW = w * 0.37,
             u = w * 0.28;
           const window = fixture(line + side * 0.44, z - side * u, a);
-          if (which === 2) rail(window, windowW);
-          else stocked(window, windowW, which === 1 ? 'bread' : which === 0 ? 'books' : 'grocery', 1.24);
+          if (stock === 'clothes') rail(window, windowW);
+          else stocked(window, windowW, stock === 'coffee' ? 'bread' : stock, 1.24);
           b.glass(u, 1.14, 0.08, windowW, 1.83, 0.02);
           for (const end of [-1, 1]) b.part(u + (end * windowW) / 2, 1.12, 0.06, 0.047, 2.03, 0.05, steel);
           b.part(u, 2.13, 0.06, windowW, 0.055, 0.05, steel);
@@ -644,7 +653,15 @@ export function furnishVenue(place: Venue, surfaceHeight: (x: number, z: number)
     if (depth >= 2.45) {
       if (cafe) stocked(b, w, 'bread', 1.48);
       else if (kind === 'pickup') stocked(b, w, 'parcels', 1.48);
-      else if (kind === 'boutique' || kind === 'atelier') rail(b, w);
+      else if (kind === 'atelier') {
+        worktop(b, Math.min(2.4, w), wood);
+        b.part(0, 1.04, 0, 0.52, 0.09, 0.31, milk);
+        b.part(0.17, 1.19, 0, 0.14, 0.30, 0.25, milk);
+        b.part(0, 1.32, 0, 0.46, 0.12, 0.24, milk);
+      } else if (kind === 'salon') {
+        b.part(0, 1.38, 0, Math.min(1.3, w), 1.04, 0.06, '#aec8c7');
+        b.part(0, 0.85, -0.07, Math.min(1.46, w), 0.09, 0.40, wood, true);
+      } else if (kind === 'boutique') rail(b, w);
       else stocked(b, w, kind === 'books' ? 'books' : kind === 'pharmacy' ? 'pharmacy' : 'grocery', 1.52);
     } else b.part(0, 1.5, 0.18, w, 0.34, 0.08, accent);
   } else if (market) arcade();
