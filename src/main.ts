@@ -9,7 +9,7 @@ import {
 import { частиВещи } from './модели.ts';
 import { ВИДЫ, КУСТЫ } from './растения/дерево.ts';
 import { ЗАПАС_ДЕРЕВА, деревьяДворов, деревьяУлиц, кустыДворов } from './city/зелень.ts';
-import { полеПоШагам, полеТравы } from './растения/поле.ts';
+import { полеПоШагам, полеТравы, скользящееПоле } from './растения/поле.ts';
 import { ПОРЯДОК as ТРАВЫ } from './растения/показ.ts';
 import { ПОРЯДОК_ЛИСТВЫ as ЛИСТВЫ } from './растения/деревья.ts';
 import { занято, наЗемлеПосёлка, откудаСмотретьВоДвор } from './city/двор.ts';
@@ -1889,7 +1889,7 @@ viewer.onFrame((dt, elapsed) => {
 // Both city generators feed the same grass, wind, footprints and foliage renderer.
 if (moscow) {
   const { grassCover, grassGrowsAt, plantings } = moscow;
-  viewer.трава().источник(окно => полеПоШагам(surface, null, окно, { покрытие: grassCover, растётВ: grassGrowsAt }));
+  viewer.трава().источник(скользящееПоле(surface, { покрытие: grassCover, растётВ: grassGrowsAt }));
   viewer.деревья().поставить(plantings);
   mirrorTrees = plantings.map(t => ({ x: t.x, z: t.z, y: t.масштаб * 5 }));
 } else {

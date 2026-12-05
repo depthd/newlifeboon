@@ -281,7 +281,7 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
     site,
     parks,
     estateItems,
-    parkAvenues: parks.map(park => parkAvenues(park, cycling.paths)),
+    parkAvenues: parks.map(park => parkAvenues(park, cycling.paths, streets)),
     shore,
     fringe,
     shoreFurniture: shore ? shorePlanting(shore, зерно(seed ^ 0x6749)) : [],

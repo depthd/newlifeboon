@@ -874,7 +874,9 @@ function roofMaterial(seed: number) {
 
 // Joinery, vestibules and their finishes share one city texture. The vestibule image spans the complete
 // glazed opening, including sidelights, so mullions do not repeat the room.
-const detailWhiteUV: UV = [208 / 512, 1 - 536 / 768, 208 / 512, 1 - 536 / 768];
+// Give solid details a nonzero UV footprint inside the white swatch.
+// llvmpipe's anisotropic sampler can return black for collapsed UVs.
+const detailWhiteUV: UV = [206 / 512, 1 - 538 / 768, 210 / 512, 1 - 534 / 768];
 function entranceMaterial(seed: number) {
   const g = canvas(512, 768), rand = noise(seed, 'entrance joinery');
   function box(color: string, x: number, y: number, w: number, h: number) {
@@ -958,7 +960,7 @@ function entranceMaterial(seed: number) {
   polygon('#e4edea35', [[15, 0], [52, 0], [122, 256], [100, 256]]);
   polygon('#c7d7ce2e', [[151, 0], [161, 0], [221, 256], [210, 256]]);
   g.restore();
-  // All untextured detail in this tile samples one white, non-emitting texel.
+  // Solid details sample the interior of this white, non-emitting swatch.
   // Reserve it in the unused part of the ceramic swatch, beyond the widest cheek.
   const emission = canvas(512, 768);
   emission.drawImage(g.canvas, 0, 0);

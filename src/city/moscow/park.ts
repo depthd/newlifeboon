@@ -338,7 +338,7 @@ function landscape(park: Park, random: Random) {
     park.zones.every((z) => (z === meadow || !inside(at, z.poly)) && edgeDist(at, z.poly) > radius + 0.3) &&
     park.furniture.every((f) => dist(at, f.at) > radius + f.radiusM + 0.5);
   for (const path of park.paths) {
-    if (path.role === 'approach') continue;
+    if (path.role === 'approach' || path.role === 'entry') continue;
     const length = dist(path.a, path.b),
       n = left(path.a, path.b);
     for (const kind of ['bench', 'lamp'] as const) {

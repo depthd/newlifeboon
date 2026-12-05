@@ -53,7 +53,8 @@ const seeds = process.argv
   .map(Number);
 for (const mode of ['center', 'micro', 'estate', 'city'] as Mode[]) {
   let prev = '';
-  for (const seed of seeds.length ? seeds : [6, 42, 44]) {
+  const defaultSeeds = mode === 'city' ? [6, 42, 44, 3974987321] : [6, 42, 44];
+  for (const seed of seeds.length ? seeds : defaultSeeds) {
     const start = performance.now(),
       p = generateDistrict(mode, seed);
     assert.ok(
@@ -125,13 +126,34 @@ for (const mode of ['center', 'micro', 'estate', 'city'] as Mode[]) {
             'Переход без щита',
           );
       assert.ok(
-        p.markings.some((m) => m.ownerId === crossing.id),
+        p.markings.some((m) =>
+          m.ownerId === crossing.id && m.kind === 'zebra' &&
+          m.code === (crossing.width > 6 ? '1.14.2' : '1.14.1') && m.polygons.length > 0,
+        ),
         'Нет разметки',
       );
       assert.ok(
         !p.medians.some((m) => segmentDistance(m.a, m.b, ...crossing.curbs) < 1.9),
         'Разделитель закрывает переход',
       );
+    }
+    if (mode === 'city' && seed === 3974987321) {
+      const walk = p.crossings.find(c => c.streetIndex === 48 && dist(c.at, { x: 25.19, z: 13.22 }) < 10);
+      assert.ok(walk, 'Пропал переход между кварталами 20 и 44 у острого примыкания');
+      const link = p.links[walk.linkIndex];
+      for (const block of [20, 44]) {
+        assert.ok(cityLinks.some(l => l.blockId === block && l.kind === 'sidewalk' &&
+          [link.a, link.b].some(at => Math.min(dist(at, l.a), dist(at, l.b)) < 0.001)),
+          'Переход не соединён с тротуаром квартала ' + block);
+        assert.ok(p.ramps.some(r => r.blockId === block && r.kind === 'crossing' &&
+          r.widthM >= walk.width - 0.001 && walk.curbs.some(at => dist(at, project(at, r.a, r.b)) < 0.001)),
+          'Нет полного понижения в квартале ' + block);
+      }
+      // Street 49 runs along z = 0. Even the nearest corner of the reserved sign area must clear it.
+      const road = p.streets[48], len = dist(road.a, road.b);
+      const nearestZ = walk.at.z - (walk.width / 2 + 0.8) * Math.abs(road.b.z - road.a.z) / len
+        - (road.width / 2 + 1.3) * Math.abs(road.b.x - road.a.x) / len;
+      assert.ok(nearestZ > p.streets[49].width / 2, 'Площадка перехода заходит на соседнюю улицу');
     }
     for (const park of p.parks) {
       assert.ok(park.entries.length >= 1 && park.paths.length > 0, park.status);

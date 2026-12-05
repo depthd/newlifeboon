@@ -207,6 +207,10 @@ function draw() {
             chess: '#ccc6aa',
           }[zone.kind],
         );
+      for (const entrance of plan.parkAvenues[i].entrances ?? []) for (const bay of entrance.bays) {
+        polygon(bay.poly, '#c7bfad');
+        if (detailed) for (const item of bay.items) polygon(item.footprint, '#71695c');
+      }
       for (const bed of plan.parkAvenues[i].beds) polygon(bed.poly, '#879572');
       for (const bay of plan.parkAvenues[i].restBays) polygon(bay.poly, '#c2b9a2');
       for (const path of park.paths) segment(path.a, path.b, path.widthM, '#e1d7bc');

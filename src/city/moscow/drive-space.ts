@@ -45,6 +45,8 @@ export function obstacleOutlines(plan: District, rails: Rail[] = []): Obstacle[]
       if (f.kind === 'lamp') add(rect(f.at, 0, 0.14, 0.14), true);
     }
   }
+  for (const avenue of plan.parkAvenues ?? []) for (const entrance of avenue.entrances ?? [])
+    for (const bay of entrance.bays) for (const item of bay.items) add(item.footprint, true);
   for (const f of plan.shoreFurniture) {
     if (f.kind === 'native') {
       add(rect(f.at, f.heading, 2 * f.trunkRadius, 2 * f.trunkRadius), true, f.groundY);

@@ -52,6 +52,7 @@ const ПРОЙТИ = [
   ['расстановка и геометрия оборудования дворов Москвы', ['tools/moscow-play-equipment.ts']],
   ['опора и безопасность троп на окраине Москвы', ['tools/moscow-fringe.ts']],
   ['посадки на дальнем берегу реки', ['tools/moscow-bank-landscape.ts']],
+  ['парк со стороны улицы: входы и свободные проходы', ['tools/moscow-park-entrances.ts']],
   ['аллеи парков, посадки и подходы к скамьям', ['tools/moscow-park-avenues.ts']],
   ['режимы светофоров и стоп-линии', ['tools/moscow-signals.ts']],
   ['геометрия и оформление узлов пересадки', ['tools/moscow-transit-profile.ts']],
