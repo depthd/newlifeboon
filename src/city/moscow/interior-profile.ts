@@ -1,10 +1,24 @@
 import type { HousingClass } from './land-use.ts';
+import type { P } from './geometry.ts';
+
+export interface CommercialRoom {
+  buildingId: string;
+  doorIndex: number;
+  origin: P;
+  inward: P;
+  left: number;
+  right: number;
+  depth: number;
+}
 
 export type InteriorHouse = import('./geometry.ts').Building & {
   era: string;
   roof: string;
   heightM: number;
   firstStoreyM?: number;
+  exteriorDoorIndex?: number;
+  sectionIndex?: number;
+  shops?: readonly CommercialRoom[];
 };
 
 type Period = 'pre1917' | '1917-1955' | '1956-1970' | '1971-1991' | 'post1991';

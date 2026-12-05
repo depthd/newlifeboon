@@ -723,15 +723,14 @@ function makeDeck(
             panelBox((i + 0.5) / slats, 1.15, 0.065, 0.023, 2.12, 0.039, decor.wood);
         }
         const n = Math.max(2, Math.floor(width / 0.22));
-        const firstGroup = plan.apartments[0]?.number;
         panelBox(0.5, 1.16, 0.097, width + 0.045, 0.55, 0.027, decor.trim);
         for (let col = 0; col < n; col++) for (let row = 0; row < 3; row++) {
           const u = (col + 0.5) / n, y = 0.991 + row * 0.165;
           panelBox(u, y, 0.132, width / n - 0.014, 0.151, 0.055, modern ? decor.wood : decor.metal);
           panelBox(u, y + 0.031, 0.162, width / n * 0.56, 0.013, 0.008, '#313e3b');
         }
-        const text = firstGroup && plan.apartments.length > 1
-          ? 'КВ. ' + firstGroup + '–' + plan.apartments.at(-1)!.number * plan.floors
+        const text = plan.apartmentCountInSection > 1
+          ? 'КВ. 1–' + plan.apartmentCountInSection
           : 'ПОДЪЕЗД ' + entranceNumber;
         const backing = (p: P) => ({ x: p.x + nx * 0.024, z: p.z + nz * 0.024 });
         label(backing(anchor(0)), backing(anchor(1)), 1.65, text, owner.center, width, 0.22);
