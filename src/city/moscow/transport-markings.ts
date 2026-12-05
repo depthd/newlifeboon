@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { dist, mix, project, segmentDistance, type P } from './geometry.ts';
+import { dist, mix, project, type P } from './geometry.ts';
 import type { District } from './district.ts';
 import type { Point3, Surfaces } from './scene-geometry.ts';
 
@@ -56,40 +56,23 @@ export function transportMarkings(plan: District, surfaces: Surfaces) {
   }
 
   const level = (p: P) => surfaces.ground(p.x, p.z);
-  const obstacles = plan.links.filter(l => l.kind === 'crossing' || l.kind === 'drive');
-  const stops: { a: P; b: P }[] = [];
-  for (const sign of plan.destinations.signs) {
-    if (sign.kind !== 'bus-stop') continue;
-    const run = { x: -sign.facing.x, z: -sign.facing.z };
-    const right = { x: -run.z, z: run.x };
-    const road = plan.streets.find(s => {
-      const foot = project(sign.anchor, s.a, s.b), len = dist(s.a, s.b);
-      const cosine = ((s.b.x - s.a.x) * run.x + (s.b.z - s.a.z) * run.z) / len;
-      const offset = (sign.anchor.x - foot.x) * right.x + (sign.anchor.z - foot.z) * right.z;
-      return Math.abs(cosine) > 0.99 && Math.abs(offset - s.width / 2 - 1.4) < 1;
-    });
-    if (!road) continue;
-    const foot = project(sign.anchor, road.a, road.b);
+  const sites = new Set<string>();
+  for (const stop of plan.transit.portals) {
+    if (!stop.platform || sites.has(stop.siteId)) continue;
+    sites.add(stop.siteId);
+    const { a, b } = stop.platform;
+    const run = stop.heading, length = dist(a, b);
     const at = (m: number, fromCurb: number): P => ({
-      x: foot.x + run.x * m + right.x * (road.width / 2 - fromCurb),
-      z: foot.z + run.z * m + right.z * (road.width / 2 - fromCurb),
+      x: a.x + run.x * m + run.z * fromCurb,
+      z: a.z + run.z * m - run.x * fromCurb,
     });
-    const a = at(0, 1.25), b = at(16, 1.25);
-    // Keep the entire stop on one straight curb, outside crossings, junction
-    // mouths, driveways, waterfront approaches and neighbouring boarding zones.
-    if ([a, b].some(p => dist(p, project(p, road.a, road.b)) > road.width / 2 ||
-      Math.min(dist(p, road.a), dist(p, road.b)) < road.width / 2 + 3)) continue;
-    if (obstacles.some(l => segmentDistance(a, b, l.a, l.b) < 4.5) ||
-      plan.streets.some(s => s !== road && segmentDistance(a, b, s.a, s.b) < s.width / 2 + 2.5) ||
-      plan.shore?.cityJoins.some(j => dist(j.at, project(j.at, a, b)) < j.mouthWidthM / 2 + 3) ||
-      stops.some(s => segmentDistance(a, b, s.a, s.b) < 4)) continue;
-    // GOST R 51256-2018, Fig. B.4, marking 1.17.1. The two-metre
-    // diagonals alternate between the kerb side and the inside of the lane.
+    // GOST R 51256-2018, Fig. B.4, marking 1.17.1. Use the same
+    // approved platform as the calls and stop pole, whether staggered or paired.
     const corners = [at(0, 0.25), at(0, 2.25)];
-    for (let m = 2; m <= 16; m += 2) corners.push(at(m, m % 4 === 0 ? 2.25 : 0.25));
-    corners.push(at(16, 0.25));
+    const count = Math.round(length / 2);
+    for (let i = 1; i <= count; i++) corners.push(at(length * i / count, i % 2 === 0 ? 2.25 : 0.25));
+    corners.push(at(length, 0.25));
     paint(corners.slice(1).map((p, i) => [corners[i], p]), 0.1, '#e9b837', level);
-    stops.push({ a, b });
   }
 
   // A bike stencil on each side of a bidirectional track faces its own

@@ -129,11 +129,11 @@ function chooseFixture(
   }
 }
 
-function paveSite(f: Fixture, portal: TransitPortal, call: P | undefined, surfaces: Surfaces) {
-  // Continue the street's raised paving across the grass verge and under the
-  // shelter. The same patches enter the wheel surface and the native grass mask.
-  const half = f.width / 2, deep = f.depth / 2;
-  const bearing = Math.atan2(-f.back.x, f.back.z);
+function paveSite(f: Fixture | undefined, portal: TransitPortal, surfaces: Surfaces) {
+  // The boarding platform exists even where the verge cannot hold a shelter.
+  // Paving joins the wheel surface and grass mask.
+  const heading = f?.back ?? { x: -portal.heading.z, z: portal.heading.x };
+  const bearing = Math.atan2(-heading.x, heading.z);
   const height = (p: P) => surfaces.ground(p.x, p.z) + 0.202;
   function patch(poly: P[]) {
     for (const part of groundFacets(poly)) surfaces.polygon(part, height, '#aeada2', 'sidewalk', 'sidewalk', bearing);
@@ -143,11 +143,15 @@ function paveSite(f: Fixture, portal: TransitPortal, call: P | undefined, surfac
     const n = across(unit({ x: b.x - a.x, z: b.z - a.z }));
     patch([move(a, n, width / 2), move(b, n, width / 2), move(b, n, -width / 2), move(a, n, -width / 2)]);
   }
-  patch([local(f, -half, -deep), local(f, half, -deep), local(f, half, deep), local(f, -half, deep)]);
-  if (f.variant !== 'marker') strip(portal.at, threshold(f, portal), 1.5);
-  if (call) {
-    const curb = move(call, { x: -portal.heading.z, z: portal.heading.x }, 1.78);
-    strip(curb, portal.at, 3.2);
+  if (f) {
+    const half = f.width / 2, deep = f.depth / 2;
+    patch([local(f, -half, -deep), local(f, half, -deep), local(f, half, deep), local(f, -half, deep)]);
+    if (f.variant !== 'marker') strip(portal.at, threshold(f, portal), 1.5);
+  }
+  if (portal.platform) {
+    const { a, b } = portal.platform;
+    const curb = move(mix(a, b, 0.5), { x: -portal.heading.z, z: portal.heading.x }, 0.03);
+    strip(curb, portal.at, dist(a, b));
   }
 }
 
@@ -504,8 +508,6 @@ export function transitScene(
     faces: Face[] = [],
     reserved: Frame[] = [];
   group.name = 'Public transport';
-  const calls = new Map<string, P>();
-  for (const run of t.runs ?? []) for (const call of run.calls) for (const id of call.portalIds) calls.set(id, call.at);
   const sites = new Map<string, TransitPortal[]>(),
     lines = new Map(t.lines.map((l) => [l.id, l]));
   for (const p of t.portals) {
@@ -527,6 +529,7 @@ export function transitScene(
   for (const [siteId, ps] of sites) {
     const p = ps[0], f = fixtures.get(siteId);
     placed.push({ siteId, variant: f?.variant ?? 'unplaced', at: f?.at ?? p.at });
+    if (city && (f || p.platform)) paveSite(f, p, city.surfaces);
     if (!f) continue;
     const guide = guides.get(siteId)!;
     const metro = p.kind === 'metro-entrance', ls = ps.map(q => lines.get(q.lineId));
@@ -546,10 +549,7 @@ export function transitScene(
     ) : services(siteId);
     const platform = guide.platforms[0];
     if (!metro && platform) rows.push('Метро «' + platform.station + '» · выход ' + platform.exit + ' · ' + metres(platform.distanceM));
-    if (city) {
-      paveSite(f, p, metro ? undefined : calls.get(p.id), city.surfaces);
-      f.top += 0.202;
-    }
+    if (city) f.top += 0.202;
     buildFixture(f, label, { title: metro ? 'К остановкам автобуса' : 'Следующая остановка', rows }, props, ground, faces);
   }
   group.userData.sites = placed;

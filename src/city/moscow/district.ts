@@ -117,7 +117,20 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
     access[i].push(...park.paths);
     return [{ ...park, blockId: i }];
   });
-  const transit = connectTransit(transitPlan, access, crossings);
+  const nearWater = (shore?.crossings ?? []).filter((c) => c.roadId.startsWith('city:'));
+  const waterfrontCrossings = nearWater.map((c) => ({
+    a: mix(c.a, c.b, -0.4),
+    b: mix(c.a, c.b, 1.4),
+    kind: 'crossing' as const,
+    source: c.kind === 'bike' ? ('cycle-crossing' as const) : ('waterfront-walk' as const),
+    width: c.widthM,
+  }));
+  const transit = connectTransit(transitPlan, access, crossings, {
+    limits,
+    ground: (p) => elevation(site, p.x, p.z),
+    joiningRoads: shore?.cityJoins,
+    extraCrossings: waterfrontCrossings,
+  });
   const fabric = blocks.map((b, i) => {
     const details = buildingDetails(
       b,
@@ -174,14 +187,6 @@ export function generateDistrict(mode: Mode, seed: number, landscape: Landform =
           }));
         }),
   );
-  const nearWater = (shore?.crossings ?? []).filter((c) => c.roadId.startsWith('city:'));
-  const waterfrontCrossings = nearWater.map((c) => ({
-    a: mix(c.a, c.b, -0.4),
-    b: mix(c.a, c.b, 1.4),
-    kind: 'crossing' as const,
-    source: c.kind === 'bike' ? ('cycle-crossing' as const) : ('waterfront-walk' as const),
-    width: c.widthM,
-  }));
   const extraOpenings = [
     ...nearWater.map((c) => {
       const streetId = Number(c.roadId.slice(5));

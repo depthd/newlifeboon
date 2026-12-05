@@ -11,6 +11,10 @@ import {
   type Street,
 } from './geometry.ts';
 import type { Link } from './access.ts';
+import {
+  busBerths, type BusBerth, type BusPlatform, type BusPlatformContext, type BusSidewalk,
+} from './bus-platforms.ts';
+import { junctionLimits } from './street-surface.ts';
 import { isShoreWalkLink, shoreWalkAnchor, type ShoreWalkLink, type ShoreWalkPoint, type WalkPoint } from './shore-routing.ts';
 
 export type TransitMode = 'bus' | 'metro';
@@ -70,6 +74,7 @@ export interface TransitPortal {
   placeId: string;
   lineId: string;
   direction: Direction | 0;
+  platform?: BusPlatform;
 }
 export interface TransitCall {
   placeId: string;
@@ -102,7 +107,13 @@ export interface ConnectedTransit extends TransitBlueprint {
   transferCandidates: TransitBlueprint['transfers'];
   portals: TransitPortal[];
   runs: TransitRun[];
-  issues: { placeId: string; reason: 'missing-sidewalk' | 'missing-entrance'; direction: Direction | 0 }[];
+  issues: {
+    placeId: string;
+    lineId: string;
+    name: string;
+    reason: 'no-boarding-area' | 'unpaired-platform' | 'insufficient-service' | 'missing-entrance';
+    direction: Direction | 0;
+  }[];
 }
 export interface JourneyLeg {
   kind: 'walk' | 'board' | 'ride' | 'alight';
@@ -133,6 +144,10 @@ export interface TransitJourney {
 export const transitSources = {
   spacing: 'https://protect.gost.ru/sp/details/f6917ab4-63d8-4ecb-9794-0b4990ba3b99', // SP 42.13330.2026 §8.85
   bus: 'https://transport.mos.ru/transport/marshruty/magistral/new_route_numbers',
+  busPlatforms: 'https://base.garant.ru/72167138/', // SP 396.1325800.2018 §§ 6.9–6.11, 6.22
+  // Opposite platforms on Nezhinskaya Street (Hospital No. 1), one-way loops 310 and 551k.
+  directionalRoutes: 'https://transport.mos.ru/transport/marshruty/new_route',
+  movedBeyondJunction: 'https://transport.mos.ru/mostrans/all_news/115470', // Boris Galushkina Street, routes 33 and n6
   metro: 'https://www.mosmetro.ru/news/details/9841',
 } as const;
 // Daytime design assumptions. Effective speeds include normal intermediate stops.
@@ -648,13 +663,8 @@ export function planTransit(
   return result;
 }
 
-interface Sidewalk {
-  link: Link;
-  members: Link[];
-  blockIndex: number;
-}
 // Candidate locations depend on physical curb geometry, not on earlier vertices added for doors or signs.
-function sidewalkSpans(links: Link[], blockIndex: number): Sidewalk[] {
+function sidewalkSpans(links: Link[], blockIndex: number): BusSidewalk[] {
   const groups = new Map<string, { a: P; b: P; link: Link; t: number }[]>();
   for (const l of links) {
     if (l.kind !== 'sidewalk' || dist(l.a, l.b) < EPS) continue;
@@ -667,10 +677,10 @@ function sidewalkSpans(links: Link[], blockIndex: number): Sidewalk[] {
     list.push({ a, b, link: l, t: dot(a, u) });
     groups.set(k, list);
   }
-  const spans: Sidewalk[] = [];
+  const spans: BusSidewalk[] = [];
   for (const group of groups.values()) {
     const sorted = group.sort((a, b) => a.t - b.t);
-    let span: Sidewalk | undefined;
+    let span: BusSidewalk | undefined;
     for (const segment of sorted) {
       if (
         span &&
@@ -691,7 +701,7 @@ function sidewalkSpans(links: Link[], blockIndex: number): Sidewalk[] {
   }
   return spans;
 }
-interface Snap extends Sidewalk {
+interface Snap extends BusSidewalk {
   at: P;
   score: number;
 }
@@ -709,24 +719,46 @@ export function connectTransit(
   blueprint: ReturnType<typeof planTransit>,
   access: Link[][],
   crossings: Link[] = [],
+  busContext: BusPlatformContext = { limits: junctionLimits(blueprint.streets) },
 ): ConnectedTransit {
   const portals: TransitPortal[] = [],
     runs: TransitRun[] = [],
-    issues: ConnectedTransit['issues'] = [];
+    issues: ConnectedTransit['issues'] = [],
+    lines: TransitLine[] = [];
+  const servedPlaces = new Set<string>();
+  const issue = (p: TransitPlace, direction: Direction | 0, reason: ConnectedTransit['issues'][number]['reason']) =>
+    issues.push({ placeId: p.id, lineId: p.lineId, name: p.name, direction, reason });
   const roads = blueprint.streets,
     walks = access.flatMap(sidewalkSpans),
     cuts = new Map<Link, P[]>();
   const drives = access.map((ls) => ls.filter((l) => l.kind === 'drive'));
-  const landings = [...crossings, ...access.flat()]
+  const pedestrianLinks = [...access.flat(), ...crossings];
+  const { graph } = walkNetwork(roads, pedestrianLinks);
+  const component = new Map<string, string>();
+  for (const root of graph.keys()) {
+    if (component.has(root)) continue;
+    const queue = new Set([root]);
+    component.set(root, root);
+    for (const node of queue)
+      for (const edge of graph.get(node)!) {
+        if (component.has(edge.id)) continue;
+        component.set(edge.id, root);
+        queue.add(edge.id);
+      }
+  }
+  const landings = pedestrianLinks
     .filter((l) => l.kind === 'crossing')
     .flatMap((l) => [l.a, l.b]);
-  function clearLanding(w: Sidewalk, at: P) {
+  function clearLanding(w: BusSidewalk, at: P) {
     return (
       !landings.some((p) => dist(p, at) < 5) &&
       !drives[w.blockIndex].some((l) => dist(at, project(at, l.a, l.b)) < 3.5)
     );
   }
-  function addPortal(s: Snap, p: TransitPlace, direction: Direction | 0, heading: P, suffix: string) {
+  function addPortal(
+    s: BusSidewalk & { at: P }, p: TransitPlace, direction: Direction | 0, heading: P,
+    suffix: string, platform?: BusPlatform,
+  ) {
     const l = s.members.reduce((a, b) =>
       dist(s.at, project(s.at, a.a, a.b)) <= dist(s.at, project(s.at, b.a, b.b)) ? a : b,
     );
@@ -750,6 +782,7 @@ export function connectTransit(
       direction,
       blockIndex: s.blockIndex,
       blockId: blueprint.blockIds[s.blockIndex] ?? s.blockIndex,
+      ...(platform && { platform }),
     };
     portals.push(portal);
     return portal;
@@ -760,6 +793,8 @@ export function connectTransit(
       cum = chainage(axis),
       end = cum[cum.length - 1];
     if (line.kind === 'metro') {
+      lines.push(line);
+      for (const p of places) servedPlaces.add(p.id);
       const entrances = new Map<string, TransitPortal[]>();
       for (const p of places) {
         const choices: Snap[] = [];
@@ -777,7 +812,7 @@ export function connectTransit(
         choices.sort((a, b) => a.score - b.score);
         const first = choices[0];
         if (!first) {
-          issues.push({ placeId: p.id, direction: 0, reason: 'missing-entrance' });
+          issue(p, 0, 'missing-entrance');
           continue;
         }
         const selected = [first],
@@ -816,76 +851,41 @@ export function connectTransit(
       }
       continue;
     }
+    const berth = busBerths(
+      { axis, streetIndices: line.streetIndices, cum },
+      {
+        roads, sidewalks: walks, drives, crossings, installed: portals,
+        walkComponent: (p) => component.get(key(p)),
+      },
+      busContext,
+    );
+    const pairs = places.flatMap((place, i): { place: TransitPlace; pair: [BusBerth, BusBerth] }[] => {
+      const previous = places[i - 1]?.chainageM ?? -Infinity;
+      const next = places[i + 1]?.chainageM ?? Infinity;
+      const { pair, missing } = berth(place.chainageM, previous, next);
+      if (pair) return [{ place, pair }];
+      if (missing[0]) issue(place, 1, 'no-boarding-area');
+      if (missing[1]) issue(place, -1, 'no-boarding-area');
+      if (!missing[0] && !missing[1]) issue(place, 0, 'unpaired-platform');
+      return [];
+    });
+    // These lines traverse the same road graph in reverse. A genuine one-way
+    // loop or a detour would require a separately planned directional route.
+    // Publish a place only when both runs can stop, and a line with at least
+    // two such places, so boards and the router describe the same service.
+    if (pairs.length < 2) {
+      for (const { place } of pairs) issue(place, 0, 'insufficient-service');
+      continue;
+    }
+    lines.push({ ...line, placeIds: pairs.map(({ place }) => place.id) });
+    for (const { place } of pairs) servedPlaces.add(place.id);
     for (const direction of [1, -1] as const) {
-      const snaps: BusSnap[] = [];
-      for (const p of places) {
-        let best: Snap | undefined,
-          fraction = 0,
-          stopSegment = p.segment,
-          stopHeading: P = { x: 1, z: 0 };
-        for (const i of [p.segment, p.segment - 1, p.segment + 1]) {
-          if (best) break;
-          if (i < 0 || i >= axis.length - 1 || cum[i] > p.chainageM + 85 || cum[i + 1] < p.chainageM - 85)
-            continue;
-          const a = axis[i],
-            b = axis[i + 1],
-            len = dist(a, b),
-            u = heading(a, b),
-            half = roads[line.streetIndices[i]].width / 2;
-          const rideHeading = direction === 1 ? u : { x: -u.x, z: -u.z };
-          const ideal = offset(
-            a,
-            u,
-            clamp(p.chainageM - cum[i] + 3 * direction, 12, Math.max(12, len - 12)),
-            direction * (half + 1.4),
-          );
-          for (const w of walks) {
-            if (Math.abs(dot(heading(w.link.a, w.link.b), u)) < 0.97) continue;
-            const nearest = project(ideal, w.link.a, w.link.b);
-            if (dist(nearest, ideal) > 40) continue;
-            const candidates = [0, -8, 8, -17, 17, -29, 29].map((d) =>
-              project(offset(ideal, u, d), w.link.a, w.link.b),
-            );
-            for (const stop of portals) {
-              if (
-                stop.kind === 'bus-stop' &&
-                stop.blockIndex === w.blockIndex &&
-                dot(stop.heading, rideHeading) > 0.98 &&
-                dist(stop.at, ideal) < 16 &&
-                dist(stop.at, project(stop.at, w.link.a, w.link.b)) < EPS
-              )
-                candidates.unshift(stop.at);
-            }
-            for (const at of candidates) {
-              const rel = { x: at.x - a.x, z: at.z - a.z },
-                along = dot(rel, u),
-                lateral = (u.x * rel.z - u.z * rel.x) * direction;
-              if (
-                along < 9 ||
-                along > len - 9 ||
-                lateral < half + 0.1 ||
-                lateral > half + 5.0 ||
-                Math.abs(cum[i] + along - p.chainageM) > (i === p.segment ? 36 : 85)
-              )
-                continue;
-              const shared = portals.some((q) => q.at === at);
-              const score = dist(ideal, at) + 1.5 * Math.abs(lateral - half - 1.4) - (shared ? 16 : 0);
-              if ((!best || score < best.score) && clearLanding(w, at)) {
-                best = { ...w, at, score };
-                fraction = along / len;
-                stopSegment = i;
-                stopHeading = rideHeading;
-              }
-            }
-          }
-        }
-        if (!best) {
-          issues.push({ placeId: p.id, direction, reason: 'missing-sidewalk' });
-          continue;
-        }
-        const portal = addPortal(best, p, direction, stopHeading, direction === 1 ? '-out' : '-back');
-        snaps.push({ portal, segment: stopSegment, fraction });
-      }
+      const snaps: BusSnap[] = pairs.map(({ place, pair }) => {
+        const { sidewalk, at, heading, platform, segment, fraction } = pair[direction === 1 ? 0 : 1];
+        const suffix = direction === 1 ? '-out' : '-back';
+        const portal = addPortal({ ...sidewalk, at }, place, direction, heading, suffix, platform);
+        return { portal, segment, fraction };
+      });
       const shape: P[] = [],
         calls: TransitCall[] = [];
       let total = 0;
@@ -945,8 +945,25 @@ export function connectTransit(
     links.length = 0;
     for (const l of next) links.push(l);
   }
-  const transfers = walkTransfers(blueprint, portals, [...access.flat(), ...crossings]);
-  return { ...blueprint, portals, runs, issues, transfers, transferCandidates: blueprint.transfers };
+  const places = blueprint.places.filter((p) => servedPlaces.has(p.id));
+  // The initial walking candidates were estimated before the street layouts
+  // existed. Recompute proximity from the actual entrances and boarding sites.
+  const transferSpans = new Map<string, { a: string; b: string; distanceM: number }>();
+  for (const [i, a] of portals.entries()) for (let j = 0; j < i; j++) {
+    const b = portals[j];
+    if (a.lineId === b.lineId) continue;
+    const distanceM = dist(a.at, b.at);
+    if (distanceM > 180) continue;
+    const k = [a.placeId, b.placeId].sort().join('/');
+    const current = transferSpans.get(k);
+    if (!current || distanceM < current.distanceM)
+      transferSpans.set(k, { a: a.placeId, b: b.placeId, distanceM });
+  }
+  const transferCandidates = [...transferSpans.values()];
+  const catchments = blueprint.catchments.map((c) =>
+    c.busId === null || servedPlaces.has(c.busId) ? c : { ...c, busId: null, busDistanceM: null });
+  const transfers = walkTransfers({ ...blueprint, transfers: transferCandidates }, portals, [...access.flat(), ...crossings]);
+  return { ...blueprint, lines, places, catchments, portals, runs, issues, transfers, transferCandidates };
 }
 
 type WalkingLink = Link | ShoreWalkLink;
