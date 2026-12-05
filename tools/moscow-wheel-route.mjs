@@ -1,4 +1,4 @@
-// From the candidate checkout: node tools/moscow-wheel-route.mjs /path/to/baseline
+// node tools/moscow-wheel-route.mjs /path/to/baseline [route-query] [metres]
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
@@ -6,7 +6,10 @@ import { build } from 'vite';
 
 const baseline = process.argv[2];
 if (!baseline) throw Error('Pass the baseline checkout with its npm dependencies installed.');
-const seed = Number(process.env.SEED ?? 2354163086);
+const query = process.argv[3] ?? '';
+const metres = Number(process.argv[4] ?? 32);
+if (!(metres > 0 && Number.isFinite(metres))) throw Error('Expected a positive distance in metres.');
+const seed = Number(process.env.SEED ?? new URLSearchParams(query).get('seed') ?? 2354163086);
 const pairs = Number(process.env.PAIRS ?? 12);
 
 // Use the normal production transform, including the Moscow layout worker.
@@ -42,16 +45,16 @@ try {
     return route.fulfill({ contentType: 'text/html', body: '<body></body>' });
   });
   await page.goto('http://localhost/route/');
-  const result = await page.evaluate(async ({ seed, pairs }) => {
+  const result = await page.evaluate(async ({ seed, pairs, query, metres }) => {
     async function prepare(api) {
       const { LOGAN: p, PHYSICS_STEP: dt } = api;
-      const world = api.buildMoscowWorld(await api.loadMoscowPlan('city', seed), new URLSearchParams());
+      const world = api.buildMoscowWorld(await api.loadMoscowPlan('city', seed), new URLSearchParams(query));
       const { x, z, y, yaw } = world.spawn;
-      const initial = api.createCar(p, x, z, yaw);
-      initial.y = y + p.cgHeight;
-      api.settleOnGround(initial, p, (x, z) => world.sample(x, z, initial.y));
       return function drive(count) {
-        const car = structuredClone(initial);
+        // yaw, pitch, roll and yawRate are live accessors on the native car.
+        const car = api.createCar(p, x, z, yaw);
+        car.y = y + p.cgHeight;
+        api.settleOnGround(car, p, (x, z) => world.sample(x, z, car.y));
         const road = (x, z) => world.sample(x, z, car.y);
         road.singlePlane = (x, y, z, r) => world.singlePlane(x, y, z, r, car.y);
         const stats = { samples: 0, planes: 0, proven: 0 };
@@ -90,8 +93,8 @@ try {
     let ticks = 0;
     for (;;) {
       if (!same(a.car, b.car)) throw Error('Car state differs at tick ' + ticks);
-      if (a.distance() >= 32) break;
-      if (++ticks > 15000) throw Error('Car did not complete 32 m');
+      if (a.distance() >= metres) break;
+      if (++ticks > 15000 * Math.max(1, metres / 32)) throw Error('Car did not complete ' + metres + ' m');
       a.tick();
       b.tick();
     }
@@ -107,7 +110,7 @@ try {
       return Number(elapsed.toFixed(1));
     }
     // Let both solvers reach the steady JIT tier before taking samples.
-    for (let warmup = 0; warmup < 5; warmup++) {
+    for (let warmup = 0; pairs > 0 && warmup < 5; warmup++) {
       for (const make of [before, after, after, before]) time(make);
     }
     const times = [];
@@ -117,6 +120,6 @@ try {
       times.push(i % 2 === 0 ? ms : ms.reverse());
     }
     return { ticks, distance: a.distance(), before: a.stats, after: b.stats, times };
-  }, { seed, pairs });
+  }, { seed, pairs, query, metres });
   console.log(JSON.stringify({ chromium: browser.version(), seed, ...result }, null, 2));
 } finally { await browser.close(); }
