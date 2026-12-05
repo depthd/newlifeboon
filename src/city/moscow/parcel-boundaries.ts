@@ -157,6 +157,7 @@ export function parcelBoundaries(plan: DistrictLayout): ParcelBoundary[] {
       if (start < length) pieces.push([start, length]);
       const spans = pieces.filter(([lo, hi]) => hi - lo >= 2.2);
       site.spans.push(...spans.map(([lo, hi]) => ({ a: at(lo), b: at(hi) })));
+      const infillPosts: P[] = [];
       for (const route of [...drives, ...paths]) {
         const d0 = side(route.a),
           d1 = side(route.b);
@@ -185,9 +186,10 @@ export function parcelBoundaries(plan: DistrictLayout): ParcelBoundary[] {
         )
           continue;
         const sine = Math.abs(d1 - d0) / dist(route.a, route.b);
+        const inner = 0.85 / sine;
         for (const sign of [-1, 1]) {
           const room = sign < 0 ? station - left[1] : right[0] - station;
-          for (let d = 0.85 / sine; d < room - 0.18; d += 1.69) {
+          for (let d = inner; d < room - 0.18; d += 1.69) {
             const post = at(station + sign * d);
             if (
               !fixed.some((o) => conflict(shape([post], 0.1), shape(o.poly, o.gap))) &&
@@ -195,13 +197,18 @@ export function parcelBoundaries(plan: DistrictLayout): ParcelBoundary[] {
               paths.every((l) => dist(post, project(post, l.a, l.b)) > 0.71) &&
               cycles.every(
                 (l) => dist(post, project(post, l.a, l.b)) > (l.kind === 'track' ? l.widthM / 2 + 0.2 : 0.71),
-              ) &&
-              site.bollards.every((p) => dist(p, post) > 0.62)
-            )
-              site.bollards.push(post);
+              )
+            ) {
+              // Two paths can fan out from one sidewalk landing. Keep each path's
+              // inner posts before filling the wider gap between the fence ends.
+              if (d !== inner) infillPosts.push(post);
+              else if (site.bollards.every((p) => dist(p, post) > 0.18)) site.bollards.push(post);
+            }
           }
         }
       }
+      for (const post of infillPosts)
+        if (site.bollards.every((p) => dist(p, post) > 0.62)) site.bollards.push(post);
     }
     if (site.spans.length) result.push(site);
   }
