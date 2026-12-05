@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { generateDistrict } from '../src/city/moscow/district.ts';
-import { cross, dist, inside, mix } from '../src/city/moscow/geometry.ts';
+import { area, cross, dist, inside, mix } from '../src/city/moscow/geometry.ts';
 import type { InteriorHouse } from '../src/city/moscow/interior-profile.ts';
 import { interiorTarget } from '../src/city/moscow/interior-target.ts';
 import { residentialInterior, type HousingClass, type InteriorPlan } from '../src/city/moscow/interiors.ts';
@@ -156,6 +156,50 @@ function checkStack(ground: InteriorPlan, second: InteriorPlan, shops: Shop[]) {
   }
   if (second.apartments.length) assert.equal(second.apartments[0].number, (ground.apartmentNumbers?.first ?? 1) + ground.apartments.length);
 }
+// These shallow courtyard wings admitted a stair but had no apartment on
+// any floor when each band's corridor had to follow its longest side.
+for (const [seed, id] of [
+  [2069688390, 'center-21-0'], [3724330785, 'center-18-0'], [4098561767, 'center-0-0'],
+] as const) {
+  const city = generateDistrict('city', seed);
+  const house = city.buildings.find(b => b.id === id)!;
+  const shops = city.venues.filter(v => v.buildingId === id);
+  let sectionArea = 0, next = 1;
+  for (const door of house.entrances.filter(e => e.kind === 'stairwell')) {
+    const t = interiorTarget(house, door.doorIndex, seed, city.venues)!;
+    const get = (n: number) => floor(t.building, t.housingClass, n, t.doorIndex);
+    const ground = get(1);
+    sectionArea += ground.areas.sectionM2;
+    const opening = ground.portals.find(p => p.kind === 'entrance')!;
+    near(dist(mix(opening.a, opening.b, .5), door.at), 0);
+    checkShops(ground, shops);
+    assert.ok(ground.vertical.some(v => v.kind === 'stairs'), id);
+    assert.equal(lifts(ground).length,
+      Number(ground.floors >= ground.profile.passengerAt) + Number(ground.floors >= ground.profile.sharedAt), id);
+    assert.ok(ground.apartmentCountInSection > 0, id);
+    assert.equal(ground.apartmentNumbers?.first, next, id);
+    let previous = ground;
+    for (let n = 1; n <= t.building.floors; n++) {
+      const current = n === 1 ? ground : get(n);
+      checkReachable(current);
+      checkShell(current, t.building, id);
+      if (n > 1) checkShafts(previous, current);
+      for (const flat of current.apartments) {
+        assert.equal(flat.number, next++);
+        assert.ok(flat.areaM2 >= 22 - 1e-6);
+        near(flat.areaM2, area(flat.poly));
+        const rooms = current.spaces.filter(s => s.apartment === flat.id);
+        assert.ok(rooms.some(s => s.role === 'living' || s.role === 'livingKitchen'), flat.id);
+        assert.ok(rooms.every(s => s.poly.every(p => inside(p, flat.poly))), flat.id);
+        near(flat.areaM2, rooms.reduce((sum, s) => sum + area(s.poly), 0));
+      }
+      previous = current;
+    }
+    assert.equal(ground.apartmentNumbers?.last, next - 1, id);
+  }
+  near(sectionArea + shops.reduce((sum, v) => sum + area(shopCorners(v)), 0), area(house.poly));
+}
+
 const full = process.argv.includes('--all-floors');
 let sections = 0, upperOverStore = 0;
 for (const seed of [6, 44, 2354163086, 3222181716, 616422570]) {
