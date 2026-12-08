@@ -78,7 +78,7 @@ export function residentialLandscape(
     ...portals.map((p) => (p.platform ? shape([p.platform.a, p.platform.b], 3.2) : shape([p.at], 4.5))),
   ];
   const routes = links.map((l) =>
-    shape([l.a, l.b], { foot: 1.32, drive: 3.15, sidewalk: 1.85, crossing: 2.45 }[l.kind]),
+    shape([l.a, l.b], Math.max({ foot: 1.32, drive: 3.15, sidewalk: 1.85, crossing: 2.45 }[l.kind], (l.widthM ?? 0)/2+0.15)),
   );
   const doors = details.buildings.flatMap((b) => b.entrances.map((e) => shape([e.at], 2.65)));
   const gardenSpace = [...walls, ...routes, ...doors];

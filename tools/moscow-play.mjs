@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 import { createServer } from 'vite';
 import { cabinCamera } from '../src/trial/niva-layout.ts';
 import { nivaRimPoint } from '../src/car/niva-cabin-anchors.ts';
-import { sedanSeat } from '../src/city/moscow/sedan-view.ts';
+import { sedanSeat } from '../src/car/sedan-b/cabin.ts';
 
 const server = process.env.MOSCOW_URL
   ? null
@@ -103,6 +103,17 @@ try {
   assert.equal(spawn.travel.length, 4);
   assert.equal(spawn.view, 'из салона');
   await screenshot('cockpit');
+  await page.locator('[data-drive="parts"]').click();
+  await page.selectOption('#sedan-part', 'door.FL');
+  const toggle = page.locator('#sedan-toggle');
+  assert.equal(await toggle.textContent(), 'Снять');
+  await toggle.click();
+  assert.equal(await toggle.textContent(), 'Установить');
+  await screenshot('driver-door-removed');
+  await toggle.click();
+  assert.equal(await toggle.textContent(), 'Снять');
+  await screenshot('driver-door-restored');
+  await page.locator('#sedan-close').click();
   console.log('Проверяю поворот обода в штатном салоне');
 
   // Drag the actual projected steering wheel from its top to the right, with the same optics as the driver.

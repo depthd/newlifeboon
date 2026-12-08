@@ -808,6 +808,13 @@ function yardPad(e: YardEquipment, pave: Pavement) {
     const x = Math.cos(t) * lens * k, z = Math.sin(t) * cross * k;
     return { x: at.x + x * co - z * si, z: at.z + x * si + z * co };
   });
+  if (e.wornPlay) {
+    if (e.kind==='swing' || e.kind==='nest-swing') {
+      const centre = rect(at,angle,Math.min(lengthM,2.25),Math.min(widthM,1.56));
+      pave.patch(centre,.12,'#817367');
+    }
+    return;
+  }
   const sand = e.kind === 'sandbox' || e.kind === 'shaded-sandbox';
   const base = e.finish === 'sport' ? '#3d6c6d' : sand ? '#c1a77d' :
     e.finish === 'junior' ? '#c49372' : e.kind === 'bridge-tower' ? '#5d8684' : '#a56757';

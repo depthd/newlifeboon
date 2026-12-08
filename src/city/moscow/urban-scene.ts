@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { polygon, subtract } from '../../surface/clip.ts';
 import type { Material } from '../../surface/index.ts';
 import type { District } from './district.ts';
-import { dist, fits, mix, project, segmentDistance, type P } from './geometry.ts';
+import { inside, dist, fits, mix, project, segmentDistance, type P } from './geometry.ts';
 import { carriagewayGrades } from './carriageway-grade.ts';
 import { elevation, groundFacets, TERRAIN_STEP } from './terrain.ts';
 import { Instances, Surfaces } from './scene-geometry.ts';
@@ -11,6 +12,8 @@ import { humpFaces, humpHeight, humpLength } from './traffic-calming.ts';
 import { parkingPavementRise } from './courtyard.ts';
 import type { Link } from './access.ts';
 import { courtDriveWidth, driveCorners, type Curb } from './street-surface.ts';
+import { oldPlaySurface } from './yard-renewal.ts';
+import { plantedGround } from './planted-ground.ts';
 import { footWidth, sidewalkJoins } from './sidewalk-joins.ts';
 
 export function entranceLandings(plan: District) {
@@ -132,11 +135,15 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
     const vertices = rings.flat();
     const [outline, ...holes] = rings.map(ring => ring.map(p => new THREE.Vector2(p.x,p.z)));
     const paving = plot.material === 'sidewalk';
+    const grade = plot.grade;
+    const plotHeight = grade
+      ? (p:P) => base(p)+grade.y0+(grade.y1-grade.y0)*(p.x-grade.x0)/(grade.x1-grade.x0)
+      : surface(paving ? 0.020 : 0.044);
     for (const face of THREE.ShapeUtils.triangulateShape(outline, holes)) {
       const corners = face.map(i => vertices[i]);
       if (paving) meetSidewalk(corners, blockId, 0.020, '#aba79d', plot.bearing);
       const cells = groundFacets(corners);
-      for (const cell of cells) surfaces.polygon(cell, surface(paving ? 0.020 : 0.044),
+      for (const cell of cells) surfaces.polygon(cell, plotHeight,
         paving ? '#aba79d' : '#777975', plot.material, plot.material, plot.bearing);
     }
   }
@@ -165,15 +172,33 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
   }
   // Coordinates use distance along the curb and distance into the block.
   // Clip each band to the surveyed triangles before lifting the pavement.
+  for (const margin of plan.kirov?.soilMargins ?? []) {
+    const outline = margin.map(p => new THREE.Vector2(p.x,p.z));
+    for (const face of THREE.ShapeUtils.triangulateShape(outline, [])) {
+      for (const cell of groundFacets(face.map(i => margin[i]))) {
+        const points = cell.map(p => ({...p,y:base(p)+0.018,tint:'#6c6850'}));
+        for(let i=2;i<points.length;i++)
+          surfaces.earth(points[0],points[i-1],points[i]);
+      }
+    }
+  }
+  for (const bank of plan.kirov?.banks ?? []) plantedGround(bank, base, surfaces);
+  const cutouts = plan.kirov?.flares ?? [];
   function pavingBand(a: P, b: P, lo: number, hi: number, material: Material,
-    height: (depth: number, along: number) => number, tint: string) {
+    height: (depth: number, along: number) => number, tint: string, cutMouths = false) {
     const length = dist(a, b);
     if (length < 0.001 || hi - lo < 0.001) return;
     const ux = (b.x - a.x) / length, uz = (b.z - a.z) / length;
     const at = (p: P, n: number) => ({ x: p.x - uz * n, z: p.z + ux * n });
     const ring = [at(a, lo), at(b, lo), at(b, hi), at(a, hi)];
     const bearing = Math.atan2(uz, ux);
-    for (const cell of groundFacets(ring)) surfaces.polygon(cell, p => {
+    const intersects = (p:P[]) => Math.max(...p.map(v=>v.x)) >= Math.min(...ring.map(v=>v.x))
+      && Math.min(...p.map(v=>v.x)) <= Math.max(...ring.map(v=>v.x))
+      && Math.max(...p.map(v=>v.z)) >= Math.min(...ring.map(v=>v.z))
+      && Math.min(...p.map(v=>v.z)) <= Math.max(...ring.map(v=>v.z));
+    const cuts = cutMouths ? cutouts.filter(intersects) : [];
+    const strips = cuts.length ? subtract(polygon([ring]),polygon(cuts)) : [ring];
+    for (const strip of strips) for (const cell of groundFacets(strip)) surfaces.polygon(cell, p => {
       const dx = p.x - a.x, dz = p.z - a.z;
       return base(p) + 0.048 + height(ux * dz - uz * dx, (ux * dx + uz * dz) / length);
     }, tint, material, material, bearing);
@@ -187,11 +212,11 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
       return lip + k * (back - lip);
     };
     const band = (lo: number, hi: number, material: Material) =>
-      pavingBand(a, b, lo, hi, material, top, '#949584');
+      pavingBand(a, b, lo, hi, material, top, '#949584', c.blockId===4);
     // Exposed face, eased arris and top of the same stone. The tyre sampler
     // receives these faces too, including the disappearing lip at a dropped curb.
-    pavingBand(a, b, 0, 0.018, 'curb', (n,t) => top(n,t) * 0.88 * n / 0.018, '#97978c');
-    pavingBand(a, b, 0.018, 0.04, 'curb', (n,t) => top(n,t) * (0.88 + 0.12 * (n - 0.018) / 0.022), '#a5a598');
+    pavingBand(a, b, 0, 0.018, 'curb', (n,t) => top(n,t) * 0.88 * n / 0.018, '#97978c', c.blockId===4);
+    pavingBand(a, b, 0.018, 0.04, 'curb', (n,t) => top(n,t) * (0.88 + 0.12 * (n - 0.018) / 0.022), '#a5a598', c.blockId===4);
     band(0.04, 0.16, 'curb');
     if (plan.blocks[c.blockId].fabric !== 'center' && full >= 3 &&
       c.startHeightM > 0.12 && c.endHeightM > 0.12 && dist(a, b) >= 6) {
@@ -203,20 +228,31 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
       band(c.transitionM, full, 'sidewalk');
     }
   }
+  for (const flare of plan.kirov?.flares ?? [])
+    gradedPolygon(flare, .049, '#81817a', 'asphalt');
+  for (const edge of plan.kirov?.edges ?? []) {
+    const half = .085, bevel = .025;
+    const top = (t:number) => edge.height + ((edge.endHeight ?? edge.height)-edge.height)*t-.048;
+    pavingBand(edge.a, edge.b, -half, bevel-half, 'curb', (d,t) => top(t)*(d+half)/bevel, '#9a968b');
+    pavingBand(edge.a, edge.b, bevel-half, half-bevel, 'curb', (_,t) => top(t), '#b7b2a7');
+    pavingBand(edge.a, edge.b, half-bevel, half, 'curb', (d,t) => top(t)*(half-d)/bevel, '#9a968b');
+  }
   const drives = new Map<number, Link[]>();
   for (const l of plan.links) if (l.kind === 'drive') {
     if (!drives.has(l.blockId)) drives.set(l.blockId, []);
     drives.get(l.blockId)!.push(l);
   }
   function footpath(l: Link & { blockId: number }, local: Link[], landing?: { poly: P[]; bearing: number }) {
+    const material = l.finish ?? 'sidewalk';
+    const width = l.widthM ?? footWidth;
     const near = local.filter(s => segmentDistance(l.a, l.b, s.a, s.b) < 4.7);
     const length = dist(l.a, l.b);
     if (length < 0.01) return;
     const bearing = landing?.bearing ?? Math.atan2(l.b.z - l.a.z, l.b.x - l.a.x);
     meetSidewalk(landing?.poly ?? l, l.blockId, near.length ? 0.051 : 0.105, '#b2aa95', bearing);
     if (!near.length) {
-      if (landing) gradedPolygon(landing.poly, 0.105, '#b2aa95', 'sidewalk', landing.bearing);
-      else gradedStrip(l.a, l.b, footWidth, 0.105, '#b2aa95', 'sidewalk');
+      if (landing) gradedPolygon(landing.poly, 0.105, '#b2aa95', material, landing.bearing);
+      else gradedStrip(l.a, l.b, width, 0.105, '#b2aa95', material);
       return;
     }
     const height = (p: P) => {
@@ -226,7 +262,7 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
       return 0.051 + 0.054 * Math.min(1, Math.max(0, (d - 3.2) / 1.5));
     };
     if (landing) {
-      gradedPolygon(landing.poly, p => height(project(p, l.a, l.b)), '#b2aa95', 'sidewalk', landing.bearing);
+      gradedPolygon(landing.poly, p => height(project(p, l.a, l.b)), '#b2aa95', material, landing.bearing);
       return;
     }
     const steps = Math.ceil(length / 0.6);
@@ -234,10 +270,10 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
     for (let i = 1; i <= steps; i++) {
       const to = mix(l.a, l.b, i / steps), h1 = height(to);
       if (h1 !== h0 || i === steps) {
-        if (dist(from, previous) > 0.001) gradedStrip(from, previous, footWidth, h0, '#b2aa95', 'sidewalk');
+        if (dist(from, previous) > 0.001) gradedStrip(from, previous, width, h0, '#b2aa95', material);
         const run = dist(previous, to);
-        gradedStrip(previous, to, footWidth, p => h0 + (h1 - h0) * dist(previous, project(p, previous, to)) / run,
-          '#b2aa95', 'sidewalk');
+        gradedStrip(previous, to, width, p => h0 + (h1 - h0) * dist(previous, project(p, previous, to)) / run,
+          '#b2aa95', material);
         from = to;
       }
       previous = to;
@@ -331,6 +367,7 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
     }
     for (const space of lot.spaces) {
       gradedPolygon(space.poly, parkingPavementRise, '#898a83', 'asphalt');
+      if (lot.markings === 'none') continue;
       for (let i = 0; i < 4; i++) {
         if (lot.outerCurb && i === 2) continue;
         gradedStrip(space.poly[i], space.poly[(i + 1) % 4], 0.09, parkingPavementRise + 0.004, '#e2ddcb');
@@ -344,10 +381,19 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
       pavingBand(a, b, half - bevel, half, 'curb', d => riseM * (half - d) / bevel, '#a4a599');
     }
   }
+  for (const bay of plan.restBays) {
+    gradedPolygon(bay.paving, 0.105, '#b7ac98', 'sidewalk');
+    for (const cell of groundFacets(bay.bed)) surfaces.polygon(cell, surface(0.075), '#796953', undefined, 'grass');
+  }
   const equipped = new Set(plan.equipment.map((item) => item.yardIndex));
   for (const [i, yard] of plan.yards.entries()) {
     // The path level and cover stay the same. In ordinary courts the colored
     // parts belong to equipment bays, with a neutral surface between them.
+    if (plan.kirov?.fiveStorey && yard.blockId===4 && yard.kind==='play') {
+      const entry=plan.links.find(l=>l.blockId===4 && l.kind==='foot' && inside(l.b,yard.poly));
+      oldPlaySurface(yard.poly,entry?.b,plan.equipment.filter(e=>e.yardIndex===i),surfaces,base);
+      continue;
+    }
     const tint = yard.kind === 'pitch' ? '#648e78' : equipped.has(i) ? '#999c8e' : '#af9476';
     for (const cell of groundFacets(yard.poly)) {
       if (yard.kind === 'garden') surfaces.polygon(cell, surface(0.014), '#789066', 'grass');
@@ -448,6 +494,8 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
     plate?: District['signs'][number]['plate'];
   };
   const panels: Panel[] = [...plan.signs];
+  for (const [i,at] of (plan.kirov?.signs ?? []).entries())
+    panels.push({at,pole:at,code:'5.21',supportId:'kirov-entry-'+i,bottomHeight:1.85,facing:at.facing,travel:{x:-at.facing.x,z:-at.facing.z}});
   for (const s of plan.destinations.signs)
     for (const dir of s.twoSided ? [1, -1] : [1]) {
       const facing = { x: s.facing.x * dir, z: s.facing.z * dir };

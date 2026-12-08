@@ -1,3 +1,4 @@
+import { center as planCenter, dist as planDistance, project as projectPoint } from './geometry.ts';
 import type { CityPlace } from './places.ts';
 import { resolvePlace } from './yard-links.ts';
 import * as THREE from 'three';
@@ -22,11 +23,13 @@ import { signalScene } from './signal-scene.ts';
 import { terrainSampler, type Landform } from './terrain.ts';
 import { transitScene } from './transit-scene.ts';
 import { parcelBoundaryScene } from './parcel-boundary-scene.ts';
+import { renewalDetails } from './yard-renewal.ts';
+import { bankUnderstory, earthTexture } from './planted-ground.ts';
 import { perennialBorders } from './perennial-borders.ts';
 import { urbanScene } from './urban-scene.ts';
 import { waterfrontScene } from './waterfront-scene.ts';
 
-export function loadMoscowPlan(mode: Mode, seed: number, landscape: Landform='auto',signalsEnabled=true): Promise<District> {
+export function loadMoscowPlan(mode: Mode, seed: number, landscape: Landform='auto',signalsEnabled=true, kirov: boolean | 'five-storey' = false): Promise<District> {
   const worker = new LayoutWorker();
   return new Promise((resolve, reject) => {
     worker.onerror = (error) => {
@@ -38,7 +41,7 @@ export function loadMoscowPlan(mode: Mode, seed: number, landscape: Landform='au
       if ('error' in data) reject(new Error(data.error));
       else resolve(data.plan);
     };
-    worker.postMessage({ mode, seed, landscape, signalsEnabled });
+    worker.postMessage({ mode, seed, landscape, signalsEnabled, kirov });
   });
 }
 
@@ -193,7 +196,7 @@ export function buildResolvedMoscowWorld(plan: District, params: URLSearchParams
   };
   group.add(urbanScene(plan, surfaces, props));
   const facades = plan.buildings.flatMap((house) => {
-    const b = { ...house, streetBlock: plan.blocks[house.blockId], addressPlaque: plan.addresses.buildings[house.id]?.plaque };
+    const b = { ...house, oldBrick: house.series === 'five-storey-brick', yardPorches: plan.kirov?.entrances[house.id], streetBlock: plan.blocks[house.blockId], addressPlaque: plan.addresses.buildings[house.id]?.plaque };
     return b.sections?.length
       ? b.sections.map((s, i) => ({
           ...b,
@@ -217,10 +220,27 @@ export function buildResolvedMoscowWorld(plan: District, params: URLSearchParams
     for (const [a, c, d] of THREE.ShapeUtils.triangulateShape(outline, []))
       extraCover.triangle(roof[a], roof[c], roof[d], 'sidewalk');
   }
+  for (const {bed} of plan.restBays) {
+    const corners = bed.map(p => ({...p,y:base(p.x,p.z)+0.075}));
+    extraCover.triangle(corners[0],corners[1],corners[2],'sidewalk');
+    extraCover.triangle(corners[0],corners[2],corners[3],'sidewalk');
+  }
   group.add(perennialBorders(plan, base));
   const thresholdGround = (x:number,z:number) => sample(x,z).height;
   for (const frontage of plan.frontages) for (const seat of frontage.seats)
     courtSeat(seat, props, p => thresholdGround(p.x,p.z));
+  for (const at of plan.kirov?.planters ?? []) {
+    const y=thresholdGround(at.x,at.z);
+    props.add('planter',{...at,y:y+.22},{x:1.22,y:.39,z:1.04},'#c5c1b6');
+    props.add('trunk',{...at,y:y+.403},{x:1.20,y:.038,z:1.02},'#514d39');
+    for(let i=0;i<27;i++) {
+      const t=i*2.399963, r=Math.sqrt((i+.5)/27);
+      const x=at.x+.43*r*Math.cos(t), z=at.z+.35*r*Math.sin(t);
+      props.add('crown',{x,y:y+.446,z},{x:.17,y:.12,z:.15},'#4b673c');
+      props.add('crown',{x:x+.02,y:y+.504+.014*Math.sin(t),z},{x:.09,y:.066,z:.08},
+        ['#bf705d','#dfad54','#b5b28a','#8e5c72'][i%4]);
+    }
+  }
   const buildings = cityFacades(facades, plan.seed,thresholdGround);
   buildings.traverse((o) => {
     if (o instanceof THREE.Mesh) o.castShadow = true;
@@ -231,19 +251,21 @@ export function buildResolvedMoscowWorld(plan: District, params: URLSearchParams
   group.add(transit);
   const roads = surfaces.compileSampler();
   sampleSurface = roads;
+  if (plan.kirov?.renewal) renewalDetails(plan.kirov.renewal,sample,props,surfaces.paint);
+  for (const bank of plan.kirov?.banks ?? []) bankUnderstory(bank,thresholdGround,surfaces.paint);
   group.add(parcelBoundaryScene(plan.parcelBoundaries ?? [], props, p => sample(p.x, p.z).height));
   const species = { linden: 'липа', maple: 'клён', birch: 'берёза', rowan: 'рябина' } as const;
   const plantings: Посадка[] = [];
   const random = зерно(plan.seed);
-  function plant(at: P, kind: keyof typeof species, height: number) {
-    nativePlant(at, species[kind], height);
+  function plant(at: P, kind: keyof typeof species, height: number, heading?: number) {
+    nativePlant(at, species[kind], height, undefined, heading);
   }
-  function nativePlant(at: P, вид: Посадка['вид'], height: number, groundY = sample(at.x, at.z).height) {
+  function nativePlant(at: P, вид: Посадка['вид'], height: number, groundY = sample(at.x, at.z).height, heading?: number) {
     plantings.push({ ...at, низ: groundY, вид,
-      вариант: Math.floor(random() * ВАРИАНТОВ), курс: random() * Math.PI * 2,
+      вариант: Math.floor(random() * ВАРИАНТОВ), курс: heading ?? random() * Math.PI * 2, кПроезду: heading !== undefined,
       масштаб: height / ВИДЫ[вид].высота });
   }
-  for (const t of plan.trees) if (!t.streetRow) plant(t.at, t.species, t.heightM);
+  for (const t of plan.trees) if (!t.streetRow) plant(t.at, t.species, t.heightM, t.crownHeading);
   const heightPerDiameter = { linden: 1.43, birch: 1.83, maple: 1.23, rowan: 1.28 };
   for (const park of plan.parks) for (const t of park.trees)
     plant(t.at, t.species, t.crownM * (heightPerDiameter[t.species] + random() * 0.19) + 0.65);
@@ -281,6 +303,7 @@ export function buildResolvedMoscowWorld(plan: District, params: URLSearchParams
   const signals = signalScene(plan.signals, plan.signalsEnabled, props, (pole) => sample(pole.x, pole.z).height);
   const furniture = props.build(),
     painted = surfaces.paint.build();
+  if (surfaces.soil.positions.length) painted.add(...surfaces.soil.build(earthTexture()).children.slice());
   const night = cityNight(plan, props.lamps, base);
   for (const mesh of painted.children) if (mesh instanceof THREE.Mesh) night.receive(mesh.material);
   // Wall piers, door joinery and display glazing meet the same pavement pool at their sill.
@@ -302,9 +325,39 @@ export function buildResolvedMoscowWorld(plan: District, params: URLSearchParams
     Number(params.get('along') ?? 0.5),
     Number(params.get('direction') ?? 1),
   );
-  const origin = picked ?? spawnPoint(plan);
+  const views = plan.kirov?.views;
+  const shot = params.get('yardView') ?? 'gate';
+  const nearCourt = plan.protectedCourts.find(c => c.blockId === 5) ?? plan.protectedCourts[0];
+  const opening = nearCourt?.passages.find(p => p.kind === 'foot' && p.streetEdge !== null);
+  const estateSide = opening && nearCourt && opening.streetEdge !== null ? (() => {
+    const b = plan.blocks[nearCourt.blockId], i = opening.streetEdge;
+    const a = b.poly[i], end = b.poly[(i + 1) % b.poly.length], length = Math.hypot(end.x-a.x,end.z-a.z);
+    const dx = (end.x-a.x)/length, dz = (end.z-a.z)/length;
+    const s = (opening.a.x-a.x)*dx+(opening.a.z-a.z)*dz;
+    return {x:a.x+(s-19)*dx-(b.widths[i]-1.7)*dz,z:a.z+(s-19)*dz+(b.widths[i]-1.7)*dx,yaw:Math.atan2(dz,dx)+0.15};
+  })() : undefined;
+  const carView = shot.startsWith('estate') && estateSide ? estateSide : views && (shot === 'street' ? views.street : shot === 'gate' ? views.gate : shot === 'junction' ? views.junction : views.drive);
+  const origin = picked ?? carView ?? spawnPoint(plan);
   const spawn = { ...origin, y: sample(origin.x, origin.z, picked?.y).height };
   function pedestrianStart(params:URLSearchParams) {
+    const walkView = params.get('yardView');
+    if (views && walkView === 'estateWalk' && opening && nearCourt) {
+      const cover = plan.estateItems.find(v => v.blockId === nearCourt.blockId && v.kind === 'pergola-seat');
+      const other = nearCourt.passages.find(p => p.parcelId === opening.parcelId && p.kind === 'service');
+      const play = plan.yards.find(y => y.blockId === nearCourt.blockId && y.kind === 'play');
+      let p = opening.b, target = play ? planCenter(play.poly) : opening.a;
+      if (cover && other) {
+        const onWalk = projectPoint(cover.at,opening.b,other.b), length = planDistance(opening.b,other.b);
+        const t = Math.max(0,planDistance(opening.b,onWalk)-8.5)/length;
+        const candidate = {x:opening.b.x+(other.b.x-opening.b.x)*t,z:opening.b.z+(other.b.z-opening.b.z)*t};
+        if (!blocked(candidate,0.4)) { p = candidate; target = cover.at; }
+      }
+      return {...p,y:sample(p.x,p.z).height,yaw:Math.atan2(target.z-p.z,target.x-p.x)};
+    }
+    if (views && !params.has('place') && !params.has('building') && (walkView === 'walk' || walkView === 'play' || walkView === 'court' || walkView === 'alley' || walkView === 'playGate')) {
+      const view = walkView === 'walk' ? views.walkEntries[Number(params.get('door'))] ?? views.walk : views[walkView];
+      return { ...view, y: sample(view.x, view.z).height };
+    }
   const place = findPlace(params.get('place'));
   const house = plan.buildings.find((b) => b.id === (place ? place.buildingId : params.get('building')));
   const entry = house?.entrances[place?.doorIndex ?? (Number(params.get('door')) || 0)] ?? house?.entrances[0];

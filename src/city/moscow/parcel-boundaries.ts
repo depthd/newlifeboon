@@ -109,7 +109,7 @@ export function parcelBoundaries(plan: DistrictLayout): ParcelBoundary[] {
     const protectedRoutes = [
       ...front.pavements.map((p) => reserve(p.poly, 0.22)),
       ...drives.map((l) => corridor(l, 3.6)),
-      ...links.filter((l) => l.kind === 'foot').map((l) => corridor(l, 1.1)),
+      ...links.filter((l) => l.kind === 'foot').map((l) => corridor(l, Math.max(1.1,(l.widthM ?? 0)/2+0.12))),
       ...links.filter((l) => l.kind === 'sidewalk').map((l) => corridor(l, 0.95)),
       ...(park?.paths ?? []).map((l) => corridor(l, l.widthM / 2 + 0.25)),
       ...cycles.map((c) => corridor(c, c.widthM / 2 + 0.2)),

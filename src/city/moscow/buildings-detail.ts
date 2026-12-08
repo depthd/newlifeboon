@@ -119,7 +119,7 @@ function epoch(b: Building, mode: Mode, draw: number): Era {
   return draw < 0.11 ? '1917-1955' : draw < 0.72 ? '1956-1970' : draw < 0.89 ? '1971-1991' : 'post1991';
 }
 function detail(b: Building, mode: Mode, cohort: number, random: Random, links: Link[]): DetailedBuilding {
-  const era = epoch(b, mode, mode === 'micro' && random() < 0.65 ? cohort : random());
+  const era = b.series === 'five-storey-brick' ? '1956-1970' : epoch(b, mode, mode === 'micro' && random() < 0.65 ? cohort : random());
   const older = era === 'pre1917' || era === '1917-1955';
   const publicUse = b.kind !== 'house';
   const floorM = older
@@ -152,7 +152,7 @@ function clip(span: Span, offset: number, slope: number, lo: number, hi: number)
 }
 // Exact projection of the swept route onto one fence edge: two round ends and a strip.
 function swept(a: P, b: P, link: Link): Span | null {
-  const r = clearance[link.kind];
+  const r = Math.max(clearance[link.kind], (link.widthM ?? 0)/2+0.25);
   if (
     Math.min(link.a.x, link.b.x) > Math.max(a.x, b.x) + r ||
     Math.max(link.a.x, link.b.x) < Math.min(a.x, b.x) - r ||

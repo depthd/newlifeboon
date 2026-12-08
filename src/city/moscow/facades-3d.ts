@@ -1,3 +1,4 @@
+import type { KirovPorch } from './kirov-yard.ts';
 import { brightShop } from './night-light.ts';
 import * as THREE from 'three';
 import type { Entrance } from './buildings-detail.ts';
@@ -28,6 +29,8 @@ export type FacadeBuilding = Building & {
   housingClass?: string;
   estate?: unknown;
   finish?: string;
+  oldBrick?: boolean;
+  yardPorches?: readonly KirovPorch[];
   groundFloorHeight?: number;
   sections?: readonly EstateSection[];
   parentId?: string;
@@ -57,6 +60,7 @@ function select<T>(list: readonly T[], random: () => number) {
   return list[Math.floor(random() * list.length)];
 }
 function skin(b: FacadeBuilding, r: () => number): Style {
+  if (b.yardPorches) return 'panel';
   if (b.kind === 'nursery' || b.kind === 'school') return 'school';
   if (b.kind === 'service') return 'brick';
   if (b.estate || b.era === 'post1991') {
@@ -102,7 +106,7 @@ function texture(g: CanvasRenderingContext2D, repeat: boolean) {
 }
 
 // Four bays by four storeys. All window glass and emission share the same UV grid.
-function wallMaterial(style: Style, seed: number, cladBrick: boolean) {
+function wallMaterial(style: Style, seed: number, cladBrick: boolean, oldBrick = false) {
   const g = canvas(512, 512),
     light = canvas(512, 512),
     r = noise(seed, style);
@@ -122,10 +126,10 @@ function wallMaterial(style: Style, seed: number, cladBrick: boolean) {
     stone: '#cfcec5',
     school: '#d7c8b1',
   };
-  fill(base[style], 0, 0, 512, 512);
+  fill(oldBrick ? '#c1ae92' : base[style], 0, 0, 512, 512);
   light.fillStyle = '#000';
   light.fillRect(0, 0, 512, 512);
-  if (style === 'brick' || style === 'school' || cladBrick) {
+  if (style === 'brick' || style === 'school' || cladBrick || oldBrick) {
     for (let row = 0; row < 128; row++) {
       fill(cladBrick ? '#eee5d472' : '#e2c9b342', 0, row * 4, 512, 1);
       for (let x = ((row % 2) - 2) * 5; x < 512; x += 10) {
@@ -140,7 +144,7 @@ function wallMaterial(style: Style, seed: number, cladBrick: boolean) {
     for (let i = 0; i < 4; i++) {
       const x = i * 128,
         y = j * 128;
-      if (style === 'panel' || modern) {
+      if ((style === 'panel' && !oldBrick) || modern) {
         if (i % 3 === 1 && modern && !cladBrick) fill(style === 'stone' ? '#afa798' : '#979695', x + 1, y, 127, 128);
         fill('#635e5888', x, y, 2, 128);
         fill('#f4f2dc88', x + 2, y, 1, 128);
@@ -1237,6 +1241,111 @@ function panelEntrance(g: Batch, lights: Batch, e: Side,
     at(e, mid + 0.12, top - 0.071, light + 0.15), at(e, mid - 0.12, top - 0.071, light + 0.15)], lamp);
 }
 
+// Repairs to one panel-house series. Keep the sill, door axis, intercom and
+// numbered plaque in their surveyed places when the outer porch is replaced.
+function yardEntrance(
+  g: Batch,
+  lights: Batch,
+  e: Side,
+  l: number,
+  r: number,
+  left: number,
+  right: number,
+  h: number,
+  porch: KirovPorch,
+) {
+  const x = (l + r) / 2,
+    boxed = porch.canopy === 'concrete',
+    glazed = porch.canopy === 'glazed';
+  const skin = new THREE.Color(porch.enamel),
+    casing = new THREE.Color(boxed ? '#c3bdad' : '#95968a');
+  const top = h + (boxed ? 0.21 : glazed ? 0.39 : 0.18);
+  const depth = boxed ? 1.14 : glazed ? 0.84 : 0.98;
+  // Repainted door and fixed leaf; the dark kick strip and handle stay legible in shade.
+  face(g, e, l, r, 0.035, h, 0.088, skin, boxed || glazed ? undefined : entranceUV(1, 0));
+  if (boxed) {
+    face(g, e, l + 0.23, l + 0.247, 0.06, h - 0.015, 0.1, frame);
+    ledge(g, e, l + 0.05, r - 0.04, h - 0.068, 0.047, 0.085, 0.134, metal);
+  }
+  face(g, e, l, r, 0.05, 0.22, 0.102, doorDark);
+  face(g, e, l, r, h, top, 0.08, glazed ? glass : skin, glazed ? entranceUV(1, 2) : undefined);
+  if (glazed) {
+    face(g, e, l + 0.09, x - 0.12, h * 0.58, h - 0.16, 0.106, glass, entranceUV(1, 2));
+    ledge(g, e, l + 0.09, x - 0.12, h * 0.58, 0.034, 0.095, 0.135, metal);
+  }
+  for (const [a, b] of [
+    [left, l],
+    [r, right],
+  ]) {
+    face(g, e, a, b, 0.025, top, 0.075, casing);
+    const edge = a === left ? a : b - 0.105;
+    if (boxed) ledge(g, e, edge, edge + 0.105, 0.025, top - 0.025, 0.02, 0.7, casing);
+    else if (glazed) {
+      ledge(g, e, edge, edge + 0.075, 0.025, top - 0.025, 0.025, 0.4, metal);
+      face(g, e, a + 0.085, b - 0.085, 0.78, top - 0.16, 0.12, glass, entranceUV(1, 2));
+    } else {
+      // Triangular cantilever bracket under a folded sheet hood.
+      const mid = (a + b) / 2;
+      for (const side of [-0.023, 0.023]) {
+        const strip = (d: number, y: number) => at(e, mid + side, y, d);
+        g.quad(
+          [
+            strip(0.06, h - 0.28),
+            strip(0.06, h - 0.21),
+            strip(depth - 0.09, top),
+            strip(depth - 0.09, top - 0.07),
+          ],
+          metal,
+        );
+      }
+    }
+  }
+  const cap = boxed ? new THREE.Color('#566062') : glazed ? skin : metal;
+  const overhang = boxed ? 0.13 : glazed ? 0.23 : 0.07,
+    a = left - overhang,
+    b = right + overhang;
+  const rise = boxed ? 0.06 : glazed ? 0.1 : 0.27,
+    thickness = boxed ? 0.16 : glazed ? 0.09 : 0.055;
+  const back = top + rise;
+  g.quad(
+    [
+      at(e, a, top + thickness, depth),
+      at(e, b, top + thickness, depth),
+      at(e, b, back + thickness, 0.02),
+      at(e, a, back + thickness, 0.02),
+    ],
+    cap,
+  );
+  g.quad([at(e, a, back, 0.02), at(e, b, back, 0.02), at(e, b, top, depth), at(e, a, top, depth)], cap);
+  for (const end of [a, b])
+    g.quad(
+      [
+        at(e, end, back, 0.02),
+        at(e, end, top, depth),
+        at(e, end, top + thickness, depth),
+        at(e, end, back + thickness, 0.02),
+      ],
+      cap,
+    );
+  face(g, e, a, b, top, top + thickness, depth, cap);
+  if (!boxed && !glazed && l - left > 0.48) {
+    ledge(g, e, left + 0.04, l - 0.035, 1.08, 0.67, 0.075, 0.119, new THREE.Color('#586557'));
+    face(g, e, left + 0.083, l - 0.07, 1.13, 1.7, 0.122, new THREE.Color('#a9a897'));
+    face(g, e, left + 0.1, l - 0.2, 1.3, 1.61, 0.124, new THREE.Color('#ece8da'));
+  }
+  ledge(g, e, r - 0.16, r - 0.12, 0.87, 0.28, 0.09, 0.16, sill);
+  ledge(g, e, x - 0.13, x + 0.13, top - 0.075, 0.073, 0.28, 0.43, frame);
+  lights.quad(
+    [
+      at(e, x - 0.11, top - 0.077, 0.29),
+      at(e, x + 0.11, top - 0.077, 0.29),
+      at(e, x + 0.11, top - 0.077, 0.42),
+      at(e, x - 0.11, top - 0.077, 0.42),
+    ],
+    lamp,
+  );
+}
+
 // ZILART street photographs: full-height glazing, visible second set of doors
 // and a deep metal-lined reveal. One continuous image sits behind real mullions.
 // https://realty.yandex.ru/journal/post/zhiloy-kompleks-zilart/
@@ -1333,7 +1442,9 @@ function entrance(
       masonryEntrance(g, e, l, r, h, pad, Math.max(0.10, Math.min(street ? 0.62 : 0.30, headroom - pad - 0.11)),
         street && b.era === 'pre1917', street);
     } else if (style === 'panel') {
-      panelEntrance(g, lights, e, l, r, left, right, h, select(enamel, noise(b.blockId, b.id)), b.era === '1971-1991');
+      const porch = b.yardPorches?.[door.info?.doorIndex ?? -1];
+      if (porch) yardEntrance(g,lights,e,l,r,left,right,h,porch);
+      else panelEntrance(g, lights, e, l, r, left, right, h, select(enamel, noise(b.blockId, b.id)), b.era === '1971-1991');
     } else {
       glazedEntrance(g, lights, e, l, r, left, right, h,
         h + Math.max(0.10, Math.min(rich ? 0.85 : 0.41, headroom - 0.17)), rich);
@@ -1549,17 +1660,17 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
     const rhythmVariant = Math.floor(noise(seed, b.blockId + '/' + (b.parentId ?? b.id) + '/elevation')() * 3);
     const economy = style === 'modern' && /econom|standard|mass|эконом|стандарт/i.test(b.housingClass || '');
     const tint = new THREE.Color(
-      (b.finish && estateTints[b.finish]) || select(economy ? palettes.panel : palettes[style], r),
+      b.oldBrick ? select(['#e4d8c6','#c6bdab','#d6c6ab','#d7d2c4'],r) : (b.finish && estateTints[b.finish]) || select(economy ? palettes.panel : palettes[style], r),
     );
     const trim = tint.clone().multiplyScalar(classic ? 0.88 : 0.75);
     const tile = Math.floor(p[0].x / 340) + ',' + Math.floor(p[0].z / 340);
     const detailTile = Math.floor(p[0].x / 144) + ',' + Math.floor(p[0].z / 144) + '/detail';
     const cladBrick = /clinker|brick/.test(b.finish ?? '');
-    const finishKey = cladBrick ? 'estate-brick' : style;
+    const finishKey = b.oldBrick ? 'five-storey-brick' : cladBrick ? 'estate-brick' : style;
     let material = skins.get(finishKey);
     if (!material) {
       // All brick-clad estate tiers share the same bonded masonry map.
-      material = wallMaterial(cladBrick ? 'stone' : style, seed, cladBrick);
+      material = wallMaterial(cladBrick ? 'stone' : style, seed, cladBrick, b.oldBrick);
       material.name = 'city-wall-' + finishKey;
       skins.set(finishKey, material);
     }
@@ -1691,8 +1802,9 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
         flush();
       }
       const windowBase = Math.max(baseY, groundTop - (nominalGroundTop - baseY));
+      const basePaint = b.oldBrick ? select([new THREE.Color('#72574b'),new THREE.Color('#69665b'),new THREE.Color('#65736b')],noise(seed,b.id+'/plinth')) : plinth;
       for (const run of runs) {
-        face(shell, e, run.lo, run.hi, run.bottom, run.cap, 0, plinth);
+        face(shell, e, run.lo, run.hi, run.bottom, run.cap, 0, basePaint);
         if (runs.length > 1) {
           face(shell, e, run.lo, run.hi, run.cap - 0.045, run.cap, 0.035, plinth);
           shell.quad([at(e, run.lo, run.cap, 0.035), at(e, run.hi, run.cap, 0.035),
@@ -1729,6 +1841,16 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
           }
         }
       }
+      if (b.yardPorches && entries.length) {
+        const y = Math.max(...entries.map(d=>d.level))+2.98;
+        const pipe = new THREE.Color('#a68b43');
+        ledge(solid,e,.03,e.len-.03,y,.048,.12,.17,pipe);
+        for(let x=1.6;x<e.len-.2;x+=3.8) ledge(solid,e,x-.02,x+.02,y-.026,.094,.035,.18,metal);
+        for (const door of entries) if (b.yardPorches[door.info?.doorIndex ?? -1]?.canopy==='concrete') {
+          const x=Math.min(e.len-.15,door.s+1.6);
+          ledge(solid,e,x-.023,x+.023,door.level+1.10,y-door.level-1.10,.12,.165,pipe);
+        }
+      }
       for (const { lo, hi, stair } of bays) {
         if (!stair) continue;
         const x = stair.s;
@@ -1761,15 +1883,33 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
       const loggias = (style === 'panel' && !blindEnd) || (modern && !street && rhythmVariant === 2);
       if (loggias && n >= 3 && e.len >= 14 && e.len > 0.62 * edges[major].len) {
         const candidates = bays.filter(bay => !bay.stair && bay.hi - bay.lo >= 2.45);
-        const stacks = Math.min(style === 'panel' ? 4 : 2, Math.floor((candidates.length + 2) / 4));
+        const stacks = b.oldBrick ? Math.floor((candidates.length+1)/2.7) :
+          Math.min(style === 'panel' ? 4 : 2, Math.floor((candidates.length + 2) / 4));
         for (let col = 0; col < stacks; col++) {
           const q = (col + [0.38, 0.5, 0.62][rhythmVariant]) / stacks;
           const { lo, hi } = candidates[Math.floor(q * candidates.length)];
           const width = Math.min(3.2, (hi - lo) * (style === 'panel' ? 0.96 : 0.82));
           for (let j = 1; j < n; j++) {
             const enclosed = style === 'panel' && j + 1 < n && (rhythmVariant !== 0 || (j + col) % 4 !== 0);
-            balcony(solid, e, (lo + hi) / 2, groundTop + (j - 1) * upperH + 0.02,
-              width, style, trim, enclosed ? upperH - 0.02 : 0);
+            const floorY=groundTop+(j-1)*upperH+0.02;
+            if (b.oldBrick) {
+              const household=noise(seed,b.id+'/balcony/'+i+'/'+col+'/'+j);
+              const glazed=household()<0.57;
+              const paint=new THREE.Color(select(['#b2ada0','#817963','#b5b4aa','#7e9086','#9a7661','#858d92'],household));
+              balcony(solid,e,(lo+hi)/2,floorY,width,style,paint,glazed ? upperH-0.18 : 0);
+              const x=(lo+hi)/2;
+              for (const dx of [-0.46,-0.23,0,0.23,0.46]) {
+                const mid=x+dx*width;
+                face(solid,e,mid-.019,mid+.019,floorY+.17,floorY+.89,.972,metal);
+              }
+              if (glazed) {
+                for (const dx of [-0.46,-0.23,0.23,0.46]) {
+                  const mid=x+dx*width;
+                  face(solid,e,mid-.032,mid+.032,floorY+.9,floorY+upperH-.15,.975,white);
+                }
+                ledge(solid,e,x-width/2-.055,x+width/2+.055,floorY+upperH-.15,.07,0,1.04,sill);
+              }
+            } else balcony(solid, e, (lo+hi)/2, floorY, width, style, trim, enclosed ? upperH - 0.02 : 0);
           }
         }
       }

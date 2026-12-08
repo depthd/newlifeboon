@@ -200,7 +200,7 @@ function draw() {
   if (routes.checked) {
     for (const l of plan.links)
       if (l.kind === 'drive') segment(l.a, l.b, courtDriveWidth, detailed ? '#b8b7aa' : '#c3bdad');
-    for (const l of plan.links) if (l.kind === 'foot' && !('shorePathId' in l)) segment(l.a, l.b, 1.35, '#c4b397');
+    for (const l of plan.links) if (l.kind === 'foot' && !('shorePathId' in l)) segment(l.a, l.b, l.widthM ?? 1.35, '#c4b397');
     if (detailed) {
       for (const curb of plan.curbs) segment(curb.a, curb.b, 0.32, '#676e66');
       for (const ramp of plan.ramps) polygon(ramp.poly, '#ddd7c3', '#aaa692', 0.12);
@@ -246,7 +246,7 @@ function draw() {
         polygon(lot.aisle, '#c4c0af');
         polygon(lot.connection.poly, '#c4c0af');
       }
-      for (const s of lot.spaces) polygon(s.poly, '#b7b5a7', detailed ? '#f8f6e8' : undefined, 0.16);
+      for (const s of lot.spaces) polygon(s.poly, '#b7b5a7', detailed && lot.markings !== 'none' ? '#f8f6e8' : undefined, 0.16);
       if (lot.outerCurb) segment(lot.outerCurb.a, lot.outerCurb.b, lot.outerCurb.widthM, '#858779');
     }
     if (detailed) for (const car of plan.parkedCars) {

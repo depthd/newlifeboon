@@ -1,3 +1,4 @@
+import type { EstatePassage } from './estate.ts';
 import { courtDriveWidth, junctionLimits } from './street-surface.ts';
 import { crossingSiteCheck } from './ru-traffic.ts';
 import {
@@ -20,6 +21,8 @@ export interface Link {
   a: P;
   b: P;
   kind: 'sidewalk' | 'drive' | 'foot' | 'crossing';
+  widthM?: number;
+  finish?: 'asphalt';
 }
 interface Barrier {
   poly: P[];
@@ -53,7 +56,7 @@ function open(a: P, b: P, walls: Barrier[], clearance: number): boolean {
 }
 function join(p: P, link: Link, links: Link[]) {
   if (dist(link.a, p) < 1e-5 || dist(link.b, p) < 1e-5) return;
-  links.push({ a: p, b: link.b, kind: link.kind });
+  links.push({ ...link, a: p });
   link.b = p;
 }
 function facadeNormal(door: P, poly: P[]): P {
@@ -159,6 +162,7 @@ export function blockAccess(
   yards: Yard[],
   micro: boolean,
   gateAllowed: (p: P) => boolean = () => true,
+  pedestrianCourt?: readonly EstatePassage[],
 ) {
   const links: Link[] = [];
   const ring = inset(
@@ -173,7 +177,7 @@ export function blockAccess(
   ];
   const driveInterior = inset(block.poly, block.widths.map(w => w + sidewalkWidth(w) + courtDriveWidth / 2 + 0.05));
   const gates: { a: P; b: P; axis: P; side: number; cost: number }[] = [];
-  for (let i = 0; i < block.poly.length; i++) {
+  for (let i = 0; !pedestrianCourt && i < block.poly.length; i++) {
     const a = block.poly[i],
       b = block.poly[(i + 1) % block.poly.length],
       length = dist(a, b);
@@ -194,7 +198,27 @@ export function blockAccess(
     }
   }
   gates.sort((a, b) => a.cost - b.cost);
-  if (gates.length) {
+  if (pedestrianCourt) {
+    for (const passage of pedestrianCourt) {
+      // External openings meet the sidewalk on their designed axis. Where a
+      // large block is split, its inner passages connect through the promenade.
+      if (passage.streetEdge !== null) {
+        const i = passage.streetEdge, outer = project(passage.a, ring[i], ring[(i + 1) % ring.length]);
+        anchorSidewalk(outer, links);
+        links.push({ a: outer, b: passage.a, kind: 'foot', widthM: passage.width });
+      } else if (!attach(passage.a, 'foot', links, walls, block.poly)) continue;
+      links.push({ a: passage.a, b: passage.b, kind: 'foot', widthM: passage.width });
+    }
+    // The main walk connects them before individual entrances branch off it.
+    for (const service of pedestrianCourt.filter(p => p.kind === 'service')) {
+      const other = pedestrianCourt.find(p => p.parcelId === service.parcelId && p.kind === 'foot');
+      if (!other) continue;
+      const start = service.b, end = other.b;
+      const path = open(start, end, walls, 1.65) ? [start, end] : detour(start, end, walls, block.poly, 1.65);
+      for (let j = 1; j < path.length; j++)
+        links.push({ a: path[j - 1], b: path[j], kind: 'foot', widthM: 3.2 });
+    }
+  } else if (gates.length) {
     const gate = gates[0];
     function openGate(g: typeof gate) {
       const nearest = links

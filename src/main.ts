@@ -1,3 +1,4 @@
+import { kirovTour } from './city/moscow/kirov-tour.ts';
 import { selectYardAddress } from './city/moscow/yard-arrival.ts';
 /** Склейка: собрать мир, посчитать поверхность, показать, повесить кнопки. */
 
@@ -32,7 +33,7 @@ import { LOGAN, МАШИНЫ, type Passport, SETUPS } from './car/passport.ts';
 import { type Car, type Controls, type Кватернион, type ПозаКузова, createCar, driveFrameTime, forwardSpeed, settleOnGround, step, PHYSICS_STEP, подвесить, подкрутить, центрКолеса } from './car/car.ts';
 import { createDriver, DEFAULT_COCKPIT_GAS } from './car/controls.ts';
 import { resizeCanvas } from './canvas.ts';
-import { sedanSeat } from './city/moscow/sedan-view.ts';
+import { sedanSeat } from './car/sedan-b/cabin.ts';
 import { NivaCabin } from './trial/niva-cabin.ts';
 import { cabinCamera, createCabinLook, driverEye } from './trial/niva-layout.ts';
 import { bindCabinRim, wheelLock } from './trial/rim.ts';
@@ -70,30 +71,33 @@ import type { Вещь } from './city/двор.ts';
 await new Promise<void>((дальше) => requestAnimationFrame(() => requestAnimationFrame(() => дальше())));
 
 const query = new URLSearchParams(location.search);
+const fiveStorey = query.get('quarter') === 'five-storey' || (!query.has('quarter') && !!document.querySelector('meta[name=five-storey-demo]'));
+const kirov = fiveStorey || query.get('quarter') === 'kirov' || !!document.querySelector('meta[name=kirov-demo]');
 const cityKeys = new Set(['seed', 'mode', 'building', 'door', 'street', 'along', 'direction', 'light', 'full', 'quality', 'look', 'place', 'landscape', 'signals']);
 let cityAddress = true;
 query.forEach((_value, key) => { if (!cityKeys.has(key)) cityAddress = false; });
-const isMoscow = query.get('scene') === 'Москва' || cityAddress;
+const isMoscow = kirov || query.get('scene') === 'Москва' || cityAddress;
 async function loadCity() {
   const selected = query.get('mode');
-  const mode = selected === 'center' || selected === 'micro' || selected === 'estate' ? selected : 'city';
+  const mode = kirov ? 'micro' : selected === 'center' || selected === 'micro' || selected === 'estate' ? selected : 'city';
   const seed = /^\d{1,10}$/.test(query.get('seed') ?? '')
-    ? Number(query.get('seed')) >>> 0 : crypto.getRandomValues(new Uint32Array(1))[0];
+    ? Number(query.get('seed')) >>> 0 : kirov ? 44 : crypto.getRandomValues(new Uint32Array(1))[0];
+  if (kirov) kirovTour(query, seed);
   const url = new URL(location.href);
   url.searchParams.set('mode', mode);
   url.searchParams.set('seed', String(seed));
   try { history.replaceState(null, '', url.href); } catch { /* Offline viewers may restrict history. */ }
   const link = document.querySelector<HTMLAnchorElement>('#moscow-map');
-  const landscape=landform(query.get('landscape'));
-  if (link) {
+  const landscape=kirov ? 'inland-upland' : landform(query.get('landscape'));
+  if (link && !kirov) {
     const map=new URL('./moscow.html',location.href);
     map.search=new URLSearchParams({mode,seed:String(seed),...(landscape==='auto'?{}:{landscape})}).toString();
     if(query.get('signals')==='0')map.searchParams.set('signals','0');
     link.href=map.href;
   }
   try {
-    const plan = await loadMoscowPlan(mode, seed, landscape,query.get('signals')!=='0');
-    if (link) await selectYardAddress(plan, query, new URL(link.href));
+    const plan = await loadMoscowPlan(mode, seed, landscape,query.get('signals')!=='0',fiveStorey ? 'five-storey' : kirov);
+    if (link && !kirov) await selectYardAddress(plan, query, new URL(link.href));
     return buildResolvedMoscowWorld(plan, query);
   } catch (error) {
     const message = document.querySelector('#загрузка p');
@@ -102,6 +106,7 @@ async function loadCity() {
   }
 }
 const moscow = isMoscow ? await loadCity() : null;
+if (kirov) document.querySelectorAll('nav a:not(#moscow-map)').forEach(link => link.remove());
 if (moscow) {
   // The procedural plan owns these layers. Editing terrain and road pieces is available in the laboratory.
   for (const id of ['tools', 'variants', 'terrains']) document.getElementById(id)?.closest('.group')?.remove();
@@ -850,7 +855,7 @@ let отрисованаСтоянка = -1;
  * С какого часа идёт город. `?час=18` — вечер: улица строится сразу такой,
  * какой она в этот час по распорядку. Часы — настоящие (`СЕКУНД_В_ЧАСЕ`).
  */
-const ЧАС_СТАРТА = Number.isFinite(Number(query.get('час'))) && query.get('час') !== null
+const ЧАС_СТАРТА = kirov && !query.has('час') ? 14 : Number.isFinite(Number(query.get('час'))) && query.get('час') !== null
   ? Number(query.get('час')) : ЧАС_УТРА;
 /** Который час от начала жизни города — не по кругу суток: после полуночи 24, 25… */
 type CityLight = 'day' | 'evening' | 'night';
@@ -1196,15 +1201,43 @@ function changeDirection(): void {
 
 const el = (id: string): HTMLElement | null => document.getElementById(id);
 
+const service = document.querySelector<HTMLElement>('#sedan-service')!;
+const partSelect = document.querySelector<HTMLSelectElement>('#sedan-part')!;
+const angleSelect = document.querySelector<HTMLSelectElement>('#sedan-angle')!;
+const partToggle = document.querySelector<HTMLButtonElement>('#sedan-toggle')!;
+if (viewer.sedanParts) {
+  for (const { id, label } of viewer.sedanParts.parts.values()) partSelect.add(new Option(label, id));
+  partSelect.value = 'door.FL';
+}
+function paintService() {
+  const part = viewer.sedanParts?.parts.get(partSelect.value);
+  if (part) partToggle.textContent = part.mesh.parent === part.mount ? 'Снять' : 'Установить';
+}
+function serviceOpen(open: boolean) {
+  service.hidden = !open;
+  viewer.inspectSedan(open ? angleSelect.selectedIndex : null);
+  paintService();
+}
+partSelect.onchange = paintService;
+angleSelect.onchange = () => viewer.inspectSedan(angleSelect.selectedIndex);
+partToggle.onclick = () => {
+  const part = viewer.sedanParts?.parts.get(partSelect.value);
+  if (part) viewer.sedanParts!.setInstalled(part.id, part.mesh.parent !== part.mount);
+  paintService();
+};
+el('sedan-close')!.onclick = () => serviceOpen(false);
+
 function drivePanel(): void {
   const panel = el('drive');
   if (!panel) return;
+  if (!inMoscowSedan() || !car) serviceOpen(false);
   panel.innerHTML =
     `<button type="button" data-drive="seat" aria-pressed="${driving}">за руль</button>` +
     `<button type="button" data-drive="afoot" aria-pressed="${walker !== null}">пешком</button>` +
     (walker === null ? '' : `<button type="button" class="plain" data-drive="sight" aria-pressed="${viewer.sight()}">глаз</button>`) +
     `<button type="button" class="plain" data-drive="assist" aria-pressed="${driver.assist}">помощь рулю</button>` +
     `<button type="button" class="plain" data-drive="машина">машина: ${МАШИНА.ярлык}</button>` +
+    (inMoscowSedan() && car ? '<button type="button" class="plain" data-drive="parts">Детали B</button>' : '') +
     (cockpitControls ? '' : `<button type="button" class="plain" data-drive="setup">подвеска: ${МАШИНА.suspension.label}</button>`) +
     (moscow ? '' : `<button type="button" class="plain" data-drive="traffic" aria-pressed="${городЖив}">трафик</button>`) +
     (cockpitControls
@@ -1257,6 +1290,7 @@ el('drive')?.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button[data-drive]');
   if (!button) return;
   const what = button.dataset.drive;
+  if (what === 'parts') { serviceOpen(service.hidden); return; }
   if (what === 'seat') { if (moscow && driving) afoot(true); else seat(!driving); }
   else if (what === 'afoot') { if (moscow && walker) seat(true); else afoot(walker === null); }
   else if (what === 'sight') { viewer.setSight(!viewer.sight()); drivePanel(); }

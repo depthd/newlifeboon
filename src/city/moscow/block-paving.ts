@@ -23,6 +23,7 @@ export interface PavedPlot {
   holes: P[][];
   bearing: number;
   material: 'asphalt' | 'sidewalk';
+  grade?: {x0:number;x1:number;y0:number;y1:number};
 }
 
 /** Classify the usable land between street walls, service drives and planted plots. */
@@ -166,7 +167,7 @@ export function blockPaving(
     ...court.parking.flatMap((p) => [p.aisle, p.connection.poly, ...p.spaces.map((s) => s.poly)]),
     ...links
       .filter((l) => l.kind === 'foot' || l.kind === 'drive')
-      .map((l) => strip(l.a, l.b, l.kind === 'foot' ? 0.725 : 2.4)),
+      .map((l) => strip(l.a, l.b, l.kind === 'foot' ? (l.widthM ?? 1.45)/2 : 2.4)),
   ];
   const mask = subtract(
     polygon([boundary]),

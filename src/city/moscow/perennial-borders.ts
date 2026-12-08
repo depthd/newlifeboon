@@ -82,6 +82,10 @@ export function perennialBorders(plan: District, ground: (x: number, z: number) 
       // The front layer of flowers leaves the inner half for woody plants.
       drift(poly, mix(a, left, 0.43), mix(b, right, 0.43), mix(a, left, 0.83), mix(b, right, 0.83), seed, -0.023);
     }
+  for (const [i, bay] of plan.restBays.entries()) {
+    const [a,b,c,d] = bay.bed;
+    drift(bay.bed,a,b,d,c,(plan.seed+i*251)>>>0,0.07);
+  }
   for (const [k, p] of plan.parkAvenues.entries())
     for (const [i, bed] of p.beds.entries()) {
       if (i % 3 !== k % 3) continue;

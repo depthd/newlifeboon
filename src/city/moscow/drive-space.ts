@@ -33,8 +33,13 @@ export function obstacleOutlines(plan: District, rails: Rail[] = []): Obstacle[]
   function add(poly: P[], closed: boolean, level?: number) {
     outlines.push({ poly, closed, level });
   }
+  for (const bay of plan.restBays) add(bay.seat,true);
   for (const car of plan.parkedCars) add(carOutline(car), true, car.groundY);
   const boundaryLevel = (p: P) => elevation(plan.site, p.x, p.z);
+  for (const at of plan.kirov?.signs ?? []) add(rect(at,0,.12,.12),true,boundaryLevel(at));
+  for (const ring of plan.kirov?.renewal?.rings ?? [])
+    add(rect(ring.at,0,ring.radius*2,ring.radius*2),true,boundaryLevel(ring.at));
+  for (const p of plan.kirov?.planters ?? []) add(rect(p,0,1.22,1.04),true,boundaryLevel(p));
   for (const site of plan.parcelBoundaries ?? []) {
     for (const span of site.spans) {
       const length = dist(span.a, span.b), count = Math.ceil(length / 10);

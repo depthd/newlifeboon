@@ -21,6 +21,7 @@ export interface Street {
   width: number;
 }
 export interface Building {
+  series?: 'five-storey-brick';
   id: string;
   kind: 'house' | 'shop' | 'school' | 'nursery' | 'service';
   poly: P[];

@@ -30,6 +30,7 @@ export interface ParkingSpace {
   headingRad: number; // Points towards the nose of a parked car.
 }
 export interface ParkingCourt {
+  markings?: 'none';
   layout?: 'parallel'; // Omitted on the perpendicular courts.
   outerCurb?: { a: P; b: P; widthM: number; riseM: number };
   spaces: ParkingSpace[];
@@ -44,11 +45,13 @@ export interface ParkingCourt {
 export interface CourtyardTree {
   at: P;
   streetRow?: true;
+  crownHeading?: number; // Mature tree growing towards the open side of a drive, radians from +x.
   crownM: number; // Diameter.
   heightM: number;
   species: 'linden' | 'birch' | 'maple' | 'rowan';
 }
 export interface YardEquipment {
+  wornPlay?: boolean;
   at: P;
   kind:
     | 'slide' | 'toddler-house' | 'bridge-tower' | 'swing' | 'nest-swing'
@@ -263,7 +266,7 @@ export function courtyardDetails(
   );
   if (land.length < 3 || area(land) < 1) return result;
   const range = (a: number, b: number) => a + (b - a) * random();
-  const paths = links.map((s) => shape([s.a, s.b], pathRadius[s.kind]));
+  const paths = links.map((s) => shape([s.a, s.b], Math.max(pathRadius[s.kind], (s.widthM ?? 0) / 2 + 0.3)));
   const structures = buildings.filter((b) => b.poly.length >= 3).map((b) => shape(b.poly, 1));
   const doors = buildings.flatMap((b) => b.doors.map((p) => shape([p], 2.2)));
   const plots = yards.map((y) => shape(y.poly));
