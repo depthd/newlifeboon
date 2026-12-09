@@ -4,7 +4,7 @@ import { dist, mix } from './geometry.ts';
 import { localSeed } from './land-use.ts';
 import { facadeThreshold, type FacadeGround } from './facades-3d.ts';
 
-/** Short strips below cornices and downlights at residential and commercial entrances. */
+/** Short strips below cornices and lights at public and secondary entrances. */
 export function facadeLights(plan: District, groundAt?: FacadeGround) {
   const pos: number[] = [],
     colors: number[] = [];
@@ -16,6 +16,9 @@ export function facadeLights(plan: District, groundAt?: FacadeGround) {
     pearl = new THREE.Color('#dce9ed');
   for (const b of plan.buildings) {
     for (const entry of b.entrances) {
+      // The residential fixture already has a luminous lens in the facade batch,
+      // fixed to its actual jamb or soffit on the graded landing.
+      if (b.kind === 'house' && entry.kind === 'stairwell') continue;
       const threshold = groundAt ? facadeThreshold(groundAt, entry.at, entry.outward, entry.widthM / 2).top : b.baseM;
       const x = entry.at.x + entry.outward.x * 0.28,
         z = entry.at.z + entry.outward.z * 0.28,
