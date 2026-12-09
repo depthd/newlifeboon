@@ -218,7 +218,6 @@ function districtLayout(mode: Mode, seed: number, landscape: Landform = 'auto', 
       );
   }
   const crossings = addCrossings(blocks, streets, access, limits);
-  const traffic = russianTraffic(streets, crossings);
   const parks = blocks.flatMap((b, i) => {
     if (b.use !== 'park') return [];
     const park = generatePark(b, [...access[i], ...crossings], зерно(seed ^ Math.imul(i + 1, 0x7623)));
@@ -395,6 +394,7 @@ function districtLayout(mode: Mode, seed: number, landscape: Landform = 'auto', 
       }
     }
   const crossingOffset = links.length - crossings.length;
+  const traffic = russianTraffic(streets, crossings, links);
   const cycling = cycleNetwork(
     blocks,
     streets,

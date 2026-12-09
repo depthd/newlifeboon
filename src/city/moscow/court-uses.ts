@@ -132,7 +132,8 @@ export function assignCourtUses(
       })
       .sort((a, b) => a.cost - b.cost);
     if (!homes.length) return [];
-    yard.servedHouses = [...new Set(homes.filter((d) => d.cost < 90).map((d) => d.house))];
+    const neighbours = homes.filter(d => d.cost < 90);
+    yard.servedHouses = [...new Set((neighbours.length ? neighbours : homes.slice(0, 1)).map(d => d.house))];
     return [
       {
         yard,

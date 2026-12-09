@@ -68,6 +68,46 @@ export function drawCourtFloor(
     const side = clamp(mouthDistance(p) / courtRampRun);
     return roadLevel + profile.curb * Math.max(edgeRoad(p, courtRampRun) / courtRampRun, side * (2 - side));
   };
+  // The play surface, a wheeled approach and the planted edge share a datum.
+  // Leave the actual footway and drive intact, including raised threshold slabs.
+  const activityRooms = plan.yards.filter(y => y.blockId === blockId && y.use);
+  if (activityRooms.length) {
+    const nearWalk = edgeIndex(walk);
+    const approachBand = grow(walk, 1.10);
+    const routes = [...road, ...walk];
+    const finishes = {
+      'table-tennis': '#808b86', household: '#a69a86', terrace: '#b7ab98',
+      fitness: '#77958b', 'young-play': '#aa9e89', 'shared-play': '#a69985',
+    };
+    for (const room of activityRooms) {
+      const area = polygon([room.poly]);
+      const openGround = partition(clearAprons(area), routes)[1];
+      const [surface, rim] = partition(openGround, grow(area, -0.145));
+      const [cap, face] = partition(rim, grow(area, -0.034));
+      const edge = edgeIndex(area);
+      const finish = finishes[room.use!];
+      const surfaceLevel = 0.115;
+      const drawPart = (part: Region, tint: string, stone: boolean, bevel: boolean) => {
+        if (!part.length) return;
+        const level = (p: P) => bevel
+          ? 0.025 + (surfaceLevel - 0.025) * clamp(edge(p, 0.034) / 0.034) : surfaceLevel;
+        const [joins, free] = partition(part, approachBand);
+        const meet = (p: P) => {
+          const weight = clamp(1 - nearWalk(p, 1.10) / 1.10);
+          return level(p) * (1 - weight) + ramp(p) * weight;
+        };
+        const material = stone ? 'curb' : 'sidewalk';
+        const flags = !stone && room.use === 'terrace';
+        draw(free, level, tint, material, {flags});
+        draw(joins, meet, tint, material, {flags, refine: true});
+      };
+      surfaces.coloured(() => {
+        drawPart(surface, finish, false, false);
+        drawPart(cap, '#bab4a3', true, false);
+        drawPart(face, '#948f81', true, true);
+      });
+    }
+  }
   {
     draw(clearAprons(road), () => roadLevel, '#777774', 'asphalt');
     draw(clearAprons(footings), () => 0.032, '#8e8d82', 'sidewalk');

@@ -315,7 +315,7 @@ export function buildResolvedMoscowWorld(plan: District, params: URLSearchParams
   const signals = signalScene(plan.signals, plan.signalsEnabled, props, (pole) => sample(pole.x, pole.z).height);
   const furniture = props.build(),
     painted = surfaces.paint.build();
-  if (surfaces.soil.positions.length) painted.add(...surfaces.soil.build(earthTexture()).children.slice());
+  if (surfaces.soil.hasTriangles) painted.add(...surfaces.soil.build(earthTexture()).children.slice());
   const night = cityNight(plan, props.lamps, base);
   for (const mesh of painted.children) if (mesh instanceof THREE.Mesh) night.receive(mesh.material);
   // Wall piers, door joinery and display glazing meet the same pavement pool at their sill.

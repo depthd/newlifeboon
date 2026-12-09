@@ -459,12 +459,10 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
       oldPlaySurface(yard.poly,entry?.b,plan.equipment.filter(e=>e.yardIndex===i),surfaces,base);
       continue;
     }
-    if (yard.kind === 'garden' && managed.has(yard.blockId)) continue;
-    const tint = yard.use==='household' ? '#a59b85' : yard.use==='terrace' ? '#bfac91' : yard.use==='table-tennis' ? '#92978d' :
-      yard.use==='fitness' || yard.kind === 'pitch' ? '#648e78' : equipped.has(i) ? '#999c8e' : '#af9476';
+    if (managed.has(yard.blockId) && (yard.kind === 'garden' || yard.use)) continue;
+    const tint = yard.kind === 'pitch' ? '#648e78' : equipped.has(i) ? '#999c8e' : '#af9476';
     for (const cell of groundFacets(yard.poly)) {
       if (yard.kind === 'garden') surfaces.polygon(cell, surface(0.014), '#789066', 'grass');
-      else if(yard.use==='terrace') surfaces.polygon(cell, surface(0.09), tint, 'sidewalk','sidewalk', Math.atan2(yard.poly[1].z-yard.poly[0].z,yard.poly[1].x-yard.poly[0].x));
       else surfaces.polygon(cell, surface(0.09), tint, undefined, 'sidewalk');
     }
   }

@@ -174,6 +174,26 @@ for (const seed of seeds.length ? seeds : [44, 70, 152]) {
       dropsSampled: rampsHere,
     });
   }
+  let supportedActivityRooms = 0;
+  for (const f of plan.courtFloors) {
+    const path = inRegion(f.walk), road = inRegion(f.road), pathEdge = edgeIndex(f.walk);
+    for (const room of plan.yards.filter(y => y.blockId === f.blockId && y.use)) {
+      const plot = inRegion([room.poly]), stone = edgeIndex([room.poly]);
+      const xs = room.poly.map(p => p.x), zs = room.poly.map(p => p.z);
+      let checked = false;
+      for (let x = Math.min(...xs) + 1; x < Math.max(...xs) && !checked; x += 2)
+        for (let z = Math.min(...zs) + 1; z < Math.max(...zs) && !checked; z += 2) {
+          const p = {x, z};
+          if (!plot(x,z) || path(x,z) || road(x,z) || stone(p,0.4) < 0.39 || pathEdge(p,1.3) < 1.2) continue;
+          const actual = sample(x,z,ground(x,z));
+          assert.ok(actual.material === 'sidewalk' && Math.abs(level(p)-0.115) < 0.02,
+            `Unsupported activity surface in ${seed}/${f.blockId} ${room.use} at ${x},${z}: ${actual.material} ${level(p)}`);
+          checked = true;
+        }
+      if (checked) supportedActivityRooms++;
+    }
+  }
+  assert.ok(supportedActivityRooms > 20);
   emptyDistances.sort((a, b) => a - b);
   const p95 = emptyDistances[Math.floor(emptyDistances.length * 0.95)];
   console.log(
@@ -183,6 +203,7 @@ for (const seed of seeds.length ? seeds : [44, 70, 152]) {
       procedural: plan.courtFloors.length,
       surveyed: plan.sourcePlacements.length,
       parks: plan.blocks.filter((b) => b.use === 'park').length,
+      supportedActivityRooms,
       roadArea: Math.round(roadArea),
       walkArea: Math.round(walkArea),
       seats,

@@ -344,7 +344,7 @@ function isSeam(n: Node, e: Edge) {
  * Crossing links are never moved. Use issues[].suggestedAt as a new sidewalk query if supplied.
  * IDs and streetIndex/linkIndex refer to this call's input order. Render poles once per supportId.
  */
-export function russianTraffic(streets: Street[], crossings: Link[]) {
+export function russianTraffic(streets: Street[], crossings: Link[], access: AccessLink[] = []) {
   const { edges, nodes } = graph(streets);
   const groups = edges.flatMap((e) => [e.forward, e.reverse]);
   const signs: TrafficSign[] = [],
@@ -730,5 +730,40 @@ export function russianTraffic(streets: Street[], crossings: Link[]) {
       turningYieldsToPedestrians: true,
     });
   }
+  if (access.length) clearPedestrianPassage(signs, streets, access);
   return { signs, markings, junctions, groups, crossings: walks, issues };
+}
+
+/** Keep a clear walking line through the corner and preserve the zebra's sign stations. */
+function clearPedestrianPassage(signs: TrafficSign[], streets: Street[], access: AccessLink[]) {
+  const walks = access.filter(l => l.kind === 'sidewalk' || l.kind === 'foot');
+  const poles = new Map(signs.map(s => [s.supportId, s.pole]));
+  const available = 0.70;
+  for (const sign of signs) {
+    if (sign.mount !== 'roadside' || sign.role === 'back') continue;
+    const original = sign.pole;
+    const nearby = walks.filter(({a, b}) =>
+      original.x >= Math.min(a.x, b.x) - 3 && original.x <= Math.max(a.x, b.x) + 3 &&
+      original.z >= Math.min(a.z, b.z) - 3 && original.z <= Math.max(a.z, b.z) + 3);
+    const clear = (p: P) => nearby.every(l => dist(p, project(p, l.a, l.b)) >= available);
+    if (clear(original)) continue;
+    const road = streets[sign.streetIndex], u = sign.travel;
+    const side = Math.sign(dot(minus(original, road.a), right(u)));
+    const neighbours = [...poles.entries()].filter(([id, p]) => id !== sign.supportId && dist(p, original) < 3);
+    const offsets = [-0.38, 0.45, 0.85, 1.15];
+    const stations = sign.kind === 'pedestrian-crossing' ? [0] : [0, -0.65];
+    const candidates = stations.flatMap(along => offsets.map(offset => point(original, u, along, side * offset)));
+    for (const p of candidates) {
+      if (!clear(p) || neighbours.some(([, q]) => dist(p, q) < 0.9)) continue;
+      if (streets.some(s => dist(p, project(p, s.a, s.b)) < s.width / 2 + 0.85)) continue;
+      if (access.some(l => l.kind === 'drive' && dist(p, project(p, l.a, l.b)) < (l.widthM ?? 4.5) / 2 + 0.25)) continue;
+      poles.set(sign.supportId, p);
+      break;
+    }
+  }
+  for (const sign of signs) {
+    const pole = poles.get(sign.supportId)!;
+    if (sign.mount === 'roadside') sign.at = pole;
+    sign.pole = pole;
+  }
 }

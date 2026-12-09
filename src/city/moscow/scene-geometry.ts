@@ -33,18 +33,23 @@ function grainTexture() {
 }
 
 export class MeshBatch {
-  positions: number[] = [];
-  colors: number[] = [];
-  private readonly paving = new Map<number, number>();
+  private readonly tiles = new Map<string, { positions: number[]; colors: number[]; paving: Map<number, number> }>();
+  get hasTriangles() { return this.tiles.size > 0; }
   tri(a: Point3, b: Point3, c: Point3, tint: string, pavingBearing?: number, tints?: string[]) {
-    if (pavingBearing !== undefined) this.paving.set(this.positions.length, pavingBearing);
-    this.positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+    const key = Math.floor((a.x + b.x + c.x) / (3 * 260)) + ',' + Math.floor((a.z + b.z + c.z) / (3 * 260));
+    let tile = this.tiles.get(key);
+    if (!tile) {
+      tile = { positions: [], colors: [], paving: new Map() };
+      this.tiles.set(key, tile);
+    }
+    if (pavingBearing !== undefined) tile.paving.set(tile.positions.length, pavingBearing);
+    tile.positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
     if (tints) for (const name of tints) {
       const t = color(name);
-      this.colors.push(t.r, t.g, t.b);
+      tile.colors.push(t.r, t.g, t.b);
     } else {
       const t = color(tint);
-      this.colors.push(t.r, t.g, t.b, t.r, t.g, t.b, t.r, t.g, t.b);
+      tile.colors.push(t.r, t.g, t.b, t.r, t.g, t.b, t.r, t.g, t.b);
     }
   }
   quad(a: Point3, b: Point3, c: Point3, d: Point3, tint: string) {
@@ -53,7 +58,7 @@ export class MeshBatch {
   }
   build(map: THREE.Texture = grainTexture()) {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map });
-    const flags = this.paving.size ? streetFinish('sidewalk') : null;
+    const flags = [...this.tiles.values()].some(t => t.paving.size) ? streetFinish('sidewalk') : null;
     if (flags) {
       // One shared draw per ground tile. Only stone obtains its UVs from the path direction.
       material.onBeforeCompile = shader => {
@@ -67,39 +72,33 @@ export class MeshBatch {
       };
       material.addEventListener('dispose', () => flags.dispose());
     }
-    const tiles = new Map<string, { pos: number[]; rgb: number[]; uv: number[]; stone: number[] }>();
-    for (let i = 0; i < this.positions.length; i += 9) {
-      const bearing = this.paving.get(i);
-      const u = bearing === undefined ? 0 : Math.cos(bearing), v = bearing === undefined ? 0 : Math.sin(bearing);
-      const ps = this.positions,
-        key =
-          Math.floor((ps[i] + ps[i + 3] + ps[i + 6]) / (3 * 260)) +
-          ',' +
-          Math.floor((ps[i + 2] + ps[i + 5] + ps[i + 8]) / (3 * 260));
-      if (!tiles.has(key)) tiles.set(key, { pos: [], rgb: [], uv: [], stone: [] });
-      const cell = tiles.get(key)!;
-      for (let j = i; j < i + 9; j += 3) {
-        cell.pos.push(ps[j], ps[j + 1], ps[j + 2]);
-        cell.rgb.push(this.colors[j], this.colors[j + 1], this.colors[j + 2]);
-        if (flags) cell.stone.push(Number(bearing !== undefined));
-        if (bearing === undefined) cell.uv.push(ps[j] * 0.72, ps[j + 2] * 0.72);
-        else cell.uv.push(ps[j] * u + ps[j + 2] * v, ps[j + 2] * u - ps[j] * v);
-      }
-    }
     const group = new THREE.Group();
-    for (const cell of tiles.values()) {
+    // Convert and release one tile at a time during city startup.
+    for (const [key, tile] of this.tiles) {
+      const pos = tile.positions;
+      const uv = new Float32Array(pos.length / 3 * 2);
+      const stone = flags ? new Uint8Array(pos.length / 3) : undefined;
+      for (let i = 0; i < pos.length; i += 9) {
+        const bearing = tile.paving.get(i);
+        const u = bearing === undefined ? 0 : Math.cos(bearing);
+        const v = bearing === undefined ? 0 : Math.sin(bearing);
+        if (stone && bearing !== undefined) stone.fill(1, i / 3, i / 3 + 3);
+        for (let j = i; j < i + 9; j += 3) {
+          const x = pos[j], z = pos[j + 2], k = j / 3 * 2;
+          uv[k] = bearing === undefined ? x * 0.72 : x * u + z * v;
+          uv[k + 1] = bearing === undefined ? z * 0.72 : z * u - x * v;
+        }
+      }
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(cell.pos, 3));
-      geo.setAttribute('color', new THREE.Float32BufferAttribute(cell.rgb, 3));
-      geo.setAttribute('uv', new THREE.Float32BufferAttribute(cell.uv, 2));
-      if (flags) geo.setAttribute('stone', new THREE.Uint8BufferAttribute(cell.stone, 1));
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(tile.colors, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      if (stone) geo.setAttribute('stone', new THREE.BufferAttribute(stone, 1));
+      this.tiles.delete(key);
       geo.computeVertexNormals();
       geo.computeBoundingSphere();
       group.add(new THREE.Mesh(geo, material));
     }
-    this.paving.clear();
-    this.positions = [];
-    this.colors = [];
     return group;
   }
 }

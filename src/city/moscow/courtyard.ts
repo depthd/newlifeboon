@@ -564,12 +564,12 @@ export function courtyardDetails(
         if (inside(at, p)) points.push(at);
       }
     const activities = new Set<YardEquipment['kind']>();
-    function place(choices: readonly Kit[], aside: number, toward: number, finish: YardEquipment['finish'], turn = 0) {
+    function place(choices: readonly Kit[], aside: number, toward: number, finish: YardEquipment['finish'], turn = 0, repeat = false) {
       const preferred = offset(c, u, aside * length / 2 * swingSide, toward * width / 2 * front);
       const positions = points.slice().sort((a, b) => dist(a, preferred) - dist(b, preferred));
       for (const [kind, lengthM, widthM, clearRadiusM] of choices) {
         const activity = kind === 'shaded-sandbox' ? 'sandbox' : kind;
-        if (activities.has(activity)) continue;
+        if (activities.has(activity) && !repeat) continue;
         for (const at of positions) {
           if (arrival && conflict(shape([at], clearRadiusM), arrival)) continue;
           const item = { at, kind, yardIndex, headingRad: angle + turn, lengthM, widthM, clearRadiusM, finish };
@@ -582,7 +582,10 @@ export function courtyardDetails(
     }
 
     if (yard.use==='table-tennis') {
-      place([['ping-pong',2.74,1.525,2.85]],0,-0.16,'sport');
+      const table: Kit = ['ping-pong', 2.74, 1.525, 2.85];
+      const pair = length >= 14 && width >= 7 && (yard.servedHouses?.length ?? 0) >= 2;
+      place([table], pair ? -0.5 : 0, -0.16, 'sport');
+      if (pair) place([table], 0.48, -0.16, 'sport', 0, true);
       place([['court-bench',1.8,0.64,1.15]],0.55,0.6,'sport',Math.PI);
       return;
     }
@@ -592,7 +595,10 @@ export function courtyardDetails(
       return;
     }
     if (yard.use==='household') {
-      place([['drying-frame',3.45,1.24,2.2]],0.12,-0.2,'junior');
+      const frame: Kit = ['drying-frame', 3.45, 1.24, 2.2];
+      const shared = size >= 145 && (yard.servedHouses?.length ?? 0) >= 2;
+      place([frame], shared ? -0.38 : 0.12, -0.2, 'junior');
+      if (shared) place([frame], 0.46, 0.23, 'junior', 0, true);
       place([['court-bench',1.8,0.64,1.15]],-0.6,0.42,'junior');
       return;
     }

@@ -133,7 +133,7 @@ for (const mode of ['city', 'center', 'micro', 'estate'] as const) {
 
 const plan = generateDistrict('city', 42);
 const off = generateDistrict('city', 42, 'auto', false);
-const baseline = russianTraffic(off.streets, off.links.filter((l) => l.kind === 'crossing'));
+const baseline = russianTraffic(off.streets, off.links.filter((l) => l.kind === 'crossing'), off.links);
 assert.deepEqual(off.signals, plan.signals);
 assert.deepEqual(off.humps, plan.humps);
 assert.deepEqual(off.signs, plan.signs);
