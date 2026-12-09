@@ -13,14 +13,23 @@ const supplied = process.argv.slice(2).filter(a => /^\d+$/.test(a));
 const selected: [Mode, number][] = supplied.length ? supplied.map(a => ['city',Number(a)]) : examples;
 for (const [mode, seed] of selected) {
   const p = generateDistrict(mode,seed), elev=terrainSampler(p.site);
-  assert.deepEqual(p.parkedCars, placeParkedCars(p));
+  const fixedOutlines=obstacleOutlines({...p,parkedCars:[]}).map(o=>o.poly);
+  assert.deepEqual(p.parkedCars, placeParkedCars(p,fixedOutlines));
   if (process.argv.includes('--broken')) {
     const car = p.parkedCars[0];
     car.at = p.parking[car.lot].connection.aisleAt;
   }
-  const outlines=obstacleOutlines({...p,parkedCars:[]}).map(o=>shape(o.poly,0.06));
+  const outlines=fixedOutlines.map(poly=>shape(poly,0.06));
+  const lanes = (mappedParking: boolean) => p.links.map(l => {
+    // The survey maps unmarked parking on the same asphalt as the service road.
+    // Keep an actual moving Logan clear of the parked mirrors along that road.
+    const halfWidth = l.kind === 'drive'
+      ? mappedParking && l.surveyRole === 'mapped' ? LOGAN.width / 2 + 0.25 : (l.widthM ?? 4.8) / 2
+      : {foot:0.725, sidewalk:1.55, crossing:2}[l.kind];
+    return shape([l.a, l.b], halfWidth);
+  });
   const protectedAreas=[
-    ...outlines,...p.links.map(l=>shape([l.a,l.b],l.kind === 'drive' ? (l.widthM ?? 4.8) / 2 : {foot:0.725,sidewalk:1.55,crossing:2}[l.kind])),
+    ...outlines,
     ...p.streets.map(s=>shape([s.a,s.b],s.width/2)),
     ...(p.shore?.roads ?? []).flatMap(s=>s.points.slice(1).map((b,i)=>shape([s.points[i],b],s.widthM/2))),
     ...(p.shore?.paths ?? []).flatMap(s=>s.points.slice(1).map((b,i)=>shape([s.points[i],b],s.widthM/2))),
@@ -34,17 +43,20 @@ for (const [mode, seed] of selected) {
     ...p.destinations.signs.map(s=>shape([s.at],0.6)),...p.streetLights.map(s=>shape([s],0.25)),
     ...p.parking.flatMap(l=>[shape(l.aisle),shape(l.connection.poly)]),
   ];
+  const regularClearance = protectedAreas.concat(lanes(false)), mappedClearance = protectedAreas.concat(lanes(true));
   const footprints: ReturnType<typeof shape>[] = [];
   let maxTyreError=0, minRowFree=Infinity;
   for(const [li,l] of p.parking.entries()) {
     const row=p.parkedCars.filter(c=>c.lot===li);
     assert.equal(new Set(row.map(c=>c.space)).size,row.length);
-    if (l.layout !== 'parallel' || l.spaces.length > 1) minRowFree=Math.min(minRowFree,l.spaces.length-row.length);
+    if ((!l.kerbside && !l.sourceBayId || l.visitor) && l.spaces.length > 1)
+      minRowFree=Math.min(minRowFree,l.spaces.length-row.length);
     for(const c of row) {
       const corners=carOutline(c), hull=shape(corners);
       assert.ok(corners.every(v=>inside(v,l.spaces[c.space].poly)), 'Кузов выступает за границы своего места');
-      const problem=protectedAreas.findIndex(b=>conflict(hull,b));
-      assert.equal(problem,-1,JSON.stringify({seed,li,c,problem,obstacle:protectedAreas[problem]}));
+      const clearance = l.sourceBayId ? mappedClearance : regularClearance;
+      const obstacle=clearance.find(b=>conflict(hull,b));
+      assert.equal(obstacle,undefined,JSON.stringify({seed,li,c,obstacle}));
       assert.ok(!footprints.some(b=>conflict(hull,b)));
       footprints.push(hull);
       const m=parkedModels[c.model],u=Math.cos(c.heading),v=Math.sin(c.heading);

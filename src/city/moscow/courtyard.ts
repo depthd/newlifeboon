@@ -69,6 +69,9 @@ export interface CourtyardTree {
   heightM: number;
   species: 'linden' | 'birch' | 'maple' | 'rowan';
 }
+export function trunkDiameter(tree: CourtyardTree) {
+  return tree.survey?.trunkM || (tree.survey?.trunkOnly ? 0.12 : tree.crownM * 0.06);
+}
 export interface YardEquipment {
   wornPlay?: boolean;
   at: P;

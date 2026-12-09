@@ -11,7 +11,8 @@ import { fitResidentialCourt, finishResidentialCourt, mergeCourtFrontage } from 
 import { estateRestBays } from './estate-rest.ts';
 import { kirovLayout, kirovYard } from './kirov-yard.ts';
 import { blockPaving } from './block-paving.ts';
-import { placeParkedCars } from './parked-cars.ts';
+import { placeParkedCars, type ParkedCar } from './parked-cars.ts';
+import { obstacleOutlines } from './drive-space.ts';
 import { parcelBoundaries } from './parcel-boundaries.ts';
 import { trafficCalming } from './traffic-calming.ts';
 import { cityFringe } from './fringe.ts';
@@ -280,7 +281,7 @@ function districtLayout(mode: Mode, seed: number, landscape: Landform = 'auto', 
     courts[i].equipment = courts[i].equipment.filter(e => !equipped.has(e.yardIndex));
     surveyFurniture.push(...items);
     courts[i].trees = surveyedTrees(mapped.meta); courts[i].shrubs = [];
-    courts[i].parking = surveyParking(mapped.meta, access[i], parcels[i].buildings, courts[i].trees, items);
+    courts[i].parking = surveyParking(mapped.meta, access[i], parcels[i].buildings, courts[i].trees, items, fabric[i].fences);
   }
   for (const [i, court] of residentialCourts.entries()) {
     if (court) finishResidentialCourt(court, courts[i], access[i], parcels[i].buildings);
@@ -536,7 +537,7 @@ function districtLayout(mode: Mode, seed: number, landscape: Landform = 'auto', 
   return {
     kirov:pilot ? {fiveStorey:pilot.fiveStorey,renewal:pilot.renewal,banks:pilot.banks, soilMargins:pilot.soilMargins, accessType:pilot.accessType,entrances:pilot.entrances, planters:pilot.planters, edges:pilot.curbEdges, rails:pilot.rails, flares:pilot.flares, signs:pilot.signs, views:pilot.views} : null,
     ...plan, buildings, landscape, frontages, pavedPlots, addresses, venues,
-    parkedCars: placeParkedCars(plan),
+    parkedCars: [] as ParkedCar[],
     cityId: ['RU-MOW',kirov === 'five-storey' ? 'five-storey' : kirov ? 'kirov' : mode,seed,site.kind].join('/'),
     places: cityPlaces(buildings,venues,parks,plan.yards,transit,plan.links,addresses,streets,shore),
     destinations, humps: calming.humps, signs: [...plan.signs, ...calming.signs],
@@ -580,7 +581,9 @@ export function generateDistrict(...args: Parameters<typeof districtLayout>) {
     .map((b) => planCourtFloor(plan, b.id));
   for (const floor of courtFloors) plantCourtFloor(plan, floor, boundaries);
   const underplants = courtPlanting(plan, courtFloors);
-  return { ...plan, courtFloors, underplants, parcelBoundaries: boundaries };
+  const district = { ...plan, courtFloors, underplants, parcelBoundaries: boundaries };
+  district.parkedCars = placeParkedCars(district, obstacleOutlines(district).map(o => o.poly));
+  return district;
 }
 export type District = ReturnType<typeof generateDistrict>;
 

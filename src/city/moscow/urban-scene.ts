@@ -222,10 +222,13 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
       && Math.min(...p.map(v=>v.z)) <= Math.max(...ring.map(v=>v.z));
     const cuts = cutFlares ? cutouts.filter(intersects) : [];
     const strips = cuts.length ? subtract(polygon([ring]),polygon(cuts)) : [ring];
-    const clear = blockId === undefined ? strips : strips.flatMap(p => openings[blockId].cut(p));
+    const joins = blockId === undefined ? undefined : openings[blockId];
+    const front = { a, b };
+    const clear = joins ? strips.flatMap(p => joins.cut(p, true, front)) : strips;
     for (const strip of clear) for (const cell of groundFacets(strip)) surfaces.polygon(cell, p => {
       const dx = p.x - a.x, dz = p.z - a.z;
-      return base(p) + 0.048 + height(ux * dz - uz * dx, (ux * dx + uz * dz) / length);
+      const native = 0.048 + height(ux * dz - uz * dx, (ux * dx + uz * dz) / length);
+      return base(p) + (joins ? joins.level(p, native, front) : native);
     }, tint, material, material, bearing);
   }
   function walkStrip(c: Curb) {

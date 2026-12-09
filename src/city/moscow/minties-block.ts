@@ -1,8 +1,9 @@
 import { surveyPavingAt, surveyWorld, sourcePoint as inverse, type SurveyPlacement } from './survey-paving.ts';
-import { conflict, shape, type CourtyardTree } from './courtyard.ts';
+import { conflict, shape, trunkDiameter, type CourtyardTree } from './courtyard.ts';
 import { surveyedTrees } from './minties-trees.ts';
 import photo from './survey/ortho-infill.json' with { type: 'json' };
 import { LOGAN } from '../../car/passport.ts';
+import { ПЛЕЧИ } from '../../person/person.ts';
 import type { SurveyFurniture } from './minties-furniture.ts';
 import sourceData from './data/minties-district.json' with { type: 'json' };
 import type { Fence } from './buildings-detail.ts';
@@ -420,18 +421,22 @@ function surveyBlock(block: Block, t: SourcePlacement, gateAllowed: (p: P) => bo
     for (const p of [l.a, l.b]) {
       if (distanceToRing(p, clip) > 0.008) continue;
       const near = nearestLink(p, links, (l) => l.kind === 'sidewalk', 10);
-      if (!near || dist(near.q, p) > 10 || links.some((e) => node(e.a) === node(near.q) && node(e.b) === node(p)))
-        continue;
+      if (!near || dist(near.q, p) > 10) continue;
       const axis = block.poly
         .map((v, i) => project(p, v, edge(block.poly, i)))
         .sort((a, b) => dist(p, a) - dist(p, b))[0];
-      anchorSidewalk(near.q, links);
-      if (l.kind === 'drive' && gateAllowed(axis) && mouths.every((m) => dist(m, axis) > 6)) {
-        links.push({ a: axis, b: near.q, kind: 'drive', widthM: l.widthM, surveyRole: 'street-join' });
+      const drive = l.kind === 'drive' && gateAllowed(axis) && mouths.every(m => dist(m, axis) > 6);
+      // At a corner the closest sidewalk may be on a different street. Anchor
+      // the drive where its actual line from the street crosses the sidewalk.
+      const join = drive ? clipLine(axis, p, sw)?.[0] ?? near.q : near.q;
+      if (links.some(e => node(e.a) === node(join) && node(e.b) === node(p))) continue;
+      anchorSidewalk(join, links);
+      if (drive) {
+        links.push({ a: axis, b: join, kind: 'drive', widthM: l.widthM, surveyRole: 'street-join', surveyDriveEnd: p });
         mouths.push(axis);
-        links.push({ a: near.q, b: p, kind: 'drive', widthM: l.widthM, surveyRole: 'street-join' });
+        links.push({ a: join, b: p, kind: 'drive', widthM: l.widthM, surveyRole: 'street-join', surveyDriveEnd: p });
       } else
-        links.push({ a: near.q, b: p, kind: 'foot', widthM: 1.9, finish: 'asphalt', surveyRole: 'street-join' });
+        links.push({ a: join, b: p, kind: 'foot', widthM: 1.9, finish: 'asphalt', surveyRole: 'street-join' });
     }
   for (const g of grounds) {
     const k = g.tags.leisure;
@@ -557,12 +562,12 @@ function surveyBlock(block: Block, t: SourcePlacement, gateAllowed: (p: P) => bo
       links.push({ a: door, b: out, kind: 'foot', widthM: 1.75, finish: 'asphalt', surveyRole: 'entrance' });
     }
   }
-  // Choose door drop-offs the actual car can reach past the surveyed trunks.
-  // Some mapped drives continue to a narrow foot connection beyond that stop.
+  // Both parts of a door trip have to clear the stems. A mapped footway can
+  // lead to the same door from another drop-off when a tree occupies its line.
   const stems = surveyedTrees(t);
-  const clearForCar = (l: Link) =>
+  const clearOfStems = (l: Link, clearance: number, stemFactor: number) =>
     !stems.some((tree) => {
-      const margin = 1.16 + (tree.survey?.trunkM || tree.crownM * 0.06) * 0.72;
+      const margin = clearance + trunkDiameter(tree) * stemFactor;
       if (
         tree.at.x < Math.min(l.a.x, l.b.x) - margin ||
         tree.at.x > Math.max(l.a.x, l.b.x) + margin ||
@@ -572,7 +577,8 @@ function surveyBlock(block: Block, t: SourcePlacement, gateAllowed: (p: P) => bo
         return false;
       return dist(tree.at, project(tree.at, l.a, l.b)) < margin;
     });
-  const driving = links.filter((l) => l.kind === 'drive' && clearForCar(l)),
+  const driving = links.filter(l => l.kind === 'drive' && clearOfStems(l, 1.16, 0.72)),
+    walking = links.filter(l => l.kind === 'foot' && clearOfStems(l, ПЛЕЧИ, 0.5)),
     doorsByPreference = houses
       .filter((h) => h.kind === 'house')
       .sort(
@@ -588,7 +594,7 @@ function surveyBlock(block: Block, t: SourcePlacement, gateAllowed: (p: P) => bo
       const walk = networkRoute(
         door,
         driving.flatMap((l) => [l.a, l.b]),
-        links.filter((l) => l.kind === 'foot'),
+        walking,
       );
       if (!walk.length) continue;
       const drive = networkRoute(walk.at(-1)!, mouths, driving).reverse();
@@ -701,6 +707,7 @@ export function surveyParking(
   houses: Building[],
   trees: CourtyardTree[],
   furniture: SurveyFurniture[] = [],
+  fences: { a: P; b: P }[] = [],
 ) {
   const lots: ParkingCourt[] = [],
     occupied = houses.map((h) => shape(h.poly, 0.5));
@@ -710,7 +717,10 @@ export function surveyParking(
     ...links.map((l) => shape([l.a, l.b], l.kind === 'drive' ? 2.55 : 0.95)),
   );
   const measured = photo.features.filter((f) => f.carSlots?.length);
-  const props = furniture.map((f) => shape(rect(f.at, f.angle, f.length, f.width), 0.15));
+  const props = [
+    ...furniture.map((f) => shape(rect(f.at, f.angle, f.length, f.width), 0.15)),
+    ...fences.map(f => shape([f.a, f.b], 0.12)),
+  ];
   occupied.push(...props);
   const reserved = [
     ...houses.map((h) => shape(h.poly, 0.25)),

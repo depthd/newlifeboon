@@ -1,7 +1,9 @@
 import { carOutline } from './parked-cars.ts';
+import { trunkDiameter } from './courtyard.ts';
 import { dist, inside, mix, project, rect, type P } from './geometry.ts';
 import { elevation } from './terrain.ts';
 import { зерно } from '../plan.ts';
+import { круг, type Круг } from '../твердь.ts';
 import type { District } from './district.ts';
 
 export function spawnPoint(plan: District) {
@@ -26,12 +28,17 @@ export function spawnPoint(plan: District) {
 }
 
 type Rail = { a: P & { y: number }; b: P & { y: number } };
-export type Obstacle = { poly: P[]; closed: boolean; level?: number };
+export type Obstacle = { poly: P[]; closed: boolean; level?: number; circle?: Круг };
 
 export function obstacleOutlines(plan: District, rails: Rail[] = []): Obstacle[] {
   const outlines: Obstacle[] = [];
   function add(poly: P[], closed: boolean, level?: number) {
     outlines.push({ poly, closed, level });
+  }
+  function addTrunk(at: P, radius: number, level?: number) {
+    // Keep the square bounds for the spatial index. Both the route probe
+    // and the live physics use the actual circular stem for contact.
+    outlines.push({ poly: rect(at, 0, 2 * radius, 2 * radius), closed: true, level, circle: круг(at.x, at.z, radius) });
   }
   for (const bay of plan.restBays) add(bay.seat,true);
   for (const e of plan.equipment) {
@@ -94,16 +101,13 @@ export function obstacleOutlines(plan: District, rails: Rail[] = []): Obstacle[]
   for (const f of plan.fences) add([f.a, f.b], false);
   for (const frontage of plan.frontages) for (const {rail} of frontage.gardens)
     if (rail) add([rail.a, rail.b], false);
-  for (const tree of plan.trees) {
-    const diameter = tree.survey?.trunkM || (tree.survey?.trunkOnly ? 0.12 : tree.crownM * 0.06);
-    add(rect(tree.at, 0, diameter, diameter), true);
-  }
+  for (const tree of plan.trees) addTrunk(tree.at, trunkDiameter(tree) / 2);
   for (const tree of plan.fringe?.trees ?? []) {
     const diameter = Math.max(0.26, 0.036 * tree.height);
-    add(rect(tree.at, 0, diameter, diameter), true, tree.at.y);
+    addTrunk(tree.at, diameter / 2, tree.at.y);
   }
   for (const park of plan.parks) {
-    for (const tree of park.trees) add(rect(tree.at, 0, tree.crownM * 0.065, tree.crownM * 0.065), true);
+    for (const tree of park.trees) addTrunk(tree.at, tree.crownM * 0.065 / 2);
     for (const f of park.furniture) {
       if (f.kind === 'bench') add(rect(f.at, f.headingRad, 1.86, 0.52), true);
       if (f.kind === 'lamp') add(rect(f.at, 0, 0.14, 0.14), true);
@@ -113,7 +117,7 @@ export function obstacleOutlines(plan: District, rails: Rail[] = []): Obstacle[]
     for (const bay of entrance.bays) for (const item of bay.items) add(item.footprint, true);
   for (const f of plan.shoreFurniture) {
     if (f.kind === 'native') {
-      add(rect(f.at, f.heading, 2 * f.trunkRadius, 2 * f.trunkRadius), true, f.groundY);
+      addTrunk(f.at, f.trunkRadius, f.groundY);
     } else {
       add(rect(f.at, f.heading, f.kind === 'bench' ? 1.85 : 0.29, f.kind === 'bench' ? 0.46 : 0.29), true, -0.09);
     }
@@ -152,6 +156,10 @@ export function obstacles(plan: District, rails: Rail[] = []) {
   return (p: P, radius: number, height?: number) => {
     for (const o of cells.get(Math.floor(p.x / 32) + ',' + Math.floor(p.z / 32)) ?? []) {
       if (o.level !== undefined && (height === undefined || Math.abs(height - o.level) > 1.65)) continue;
+      if (o.circle) {
+        if (dist(p, o.circle) < radius + o.circle.r) return true;
+        continue;
+      }
       if (o.closed && inside(p, o.poly)) return true;
       for (let i = 0; i < (o.closed ? o.poly.length : o.poly.length - 1); i++)
         if (dist(p, project(p, o.poly[i], o.poly[(i + 1) % o.poly.length])) < radius) return true;

@@ -1,12 +1,15 @@
-import { cutConvex, dist, mix, type P } from './geometry.ts';
+import { cross, cutConvex, dist, mix, type P } from './geometry.ts';
 import { courtDriveWidth, type Ramp } from './street-surface.ts';
 
 export const drivewayBackRun = 1.8;
 
-// At a surveyed street mouth, leave half a carriageway to turn onto a lane
-// that may meet the public street obliquely.
-export const apronDepth = (r: Ramp, surveyed: boolean) =>
-  r.sidewalkWidthM + (surveyed ? courtDriveWidth / 2 : r.riseM ? drivewayBackRun : 0);
+export function apronDepth(r: Ramp, surveyed = false) {
+  if (!surveyed) return r.sidewalkWidthM + (r.riseM ? drivewayBackRun : 0);
+  // The mapped lane can start on the far edge of an acute parcel corner.
+  // Carry the vehicle surface to that actual junction before allowing the turn.
+  const end = r.surveyDriveEnd ? cross(r.a, r.b, r.surveyDriveEnd) / r.widthM : 0;
+  return Math.max(r.sidewalkWidthM, end) + courtDriveWidth / 2;
+}
 
 export function rampFootprint(r: Ramp, depth: number) {
   return [r.a, r.b, mix(r.b, r.poly[2], depth / r.runM), mix(r.a, r.poly[3], depth / r.runM)];
@@ -23,6 +26,12 @@ function bounds(poly: P[]) {
     x0: Math.min(...poly.map(p => p.x)), x1: Math.max(...poly.map(p => p.x)),
     z0: Math.min(...poly.map(p => p.z)), z1: Math.max(...poly.map(p => p.z)),
   };
+}
+
+// A curb on the opening's own street already has its planned side slopes.
+// At an acute corner the pavement of the adjoining street can reach behind it.
+function sharesFront(r: Ramp, front?: { a: P; b: P }) {
+  return front && Math.abs(cross(r.a, r.b, front.a)) < 1e-6 && Math.abs(cross(r.a, r.b, front.b)) < 1e-6;
 }
 
 export function drivewayAprons(ramps: Ramp[], surveyed: boolean) {
@@ -49,14 +58,14 @@ export function drivewayAprons(ramps: Ramp[], surveyed: boolean) {
   });
   return {
     footprint: aprons.map(a => a.core),
-    cut(poly: P[], blend = false) {
+    cut(poly: P[], blend = false, front?: { a: P; b: P }) {
       if (!aprons.length) return [poly];
       const b = bounds(poly);
       let pieces = [poly];
-      for (const { box, transition, core, bands } of aprons) {
+      for (const { r, box, transition, core, bands } of aprons) {
         if (box.x1 < b.x0 || box.x0 > b.x1 || box.z1 < b.z0 || box.z0 > b.z1) continue;
         pieces = pieces.flatMap(p => {
-          if (!blend) return cutConvex(p, core).outside;
+          if (!blend || sharesFront(r, front)) return cutConvex(p, core).outside;
           const { outside, inside } = cutConvex(p, transition);
           if (!inside.length) return outside;
           for (const band of bands) {
@@ -71,10 +80,11 @@ export function drivewayAprons(ramps: Ramp[], surveyed: boolean) {
     // The survey can end at a high paving slab, at a loose-surface track or
     // halfway around a bend. Bring its actual finish into the common asphalt
     // plane and recover its original elevation at the outside of the bands.
-    level(p: P, native: number) {
+    level(p: P, native: number, front?: { a: P; b: P }) {
       let nearest = tie, apronLevel = native;
       for (const { r, box, length, ux, uz, end } of aprons) {
         if (p.x < box.x0 || p.x > box.x1 || p.z < box.z0 || p.z > box.z1) continue;
+        if (sharesFront(r, front)) continue;
         const x = p.x - r.a.x, z = p.z - r.a.z;
         const u = ux * x + uz * z, v = ux * z - uz * x;
         if (v < 0) continue;

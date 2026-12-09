@@ -44,8 +44,9 @@ type ParkingPlan = {
 const paints = ['#dcdad4','#b8bdc0','#a2a4a4','#686e70','#454b50','#30343a','#273749','#f1eee3',
   '#8b9094','#d2d3d0','#506678','#404644','#823f3e','#496779','#776753','#42564e'];
 
-export function placeParkedCars(plan: ParkingPlan): ParkedCar[] {
+export function placeParkedCars(plan: ParkingPlan, fixedOutlines: readonly P[][] = []): ParkedCar[] {
   const cars: ParkedCar[] = [], ground = terrainSampler(plan.site);
+  const parkedBounds: ReturnType<typeof shape>[] = [];
   const doors = plan.blocks.map(() => [] as { at: P; era: DetailedBuilding['era'] }[]);
   for (const building of plan.buildings) {
     for (const door of building.entrances) doors[building.blockId].push({at:door.at, era:building.era});
@@ -53,6 +54,7 @@ export function placeParkedCars(plan: ParkingPlan): ParkedCar[] {
   const eraBias = { pre1917:-0.07, '1917-1955':-0.03, '1956-1970':0.06, '1971-1991':0.04, post1991:-0.04 };
   const pad = { drive: 2.65, foot: 1.05, sidewalk: 1.6, crossing: 2.4 };
   const reserved = [
+    ...fixedOutlines.map(poly => shape(poly, 0.06)),
     ...plan.cycling.paths.map(p => shape([p.a,p.b], p.widthM / 2 + 0.25)),
     ...plan.gates.map(g => shape([g.a,g.b], 1.4)),
     ...plan.buildings.flatMap(b => b.entrances.map(e => shape([e.at], 4))),
@@ -83,7 +85,9 @@ export function placeParkedCars(plan: ParkingPlan): ParkedCar[] {
     const count = lot.kerbside && !lot.visitor ? Math.min(n,Math.max(1,Math.round(n*(kerbRate+(random()-.5)*.16)))) : n === 1 ? Number(random() < rate) : Math.min(n - 1, Math.max(0, Math.round(n * rate)));
     const order = lot.spaces.map((_, i) => ({ i, key: random() })).sort((a,b) => a.key - b.key);
     const bounds = shape(lot.spaces.flatMap(s => s.poly), 1);
-    const nearby = (lot.sourceBayId ? surveyed : standard).filter(b => b.x0 <= bounds.x1 && b.x1 >= bounds.x0 && b.z0 <= bounds.z1 && b.z1 >= bounds.z0);
+    const nearLot = (b: ReturnType<typeof shape>) =>
+      b.x0 <= bounds.x1 && b.x1 >= bounds.x0 && b.z0 <= bounds.z1 && b.z1 >= bounds.z0;
+    const nearby = (lot.sourceBayId ? surveyed : standard).filter(nearLot).concat(parkedBounds.filter(nearLot));
     let filled = 0;
     for (const { i } of (lot.kerbside ? order : order.slice(0, count))) {
       if (filled >= count) break;
@@ -119,6 +123,8 @@ export function placeParkedCars(plan: ParkingPlan): ParkedCar[] {
       const forwardGrade = (fl+fr-rl-rr) / (2*m.wheelbase), rightGrade = (fr+rr-fl-rl) / (2*m.track);
       if (Math.hypot(forwardGrade,rightGrade) > 0.13 || Math.abs(fl+rr-fr-rl)/4 > 0.025) continue;
       filled++;
+      parkedBounds.push(hull);
+      nearby.push(hull);
       cars.push({ at, heading, model, lot:lotIndex, space:i, groundY:(fl+fr+rl+rr)/4,
         forwardGrade, rightGrade, paint:paints[Math.floor(random()*paints.length)] });
     }
