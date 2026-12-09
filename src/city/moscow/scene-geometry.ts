@@ -33,7 +33,7 @@ function grainTexture() {
 }
 
 export class MeshBatch {
-  private readonly tiles = new Map<string, { positions: number[]; colors: number[]; paving: Map<number, number> }>();
+  private readonly tiles = new Map<string, { positions: number[]; colors: THREE.Color[]; paving: Map<number, number> }>();
   get hasTriangles() { return this.tiles.size > 0; }
   tri(a: Point3, b: Point3, c: Point3, tint: string, pavingBearing?: number, tints?: string[]) {
     const key = Math.floor((a.x + b.x + c.x) / (3 * 260)) + ',' + Math.floor((a.z + b.z + c.z) / (3 * 260));
@@ -44,12 +44,10 @@ export class MeshBatch {
     }
     if (pavingBearing !== undefined) tile.paving.set(tile.positions.length, pavingBearing);
     tile.positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
-    if (tints) for (const name of tints) {
-      const t = color(name);
-      tile.colors.push(t.r, t.g, t.b);
-    } else {
-      const t = color(tint);
-      tile.colors.push(t.r, t.g, t.b, t.r, t.g, t.b, t.r, t.g, t.b);
+    if (tints) for (const name of tints) tile.colors.push(color(name));
+    else {
+      const shade = color(tint);
+      tile.colors.push(shade, shade, shade);
     }
   }
   quad(a: Point3, b: Point3, c: Point3, d: Point3, tint: string) {
@@ -91,7 +89,9 @@ export class MeshBatch {
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      geo.setAttribute('color', new THREE.Float32BufferAttribute(tile.colors, 3));
+      const rgb = new Float32Array(tile.colors.length * 3);
+      for (let i = 0; i < tile.colors.length; i++) tile.colors[i].toArray(rgb, i * 3);
+      geo.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
       geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       if (stone) geo.setAttribute('stone', new THREE.BufferAttribute(stone, 1));
       this.tiles.delete(key);
@@ -156,9 +156,13 @@ export class Instances {
   }
 }
 interface Triangle {
-  a: Point3;
-  b: Point3;
-  c: Point3;
+  ax: number;
+  ay: number;
+  az: number;
+  abX: number;
+  abZ: number;
+  acX: number;
+  acZ: number;
   det: number;
   dx: number;
   dz: number;
@@ -210,7 +214,12 @@ export class Surfaces {
     if (!material) return;
     const dx = ((b.y - a.y) * k - (c.y - a.y) * v) / det,
       dz = (u * (c.y - a.y) - w * (b.y - a.y)) / det;
-    const t = { a, b, c, det, dx, dz, norm: Math.hypot(dx, 1, dz), material };
+    // The wheel index only needs a plane and its horizontal edges. Keeping
+    // the render vertices here used to retain every temporary clipping point.
+    const t: Triangle = {
+      ax: a.x, ay: a.y, az: a.z, abX: u, abZ: v, acX: w, acZ: k,
+      det, dx, dz, norm: Math.hypot(dx, 1, dz), material,
+    };
     for (let i = Math.floor(Math.min(a.x, b.x, c.x) / 12); i <= Math.floor(Math.max(a.x, b.x, c.x) / 12); i++)
       for (
         let j = Math.floor(Math.min(a.z, b.z, c.z) / 12);
@@ -235,15 +244,15 @@ export class Surfaces {
     const size = 0.5;
     type Patch = { x: number; z: number; candidates: Triangle[]; top?: Triangle };
     const cache: (Patch | undefined)[] = new Array(64 * 64);
-    const at = (t: Triangle, x: number, z: number) => t.a.y + (x - t.a.x) * t.dx + (z - t.a.z) * t.dz;
+    const at = (t: Triangle, x: number, z: number) => t.ay + (x - t.ax) * t.dx + (z - t.az) * t.dz;
     const build = (ix: number, iz: number): Patch => {
       const x = ix * size, z = iz * size;
       const candidates: Triangle[] = [];
       let top: Triangle | undefined, topMin = -Infinity, nextMax = -Infinity;
       for (const t of this.cells.get(this.key(Math.floor(x / 12), Math.floor(z / 12))) ?? []) {
-        const px = x - t.a.x, pz = z - t.a.z;
-        const ux = (t.c.z - t.a.z) / t.det, uz = (t.a.x - t.c.x) / t.det;
-        const vx = (t.a.z - t.b.z) / t.det, vz = (t.b.x - t.a.x) / t.det;
+        const px = x - t.ax, pz = z - t.az;
+        const ux = t.acZ / t.det, uz = -t.acX / t.det;
+        const vx = -t.abZ / t.det, vz = t.abX / t.det;
         const u = px * ux + pz * uz, v = px * vx + pz * vz;
         const wx = ux + vx, wz = uz + vz;
         // Extrema of a linear edge equation on a square are at its corners.
@@ -302,12 +311,11 @@ export class Surfaces {
     let best = -Infinity,
       hit: Triangle | undefined;
     for (const t of candidates) {
-      const px = x - t.a.x,
-        pz = z - t.a.z;
-      const u = (px * (t.c.z - t.a.z) - pz * (t.c.x - t.a.x)) / t.det;
-      const v = ((t.b.x - t.a.x) * pz - (t.b.z - t.a.z) * px) / t.det;
+      const px = x - t.ax, pz = z - t.az;
+      const u = (px * t.acZ - pz * t.acX) / t.det;
+      const v = (t.abX * pz - t.abZ * px) / t.det;
       if (u < -0.00001 || v < -0.00001 || u + v > 1.00001) continue;
-      const y = t.a.y + px * t.dx + pz * t.dz;
+      const y = t.ay + px * t.dx + pz * t.dz;
       if (y <= reference + 1.6 && y > best) {
         best = y;
         hit = t;

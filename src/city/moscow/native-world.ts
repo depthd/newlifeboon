@@ -54,35 +54,54 @@ export function loadMoscowPlan(mode: Mode, seed: number, landscape: Landform='au
 /** Surface submitted to the main renderer. Each triangle arrives from the same
  * call that registered its height and normal in the multi-level wheel index. */
 function surfaceMesh(textured = false) {
-  const texcoords = new Map<Material, number[]>();
-  const byMaterial = new Map<Material, number[]>();
+  const verticesPerChunk = 3 * 4096;
+  type Chunk = { positions: Float32Array; uv?: Float32Array; vertices: number };
+  const byMaterial = new Map<Material, { chunks: Chunk[]; vertices: number }>();
   function triangle(a: Point3, b: Point3, c: Point3, material: Material, bearing = 0) {
-    if (textured) {
-      let uv = texcoords.get(material);
-      if (!uv) texcoords.set(material, uv = []);
-      const u = Math.cos(bearing), v = Math.sin(bearing);
-      for (const p of [a, b, c]) uv.push(p.x * u + p.z * v, p.z * u - p.x * v);
+    let batch = byMaterial.get(material);
+    if (!batch) {
+      batch = {chunks: [], vertices: 0};
+      byMaterial.set(material, batch);
     }
-    let positions = byMaterial.get(material);
-    if (!positions) byMaterial.set(material, (positions = []));
-    positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+    let chunk = batch.chunks[batch.chunks.length - 1];
+    if (!chunk || chunk.vertices === verticesPerChunk) {
+      chunk = {
+        positions: new Float32Array(verticesPerChunk * 3),
+        uv: textured ? new Float32Array(verticesPerChunk * 2) : undefined,
+        vertices: 0,
+      };
+      batch.chunks.push(chunk);
+    }
+    const u = textured ? Math.cos(bearing) : 0, v = textured ? Math.sin(bearing) : 0;
+    for (const p of [a, b, c]) {
+      const i = chunk.vertices++;
+      chunk.positions[i * 3] = p.x;
+      chunk.positions[i * 3 + 1] = p.y;
+      chunk.positions[i * 3 + 2] = p.z;
+      if (chunk.uv) {
+        chunk.uv[i * 2] = p.x * u + p.z * v;
+        chunk.uv[i * 2 + 1] = p.z * u - p.x * v;
+      }
+    }
+    batch.vertices += 3;
   }
   function finish(): Surface {
-    const length = Array.from(byMaterial.values()).reduce((sum, p) => sum + p.length, 0);
-    const positions = new Float32Array(length),
-      indices = new Uint32Array(length / 3);
+    const size = Array.from(byMaterial.values()).reduce((sum, batch) => sum + batch.vertices, 0);
+    const positions = new Float32Array(size * 3), indices = new Uint32Array(size);
     const groups: SurfaceGroup[] = [];
-    const uv = textured ? new Float32Array(indices.length * 2) : undefined;
+    const uv = textured ? new Float32Array(size * 2) : undefined;
     let offset = 0;
-    for (const [material, data] of byMaterial) {
-      positions.set(data, offset);
-      uv?.set(texcoords.get(material)!, offset / 3 * 2);
-      groups.push({ material, start: offset / 3, count: data.length / 3 });
-      offset += data.length;
+    for (const [material, batch] of byMaterial) {
+      groups.push({ material, start: offset, count: batch.vertices });
+      for (const chunk of batch.chunks) {
+        positions.set(chunk.positions.subarray(0, chunk.vertices * 3), offset * 3);
+        if (uv && chunk.uv) uv.set(chunk.uv.subarray(0, chunk.vertices * 2), offset * 2);
+        offset += chunk.vertices;
+      }
+      batch.chunks.length = 0;
     }
     for (let i = 0; i < indices.length; i++) indices[i] = i;
     byMaterial.clear();
-    texcoords.clear();
     return { positions, uv, indices, groups, stats: { vertices: indices.length, triangles: indices.length / 3 } };
   }
   return { triangle, finish };
