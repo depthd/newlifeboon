@@ -52,14 +52,15 @@ function clump(petal: string) {
   return geo;
 }
 
-export function perennialBorders(plan: District, ground: (x: number, z: number) => number) {
+export function perennialBorders(plan: District, ground: (x: number, z: number) => number,
+  plantedHeight = ground) {
   const group = new THREE.Group(),
     matrix = new THREE.Matrix4(),
     size = new THREE.Vector3();
   const flowers = ['#b19bc0', '#e0cba1', '#b7808f'].map(clump);
   const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   const tiles = new Map<string, { color: number; matrices: THREE.Matrix4[] }>();
-  function drift(poly: P[], a: P, b: P, c: P, d: P, seed: number, rise: number) {
+  function drift(poly: P[], a: P, b: P, c: P, d: P, seed: number, rise: number, base = ground) {
     const rng = зерно(seed),
       color = seed % flowers.length,
       count = Math.max(4, Math.floor(dist(a, b) / 0.55));
@@ -69,19 +70,40 @@ export function perennialBorders(plan: District, ground: (x: number, z: number) 
       const edgeGap = Math.min(...poly.map((p, j) => dist(at, project(at, p, poly[(j + 1) % poly.length]))));
       const scale = Math.min(0.83 + 0.46 * rng(), edgeGap / 0.56);
       matrix.makeRotationY(2 * Math.PI * rng()).scale(size.setScalar(scale));
-      matrix.setPosition(at.x, ground(at.x, at.z) + rise, at.z);
+      matrix.setPosition(at.x, base(at.x, at.z) + rise, at.z);
       const key = [color, Math.floor(at.x / 75), Math.floor(at.z / 75)].join('/');
       let tile = tiles.get(key);
       if (!tile) tiles.set(key, (tile = { color, matrices: [] }));
       tile.matrices.push(matrix.clone());
     }
   }
+  const courtHouses = new Set(plan.residentialCourts.map((court) => court.buildingId));
   for (const { gardens } of plan.frontages)
-    for (const { poly, seed } of gardens) {
+    for (const { poly, seed, building } of gardens) {
+      if (poly.length === 4) {
+        const [a, b, c, d] = poly;
+        if (courtHouses.has(building)) {
+          // Neighbours tend their own small sections, leaving room for woody plants and soil.
+          const random = зерно((seed + Math.round(a.x * 17 + a.z * 41)) >>> 0);
+          if (random() < 0.26) continue;
+          const lo = 0.05 + random() * 0.19, hi = 0.51 + random() * 0.43;
+          const nearA = mix(a, d, 0.49), nearB = mix(b, c, 0.49);
+          const farA = mix(a, d, 0.88), farB = mix(b, c, 0.88);
+          drift(poly, mix(nearA, nearB, lo), mix(nearA, nearB, hi),
+            mix(farA, farB, lo), mix(farA, farB, hi), seed, 0.005, plantedHeight);
+        } else {
+          drift(poly, mix(a, d, 0.52), mix(b, c, 0.52), mix(a, d, 0.86), mix(b, c, 0.86), seed, -0.023);
+        }
+        continue;
+      }
       const [a, b, , right, left] = poly;
       // The front layer of flowers leaves the inner half for woody plants.
       drift(poly, mix(a, left, 0.43), mix(b, right, 0.43), mix(a, left, 0.83), mix(b, right, 0.83), seed, -0.023);
     }
+  for (const [i, bay] of plan.restBays.entries()) {
+    const [a,b,c,d] = bay.bed;
+    drift(bay.bed,a,b,d,c,(plan.seed+i*251)>>>0,0.07);
+  }
   for (const [k, p] of plan.parkAvenues.entries())
     for (const [i, bed] of p.beds.entries()) {
       if (i % 3 !== k % 3) continue;

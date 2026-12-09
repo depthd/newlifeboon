@@ -1,10 +1,11 @@
+import type { KirovPorch } from './kirov-yard.ts';
 import { brightShop } from './night-light.ts';
 import * as THREE from 'three';
 import type { Entrance } from './buildings-detail.ts';
 import type { EstateSection } from './estate.ts';
 import type { CityAddress } from './addresses.ts';
 import { addressMountHeightM, housePlate, streetPlate } from './address-plates.ts';
-import { cross, sidewalkWidth, type Block } from './geometry.ts';
+import { cross, sidewalkWidth, type Block, type Building as PlannedBuilding } from './geometry.ts';
 
 // Moscow visual references (street photographs, not texture assets):
 // Pyatnitskaya 8, sign band and masonry piers: https://www.mos.ru/upload/content/files/pyatnitskaya_u.pdf#page=120
@@ -19,6 +20,7 @@ interface Building {
   doors: readonly P[];
 }
 export type FacadeBuilding = Building & {
+  surveyHeight?: PlannedBuilding['surveyHeight'];
   era: string;
   roof: string;
   eavesM: number;
@@ -28,6 +30,9 @@ export type FacadeBuilding = Building & {
   housingClass?: string;
   estate?: unknown;
   finish?: string;
+  oldBrick?: boolean;
+  residentialPanel?: boolean;
+  yardPorches?: readonly KirovPorch[];
   groundFloorHeight?: number;
   sections?: readonly EstateSection[];
   parentId?: string;
@@ -38,7 +43,7 @@ export type FacadeBuilding = Building & {
   storefront?: { name: string; kind: string; entrance?: P };
 };
 
-type Style = 'plaster' | 'brick' | 'panel' | 'modern' | 'stone' | 'school';
+type Style = 'plaster' | 'brick' | 'panel' | 'modern' | 'stone' | 'school' | 'block' | 'timber' | 'steel' | 'concrete';
 type V = [number, number, number];
 type UV = [number, number, number, number];
 type Face = [V, V, V, V];
@@ -57,13 +62,15 @@ function select<T>(list: readonly T[], random: () => number) {
   return list[Math.floor(random() * list.length)];
 }
 function skin(b: FacadeBuilding, r: () => number): Style {
+  if (b.surveyHeight?.wallMaterial) return b.surveyHeight.wallMaterial;
+  if (b.yardPorches) return 'panel';
   if (b.kind === 'nursery' || b.kind === 'school') return 'school';
   if (b.kind === 'service') return 'brick';
   if (b.estate || b.era === 'post1991') {
     return /business|premium|elite|deluxe|прем|элит|бизнес/i.test(b.housingClass || '') ? 'stone' : 'modern';
   }
   if (b.era === 'pre1917' || b.era === '1917-1955') return r() < 0.28 ? 'brick' : 'plaster';
-  return 'panel';
+  return b.id.startsWith('minties-') ? 'plaster' : 'panel';
 }
 const palettes: Record<Style, string[]> = {
   plaster: ['#ffedcb', '#e9c5af', '#d2deca', '#e9dac7', '#e3dcd4'],
@@ -72,6 +79,10 @@ const palettes: Record<Style, string[]> = {
   modern: ['#f1e0cd', '#dddeda', '#d2c3ad', '#e9dacc'],
   stone: ['#eedcc1', '#e4dfd4', '#d3c4b8'],
   school: ['#f2dfc9', '#f1ded6', '#dddfcc'],
+  block: ['#dbd6c6','#c8c0ab','#dbd7c9'],
+  concrete: ['#c5c6c0','#d3cfc6','#c9c7bc'],
+  timber: ['#a79378','#baa78d','#a59781'],
+  steel: ['#abb3b2','#b3bab8','#a7afa8'],
 };
 const estateTints: Record<string, string> = {
   'render-light': '#ebdfce',
@@ -102,12 +113,12 @@ function texture(g: CanvasRenderingContext2D, repeat: boolean) {
 }
 
 // Four bays by four storeys. All window glass and emission share the same UV grid.
-function wallMaterial(style: Style, seed: number, cladBrick: boolean) {
+function wallMaterial(style: Style, seed: number, cladBrick: boolean, oldBrick = false, residentialPanel = false, recentMasonry = false) {
   const g = canvas(512, 512),
     light = canvas(512, 512),
     r = noise(seed, style);
-  const classic = style === 'plaster' || style === 'brick';
-  const modern = style === 'modern' || style === 'stone';
+  const classic = !recentMasonry && (style === 'plaster' || style === 'brick');
+  const modern = recentMasonry || style === 'modern' || style === 'stone';
   type Rect = [number, number, number, number];
   const windows: { pane: Rect; bars: Rect[] }[] = [];
   function fill(color: string, x: number, y: number, w: number, h: number) {
@@ -121,11 +132,12 @@ function wallMaterial(style: Style, seed: number, cladBrick: boolean) {
     modern: '#c1bfba',
     stone: '#cfcec5',
     school: '#d7c8b1',
+    block: '#c4bfb0', concrete: '#b7b9b4', timber: '#b19779', steel: '#acb5b4',
   };
-  fill(base[style], 0, 0, 512, 512);
+  fill(oldBrick ? '#c1ae92' : base[style], 0, 0, 512, 512);
   light.fillStyle = '#000';
   light.fillRect(0, 0, 512, 512);
-  if (style === 'brick' || style === 'school' || cladBrick) {
+  if (style === 'brick' || style === 'school' || cladBrick || oldBrick) {
     for (let row = 0; row < 128; row++) {
       fill(cladBrick ? '#eee5d472' : '#e2c9b342', 0, row * 4, 512, 1);
       for (let x = ((row % 2) - 2) * 5; x < 512; x += 10) {
@@ -134,13 +146,39 @@ function wallMaterial(style: Style, seed: number, cladBrick: boolean) {
       }
     }
   }
+  if (style === 'block') {
+    for (let y = 0; y < 512; y += 13) {
+      fill('#71695644', 0, y, 512, 1);
+      for (let x = y % 26 ? 0 : 14; x < 512; x += 28) fill('#71695644', x, y, 1, 13);
+    }
+  } else if (style === 'timber') {
+    for (let y = 0; y < 512; y += 7) {
+      fill('#65564470', 0, y, 512, 1);
+      fill('#dfcaaa44', 0, y + 1, 512, 1);
+    }
+  } else if (style === 'steel') {
+    for (let x = 0; x < 512; x += 5) {
+      fill('#53626c44', x, 0, 1, 512);
+      fill('#d4dfdc66', x + 1, 0, 1, 512);
+    }
+  }
   for (let i = 0; i < 2600; i++)
     fill(r() < 0.5 ? '#221a1410' : '#fffcf316', r() * 512, r() * 512, 1 + r() * 2, 1);
   for (let j = 0; j < 4; j++)
     for (let i = 0; i < 4; i++) {
       const x = i * 128,
         y = j * 128;
-      if (style === 'panel' || modern) {
+      if (residentialPanel) {
+        fill(select(['#b9b6aa','#c5c1b4','#bdbdb5','#cecabd','#c3c4b9'],r),x,y,128,128);
+        // Exposed aggregate varies below the repainted joints and the drip edge.
+        for (let k=0;k<430;k++) {
+          fill(r()<0.5?'#665c4d28':'#f6eddc40',x+r()*127,y+r()*127,0.8+r()*1.7,0.8+r()*1.5);
+        }
+        const shade=g.createLinearGradient(0,y,0,y+34);
+        shade.addColorStop(0,'#4d493c34'); shade.addColorStop(1,'#4d493c00');
+        g.fillStyle=shade; g.fillRect(x,y,128,34);
+      }
+      if ((style === 'panel' && !oldBrick) || style === 'modern' || style === 'stone') {
         if (i % 3 === 1 && modern && !cladBrick) fill(style === 'stone' ? '#afa798' : '#979695', x + 1, y, 127, 128);
         fill('#635e5888', x, y, 2, 128);
         fill('#f4f2dc88', x + 2, y, 1, 128);
@@ -181,6 +219,23 @@ function wallMaterial(style: Style, seed: number, cladBrick: boolean) {
       glass.addColorStop(1, lit ? '#7a7064' : '#4b5964');
       g.fillStyle = glass;
       g.fillRect(gx, gy, gw, gh);
+      if (residentialPanel) {
+        const shadow=g.createLinearGradient(0,gy,0,gy+gh);
+        shadow.addColorStop(0,'#232a2f9c'); shadow.addColorStop(.3,'#33414155');
+        shadow.addColorStop(1,'#6e746d00'); g.fillStyle=shadow; g.fillRect(gx,gy,gw,gh);
+        const curtainWidth=gw*(.15+.22*r());
+        const cloth=select(['#dbd6cbb0','#b1b8b2ad','#bcaaa5b8','#d1c5a5a8'],r);
+        for(const [left,width] of [[gx,curtainWidth],[gx+gw-curtainWidth*.6,curtainWidth*.6]]) {
+          fill(cloth,left,gy,width,gh);
+          for(let offset=2;offset<width;offset+=4)fill('#655d572b',left+offset,gy,1.3,gh);
+        }
+        // Discoloured runoff starts at the sill corners and fades down the concrete.
+        for(const sx of [gx-1,gx+gw-1]) {
+          const top=b+h+4,run=6+14*r(),stain=g.createLinearGradient(0,top,0,top+run);
+          stain.addColorStop(0,'#675d4e52'); stain.addColorStop(1,'#675d4e00');
+          g.fillStyle=stain;g.fillRect(sx,top,1.5+r()*1.8,run);
+        }
+      }
       light.fillStyle = lit ? select(['#c7925c', '#b28257', '#dcc79b'], r) : '#000';
       light.fillRect(gx, gy, gw, gh);
       if (r() < 0.56) {
@@ -199,6 +254,7 @@ function wallMaterial(style: Style, seed: number, cladBrick: boolean) {
         light.fillRect(bx, by, bw, bh);
       };
       bar(a + w * (modern ? 0.37 : 0.5) - 1, b, 2, h);
+      if (residentialPanel && (i+j)%3!==0) bar(a, b+h*.28, w*.5, 2);
       if (classic || style === 'school' || modern) bar(a, b + h * (classic ? 0.33 : 0.7), w, 2);
       if (style === 'school') bar(a + w * 0.76, b, 2, h);
       fill(classic ? '#f0e2c9' : '#cbd0cc', a - 4, b + h, w + 8, 3);
@@ -936,6 +992,7 @@ function roofMaterial(seed: number) {
 // llvmpipe's anisotropic sampler can return black for collapsed UVs.
 const detailWhiteUV: UV = [206 / 512, 1 - 538 / 768, 210 / 512, 1 - 534 / 768];
 const plaqueCell = (digit: number) => [112 + (digit % 4) * 32, 574 + Math.floor(digit / 4) * 34];
+const noticeUV: UV = [121 / 512, 1 - 759 / 768, 238 / 512, 1 - 681 / 768];
 function entranceMaterial(seed: number) {
   const g = canvas(512, 768), rand = noise(seed, 'entrance joinery');
   function box(color: string, x: number, y: number, w: number, h: number) {
@@ -1028,6 +1085,18 @@ function entranceMaterial(seed: number) {
     box('#354c5c', x, y, 32, 34);
     g.fillStyle = '#fff6e2';
     g.fillText(String(digit), x + 16, y + 18);
+  }
+  // The spare swatch below the address digits is a glazed residents' notice board.
+  box('#575c56', 120, 680, 120, 80);
+  box('#acac9a', 123, 683, 114, 74);
+  box('#35515d', 124, 684, 112, 14);
+  g.font = 'bold 9px sans-serif';
+  g.fillStyle = '#ede9d9';
+  g.fillText('ОБЪЯВЛЕНИЯ', 180, 691);
+  for (const [x, y, w, h] of [[128, 703, 26, 40], [158, 701, 29, 46], [193, 704, 17, 26], [213, 702, 19, 34]]) {
+    box('#eeeadd', x, y, w, h);
+    box('#646c69', x + 3, y + 4, w - 6, 2);
+    for (let row = 10; row < h - 4; row += 4) box('#90918a', x + 3, y + row, w - 7 - (row % 3), 1);
   }
   // Solid details sample the interior of this white, non-emitting swatch.
   // Reserve it in the unused part of the ceramic swatch, beyond the widest cheek.
@@ -1237,6 +1306,111 @@ function panelEntrance(g: Batch, lights: Batch, e: Side,
     at(e, mid + 0.12, top - 0.071, light + 0.15), at(e, mid - 0.12, top - 0.071, light + 0.15)], lamp);
 }
 
+// Repairs to one panel-house series. Keep the sill, door axis, intercom and
+// numbered plaque in their surveyed places when the outer porch is replaced.
+function yardEntrance(
+  g: Batch,
+  lights: Batch,
+  e: Side,
+  l: number,
+  r: number,
+  left: number,
+  right: number,
+  h: number,
+  porch: KirovPorch,
+) {
+  const x = (l + r) / 2,
+    boxed = porch.canopy === 'concrete',
+    glazed = porch.canopy === 'glazed';
+  const skin = new THREE.Color(porch.enamel),
+    casing = new THREE.Color(boxed ? '#c3bdad' : '#95968a');
+  const top = h + (boxed ? 0.21 : glazed ? 0.39 : 0.18);
+  const depth = boxed ? 1.14 : glazed ? 0.84 : 0.98;
+  // Repainted door and fixed leaf; the dark kick strip and handle stay legible in shade.
+  face(g, e, l, r, 0.035, h, 0.088, skin, boxed || glazed ? undefined : entranceUV(1, 0));
+  if (boxed) {
+    face(g, e, l + 0.23, l + 0.247, 0.06, h - 0.015, 0.1, frame);
+    ledge(g, e, l + 0.05, r - 0.04, h - 0.068, 0.047, 0.085, 0.134, metal);
+  }
+  face(g, e, l, r, 0.05, 0.22, 0.102, doorDark);
+  face(g, e, l, r, h, top, 0.08, glazed ? glass : skin, glazed ? entranceUV(1, 2) : undefined);
+  if (glazed) {
+    face(g, e, l + 0.09, x - 0.12, h * 0.58, h - 0.16, 0.106, glass, entranceUV(1, 2));
+    ledge(g, e, l + 0.09, x - 0.12, h * 0.58, 0.034, 0.095, 0.135, metal);
+  }
+  for (const [a, b] of [
+    [left, l],
+    [r, right],
+  ]) {
+    face(g, e, a, b, 0.025, top, 0.075, casing);
+    const edge = a === left ? a : b - 0.105;
+    if (boxed) ledge(g, e, edge, edge + 0.105, 0.025, top - 0.025, 0.02, 0.7, casing);
+    else if (glazed) {
+      ledge(g, e, edge, edge + 0.075, 0.025, top - 0.025, 0.025, 0.4, metal);
+      face(g, e, a + 0.085, b - 0.085, 0.78, top - 0.16, 0.12, glass, entranceUV(1, 2));
+    } else {
+      // Triangular cantilever bracket under a folded sheet hood.
+      const mid = (a + b) / 2;
+      for (const side of [-0.023, 0.023]) {
+        const strip = (d: number, y: number) => at(e, mid + side, y, d);
+        g.quad(
+          [
+            strip(0.06, h - 0.28),
+            strip(0.06, h - 0.21),
+            strip(depth - 0.09, top),
+            strip(depth - 0.09, top - 0.07),
+          ],
+          metal,
+        );
+      }
+    }
+  }
+  const cap = boxed ? new THREE.Color('#566062') : glazed ? skin : metal;
+  const overhang = boxed ? 0.13 : glazed ? 0.23 : 0.07,
+    a = left - overhang,
+    b = right + overhang;
+  const rise = boxed ? 0.06 : glazed ? 0.1 : 0.27,
+    thickness = boxed ? 0.16 : glazed ? 0.09 : 0.055;
+  const back = top + rise;
+  g.quad(
+    [
+      at(e, a, top + thickness, depth),
+      at(e, b, top + thickness, depth),
+      at(e, b, back + thickness, 0.02),
+      at(e, a, back + thickness, 0.02),
+    ],
+    cap,
+  );
+  g.quad([at(e, a, back, 0.02), at(e, b, back, 0.02), at(e, b, top, depth), at(e, a, top, depth)], cap);
+  for (const end of [a, b])
+    g.quad(
+      [
+        at(e, end, back, 0.02),
+        at(e, end, top, depth),
+        at(e, end, top + thickness, depth),
+        at(e, end, back + thickness, 0.02),
+      ],
+      cap,
+    );
+  face(g, e, a, b, top, top + thickness, depth, cap);
+  if (!boxed && !glazed && l - left > 0.48) {
+    ledge(g, e, left + 0.04, l - 0.035, 1.08, 0.67, 0.075, 0.119, new THREE.Color('#586557'));
+    face(g, e, left + 0.083, l - 0.07, 1.13, 1.7, 0.122, new THREE.Color('#a9a897'));
+    face(g, e, left + 0.1, l - 0.2, 1.3, 1.61, 0.124, new THREE.Color('#ece8da'));
+  }
+  ledge(g, e, r - 0.16, r - 0.12, 0.87, 0.28, 0.09, 0.16, sill);
+  ledge(g, e, x - 0.13, x + 0.13, top - 0.075, 0.073, 0.28, 0.43, frame);
+  lights.quad(
+    [
+      at(e, x - 0.11, top - 0.077, 0.29),
+      at(e, x + 0.11, top - 0.077, 0.29),
+      at(e, x + 0.11, top - 0.077, 0.42),
+      at(e, x - 0.11, top - 0.077, 0.42),
+    ],
+    lamp,
+  );
+}
+
 // ZILART street photographs: full-height glazing, visible second set of doors
 // and a deep metal-lined reveal. One continuous image sits behind real mullions.
 // https://realty.yandex.ru/journal/post/zhiloy-kompleks-zilart/
@@ -1333,7 +1507,14 @@ function entrance(
       masonryEntrance(g, e, l, r, h, pad, Math.max(0.10, Math.min(street ? 0.62 : 0.30, headroom - pad - 0.11)),
         street && b.era === 'pre1917', street);
     } else if (style === 'panel') {
-      panelEntrance(g, lights, e, l, r, left, right, h, select(enamel, noise(b.blockId, b.id)), b.era === '1971-1991');
+      const porch = b.yardPorches?.[door.info?.doorIndex ?? -1];
+      if (porch) {
+        yardEntrance(g, lights, e, l, r, left, right, h, porch);
+        if (b.residentialPanel && l - left >= 0.6 && porch.canopy !== 'glazed') {
+          face(g, e, left + 0.12, l - 0.035, 1.34, 1.71, 0.115, white, noticeUV);
+        }
+      }
+      else panelEntrance(g, lights, e, l, r, left, right, h, select(enamel, noise(b.blockId, b.id)), b.era === '1971-1991');
     } else {
       glazedEntrance(g, lights, e, l, r, left, right, h,
         h + Math.max(0.10, Math.min(rich ? 0.85 : 0.41, headroom - 0.17)), rich);
@@ -1544,22 +1725,23 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
     const edges = p.map((q, i) => side(q, p[(i + 1) % p.length]));
     const r = noise(seed, b.blockId + '/' + b.id),
       style = skin(b, r);
-    const classic = style === 'plaster' || style === 'brick';
-    const modern = style === 'modern' || style === 'stone';
+    const modern = style === 'modern' || style === 'stone' || (b.surveyHeight?.year ?? 0) >= 1999;
+    const classic = !modern && (style === 'plaster' || style === 'brick');
     const rhythmVariant = Math.floor(noise(seed, b.blockId + '/' + (b.parentId ?? b.id) + '/elevation')() * 3);
     const economy = style === 'modern' && /econom|standard|mass|эконом|стандарт/i.test(b.housingClass || '');
     const tint = new THREE.Color(
-      (b.finish && estateTints[b.finish]) || select(economy ? palettes.panel : palettes[style], r),
+      b.oldBrick ? select(['#e4d8c6','#c6bdab','#d6c6ab','#d7d2c4'],r) : (b.finish && estateTints[b.finish]) || select(economy ? palettes.panel : palettes[style], r),
     );
     const trim = tint.clone().multiplyScalar(classic ? 0.88 : 0.75);
     const tile = Math.floor(p[0].x / 340) + ',' + Math.floor(p[0].z / 340);
     const detailTile = Math.floor(p[0].x / 144) + ',' + Math.floor(p[0].z / 144) + '/detail';
     const cladBrick = /clinker|brick/.test(b.finish ?? '');
-    const finishKey = cladBrick ? 'estate-brick' : style;
+    const recentMasonry = (b.surveyHeight?.year ?? 0) >= 1999 && style === 'brick';
+    const finishKey = recentMasonry ? 'survey-modern-brick' : b.oldBrick ? 'five-storey-brick' : b.residentialPanel ? 'residential-panel' : cladBrick ? 'estate-brick' : style;
     let material = skins.get(finishKey);
     if (!material) {
       // All brick-clad estate tiers share the same bonded masonry map.
-      material = wallMaterial(cladBrick ? 'stone' : style, seed, cladBrick);
+      material = wallMaterial(cladBrick ? 'stone' : style, seed, cladBrick, b.oldBrick, b.residentialPanel, recentMasonry);
       material.name = 'city-wall-' + finishKey;
       skins.set(finishKey, material);
     }
@@ -1691,8 +1873,9 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
         flush();
       }
       const windowBase = Math.max(baseY, groundTop - (nominalGroundTop - baseY));
+      const basePaint = b.oldBrick || b.residentialPanel ? select([new THREE.Color('#72574b'),new THREE.Color('#69665b'),new THREE.Color('#65736b')],noise(seed,b.id+'/plinth')) : plinth;
       for (const run of runs) {
-        face(shell, e, run.lo, run.hi, run.bottom, run.cap, 0, plinth);
+        face(shell, e, run.lo, run.hi, run.bottom, run.cap, 0, basePaint);
         if (runs.length > 1) {
           face(shell, e, run.lo, run.hi, run.cap - 0.045, run.cap, 0.035, plinth);
           shell.quad([at(e, run.lo, run.cap, 0.035), at(e, run.hi, run.cap, 0.035),
@@ -1729,6 +1912,16 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
           }
         }
       }
+      if (b.yardPorches && entries.length) {
+        const y = Math.max(...entries.map(d=>d.level))+2.98;
+        const pipe = new THREE.Color('#a68b43');
+        ledge(solid,e,.03,e.len-.03,y,.048,.12,.17,pipe);
+        for(let x=1.6;x<e.len-.2;x+=3.8) ledge(solid,e,x-.02,x+.02,y-.026,.094,.035,.18,metal);
+        for (const door of entries) if (b.yardPorches[door.info?.doorIndex ?? -1]?.canopy==='concrete') {
+          const x=Math.min(e.len-.15,door.s+1.6);
+          ledge(solid,e,x-.023,x+.023,door.level+1.10,y-door.level-1.10,.12,.165,pipe);
+        }
+      }
       for (const { lo, hi, stair } of bays) {
         if (!stair) continue;
         const x = stair.s;
@@ -1761,15 +1954,33 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
       const loggias = (style === 'panel' && !blindEnd) || (modern && !street && rhythmVariant === 2);
       if (loggias && n >= 3 && e.len >= 14 && e.len > 0.62 * edges[major].len) {
         const candidates = bays.filter(bay => !bay.stair && bay.hi - bay.lo >= 2.45);
-        const stacks = Math.min(style === 'panel' ? 4 : 2, Math.floor((candidates.length + 2) / 4));
+        const stacks = b.oldBrick ? Math.floor((candidates.length+1)/2.7) :
+          Math.min(style === 'panel' ? 4 : 2, Math.floor((candidates.length + 2) / 4));
         for (let col = 0; col < stacks; col++) {
           const q = (col + [0.38, 0.5, 0.62][rhythmVariant]) / stacks;
           const { lo, hi } = candidates[Math.floor(q * candidates.length)];
           const width = Math.min(3.2, (hi - lo) * (style === 'panel' ? 0.96 : 0.82));
           for (let j = 1; j < n; j++) {
             const enclosed = style === 'panel' && j + 1 < n && (rhythmVariant !== 0 || (j + col) % 4 !== 0);
-            balcony(solid, e, (lo + hi) / 2, groundTop + (j - 1) * upperH + 0.02,
-              width, style, trim, enclosed ? upperH - 0.02 : 0);
+            const floorY=groundTop+(j-1)*upperH+0.02;
+            if (b.oldBrick || b.residentialPanel) {
+              const household=noise(seed,b.id+'/balcony/'+i+'/'+col+'/'+j);
+              const glazed=household()<0.57;
+              const paint=new THREE.Color(select(['#b2ada0','#817963','#b5b4aa','#7e9086','#9a7661','#858d92'],household));
+              balcony(solid,e,(lo+hi)/2,floorY,width,style,paint,glazed ? upperH-0.18 : 0);
+              const x=(lo+hi)/2;
+              for (const dx of [-0.46,-0.23,0,0.23,0.46]) {
+                const mid=x+dx*width;
+                face(solid,e,mid-.019,mid+.019,floorY+.17,floorY+.89,.972,metal);
+              }
+              if (glazed) {
+                for (const dx of [-0.46,-0.23,0.23,0.46]) {
+                  const mid=x+dx*width;
+                  face(solid,e,mid-.032,mid+.032,floorY+.9,floorY+upperH-.15,.975,white);
+                }
+                ledge(solid,e,x-width/2-.055,x+width/2+.055,floorY+upperH-.15,.07,0,1.04,sill);
+              }
+            } else balcony(solid, e, (lo+hi)/2, floorY, width, style, trim, enclosed ? upperH - 0.02 : 0);
           }
         }
       }

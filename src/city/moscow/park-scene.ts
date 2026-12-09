@@ -6,6 +6,8 @@ import type { EntranceItem, ParkAvenues } from './park-avenues.ts';
 import { nearBoxes, shape, type YardEquipment } from './courtyard.ts';
 import type { Instances, Surfaces } from './scene-geometry.ts';
 import type { CourtSeat } from './residential-landscape.ts';
+import type { CourtCommon } from './court-commons.ts';
+import type { SurveyFurniture } from './minties-furniture.ts';
 
 type Ground = (p: P) => number;
 type XYZ = [x: number, y: number, z: number];
@@ -105,19 +107,30 @@ class Frame {
   }
 }
 
-function bench(f: Frame, length: number, z = 0) {
+function bench(f: Frame, length: number, z = 0, back = true, arms = false) {
   for (const x of [-0.35, 0.35].map((t) => t * length)) {
     for (const side of [-0.17, 0.17]) f.leg(x, z + side, [x, 0.42, z + side], 0.057, iron);
     f.box(x, 0.397, z, 0.075, 0.065, 0.52, iron);
-    f.rod([x, 0.38, z - 0.17], [x, 0.84, z - 0.29], 0.048, iron);
+    if (back) f.rod([x, 0.38, z - 0.17], [x, 0.84, z - 0.29], 0.048, iron);
+    if (arms) {
+      f.rod([x, 0.43, z + 0.16], [x, 0.66, z + 0.16], 0.041, iron);
+      f.rod([x, 0.66, z + 0.16], [x, 0.66, z - 0.24], 0.044, iron);
+    }
   }
   for (let i = 0; i < 4; i++)
     f.box(0, 0.452, z - 0.18 + i * 0.12, length, 0.047, 0.105, i % 2 ? lightWood : wood);
-  for (const y of [0.64, 0.79]) f.box(0, y, z - 0.24 - (y - 0.64) * 0.23, length, 0.105, 0.046, lightWood);
+  if (back) for (const y of [0.64, 0.79]) f.box(0, y, z - 0.24 - (y - 0.64) * 0.23, length, 0.105, 0.046, lightWood);
 }
-export function courtSeat(item: CourtSeat, props: Instances, ground: Ground) {
-  bench(new Frame(props, ground, item.at, item.angle, 0), item.length);
-  const f = new Frame(props, ground, item.bin, item.angle, 0);
+export function courtSeat(item: CourtSeat, props: Instances, ground: Ground, bolted = false) {
+  const seat = new Frame(props, ground, item.at, item.angle, 0);
+  bench(seat, item.length);
+  if (bolted) for (const x of [-0.35*item.length,0.35*item.length]) for (const z of [-0.17,0.17]) {
+    const at = seat.point([x,0,z]);
+    props.add('box',{x:at.x,y:ground(at)+0.014,z:at.z},{x:0.14,y:0.028,z:0.115},'#4b5048',-item.angle);
+  }
+  litterBin(new Frame(props, ground, item.bin, item.angle, 0));
+}
+function litterBin(f: Frame) {
   // Open-topped metal litter bin on a small plinth.
   f.box(0, 0.06, 0, 0.32, 0.12, 0.32, iron);
   f.box(0, 0.23, 0, 0.34, 0.04, 0.34, '#272e2c');
@@ -134,14 +147,14 @@ function pergola(f: Frame, l: number, d: number, height: number) {
   for (let i = 0; i < 10; i++) f.box(l * (i / 9 - 0.5) * 0.96, height - 0.035, 0, 0.09, 0.07, d, lightWood);
   bench(f, Math.min(2.4, l * 0.77), -d * 0.18);
 }
-function lamp(f: Frame, props: Instances, heading: number) {
+function lamp(f: Frame, props: Instances, heading: number, kind:'park'|'court'='park') {
   f.leg(0, 0, [0, 0.65, 0], 0.16, iron);
   f.rod([0, 0.6, 0], [0, 4.05, 0], 0.088, iron);
   f.rod([0, 4.02, 0], [0.46, 4.17, 0], 0.056, iron);
   f.box(0.48, 4.15, 0, 0.48, 0.086, 0.23, iron);
   f.box(0.48, 4.092, 0, 0.4, 0.032, 0.17, '#f1deb2');
   const lens = f.point([0.48, 4.068, 0]);
-  props.lamps.push({ x: lens.x, y: lens.y, z: lens.z, dx: Math.cos(heading), dz: Math.sin(heading), kind: 'park' });
+  props.lamps.push({ x: lens.x, y: lens.y, z: lens.z, dx: Math.cos(heading), dz: Math.sin(heading), kind });
 }
 function chess(f: Frame) {
   f.leg(0, 0, [0, 0.735, 0], 0.19, iron);
@@ -156,7 +169,74 @@ function chess(f: Frame) {
     f.box(0, 0.45, z, 0.42, 0.055, 0.37, wood);
   }
 }
-function swing(f: Frame, l: number, d: number, nest: boolean, h: number) {
+function cycleRack(f: Frame, length: number, depth: number, capacity: number) {
+  const hoops = Math.ceil(capacity / 2);
+  for (let i = 0; i < hoops; i++) {
+    const x = hoops > 1 ? (i / (hoops - 1) - 0.5) * (length - 0.08) : 0;
+    for (const z of [-depth * 0.44, depth * 0.44]) f.leg(x, z, [x, 0.73, z], 0.05, steel);
+    f.rod([x, 0.73, -depth * 0.44], [x, 0.79, -depth * 0.35], 0.05, steel);
+    f.rod([x, 0.79, -depth * 0.35], [x, 0.79, depth * 0.35], 0.05, steel);
+    f.rod([x, 0.79, depth * 0.35], [x, 0.73, depth * 0.44], 0.05, steel);
+  }
+}
+
+export function commonFurniture(item: CourtCommon, props: Instances, ground: Ground) {
+  const f = new Frame(props, ground, item.at, item.angle, 0);
+  if (item.lamp) {
+    const yaw = Math.atan2(item.at.z - item.lamp.z, item.at.x - item.lamp.x);
+    lamp(new Frame(props, ground, item.lamp, yaw, 0), props, yaw, 'court');
+  }
+  if (item.kind === 'table') {
+    chess(f);
+    return;
+  }
+  if (item.kind === 'bikes') {
+    cycleRack(f, 2.52, 1.05, 6);
+    // A parked bicycle rests against a hoop. Both wheel planes run parallel
+    // to the stand; the aisle stays clear on the open side of the pocket.
+    for (const x of item.seed % 3 === 0 ? [-1.09, 0.16] : [0.16]) {
+      const tint = item.seed % 2 ? '#805647' : '#4c6672';
+      for (const z of [-0.47, 0.56]) {
+        let last: XYZ = [x, 0.315, z + 0.315];
+        for (let i = 1; i <= 16; i++) {
+          const a = (i * Math.PI) / 8,
+            next: XYZ = [x, 0.315 + Math.sin(a) * 0.315, z + Math.cos(a) * 0.315];
+          f.rod(last, next, 0.031, '#393b38');
+          if (i % 3 === 0) f.rod([x, 0.315, z], next, 0.01, steel);
+          last = next;
+        }
+      }
+      const crank: XYZ = [x, 0.34, -0.03],
+        seat: XYZ = [x, 0.79, -0.23],
+        head: XYZ = [x, 0.81, 0.41];
+      for (const [a, b] of [
+        [crank, seat],
+        [seat, head],
+        [head, crank],
+        [[x, 0.315, -0.47], seat],
+        [[x, 0.315, -0.47], crank],
+        [[x, 0.315, 0.56], head],
+      ] as [XYZ, XYZ][])
+        f.rod(a, b, 0.033, tint);
+      f.box(x, 0.83, -0.25, 0.13, 0.048, 0.22, '#363a37');
+      f.rod([x, 0.78, 0.42], [x, 0.97, 0.45], 0.03, steel);
+      f.rod([x - 0.2, 0.97, 0.45], [x + 0.2, 0.97, 0.45], 0.027, iron);
+    }
+    return;
+  }
+  const screen = item.seed % 2 ? '#637563' : '#797a6b';
+  for (const x of [-2, 2]) for (const z of [-1.34, 1.35]) f.leg(x, z, [x, 1.75, z], 0.065, iron);
+  for (let i = 0; i < 20; i++) f.box((i - 9.5) * 0.198, 0.86, 1.35, 0.17, 1.57, 0.055, screen);
+  for (const x of [-2, 2])
+    for (let i = 0; i < 13; i++) f.box(x, 0.86, (i - 6) * 0.204, 0.055, 1.57, 0.18, screen);
+  for (const x of [-1.14, 0, 1.14]) {
+    f.box(x, 0.57, 0.34, 0.98, 0.85, 0.77, '#536055');
+    f.box(x, 1.025, 0.34, 1.04, 0.1, 0.85, x === 0 ? '#687c79' : '#515951');
+    f.box(x, 1.088, 0.04, 0.32, 0.035, 0.057, iron);
+    for (const side of [-0.37, 0.37]) f.box(x + side, 0.11, 0.08, 0.092, 0.16, 0.13, '#343835');
+  }
+}
+function swing(f: Frame, l: number, d: number, nest: boolean, h: number, single = false) {
   const x = l * 0.455,
     z = d * 0.44;
   for (const side of [-1, 1]) {
@@ -165,7 +245,7 @@ function swing(f: Frame, l: number, d: number, nest: boolean, h: number) {
   }
   f.rod([-x - 0.05, h, 0], [x + 0.05, h, 0], 0.115, blue);
   if (!nest) {
-    for (const seat of [-l * 0.225, l * 0.225]) {
+    for (const seat of single ? [0] : [-l * 0.225, l * 0.225]) {
       for (const side of [-1, 1]) {
         const hook = seat + side * 0.22;
         f.rod([hook, h - 0.02, 0], [hook, 0.5, -0.085], 0.017, iron);
@@ -808,6 +888,13 @@ function yardPad(e: YardEquipment, pave: Pavement) {
     const x = Math.cos(t) * lens * k, z = Math.sin(t) * cross * k;
     return { x: at.x + x * co - z * si, z: at.z + x * si + z * co };
   });
+  if (e.wornPlay) {
+    if (e.kind==='swing' || e.kind==='nest-swing') {
+      const centre = rect(at,angle,Math.min(lengthM,2.25),Math.min(widthM,1.56));
+      pave.patch(centre,.12,'#817367');
+    }
+    return;
+  }
   const sand = e.kind === 'sandbox' || e.kind === 'shaded-sandbox';
   const base = e.finish === 'sport' ? '#3d6c6d' : sand ? '#c1a77d' :
     e.finish === 'junior' ? '#c49372' : e.kind === 'bridge-tower' ? '#5d8684' : '#a56757';
@@ -938,6 +1025,99 @@ function estateObject(item: EstateItem, props: Instances, pave: Pavement) {
       return;
   }
   pave.patch(poly, 0.125, surface, 'sidewalk');
+}
+
+// These are surveyed point positions. Their supporting material is already in
+// the municipal ground survey; the kit follows its sampled height at the legs.
+export function surveyFurnitureScene(items: SurveyFurniture[], props: Instances, ground: Ground) {
+  for (const { kind, at, angle, length: l, width: d, capacity } of items) {
+    const f = new Frame(props, ground, at, angle, 0);
+    switch (kind) {
+      case 'bench-flat':
+      case 'bench-back':
+      case 'bench-arms':
+      case 'bench-special':
+      case 'chair':
+        bench(f, l, 0, kind !== 'bench-flat', kind === 'bench-arms');
+        break;
+      case 'bench-table':
+        bench(f, l, d * 0.32, false);
+        bench(f, l, -d * 0.32, false);
+        f.box(0, 0.77, 0, l, 0.07, d * 0.49, lightWood);
+        for (const x of [-l * 0.34, l * 0.34]) f.leg(x, 0, [x, 0.74, 0], 0.065, iron);
+        break;
+      case 'bin':
+        litterBin(f);
+        break;
+      case 'slide':
+        slide(f, l, d, 2.55);
+        break;
+      case 'single-swing':
+      case 'double-swing':
+        swing(f, l, d, false, 2.38, kind === 'single-swing');
+        break;
+      case 'sandbox':
+      case 'sandbox-lid':
+        sandbox(f, l, d, false);
+        if (kind === 'sandbox-lid') {
+          for (let i = 0; i < 4; i++)
+            f.box(-l * 0.28 + i * l * 0.09, 0.23, 0, l * 0.084, 0.05, d * 0.94, lightWood);
+        }
+        break;
+      case 'toddler-house':
+        toddlerHouse(f, l, d);
+        break;
+      case 'bridge-tower':
+        bridgeTower(f, l, d);
+        break;
+      case 'rope-net':
+        pyramid(f, l, d, 2.95);
+        break;
+      case 'spring-rider':
+        rider(f, l, d);
+        break;
+      case 'seesaw':
+        f.rod([0, 0, 0], [0, 0.49, 0], 0.22, steel);
+        f.board([-l * 0.49, 0.32, 0], [l * 0.49, 0.65, 0], d * 0.44, 0.1, wood);
+        for (const sign of [-1, 1]) {
+          const seat = 0.49 + sign * 0.145;
+          f.box(sign * l * 0.4, seat, 0, 0.39, 0.07, 0.36, coral);
+          f.rod([sign * l * 0.27, seat, 0], [sign * l * 0.27, seat + 0.26, 0], 0.035, iron);
+          f.rod([sign * l * 0.27, seat + 0.26, -0.14], [sign * l * 0.27, seat + 0.26, 0.14], 0.032, iron);
+        }
+        break;
+      case 'roundabout':
+        f.rod([0, 0.08, 0], [0, 0.19, 0], d * 0.96, blue);
+        f.ring(0, 0.64, 0, d * 0.65, coral);
+        for (let i = 0; i < 4; i++) {
+          const a = (i * Math.PI) / 2,
+            x = Math.cos(a) * d * 0.315,
+            z = Math.sin(a) * d * 0.315;
+          f.rod([x, 0.18, z], [x, 0.64, z], 0.04, iron);
+          f.box(x, 0.33, z, 0.28, 0.05, 0.22, wood);
+        }
+        break;
+      case 'climbing-bridge':
+        for (const side of [-d * 0.45, d * 0.45]) {
+          f.leg(-l * 0.49, side, [-l * 0.49, 1.3, side], 0.06, blue);
+          f.leg(l * 0.49, side, [l * 0.49, 1.3, side], 0.06, blue);
+          f.rod([-l * 0.49, 1.3, side], [l * 0.49, 1.3, side], 0.056, steel);
+        }
+        for (let i = 0; i < 8; i++) {
+          const x = l * (i / 7 - 0.5) * 0.92;
+          f.rod([x, 1.3, -d * 0.45], [x, 1.3, d * 0.45], 0.04, coral);
+        }
+        break;
+      case 'bicycle-rack': {
+        cycleRack(f,l,d,capacity??4);
+        break;
+      }
+      case 'jumper':
+        f.rod([0, 0.018, 0], [0, 0.055, 0], d * 0.94, '#3f4943');
+        f.ring(0, 0.07, 0, d, blue);
+        break;
+    }
+  }
 }
 
 /** Append once before build(). Furniture is instanced, ground covers also enter the surface index.

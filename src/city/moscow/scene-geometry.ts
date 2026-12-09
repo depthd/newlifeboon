@@ -14,35 +14,44 @@ function color(s: string) {
   return colors.get(s)!;
 }
 
+function grainTexture() {
+  const grain = new Uint8Array(128 * 128 * 4);
+  let state = 709;
+  for (let i = 0; i < grain.length; i += 4) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    const v = 224 + (state >>> 27);
+    grain[i] = grain[i + 1] = grain[i + 2] = v;
+    grain[i + 3] = 255;
+  }
+  const map = new THREE.DataTexture(grain, 128, 128);
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.magFilter = THREE.LinearFilter;
+  map.minFilter = THREE.LinearMipMapLinearFilter;
+  map.generateMipmaps = true;
+  map.needsUpdate = true;
+  return map;
+}
+
 export class MeshBatch {
   positions: number[] = [];
   colors: number[] = [];
   private readonly paving = new Map<number, number>();
-  tri(a: Point3, b: Point3, c: Point3, tint: string, pavingBearing?: number) {
+  tri(a: Point3, b: Point3, c: Point3, tint: string, pavingBearing?: number, tints?: string[]) {
     if (pavingBearing !== undefined) this.paving.set(this.positions.length, pavingBearing);
-    const t = color(tint);
     this.positions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
-    this.colors.push(t.r, t.g, t.b, t.r, t.g, t.b, t.r, t.g, t.b);
+    if (tints) for (const name of tints) {
+      const t = color(name);
+      this.colors.push(t.r, t.g, t.b);
+    } else {
+      const t = color(tint);
+      this.colors.push(t.r, t.g, t.b, t.r, t.g, t.b, t.r, t.g, t.b);
+    }
   }
   quad(a: Point3, b: Point3, c: Point3, d: Point3, tint: string) {
     this.tri(a, b, c, tint);
     this.tri(a, c, d, tint);
   }
-  build() {
-    const grain = new Uint8Array(128 * 128 * 4);
-    let state = 709;
-    for (let i = 0; i < grain.length; i += 4) {
-      state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-      const v = 224 + (state >>> 27);
-      grain[i] = grain[i + 1] = grain[i + 2] = v;
-      grain[i + 3] = 255;
-    }
-    const map = new THREE.DataTexture(grain, 128, 128);
-    map.wrapS = map.wrapT = THREE.RepeatWrapping;
-    map.magFilter = THREE.LinearFilter;
-    map.minFilter = THREE.LinearMipMapLinearFilter;
-    map.generateMipmaps = true;
-    map.needsUpdate = true;
+  build(map: THREE.Texture = grainTexture()) {
     const material = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, map });
     const flags = this.paving.size ? streetFinish('sidewalk') : null;
     if (flags) {
@@ -98,12 +107,13 @@ export class Instances {
   readonly lamps: Lamp[] = [];
   private shapes = new Map<string, THREE.BufferGeometry>();
   groups = new Map<string, { geo: THREE.BufferGeometry; matrices: THREE.Matrix4[]; colors: THREE.Color[] }>();
-  add(kind: 'box' | 'trunk' | 'crown' | 'pine', at: Point3, size: Point3, tint: string, yaw = 0) {
+  add(kind: 'box' | 'trunk' | 'crown' | 'pine' | 'planter', at: Point3, size: Point3, tint: string, yaw = 0) {
     const cell = kind;
     if (!this.shapes.has(kind)) {
       const geo =
         kind === 'box'
           ? new THREE.BoxGeometry(1, 1, 1)
+          : kind === 'planter' ? new THREE.CylinderGeometry(.5,.36,1,8)
           : kind === 'trunk'
             ? new THREE.CylinderGeometry(0.4, 0.5, 1, 7)
             : kind === 'pine'
@@ -159,6 +169,7 @@ interface Triangle {
 export class Surfaces {
   private cells = new Map<number, Triangle[]>();
   readonly paint = new MeshBatch();
+  readonly soil = new MeshBatch();
   readonly ground: (x: number, z: number) => number;
   private nativePaint?: SurfacePaint;
   readonly extraCover?: SurfacePaint;
@@ -180,7 +191,10 @@ export class Surfaces {
   private key(x: number, z: number) {
     return (x + 4096) * 8192 + z + 4096;
   }
-  triangle(a: Point3, b: Point3, c: Point3, tint: string, material?: Material, cover = material, bearing = 0, pavingBearing?: number) {
+  earth(a: Point3 & {tint: string}, b: Point3 & {tint: string}, c: Point3 & {tint: string}) {
+    this.triangle(a, b, c, a.tint, 'grass', 'sidewalk', 0, undefined, [a.tint, b.tint, c.tint]);
+  }
+  triangle(a: Point3, b: Point3, c: Point3, tint: string, material?: Material, cover = material, bearing = 0, pavingBearing?: number, soilTints?: string[]) {
     const u = b.x - a.x,
       v = b.z - a.z,
       w = c.x - a.x,
@@ -188,11 +202,12 @@ export class Surfaces {
       det = u * k - v * w;
     if (Math.abs(det) < 1e-8) return;
     const first = det > 0 ? c : a, last = det > 0 ? a : c;
-    if (this.nativePaint && material) this.nativePaint(first, b, last, material, bearing);
+    if (soilTints) this.soil.tri(first, b, last, tint, undefined, det > 0 ? [soilTints[2],soilTints[1],soilTints[0]] : soilTints);
+    else if (this.nativePaint && material) this.nativePaint(first, b, last, material, bearing);
     else this.paint.tri(first, b, last, tint, pavingBearing);
     // Native surfaces already reach the grass field. Also describe painted park
     // paths, playgrounds and other overlays without changing their wheel contact.
-    if (cover && (!this.nativePaint || !material)) this.extraCover?.(first, b, last, cover);
+    if (cover && (soilTints || !this.nativePaint || !material)) this.extraCover?.(first, b, last, cover);
     if (!material) return;
     const dx = ((b.y - a.y) * k - (c.y - a.y) * v) / det,
       dz = (u * (c.y - a.y) - w * (b.y - a.y)) / det;

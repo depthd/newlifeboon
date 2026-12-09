@@ -16,7 +16,8 @@ import {
   type Random,
   type Yard,
 } from './geometry.ts';
-import { courtDriveWidth } from './street-surface.ts';
+import type { CourtProfile } from './court-profile.ts';
+import { courtDriveWidth, driveRuns } from './street-surface.ts';
 import type { Link } from './access.ts';
 
 export type { Link } from './access.ts';
@@ -30,6 +31,10 @@ export interface ParkingSpace {
   headingRad: number; // Points towards the nose of a parked car.
 }
 export interface ParkingCourt {
+  /** Bay interpreted from the dated Vilnius orthophoto. Occupancy is generated. */
+  sourceBayId?: string;
+  kerbside?: true;
+  markings?: 'none';
   layout?: 'parallel'; // Omitted on the perpendicular courts.
   outerCurb?: { a: P; b: P; widthM: number; riseM: number };
   spaces: ParkingSpace[];
@@ -42,13 +47,16 @@ export interface ParkingCourt {
   };
 }
 export interface CourtyardTree {
+  survey?: import('./minties-trees.ts').TreeSurvey;
   at: P;
   streetRow?: true;
+  crownHeading?: number; // Mature tree growing towards the open side of a drive, radians from +x.
   crownM: number; // Diameter.
   heightM: number;
   species: 'linden' | 'birch' | 'maple' | 'rowan';
 }
 export interface YardEquipment {
+  wornPlay?: boolean;
   at: P;
   kind:
     | 'slide' | 'toddler-house' | 'bridge-tower' | 'swing' | 'nest-swing'
@@ -251,8 +259,10 @@ export function courtyardDetails(
   mode: 'center' | 'micro' | 'estate',
   random: Random,
   barriers: readonly { a: P; b: P }[] = [],
+  profile?: CourtProfile,
+  visitorLots:ParkingCourt[] = [],
 ): CourtyardDetails {
-  const parking: ParkingCourt[] = [],
+  const parking: ParkingCourt[] = [...visitorLots],
     trees: CourtyardTree[] = [],
     equipment: YardEquipment[] = [];
   const shrubs: CourtyardDetails['shrubs'] = [];
@@ -263,7 +273,7 @@ export function courtyardDetails(
   );
   if (land.length < 3 || area(land) < 1) return result;
   const range = (a: number, b: number) => a + (b - a) * random();
-  const paths = links.map((s) => shape([s.a, s.b], pathRadius[s.kind]));
+  const paths = links.map((s) => shape([s.a, s.b], Math.max(pathRadius[s.kind], (s.widthM ?? 0) / 2 + 0.3)));
   const structures = buildings.filter((b) => b.poly.length >= 3).map((b) => shape(b.poly, 1));
   const doors = buildings.flatMap((b) => b.doors.map((p) => shape([p], 2.2)));
   const plots = yards.map((y) => shape(y.poly));
@@ -275,7 +285,7 @@ export function courtyardDetails(
     ...buildings.flatMap((b) => b.doors.map((p) => shape([p], 7))),
     ...yards.filter((y) => y.poly.length >= 3).map((y) => shape(y.poly, y.kind === 'garden' ? 1.5 : 6)),
   ];
-  const pavement: Shape[] = [];
+  const pavement: Shape[] = visitorLots.flatMap(l=>[l.aisle,...l.spaces.map(s=>s.poly)].map(s=>shape(s,.35)));
   function acceptsCar(s: Shape) {
     const poly = s.points;
     return (
@@ -407,6 +417,64 @@ export function courtyardDetails(
       if (pocket) {
         parking.push(pocket);
         remaining--;
+      }
+    }
+  }
+  if (profile) {
+    // Use real access branches as well as through streets. Preserve the central
+    // carriageway, turning noses, entries, playgrounds and the continuous walk.
+    const goal = Math.ceil(area(land) / 10000 * profile.parkingPerHa);
+    let capacity = parking.reduce((n,lot)=>n+lot.spaces.length,0);
+    const fixed = [...structures,...doors,...plots.filter((_,i)=>yards[i].kind!=='garden'),
+      ...barriers.map(f=>shape([f.a,f.b],.5)),...paths];
+    const rows = driveRuns(links);
+    for (const run of rows) {
+      if (capacity >= goal) break;
+      const length = dist(run.a,run.b);
+      if(length<11)break;
+      const u=unit(run.a,run.b),bearing=Math.atan2(u.z,u.x),half=courtDriveWidth/2;
+      // A protected pedestrian estate has no drive lines inside its courtyard.
+      // Parked cars can therefore occupy only a genuine vehicle approach.
+      const obstructions=fixed.filter(o=>nearBoxes(shape([run.a,run.b],11),o));
+      for(const side of [1,-1]) {
+        let station=3.0;
+        while(station<length-4 && capacity<goal){
+          const at=(s:number,n:number)=>offset(run.a,u,s,n*side);
+          const make=(from:number,to:number,lo:number,hi:number)=>[at(from,lo),at(to,lo),at(to,hi),at(from,hi)];
+          let added=0;
+          // Nose-in stalls need a deeper pocket and a manoeuvring apron. The
+          // slimmer parallel alternative works by a lane in a historic yard.
+          const parallelOnly=profile.kind==='passage' && (block.id+Math.floor(station/16))%3!==0;
+          for(const parallel of parallelOnly?[true]:[false,true]) {
+            const pitch=parallel?6.45:2.7,depth=parallel?2.54:5.35;
+            const lip=parallel?half+.32:half+1.05;
+            const slots:ParkingSpace[]=[];
+            const maxSpaces=Math.min(parallel?5:10,goal-capacity);
+            for(let k=0;k<maxSpaces;k++){
+              const lo=station+k*pitch,hi=lo+pitch;
+              if(hi>length-2.8)break;
+              const poly=make(lo,hi,lip,lip+depth),hull=shape(poly,.07);
+              const clearance=shape(make(lo,hi,half+.15,lip+depth),.08);
+              if(!poly.every(p=>inside(p,land)) || obstructions.some(o=>{
+                // The carrier itself is reserved down the centre; omit its own
+                // centreline clearance here. Side paths and branches stay clear.
+                if(o.points.length===2 && run.parts.some(i=>links[i].a===o.points[0]&&links[i].b===o.points[1]))return false;
+                return conflict(clearance,o);
+              }) || pavement.some(p=>conflict(hull,p)) || yards.some(y=>y.kind==='garden'&&conflict(hull,shape(y.poly))))break;
+              slots.push({poly,at:at((lo+hi)/2,lip+depth/2),headingRad:parallel?bearing:bearing+side*Math.PI/2});
+            }
+            if(slots.length<(parallel?1:2))continue;
+            const end=station+pitch*slots.length,anchor=at((station+end)/2,0);
+            const driveIndex=run.parts.reduce((best,i)=>dist(anchor,project(anchor,links[i].a,links[i].b))<dist(anchor,project(anchor,links[best].a,links[best].b))?i:best);
+            const aisle=make(station,end,-half,lip),back=lip+depth;
+            const lot:ParkingCourt={kerbside:true,layout:parallel?'parallel':undefined,markings:profile.kind==='estate'?undefined:'none',spaces:slots,aisle,
+              connection:{at:anchor,driveIndex,aisleAt:at((station+end)/2,half+.1),poly:make(station,end,half-.1,lip)},
+              outerCurb:{a:at(station,back),b:at(end,back),widthM:.14,riseM:.10}};
+            parking.push(lot);pavement.push(shape(make(station,end,half+.16,back),.22));
+            capacity+=slots.length;added=pitch*slots.length;break;
+          }
+          station+=added?added+2.6:1.75;
+        }
       }
     }
   }

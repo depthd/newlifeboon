@@ -156,6 +156,25 @@ export function drawSign(ctx: CanvasRenderingContext2D, code: string, x: number,
     ctx.textBaseline = 'middle';
     ctx.font = 'bold 1.02px sans-serif';
     ctx.fillText('30', 0, 0.06);
+  } else if (code === '5.21') {
+    ctx.fillStyle = '#f6f7ec';
+    ctx.fillRect(-.72,-1,1.44,2);
+    ctx.fillStyle = '#22558b';
+    ctx.fillRect(-.66,-.94,1.32,1.88);
+    ctx.fillStyle = '#faf9eb';
+    ctx.fillRect(-.48,-.73,.46,.54);
+    ctx.fillRect(-.1,-.4,.15,.21);
+    ctx.fillRect(.1,-.52,.37,.15);
+    polygon([[.11,-.52],[.2,-.68],[.34,-.68],[.44,-.52]],'#fbf9ed');
+    for(const x of [.16,.40]){ctx.beginPath();ctx.arc(x,-.34,.056,0,Math.PI*2);ctx.fill();}
+    ctx.beginPath();ctx.arc(-.16,.02,.1,0,Math.PI*2);ctx.fill();
+    ctx.strokeStyle='#faf9eb';ctx.lineWidth=.09;ctx.lineCap='round';
+    for(const line of [[-.17,.17,-.22,.47,-.42,.74],[-.22,.47,-.04,.73],[-.19,.21,-.37,.39],[-.16,.22,.02,.34]]) {
+      ctx.beginPath();ctx.moveTo(line[0],line[1]);
+      for(let k=2;k<line.length;k+=2)ctx.lineTo(line[k],line[k+1]);
+      ctx.stroke();
+    }
+    ctx.beginPath();ctx.arc(.16,.71,.075,0,Math.PI*2);ctx.fill();
   } else if (code === '6.4' || code === '5.16') {
     ctx.fillStyle = '#fffcf0';
     ctx.fillRect(-1, -1, 2, 2);

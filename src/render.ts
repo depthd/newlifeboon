@@ -24,7 +24,7 @@ import { ЛУНА, лунаНад, создатьНебо, погода, сол�
 import { type Трава, ГАЗОН, создатьТраву } from './растения/показ.ts';
 import { модельВещи } from './модели.ts';
 import { крайМира } from './car/ground.ts';
-import { sedanView } from './city/moscow/sedan-view.ts';
+import { sedanB } from './car/sedan-b/model.ts';
 import { LOGAN, type Passport, доНоса } from './car/passport.ts';
 import type { Car, ПозаКузова } from './car/car.ts';
 import type { CabinCamera } from './trial/niva-layout.ts';
@@ -169,6 +169,8 @@ type DriverCamera = Pick<CabinCamera, 'forward' | 'up' | 'f' | 'cy'> & {
 };
 
 export interface Viewer {
+  readonly sedanParts?: ReturnType<typeof sedanB>['assembly'];
+  inspectSedan(view: number | null): void;
   setView(name: string): void;
   /** Все ракурсы, какие есть у этого мира. Кнопки строятся отсюда и больше ниоткуда. */
   ракурсы(): Record<string, View>;
@@ -605,7 +607,7 @@ export function show(
    * в код. Город менялся, ракурсы смотрели в одно и то же место.
    */
   ещё: Record<string, View> = {},
-  scenery?: { group: THREE.Object3D; plan: { seed: number; parkedCars: ParkedCar[] }; night: ReturnType<typeof cityNight> },
+  scenery?: { group: THREE.Object3D; plan: { seed: number; parkedCars: ParkedCar[] }; plantings?: readonly { кПроезду?: boolean }[]; night: ReturnType<typeof cityNight> },
 ): Viewer {
   /** Все ракурсы: постоянные и наведённые. Один список, других нет. */
   const ВСЕ: Record<string, View> = { ...VIEWS, ...ещё };
@@ -812,11 +814,17 @@ export function show(
   steering.rotation.set(0, Math.PI / 2, -Math.PI / 9);
   interior.add(steering);
   carGroup.add(interior);
-  const citySedan = scenery ? sedanView() : undefined;
+  const citySedan = scenery ? sedanB() : undefined;
   if (citySedan) {
     citySedan.root.visible = false;
     carGroup.add(citySedan.root);
   }
+  const inspectionCamera = new THREE.PerspectiveCamera(42, 1, .035, 1400);
+  const inspectionPositions = [
+    [3.65, 1.18, -4.25], [-3.65, 1.30, 4.15], [.0, .88, -5.35], [-1.12, .68, 0],
+  ];
+  let inspection: number | null = null;
+  const inspectionAim = new THREE.Vector3();
   function showBasicBody(on: boolean) {
     body.mesh.visible = on && !citySedan?.root.visible;
     gear.mesh.visible = carGroup.visible && body.mesh.visible;
@@ -1059,7 +1067,7 @@ export function show(
   небосвод?.ветер(трава.ветерОбщий);
   /** `?редеть=ступенями` — заведомо сломанная листва для проверки проявления (`tools/обход.ts`). */
   const деревья = создатьДеревья(scene, sun, трава.ветерОбщий,
-    { город: !!scenery, редеть: new URLSearchParams(location.search).get('редеть') === 'ступенями' ? 'ступенями' : undefined });
+    { город: !!scenery, кроныНадПроездом: scenery?.plantings?.some(p => p.кПроезду), редеть: new URLSearchParams(location.search).get('редеть') === 'ступенями' ? 'ступенями' : undefined });
   const multiDraw = renderer.extensions.has('WEBGL_multi_draw');
   const parking = scenery && parkedCarScene(scenery.plan.parkedCars, multiDraw);
   if (scenery && parking) scenery.group.add(parking.group);
@@ -1319,6 +1327,16 @@ export function show(
     // земля за краем видна всем, кто на земле: пешком, за рулём, следом за жителем
     horizon.visible = walkEye !== null || (chase && carGroup.visible) || слежка !== null;
     if (onFrameCb) onFrameCb(dt, elapsed);
+    if (inspection !== null && citySedan?.root.visible && carGroup.visible) {
+      inspectionCamera.aspect = innerWidth / innerHeight;
+      inspectionCamera.updateProjectionMatrix();
+      inspectionCamera.position.fromArray(inspectionPositions[inspection]);
+      carGroup.localToWorld(inspectionCamera.position);
+      inspectionAim.set(inspection === 3 ? 1 : -.20, inspection === 3 ? .30 : .12, 0);
+      inspectionCamera.lookAt(carGroup.localToWorld(inspectionAim));
+      if (!безКадра) renderer.render(scene, inspectionCamera);
+      return;
+    }
     if (слежка) {
       if (слежка.yaw !== null) слежкаСзади = new THREE.Vector3(-Math.cos(слежка.yaw), 0, -Math.sin(слежка.yaw));
       const глаз = new THREE.Vector3(слежка.x, слежка.y + 2.6, слежка.z).addScaledVector(слежкаСзади, 6.5);
@@ -1443,6 +1461,8 @@ export function show(
   });
 
   return {
+    sedanParts: citySedan?.assembly,
+    inspectSedan(view) { inspection = view; },
     setView(name) {
       const view = name === 'наводка' && custom ? custom : ВСЕ[name];
       if (view) apply(view, false);
@@ -1489,13 +1509,7 @@ export function show(
       carGroup.userData.speed = view.speed;
       steering.rotation.z = -Math.PI / 9 - car.wheels[0].steer * паспорт.рулевое;
       if (citySedan?.root.visible) {
-        for (const [i, wheel] of car.wheels.entries()) {
-          citySedan.wheels[i].position.y = wheel.крепление - wheel.rest + wheel.travel;
-          citySedan.wheels[i].rotation.y = -wheel.steer;
-          citySedan.wheelSpins[i].rotation.z = -wheel.spinAngle;
-        }
-        citySedan.steering.rotation.z = -(view.steeringWheel ?? car.steer * паспорт.рулевое);
-        citySedan.setInstruments(view.speed, car.rpm);
+        citySedan.update(car, view.speed, view.steeringWheel ?? car.steer * паспорт.рулевое);
       } else if (gear.mesh.visible) gear.draw(runningGearFaces(car, паспорт, car));
     },
     setTraffic(cars) { едущие(cars); },

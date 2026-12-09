@@ -45,6 +45,7 @@ export interface EstateBuilding extends Building {
   sections: EstateSection[];
 }
 export interface EstatePassage extends Segment {
+  parcelId: number;
   /** a = outer sidewalk edge or promenade, b = court side. For the access planner. */
   kind: 'foot' | 'service';
   width: number;
@@ -292,6 +293,9 @@ function courtyard(lot: P[], depth: number, passages: EstatePassage[], rng: Rand
     Math.min(leftRoom, rightRoom) > 0.7 * Math.max(leftRoom, rightRoom) ? rng() < 0.5 : leftRoom >= rightRoom;
   const x = fromLeft ? f.x : (p: P) => lo + hi - f.x(p);
   const hasSport = area(core) > 720 && sport >= 13 && area(inset(strip(core, x, hi - sport, hi), 4.2)) > 20;
+  // Two smaller play courts or a play court paired with a sports pad. The
+  // broad end is always reserved for play and the quiet space lies between.
+  const secondUse = hasSport && rng() < 0.48 ? 'play' : 'pitch';
   const yards: Yard[] = [];
   function pad(kind: Yard['kind'], a: number, b: number) {
     let poly = strip(core, x, a, b);
@@ -308,7 +312,7 @@ function courtyard(lot: P[], depth: number, passages: EstatePassage[], rng: Rand
   } else {
     pad('play', lo, lo + playing);
     pad('garden', lo + playing + 3, hasSport ? hi - sport - 3 : hi);
-    if (hasSport) pad('pitch', hi - sport, hi);
+    if (hasSport) pad(secondUse, hi - sport, hi);
   }
   return yards;
 }
@@ -371,6 +375,7 @@ export function estateFabric(block: Block, random: Random, housingClass: Housing
       if (dist(a, b) < 1) continue;
       const axis = frame(a, b);
       passages.push({
+        parcelId,
         a,
         b,
         poly: rect(mix(a, b, 0.5), axis.angle, axis.length, width),
@@ -455,7 +460,7 @@ function nearSegment(poly: P[], link: Link) {
     inside(link.a, poly) ||
     inside(link.b, poly) ||
     poly.some(
-      (a, i) => segmentDistance(a, poly[(i + 1) % poly.length], link.a, link.b) <= linkRadius[link.kind],
+      (a, i) => segmentDistance(a, poly[(i + 1) % poly.length], link.a, link.b) <= Math.max(linkRadius[link.kind], (link.widthM ?? 0) / 2 + 0.2),
     )
   );
 }
@@ -582,8 +587,8 @@ export function estatePlay(
   if (result.aisle.length >= 3) obstructions.push(result.aisle);
   const [xmin, xmax] = span(poly, (p) => p.x),
     [zmin, zmax] = span(poly, (p) => p.z);
-  const localLinks = links.filter(({ a, b, kind }) => {
-    const r = linkRadius[kind];
+  const localLinks = links.filter(({ a, b, kind, widthM }) => {
+    const r = Math.max(linkRadius[kind], (widthM ?? 0) / 2 + 0.2);
     return (
       Math.max(a.x, b.x) >= xmin - r &&
       Math.min(a.x, b.x) <= xmax + r &&

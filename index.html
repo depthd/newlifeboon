@@ -43,6 +43,9 @@
         transform: translateX(-50%); background: var(--ink); pointer-events: none; z-index: 1;
       }
 
+      #survey-credit { position:fixed; right:6px; bottom:4px; z-index:2; padding:2px 5px;
+        border-radius:3px; background:#182126b8; color:#e7ebdf; font:10px/1.3 system-ui,sans-serif; }
+      #survey-credit a { color:inherit; }
       .layer {
         position: fixed;
         inset: 0;
@@ -325,6 +328,11 @@
       body.игрок #d-travel, body.игрок #d-sens { display: none; }
       body.игрок:not(.стенд) .bottom { display: none; }
 
+      #sedan-service { position: fixed; right: 14px; bottom: 14px; z-index: 8; max-width: calc(100vw - 28px);
+        padding: 10px; background: var(--panel); border: 1px solid var(--edge); border-radius: 4px; }
+      #sedan-service label { display: block; font-size: 13px; margin: 0 0 6px; }
+      #sedan-service select, #sedan-service button { font: inherit; color: var(--text); background: #232c35;
+        border: 1px solid var(--edge); padding: 4px 8px; border-radius: 3px; }
       /* Загрузка: кольцо крутится видеокартой, пока страница строит город */
       #moscow-action { position: fixed; bottom: 12%; left: 50%; transform: translateX(-50%);
         z-index: 4; padding: 8px 14px; background: #101923ed; color: #fff; pointer-events: none; }
@@ -347,8 +355,15 @@
     </style>
   </head>
   <body>
+    <section id="sedan-service" aria-label="Разборка седана B" hidden>
+      <label>Ракурс <select id="sedan-angle"><option>Спереди слева</option><option>Сзади справа</option><option>Левый борт</option><option>Из заднего ряда</option></select></label>
+      <label>Деталь <select id="sedan-part"></select></label>
+      <button type="button" id="sedan-toggle">Снять</button>
+      <button type="button" id="sedan-close">Закрыть</button>
+    </section>
     <div id="moscow-action" role="status"></div>
     <div id="загрузка"><div class="кольцо"></div><p>город строится…</p></div>
+    <small id="survey-credit" hidden>© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> · <a href="https://gis.vplanas.lt/arcgis/rest/services/Baziniai_zemelapiai/Vilnius_basemap_LKS_su_rajonu/MapServer/13" target="_blank" rel="noopener">Vilniaus miesto savivaldybė / ID Vilnius</a></small>
     <div id="lids"></div>
     <div class="layer">
       <div class="top">

@@ -40,7 +40,7 @@ export function sidewalkJoins(plan: District, draw: Draw) {
   return (footprint: P[] | Link, blockId: number, floor: number, tint: string, bearing: number) => {
     const poly = Array.isArray(footprint)
       ? footprint
-      : rect(mix(footprint.a, footprint.b, 0.5), bearing, dist(footprint.a, footprint.b), footWidth);
+      : rect(mix(footprint.a, footprint.b, 0.5), bearing, dist(footprint.a, footprint.b), footprint.widthM ?? footWidth);
     for (const edge of rearEdges[blockId]) {
       const along = (p: P) => (p.x - edge.a.x) * edge.ux + (p.z - edge.a.z) * edge.uz;
       const back = (p: P) => (p.z - edge.a.z) * edge.ux - (p.x - edge.a.x) * edge.uz - edge.width;

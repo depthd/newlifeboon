@@ -299,3 +299,31 @@ export function drivewayEntries(block: Block, links: Link[], streets: Street[]) 
   }
   return entries;
 }
+
+/** A gate or a connection to a landing splits the route graph but does not
+ * physically end a kerb, sidewalk or parking row. Recover the straight runs. */
+export function driveRuns(links: Link[]) {
+  const runs: { a: P; b: P; parts: number[] }[] = [];
+  for (const [i, l] of links.entries()) {
+    if (l.kind !== 'drive' || dist(l.a, l.b) < 0.08) continue;
+    const run = { a: l.a, b: l.b, parts: [i] };
+    for (let j = runs.length - 1; j >= 0; j--) {
+      const other = runs[j],
+        length = dist(run.a, run.b);
+      if (
+        Math.abs(cross(run.a, run.b, other.a)) > 0.035 * length ||
+        Math.abs(cross(run.a, run.b, other.b)) > 0.035 * length
+      )
+        continue;
+      if (dist(run.b, other.a) < 0.06) run.b = other.b;
+      else if (dist(run.b, other.b) < 0.06) run.b = other.a;
+      else if (dist(run.a, other.b) < 0.06) run.a = other.a;
+      else if (dist(run.a, other.a) < 0.06) run.a = other.b;
+      else continue;
+      run.parts.push(...other.parts);
+      runs.splice(j, 1);
+    }
+    if (dist(run.a, run.b) > 0.08) runs.push(run);
+  }
+  return runs.sort((a, b) => dist(b.a, b.b) - dist(a.a, a.b));
+}

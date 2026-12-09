@@ -33,8 +33,15 @@ export function obstacleOutlines(plan: District, rails: Rail[] = []): Obstacle[]
   function add(poly: P[], closed: boolean, level?: number) {
     outlines.push({ poly, closed, level });
   }
+  for (const bay of plan.restBays) add(bay.seat,true);
+  for(const floor of plan.courtFloors??[]) for(const place of floor.commons)
+    for(const outline of place.obstacles)add(outline,true);
   for (const car of plan.parkedCars) add(carOutline(car), true, car.groundY);
   const boundaryLevel = (p: P) => elevation(plan.site, p.x, p.z);
+  for (const at of plan.kirov?.signs ?? []) add(rect(at,0,.12,.12),true,boundaryLevel(at));
+  for (const ring of plan.kirov?.renewal?.rings ?? [])
+    add(rect(ring.at,0,ring.radius*2,ring.radius*2),true,boundaryLevel(ring.at));
+  for (const p of plan.kirov?.planters ?? []) add(rect(p,0,1.22,1.04),true,boundaryLevel(p));
   for (const site of plan.parcelBoundaries ?? []) {
     for (const span of site.spans) {
       const length = dist(span.a, span.b), count = Math.ceil(length / 10);
@@ -52,13 +59,20 @@ export function obstacleOutlines(plan: District, rails: Rail[] = []): Obstacle[]
     }
     for (const p of site.bollards) add(rect(p, 0, 0.14, 0.14), true, boundaryLevel(p));
   }
+  for (const f of plan.surveyFurniture) {
+    if (f.kind === 'jumper') continue; // Flush trampoline mat can be walked across.
+    add(rect(f.at, f.angle, f.length, f.width), true);
+  }
   for (const b of plan.buildings) add(b.poly, true);
   for (const frontage of plan.frontages) for (const seat of frontage.seats)
     for (const poly of seat.footprints) add(poly, true);
   for (const f of plan.fences) add([f.a, f.b], false);
   for (const frontage of plan.frontages) for (const {rail} of frontage.gardens)
     if (rail) add([rail.a, rail.b], false);
-  for (const tree of plan.trees) add(rect(tree.at, 0, tree.crownM * 0.06, tree.crownM * 0.06), true);
+  for (const tree of plan.trees) {
+    const diameter = tree.survey?.trunkM || (tree.survey?.trunkOnly ? 0.12 : tree.crownM * 0.06);
+    add(rect(tree.at, 0, diameter, diameter), true);
+  }
   for (const tree of plan.fringe?.trees ?? []) {
     const diameter = Math.max(0.26, 0.036 * tree.height);
     add(rect(tree.at, 0, diameter, diameter), true, tree.at.y);

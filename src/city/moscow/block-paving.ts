@@ -23,6 +23,7 @@ export interface PavedPlot {
   holes: P[][];
   bearing: number;
   material: 'asphalt' | 'sidewalk';
+  grade?: {x0:number;x1:number;y0:number;y1:number};
 }
 
 /** Classify the usable land between street walls, service drives and planted plots. */
@@ -59,7 +60,7 @@ export function blockPaving(
         (l) => l.kind === 'drive' && dist(mix(a, b, 0.5), project(mix(a, b, 0.5), l.a, l.b)) < 14,
       );
       // The service apron follows the wall. Its inner half is cut by the footprint below.
-      if ((historic || working) && alongDrive) {
+      if ((historic || working) && alongDrive && (retail || house.kind === 'service' || house.kind === 'shop')) {
         service.push(strip(a, b, 4.0, 1.3));
         for (const drive of links) {
           if (drive.kind !== 'drive') continue;
@@ -106,6 +107,7 @@ export function blockPaving(
         for (const [i, a] of h.poly.entries()) {
           const b = h.poly[(i + 1) % h.poly.length],
             length = dist(a, b);
+          if (![h,other].some(b=>b.kind === 'service' || b.kind === 'shop')) continue;
           for (const [j, c] of other.poly.entries()) {
             const d = other.poly[(j + 1) % other.poly.length],
               span = dist(c, d);
@@ -140,7 +142,7 @@ export function blockPaving(
   for (const drive of links.filter((l) => l.kind === 'drive')) {
     if (!historic && !working) continue;
     // Keep an open service court compact around the access that serves it.
-    const half = working ? 6.6 : 4.1 + (localSeed('court/' + drive.a.x + '/' + drive.a.z, seed) % 29) / 10;
+    const half = (drive.widthM ?? 4.8) / 2 + (working ? 0.48 : 0.15) + (localSeed('court/' + drive.a.x + '/' + drive.a.z, seed) % 4) / 10;
     service.push(strip(drive.a, drive.b, half, 2));
   }
   for (const lot of court.parking) {
@@ -166,7 +168,7 @@ export function blockPaving(
     ...court.parking.flatMap((p) => [p.aisle, p.connection.poly, ...p.spaces.map((s) => s.poly)]),
     ...links
       .filter((l) => l.kind === 'foot' || l.kind === 'drive')
-      .map((l) => strip(l.a, l.b, l.kind === 'foot' ? 0.725 : 2.4)),
+      .map((l) => strip(l.a, l.b, l.kind === 'foot' ? (l.widthM ?? 1.45)/2 : 2.4)),
   ];
   const mask = subtract(
     polygon([boundary]),

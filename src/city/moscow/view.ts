@@ -1,3 +1,4 @@
+import { surveyFeatures, type SurveyPlacement } from './survey-paving.ts';
 import { carOutline } from './parked-cars.ts';
 import { courtDriveWidth } from './street-surface.ts';
 import { humpFaces } from './traffic-calming.ts';
@@ -71,6 +72,48 @@ function disc(at: P, r: number, tint: string) {
   ctx.arc(at.x, at.z, r, 0, Math.PI * 2);
   ctx.fill();
 }
+const coverPaths = new WeakMap<object, Path2D>();
+function outline(rings: P[][]) {
+  const path = new Path2D();
+  for (const ring of rings) {
+    path.moveTo(ring[0].x, ring[0].z);
+    for (let i = 1; i < ring.length; i++) path.lineTo(ring[i].x, ring[i].z);
+    path.closePath();
+  }
+  return path;
+}
+function mappedSurfaces(placement: SurveyPlacement, details: boolean) {
+  ctx.save();
+  ctx.clip(outline([placement.clipPolygon]));
+  ctx.transform(placement.a, placement.b, -placement.b, placement.a, placement.tx, placement.tz);
+  const { covers, kerbs } = surveyFeatures(placement);
+  for (const cover of covers) {
+    let path = coverPaths.get(cover);
+    if (!path) {
+      path = outline(cover.rings);
+      coverPaths.set(cover, path);
+    }
+    ctx.fillStyle = cover.code >= 2421 ? cover.use === 'park' ? '#adaea5'
+      : cover.code === 2421 ? '#bcbdb3' : '#dbd1bd'
+      : cover.code < 2300 ? '#99b5b4' : '#bfcea8';
+    ctx.fill(path, 'evenodd');
+  }
+  if (details) {
+    ctx.strokeStyle = '#808578';
+    ctx.lineWidth = .23;
+    for (const kerb of kerbs) {
+      let line = coverPaths.get(kerb);
+      if (!line) {
+        line = new Path2D();
+        line.moveTo(kerb.path[0].x, kerb.path[0].z);
+        for (const p of kerb.path.slice(1)) line.lineTo(p.x, p.z);
+        coverPaths.set(kerb, line);
+      }
+      ctx.stroke(line);
+    }
+  }
+  ctx.restore();
+}
 function draw() {
   frame = 0;
   if (!plan) return;
@@ -143,21 +186,49 @@ function draw() {
         ? ['#eeecdf', '#eeecdf', '#eae8d9', '#f2efdf'][b.id % 4]
         : ['#d7e1c9', '#dce5ce', '#d3dec7', '#dbe4c8'][b.id % 4],
     );
-  if (yards.checked && scale > 0.45) {
+  const floorVisible = yards.checked && scale > 0.45;
+  const managed = new Set((plan.courtFloors??[]).map(f=>f.blockId));
+  if (floorVisible) {
     for (const frontage of plan.frontages) for (const pad of frontage.pavements) polygon(pad.poly, '#d3cec1');
-    for (const plots of plan.pavedPlots) for (const plot of plots) {
-      ctx.beginPath();
-      for (const ring of [plot.outline,...plot.holes]) {
-        ring.forEach((v,i) => {
-          if (i) ctx.lineTo(v.x,v.z);
-          else ctx.moveTo(v.x,v.z);
-        });
-        ctx.closePath();
+    for (const [id, plots] of plan.pavedPlots.entries())
+      for (const plot of plots) {
+        if (managed.has(id)) continue;
+        ctx.beginPath();
+        for (const ring of [plot.outline, ...plot.holes]) {
+          ring.forEach((v, i) => {
+            if (i) ctx.lineTo(v.x, v.z);
+            else ctx.moveTo(v.x, v.z);
+          });
+          ctx.closePath();
+        }
+        ctx.fillStyle = plot.material === 'asphalt' ? '#b7b6ac' : '#d3cec1';
+        ctx.fill('evenodd');
       }
-      ctx.fillStyle = plot.material === 'asphalt' ? '#b7b6ac' : '#d3cec1';
-      ctx.fill('evenodd');
+    for (const f of plan.courtFloors ?? []) {
+      for (const [region, fill] of [
+        [f.soft, '#adc39b'],
+        [f.road, '#a0a4a1'],
+        [f.tarmac, '#c7c5b7'],
+        [f.stone, '#d7cdb9'],
+        [f.desire, '#bcac8d'],
+      ] as const) {
+        let path = coverPaths.get(region);
+        if (!path) {
+          path = outline(region);
+          coverPaths.set(region, path);
+        }
+        ctx.fillStyle = fill;
+        ctx.fill(path, 'evenodd');
+      }
+      if (scale > 1.65)
+        for (const place of f.commons) {
+          for (const footprint of place.obstacles)
+            polygon(footprint, place.kind === 'bins' ? '#707b6d' : '#82775f');
+        }
     }
   }
+  if (yards.checked && scale > .45)
+    for (const placement of plan.sourcePlacements ?? []) mappedSurfaces(placement, scale > 1.65);
   if (demandLayer.checked) {
     const peak = Math.max(1, ...plan.blocks.map((b) => b.activity.morningArrivals / area(b.poly)));
     for (const b of plan.blocks) {
@@ -199,8 +270,8 @@ function draw() {
   }
   if (routes.checked) {
     for (const l of plan.links)
-      if (l.kind === 'drive') segment(l.a, l.b, courtDriveWidth, detailed ? '#b8b7aa' : '#c3bdad');
-    for (const l of plan.links) if (l.kind === 'foot' && !('shorePathId' in l)) segment(l.a, l.b, 1.35, '#c4b397');
+      if (l.kind === 'drive' && !(floorVisible && managed.has(l.blockId))) segment(l.a, l.b, l.surveyRole && floorVisible ? .52 : l.widthM ?? courtDriveWidth, detailed ? '#b8b7aa' : '#c3bdad');
+    for (const l of plan.links) if (l.kind === 'foot' && !('shorePathId' in l) && !(floorVisible && managed.has(l.blockId))) segment(l.a, l.b, l.surveyRole && floorVisible ? .3 : l.widthM ?? 1.35, '#c4b397');
     if (detailed) {
       for (const curb of plan.curbs) segment(curb.a, curb.b, 0.32, '#676e66');
       for (const ramp of plan.ramps) polygon(ramp.poly, '#ddd7c3', '#aaa692', 0.12);
@@ -246,7 +317,7 @@ function draw() {
         polygon(lot.aisle, '#c4c0af');
         polygon(lot.connection.poly, '#c4c0af');
       }
-      for (const s of lot.spaces) polygon(s.poly, '#b7b5a7', detailed ? '#f8f6e8' : undefined, 0.16);
+      for (const s of lot.spaces) polygon(s.poly, '#b7b5a7', detailed && lot.markings !== 'none' ? '#f8f6e8' : undefined, 0.16);
       if (lot.outerCurb) segment(lot.outerCurb.a, lot.outerCurb.b, lot.outerCurb.widthM, '#858779');
     }
     if (detailed) for (const car of plan.parkedCars) {

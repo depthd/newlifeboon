@@ -103,6 +103,8 @@ function entrances(building: Building, links: Link[]): Entrance[] {
   });
 }
 function epoch(b: Building, mode: Mode, draw: number): Era {
+  const year = b.surveyHeight?.year;
+  if (year) return year < 1917 ? 'pre1917' : year <= 1955 ? '1917-1955' : year <= 1970 ? '1956-1970' : year <= 1991 ? '1971-1991' : 'post1991';
   if (b.historicPart) return draw < (b.historicPart === 'street-house' ? 0.82 : 0.65) ? 'pre1917' : '1917-1955';
   if (b.kind === 'school' || b.kind === 'nursery') {
     if (mode === 'center' && draw < 0.32) return '1917-1955';
@@ -119,7 +121,7 @@ function epoch(b: Building, mode: Mode, draw: number): Era {
   return draw < 0.11 ? '1917-1955' : draw < 0.72 ? '1956-1970' : draw < 0.89 ? '1971-1991' : 'post1991';
 }
 function detail(b: Building, mode: Mode, cohort: number, random: Random, links: Link[]): DetailedBuilding {
-  const era = epoch(b, mode, mode === 'micro' && random() < 0.65 ? cohort : random());
+  const era = b.series === 'five-storey-brick' ? '1956-1970' : epoch(b, mode, mode === 'micro' && random() < 0.65 ? cohort : random());
   const older = era === 'pre1917' || era === '1917-1955';
   const publicUse = b.kind !== 'house';
   const floorM = older
@@ -129,7 +131,8 @@ function detail(b: Building, mode: Mode, cohort: number, random: Random, links: 
       : 2.72 + 0.23 * random();
   const eavesM = metres(0.35 + 0.55 * random() + Math.max(1, b.floors) * (floorM + (publicUse ? 0.36 : 0)));
   const pitchedChance = older ? 0.86 : era === '1956-1970' && b.floors <= 5 ? 0.34 : 0.12;
-  const roof = b.floors <= 8 && random() < pitchedChance ? (random() < 0.59 ? 'hipped' : 'gabled') : 'flat';
+  const pitched = b.surveyHeight?.roofType === 'pitched' || (!b.surveyHeight?.flatRoof && b.floors <= 8 && random() < pitchedChance);
+  const roof = pitched ? (random() < 0.59 ? 'hipped' : 'gabled') : 'flat';
   const perimeter = b.poly.reduce((s, a, i) => s + dist(a, end(b.poly, i)), 0);
   // 2A/P approximates the depth of a long wing, including on courtyard plans.
   const wingDepth = (2 * area(b.poly)) / (perimeter || 1);
@@ -137,7 +140,8 @@ function detail(b: Building, mode: Mode, cohort: number, random: Random, links: 
     roof === 'flat'
       ? 0.25 + 0.38 * random()
       : Math.max(1.2, Math.min(5.5, wingDepth * (0.22 + 0.13 * random())));
-  return { ...b, era, roof, eavesM, heightM: metres(eavesM + rise), entrances: entrances(b, links) };
+  const heightM = b.surveyHeight?.heightM ?? metres(eavesM + rise);
+  return { ...b, era, roof, eavesM: b.surveyHeight ? metres(Math.max(1, heightM - rise)) : eavesM, heightM, entrances: entrances(b, links) };
 }
 
 type Span = [number, number];
@@ -152,7 +156,7 @@ function clip(span: Span, offset: number, slope: number, lo: number, hi: number)
 }
 // Exact projection of the swept route onto one fence edge: two round ends and a strip.
 function swept(a: P, b: P, link: Link): Span | null {
-  const r = clearance[link.kind];
+  const r = Math.max(clearance[link.kind], (link.widthM ?? 0)/2+0.25);
   if (
     Math.min(link.a.x, link.b.x) > Math.max(a.x, b.x) + r ||
     Math.max(link.a.x, link.b.x) < Math.min(a.x, b.x) - r ||

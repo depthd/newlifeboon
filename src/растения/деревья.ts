@@ -89,7 +89,15 @@ export const ПОРЯДОК_ЛИСТВЫ = ['прямоугольник', 'ро�
 const оттенок = (п: Pick<Посадка, 'вариант'>): number => 0.9 + 0.2 * ((п.вариант * 0.618) % 1);
 
 /** Одно дерево в мире: где, какое и как повёрнуто. */
+function templateIndex(tree: Посадка) {
+  return tree.вариант % ВАРИАНТОВ + (tree.кПроезду ? ВАРИАНТОВ : 0);
+}
+export interface ОбмерКроны {
+  высота: number; длина: number; ширина: number; смещениеX: number; смещениеZ: number;
+}
 export interface Посадка {
+  readonly обмер?: ОбмерКроны;
+  readonly кПроезду?: boolean;
   readonly x: number;
   readonly z: number;
   readonly низ: number;
@@ -420,7 +428,10 @@ const ЛИСТ_ТЕЛО = /* glsl */`
   vec4 a = leafTexel(L), b = leafTexel(L + 1), c = leafTexel(L + 2);
 
   float cs = cos(t0.w), sn = sin(t0.w), S = t1.x;
-  vec3 anchor = vec3(cs * a.x - sn * a.z, a.y, sn * a.x + cs * a.z) * S + vec3(t0.x, t0.y, t0.z);
+  vec2 stretch = vec2(a.x * t3.z, a.z * t3.w);
+  vec2 lean = texelFetch(uTreeData, ivec2(lo, 4), 0).xy * a.y;
+  vec3 anchor = vec3(cs * stretch.x - sn * stretch.y + lean.x, a.y * S,
+    sn * stretch.x + cs * stretch.y + lean.y) + vec3(t0.x, t0.y, t0.z);
   vec3 dir = normalize(vec3(cs * b.x - sn * b.z, b.y, sn * b.x + cs * b.z));
   float H = t1.w * S;
   anchor += treeSway(t0.xz, H, vec3(b.w, c.x, c.y));
@@ -478,7 +489,7 @@ export interface Деревья {
  * листьев видно, считается от места раскладки, а не от глаза, как до 27.09.
  */
 export function создатьДеревья(сцена: THREE.Scene, солнце: THREE.DirectionalLight, ветер: ОбщийВетер,
-  как: { редеть?: 'ступенями'; город?: boolean } = {}): Деревья {
+  как: { редеть?: 'ступенями'; город?: boolean; кроныНадПроездом?: boolean } = {}): Деревья {
   // В плотном квартале отдельные листья переходят в крону раньше.
   // Дальняя модель построена из того же скелета и остаётся до горизонта.
   const shrubFar = как.город ? 44 : КУСТ_ДАЛЬ;
@@ -491,10 +502,14 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
     с: Скелет; вблизи: THREE.BufferGeometry; вдали: THREE.BufferGeometry; крона: THREE.BufferGeometry;
     начало: number; листьев: number; цвет: THREE.Color;
   }>();
+  // Измеряем сам шаблон один раз. Ствол остаётся на точке инвентаризации,
+  // а верхняя часть смещается к центру снятого с воздуха контура кроны.
+  const размеры = new Map<string, { x: number; z: number; top: number; midY: number; midX: number; midZ: number }>();
   const листья: number[] = [];
   for (const вид of Object.keys(ВИДЫ) as Вид[]) {
-    for (let в = 0; в < ВАРИАНТОВ; в++) {
-      const с = вырастить(вид, в + 1);
+    const count = как.кроныНадПроездом && (вид === 'липа' || вид === 'клён' || вид === 'берёза') ? ВАРИАНТОВ*2 : ВАРИАНТОВ;
+    for (let в = 0; в < count; в++) {
+      const с = вырастить(вид, в + 1, { кПроезду: в >= ВАРИАНТОВ });
       // перемешать: первые N листьев должны лечь по всей кроне
       const порядок = с.листья.map((_, i) => i);
       let h = 2166136261 ^ (в * 131 + вид.length);
@@ -503,6 +518,16 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
         const k = h % (i + 1);
         [порядок[i], порядок[k]] = [порядок[k], порядок[i]];
       }
+      let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity, topY = 0;
+      let sumX = 0, sumY = 0, sumZ = 0;
+      for (const leaf of с.листья) {
+        minX = Math.min(minX, leaf.x); maxX = Math.max(maxX, leaf.x);
+        minZ = Math.min(minZ, leaf.z); maxZ = Math.max(maxZ, leaf.z);
+        topY = Math.max(topY, leaf.y); sumX += leaf.x; sumY += leaf.y; sumZ += leaf.z;
+      }
+      const n = Math.max(1, с.листья.length);
+      размеры.set(`${вид}:${в}`, { x: Math.max(0.1, maxX-minX), z: Math.max(0.1, maxZ-minZ),
+        top: Math.max(0.1,topY), midX: sumX/n, midY: Math.max(0.1,sumY/n), midZ: sumZ/n });
       const начало = листья.length / 12;
       for (const i of порядок) {
         const л = с.листья[i];
@@ -522,8 +547,8 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
   листьяТ.magFilter = листьяТ.minFilter = THREE.NearestFilter;
   листьяТ.needsUpdate = true;
 
-  const деревоДанные = new Float32Array(МАКС * 4 * 4);
-  const деревоТ = new THREE.DataTexture(деревоДанные, МАКС, 4, THREE.RGBAFormat, THREE.FloatType);
+  const деревоДанные = new Float32Array(МАКС * 5 * 4);
+  const деревоТ = new THREE.DataTexture(деревоДанные, МАКС, 5, THREE.RGBAFormat, THREE.FloatType);
   деревоТ.magFilter = деревоТ.minFilter = THREE.NearestFilter;
   const суммаДанные = new Float32Array(МАКС * 4);
   const суммаТ = new THREE.DataTexture(суммаДанные, МАКС, 1, THREE.RGBAFormat, THREE.FloatType);
@@ -611,6 +636,23 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
   };
   задатьФорму('прямоугольник');
 
+  const surveyTransforms = new WeakMap<Посадка, { x: number; y: number; z: number; leanX: number; leanZ: number }>();
+  function fitSurvey(p: Посадка) {
+    if (!p.обмер) return;
+    const record = p.обмер, dims = размеры.get(`${p.вид}:${templateIndex(p)}`)!;
+    const x = record.длина / dims.x, y = record.высота / dims.top, z = record.ширина / dims.z;
+    const c = Math.cos(p.курс), s = Math.sin(p.курс);
+    const leanX = (record.смещениеX - c * dims.midX * x + s * dims.midZ * z) / dims.midY;
+    const leanZ = (record.смещениеZ - s * dims.midX * x - c * dims.midZ * z) / dims.midY;
+    surveyTransforms.set(p, { x, y, z, leanX, leanZ });
+  }
+  function trunkMatrix(p: Посадка, m: THREE.Matrix4, at: THREE.Vector3, rot: THREE.Quaternion, scale: THREE.Vector3) {
+    const fit = surveyTransforms.get(p);
+    if (fit) scale.set(fit.x, fit.y, fit.z);
+    else scale.setScalar(p.масштаб);
+    m.compose(at.set(p.x,p.низ,p.z), rot, scale);
+    if (fit) { m.elements[4] += fit.leanX; m.elements[6] += fit.leanZ; }
+  }
   let lastEyeY = Infinity;
   const lastAim = new THREE.Quaternion(), oldProjection = new THREE.Matrix4();
   const top = new THREE.Vector3(), shadowEnd = new THREE.Vector3();
@@ -622,7 +664,8 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
     const reach = (height + 5) / Math.max(0.06, sunDir.y);
     top.set(p.x, p.низ + height * 0.5, p.z);
     shadowEnd.copy(top).addScaledVector(sunDir, -reach);
-    const guard = height * 1.15 + ШАГ_РАСКЛАДКИ + (distance + height + reach) * 0.16 + 2;
+    const reachXZ = p.обмер ? Math.hypot(p.обмер.смещениеX, p.обмер.смещениеZ) + 0.5 * Math.max(p.обмер.длина,p.обмер.ширина) : 0;
+    const guard = Math.max(height * 1.15, reachXZ) + ШАГ_РАСКЛАДКИ + (distance + height + reach) * 0.16 + 2;
     return зрениеКрон.planes.every(plane =>
       Math.max(plane.distanceToPoint(top), plane.distanceToPoint(shadowEnd)) >= -guard);
   }
@@ -656,12 +699,13 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
     const группы = new Map<string, { п: Посадка }[]>();
     for (const { п, d } of по) {
       // с прутьями — все, кто может оказаться ближе черты до следующей раскладки
-      const ключ = `${п.вид}:${п.вариант % ВАРИАНТОВ}:${d < БЛИЖНИЕ + ШАГ_РАСКЛАДКИ ? 'в' : 'д'}`;
+      const ключ = `${п.вид}:${templateIndex(п)}:${d < БЛИЖНИЕ + ШАГ_РАСКЛАДКИ ? 'в' : 'д'}`;
       const г = группы.get(ключ);
       if (г) г.push({ п }); else группы.set(ключ, [{ п }]);
     }
     for (const [ключ, м] of кораМеши) if (!группы.has(ключ)) { сцена.remove(м); м.dispose(); кораМеши.delete(ключ); }
     const матрица = new THREE.Matrix4(), кв = new THREE.Quaternion(), ось = new THREE.Vector3(0, 1, 0);
+    const позиция = new THREE.Vector3(), размер = new THREE.Vector3();
     let вершинКоры = 0;
     for (const [ключ, г] of группы) {
       const [вид, вар, даль] = ключ.split(':');
@@ -679,7 +723,7 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
       }
       г.forEach(({ п }, i) => {
         кв.setFromAxisAngle(ось, -п.курс);
-        матрица.compose(new THREE.Vector3(п.x, п.низ, п.z), кв, new THREE.Vector3(п.масштаб, п.масштаб, п.масштаб));
+        trunkMatrix(п, матрица, позиция, кв, размер);
         м!.setMatrixAt(i, матрица);
       });
       м.count = г.length;
@@ -690,17 +734,20 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
     let сумма = 0;
     const концы: number[] = [];
     по.forEach(({ п, d }, i) => {
-      const ш = шаблоны.get(`${п.вид}:${п.вариант % ВАРИАНТОВ}`)!;
+      const ш = шаблоны.get(`${п.вид}:${templateIndex(п)}`)!;
       // отвести столько, сколько понадобится в самом близком месте, куда глаз
       // дойдёт до следующей раскладки; видно ли лист — решает шейдер
       const ближе = Math.max(d - ШАГ_РАСКЛАДКИ, 1);
       const n = Math.ceil(ш.листьев * Math.min(1, Math.max(ПОЛ, (ПОЛНО / ближе) ** 2)));
       деревоДанные.set([п.x, п.низ, п.z, п.курс], (0 * МАКС + i) * 4);
-      деревоДанные.set([п.масштаб, ш.начало, ш.листьев, ш.с.высота], (1 * МАКС + i) * 4);
+      const fit = surveyTransforms.get(п);
+      деревоДанные.set([fit?.y ?? п.масштаб, ш.начало, ш.листьев, ш.с.высота], (1 * МАКС + i) * 4);
       const в = оттенок(п);
       деревоДанные.set([ш.цвет.r * в, ш.цвет.g * в, ш.цвет.b * в, 1], (2 * МАКС + i) * 4);
       const куст = КУСТЫ.includes(п.вид);
-      деревоДанные.set([куст ? shrubFar : крайДеревьев, куст ? shrubBand : полосаДерева, 0, 0], (3 * МАКС + i) * 4);
+      деревоДанные.set([куст ? shrubFar : крайДеревьев, куст ? shrubBand : полосаДерева,
+        fit?.x ?? п.масштаб, fit?.z ?? п.масштаб], (3 * МАКС + i) * 4);
+      деревоДанные.set([fit?.leanX ?? 0, fit?.leanZ ?? 0, 0, 0], (4 * МАКС + i) * 4);
       суммаДанные[i * 4] = сумма;
       сумма += n;
       концы.push(сумма);
@@ -739,7 +786,8 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
       фильтрыКрон.length = 0;
       const группы = new Map<string, Map<string, Посадка[]>>();
       for (const п of новые) {
-        const вид = `${п.вид}:${п.вариант % ВАРИАНТОВ}`;
+        fitSurvey(п);
+        const вид = `${п.вид}:${templateIndex(п)}`;
         let клетки = группы.get(вид);
         if (!клетки) группы.set(вид, клетки = new Map());
         const ключ = `${Math.floor(п.x / 96)},${Math.floor(п.z / 96)}`;
@@ -772,7 +820,7 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
           const bounds = new THREE.Sphere(), roots = new THREE.Box3(), start = i;
           for (const п of г) {
             кв.setFromAxisAngle(ось, -п.курс);
-            матрица.compose(точка.set(п.x, п.низ, п.z), кв, размер.setScalar(п.масштаб));
+            trunkMatrix(п, матрица, точка, кв, размер);
             roots.expandByPoint(точка);
             м.setMatrixAt(i, матрица);
             const в = оттенок(п);

@@ -1,3 +1,4 @@
+import { courtProfile } from './court-profile.ts';
 import { LOGAN } from '../../car/passport.ts';
 import { зерно } from '../plan.ts';
 import type { Link } from './access.ts';
@@ -52,14 +53,16 @@ export function placeParkedCars(plan: ParkingPlan): ParkedCar[] {
   const eraBias = { pre1917:-0.07, '1917-1955':-0.03, '1956-1970':0.06, '1971-1991':0.04, post1991:-0.04 };
   const pad = { drive: 2.65, foot: 1.05, sidewalk: 1.6, crossing: 2.4 };
   const reserved = [
-    ...plan.links.map(l => shape([l.a,l.b], pad[l.kind])),
     ...plan.cycling.paths.map(p => shape([p.a,p.b], p.widthM / 2 + 0.25)),
     ...plan.gates.map(g => shape([g.a,g.b], 1.4)),
     ...plan.buildings.flatMap(b => b.entrances.map(e => shape([e.at], 4))),
   ];
+  const standard=reserved.concat(plan.links.map(l=>shape([l.a,l.b],pad[l.kind])));
+  const surveyed=reserved.concat(plan.links.map(l=>shape([l.a,l.b],
+    l.kind==='drive' ? LOGAN.width/2+.38 : pad[l.kind])));
   for (const [lotIndex, lot] of plan.parking.entries()) {
     const block = plan.blocks[lot.blockId], n = lot.spaces.length;
-    if (!n || (n === 1 && lot.layout !== 'parallel')) continue;
+    if (!n || (!lot.kerbside && n === 1 && lot.layout !== 'parallel' && !lot.sourceBayId)) continue;
     const anchor = lot.spaces[0].at;
     let nearest = Infinity, eraAdjustment = 0;
     for (const door of doors[lot.blockId]) {
@@ -75,11 +78,14 @@ export function placeParkedCars(plan: ParkingPlan): ParkedCar[] {
       + eraAdjustment + (random() - 0.5) * 0.40;
     // A one-car parallel bay serves the neighbouring drive. It may be occupied
     // even though a conventional parking row always keeps a vacant stall.
-    const count = n === 1 ? Number(random() < rate) : Math.min(n - 1, Math.max(0, Math.round(n * rate)));
+    const kerbRate = courtProfile(block.fabric,block.use).occupied;
+    const count = lot.kerbside ? Math.min(n,Math.max(1,Math.round(n*(kerbRate+(random()-.5)*.16)))) : n === 1 ? Number(random() < rate) : Math.min(n - 1, Math.max(0, Math.round(n * rate)));
     const order = lot.spaces.map((_, i) => ({ i, key: random() })).sort((a,b) => a.key - b.key);
     const bounds = shape(lot.spaces.flatMap(s => s.poly), 1);
-    const nearby = reserved.filter(b => b.x0 <= bounds.x1 && b.x1 >= bounds.x0 && b.z0 <= bounds.z1 && b.z1 >= bounds.z0);
-    for (const { i } of order.slice(0, count)) {
+    const nearby = (lot.sourceBayId ? surveyed : standard).filter(b => b.x0 <= bounds.x1 && b.x1 >= bounds.x0 && b.z0 <= bounds.z1 && b.z1 >= bounds.z0);
+    let filled = 0;
+    for (const { i } of (lot.kerbside ? order : order.slice(0, count))) {
+      if (filled >= count) break;
       const space = lot.spaces[i];
       const pick = random();
       const model: ParkedModel = pick < (block.fabric === 'micro' ? 0.43 : 0.33) ? 'sedan'
@@ -111,6 +117,7 @@ export function placeParkedCars(plan: ParkingPlan): ParkedCar[] {
       const fl = support(1,-1), fr = support(1,1), rl = support(-1,-1), rr = support(-1,1);
       const forwardGrade = (fl+fr-rl-rr) / (2*m.wheelbase), rightGrade = (fr+rr-fl-rl) / (2*m.track);
       if (Math.hypot(forwardGrade,rightGrade) > 0.13 || Math.abs(fl+rr-fr-rl)/4 > 0.025) continue;
+      filled++;
       cars.push({ at, heading, model, lot:lotIndex, space:i, groundY:(fl+fr+rl+rr)/4,
         forwardGrade, rightGrade, paint:paints[Math.floor(random()*paints.length)] });
     }

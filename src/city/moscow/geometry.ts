@@ -21,6 +21,12 @@ export interface Street {
   width: number;
 }
 export interface Building {
+  series?: 'five-storey-brick';
+  surveyHeight?: {
+    objectId: number; heightM: number; flatRoof: boolean; floors?: number; year?: number;
+    wallMaterial?: 'panel' | 'brick' | 'block' | 'timber' | 'steel' | 'concrete';
+    roofType?: 'flat' | 'pitched';
+  };
   id: string;
   kind: 'house' | 'shop' | 'school' | 'nursery' | 'service';
   poly: P[];

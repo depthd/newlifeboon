@@ -1,3 +1,5 @@
+import type { ResidentialCourt } from './residential-court.ts';
+import type { EstatePassage } from './estate.ts';
 import { courtDriveWidth, junctionLimits } from './street-surface.ts';
 import { crossingSiteCheck } from './ru-traffic.ts';
 import {
@@ -16,10 +18,17 @@ import {
   type Yard,
 } from './geometry.ts';
 
+export class UnreachableDoor extends Error {}
+
 export interface Link {
   a: P;
   b: P;
   kind: 'sidewalk' | 'drive' | 'foot' | 'crossing';
+  widthM?: number;
+  finish?: 'asphalt';
+  walkRole?: 'front-walk' | 'kerb-cut' | 'desire' | 'promenade';
+  surveyRole?: 'mapped' | 'street-join' | 'entrance';
+  sourceId?: string;
 }
 interface Barrier {
   poly: P[];
@@ -53,8 +62,69 @@ function open(a: P, b: P, walls: Barrier[], clearance: number): boolean {
 }
 function join(p: P, link: Link, links: Link[]) {
   if (dist(link.a, p) < 1e-5 || dist(link.b, p) < 1e-5) return;
-  links.push({ a: p, b: link.b, kind: link.kind });
+  links.push({ ...link, a: p });
   link.b = p;
+}
+/** A visibility route is a working centreline for a pedestrian. A car also
+ * needs room to turn. Remove unnecessary reversals before attaching doors,
+ * then give genuine two-arm corners tangents within the available footprint. */
+function roundDriveways(links: Link[], walls: Barrier[], interior: P[]) {
+  const graph = () => {
+    const nodes = new Map<string, { at: P; arms: Link[] }>();
+    for (const l of links.filter((l) => l.kind === 'drive'))
+      for (const p of [l.a, l.b]) {
+        const k = Math.round(p.x * 100) + ',' + Math.round(p.z * 100);
+        if (!nodes.has(k)) nodes.set(k, { at: p, arms: [] });
+        nodes.get(k)!.arms.push(l);
+      }
+    return [...nodes.values()].filter((n) => n.arms.length === 2 && inside(n.at, interior));
+  };
+  const close = (a: P, b: P) => dist(a, b) < 0.012;
+  const opposite = (l: Link, at: P) => (close(at, l.a) ? l.b : l.a);
+  const trim = (l: Link, old: P, p: P) => {
+    if (close(l.a, old)) l.a = p;
+    else l.b = p;
+  };
+  const free = (a: P, b: P) =>
+    inside(a, interior) && inside(b, interior) && open(a, b, walls, courtDriveWidth / 2 + 0.065);
+  for (const simplify of [true, false]) {
+    for (const { at, arms } of graph()) {
+      if (!arms.every((l) => (close(l.a, at) || close(l.b, at)) && dist(l.a, l.b) > 0.16)) continue;
+      arms.sort((a, b) => dist(a.a, a.b) - dist(b.a, b.b));
+      const [short, long] = arms,
+        a = opposite(short, at),
+        b = opposite(long, at);
+      const la = dist(a, at),
+        lb = dist(b, at);
+      const dot = ((a.x - at.x) * (b.x - at.x) + (a.z - at.z) * (b.z - at.z)) / (la * lb);
+      const angle = Math.acos(Math.max(-1, Math.min(1, dot)));
+      if (simplify) {
+        if (angle > 1.4) continue;
+        const q = mix(at, a, Math.min(1, 12 / la));
+        for (const depth of [Math.min(lb * 0.62, la * 1.12, 14), Math.min(lb * 0.44, la * 0.73, 9)]) {
+          const r = mix(at, b, depth / lb);
+          if (!free(q, r)) continue;
+          trim(short, at, q);
+          trim(long, at, r);
+          links.push({ a: q, b: r, kind: 'drive' });
+          break;
+        }
+      } else {
+        if (angle < 0.5 || angle > 2.73) continue;
+        const tangent = Math.min(la * 0.44, lb * 0.44, 5.6 / Math.tan(angle / 2));
+        if (tangent < 1.15) continue;
+        const q = mix(at, a, tangent / la),
+          r = mix(at, b, tangent / lb);
+        const arc = Array.from({ length: 6 }, (_, i) => mix(mix(q, at, i / 5), mix(at, r, i / 5), i / 5));
+        if (!arc.slice(1).every((p, i) => free(arc[i], p))) continue;
+        trim(short, at, q);
+        trim(long, at, r);
+        for (let i = 1; i < arc.length; i++) links.push({ a: arc[i - 1], b: arc[i], kind: 'drive' });
+      }
+    }
+    for (let i = links.length - 1; i >= 0; i--)
+      if (links[i].kind === 'drive' && dist(links[i].a, links[i].b) < 0.03) links.splice(i, 1);
+  }
 }
 function facadeNormal(door: P, poly: P[]): P {
   let nearest = Infinity,
@@ -124,10 +194,10 @@ function detour(start: P, end: P, walls: Barrier[], boundary: P[], clearance: nu
   }
   return [];
 }
-function attach(start: P, kind: 'drive' | 'foot', links: Link[], walls: Barrier[], boundary: P[]): boolean {
+function attach(start: P, kind: 'drive' | 'foot', links: Link[], walls: Barrier[], boundary: P[], sidewalksOnly=false): boolean {
   const clearance = kind === 'drive' ? courtDriveWidth / 2 : 0.63;
   const choices = links
-    .filter((l) => kind === 'foot' || l.kind === 'drive')
+    .filter((l) => sidewalksOnly ? l.kind === 'sidewalk' : kind === 'foot' || l.kind === 'drive')
     .flatMap((l) => {
       const p = project(start, l.a, l.b);
       if (kind === 'foot' || inside(p, boundary)) return [{ l, p, d: dist(start, p) }];
@@ -159,6 +229,8 @@ export function blockAccess(
   yards: Yard[],
   micro: boolean,
   gateAllowed: (p: P) => boolean = () => true,
+  pedestrianCourt?: readonly EstatePassage[],
+  residentialCourt?: ResidentialCourt | null,
 ) {
   const links: Link[] = [];
   const ring = inset(
@@ -171,9 +243,25 @@ export function blockAccess(
     ...buildings.map((b) => barrier(b.poly)),
     ...yards.filter((y) => y.kind !== 'garden').map((y) => barrier(y.poly)),
   ];
+  if (residentialCourt) {
+    for (const p of residentialCourt.sidewalks) anchorSidewalk(p, links);
+    links.push(...residentialCourt.links);
+    // Parking pockets are off limits to paths serving the other buildings.
+    for (const bay of residentialCourt.bays) {
+      const first = bay.spaces[0].poly, last = bay.spaces.at(-1)!.poly;
+      walls.push(barrier([first[0], last[1], last[2], first[3]]));
+    }
+    // Pedestrians have a route from the door to the public sidewalk outside
+    // the car aisle, including when the carriageway terminates in a head.
+    for (const p of residentialCourt.walkEnds) attach(p, 'foot', links, walls, block.poly, true);
+  }
+  const driveBarriers = residentialCourt ? [
+    ...walls, barrier(residentialCourt.footprint[0]),
+    ...(residentialCourt.meta.turningHead ? [barrier(residentialCourt.meta.turningHead)] : []),
+  ] : walls;
   const driveInterior = inset(block.poly, block.widths.map(w => w + sidewalkWidth(w) + courtDriveWidth / 2 + 0.05));
   const gates: { a: P; b: P; axis: P; side: number; cost: number }[] = [];
-  for (let i = 0; i < block.poly.length; i++) {
+  for (let i = 0; !pedestrianCourt && i < block.poly.length; i++) {
     const a = block.poly[i],
       b = block.poly[(i + 1) % block.poly.length],
       length = dist(a, b);
@@ -194,7 +282,27 @@ export function blockAccess(
     }
   }
   gates.sort((a, b) => a.cost - b.cost);
-  if (gates.length) {
+  if (pedestrianCourt) {
+    for (const passage of pedestrianCourt) {
+      // External openings meet the sidewalk on their designed axis. Where a
+      // large block is split, its inner passages connect through the promenade.
+      if (passage.streetEdge !== null) {
+        const i = passage.streetEdge, outer = project(passage.a, ring[i], ring[(i + 1) % ring.length]);
+        anchorSidewalk(outer, links);
+        links.push({ a: outer, b: passage.a, kind: 'foot', widthM: passage.width });
+      } else if (!attach(passage.a, 'foot', links, walls, block.poly)) continue;
+      links.push({ a: passage.a, b: passage.b, kind: 'foot', widthM: passage.width });
+    }
+    // The main walk connects them before individual entrances branch off it.
+    for (const service of pedestrianCourt.filter(p => p.kind === 'service')) {
+      const other = pedestrianCourt.find(p => p.parcelId === service.parcelId && p.kind === 'foot');
+      if (!other) continue;
+      const start = service.b, end = other.b;
+      const path = open(start, end, walls, 1.65) ? [start, end] : detour(start, end, walls, block.poly, 1.65);
+      for (let j = 1; j < path.length; j++)
+        links.push({ a: path[j - 1], b: path[j], kind: 'foot', widthM: 3.2 });
+    }
+  } else if (gates.length) {
     const gate = gates[0];
     function openGate(g: typeof gate) {
       const nearest = links
@@ -204,38 +312,85 @@ export function blockAccess(
       join(nearest.p, nearest.l, links);
       links.push({ a: g.axis, b: nearest.p, kind: 'drive' }, { a: nearest.p, b: g.b, kind: 'drive' });
     }
-    openGate(gate);
+    if (!residentialCourt) openGate(gate);
     // Form short service branches along building fronts before connecting individual doors.
     const stops: P[] = [];
     for (const building of buildings) {
+      if (building === residentialCourt?.building) continue;
       const door = building.doors[Math.floor(building.doors.length / 2)];
       if (!door) continue;
       const n = facadeNormal(door, building.poly),
         offset = micro ? 11 : 6;
       const p = { x: door.x + n.x * offset, z: door.z + n.z * offset };
-      if (!inside(p, driveInterior) || !open(p, p, walls, courtDriveWidth / 2) || stops.some((s) => dist(s, p) < (micro ? 34 : 48)))
+      if (
+        !inside(p, driveInterior) ||
+        !open(p, p, driveBarriers, courtDriveWidth / 2) ||
+        stops.some((s) => dist(s, p) < (micro ? 34 : 48))
+      )
         continue;
       stops.push(p);
     }
     stops.sort((a, b) => dist(a, gate.b) - dist(b, gate.b));
-    for (const stop of stops.slice(0, micro ? 20 : 5)) attach(stop, 'drive', links, walls, driveInterior);
+    for (const stop of stops.slice(0, micro ? 20 : 5))
+      attach(stop, 'drive', links, driveBarriers, driveInterior);
     // Through access on blocks with clear space. When both mouths are close together
     // they behave like one entrance, so prefer a different street and a separated exit.
     const exits = gates.filter((g) => g.side !== gate.side && dist(g.b, gate.b) > (micro ? 75 : 45));
-    for (const exit of exits.slice(0, 8)) {
+    for (const exit of residentialCourt ? [] : exits.slice(0, 8)) {
       if (attach(exit.b, 'drive', links, walls, driveInterior)) {
         openGate(exit);
         break;
       }
     }
+    // In a narrow historic block the cheapest street opening can face a wall.
+    // Try the actual clear depth of the other gates before leaving a car-length stub.
+    const builtDrive = links.filter((l) => l.kind === 'drive');
+    if (!residentialCourt && builtDrive.reduce((s, l) => s + dist(l.a, l.b), 0) < 17) {
+      let choice: { gate: typeof gate; path: P[]; length: number } | undefined;
+      const clearance = courtDriveWidth / 2 + 0.1;
+      for (const entrance of gates) {
+        const depth = dist(entrance.a, entrance.b),
+          ux = (entrance.b.x - entrance.a.x) / depth,
+          uz = (entrance.b.z - entrance.a.z) / depth;
+        const ray = (p: P, dx: number, dz: number, limit: number) => {
+          let q = p;
+          for (let d = 2; d <= limit; d += 2) {
+            const next = { x: p.x + d * dx, z: p.z + d * dz };
+            if (!inside(next, driveInterior) || !open(q, next, driveBarriers, clearance)) break;
+            q = next;
+          }
+          return q;
+        };
+        const end = ray(entrance.b, ux, uz, 48),
+          straight = dist(entrance.b, end);
+        for (const depth of [straight, Math.min(straight, 10), Math.min(straight, 4)]) {
+          const turn = { x: entrance.b.x + ux * depth, z: entrance.b.z + uz * depth };
+          for (const side of [-1, 1]) {
+            const tip = ray(turn, -uz * side, ux * side, 44),
+              length = depth + dist(turn, tip);
+            if (length < 16 || (choice && length <= choice.length)) continue;
+            choice = { gate: entrance, path: [entrance.b, turn, tip], length };
+          }
+        }
+      }
+      if (choice) {
+        for (const old of builtDrive) links.splice(links.indexOf(old), 1);
+        openGate(choice.gate);
+        for (let i = 1; i < choice.path.length; i++)
+          if (dist(choice.path[i - 1], choice.path[i]) > 0.1)
+            links.push({ a: choice.path[i - 1], b: choice.path[i], kind: 'drive' });
+      }
+    }
   }
+  if(!pedestrianCourt&&!residentialCourt)roundDriveways(links,driveBarriers,driveInterior);
   for (const building of buildings)
     for (const door of building.doors) {
+      if (residentialCourt?.doors.includes(door)) continue;
       const n = facadeNormal(door, building.poly),
         offset = 1.2;
       const out = { x: door.x + n.x * offset, z: door.z + n.z * offset };
       if (!attach(out, 'foot', links, walls, block.poly))
-        throw new Error('Нет подхода к подъезду ' + building.id);
+        throw new UnreachableDoor('Нет подхода к подъезду ' + building.id);
       links.push({ a: door, b: out, kind: 'foot' });
     }
   for (const yard of yards) {

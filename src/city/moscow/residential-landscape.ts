@@ -11,7 +11,8 @@ import {
   type P,
   type Yard,
 } from './geometry.ts';
-import { localSeed, type Fabric } from './land-use.ts';
+import { courtProfile } from './court-profile.ts';
+import { localSeed, type Fabric, type LandUse } from './land-use.ts';
 import { conflict, shape, type CourtyardDetails } from './courtyard.ts';
 import type { DetailedBuilding, Fence } from './buildings-detail.ts';
 import type { CyclePath } from './cycling.ts';
@@ -45,7 +46,7 @@ type Pavement = {
 };
 
 export function residentialLandscape(
-  block: Block & { fabric: Fabric },
+  block: Block & { fabric: Fabric; use?: LandUse },
   details: { buildings: DetailedBuilding[]; fences: Fence[] },
   yards: Yard[],
   links: Link[],
@@ -54,6 +55,7 @@ export function residentialLandscape(
   portals: TransitPortal[],
   seed: number,
 ) {
+  const profile = courtProfile(block.fabric, block.use ?? 'residential');
   const gardens: FrontGarden[] = [],
     pavements: Pavement[] = [],
     seats: CourtSeat[] = [];
@@ -78,7 +80,13 @@ export function residentialLandscape(
     ...portals.map((p) => (p.platform ? shape([p.platform.a, p.platform.b], 3.2) : shape([p.at], 4.5))),
   ];
   const routes = links.map((l) =>
-    shape([l.a, l.b], { foot: 1.32, drive: 3.15, sidewalk: 1.85, crossing: 2.45 }[l.kind]),
+    shape(
+      [l.a, l.b],
+      Math.max(
+        { foot: 1.32, drive: 3.15, sidewalk: 1.85, crossing: 2.45 }[l.kind],
+        (l.widthM ?? 0) / 2 + 0.15,
+      ),
+    ),
   );
   const doors = details.buildings.flatMap((b) => b.entrances.map((e) => shape([e.at], 2.65)));
   const gardenSpace = [...walls, ...routes, ...doors];
@@ -181,7 +189,7 @@ export function residentialLandscape(
       }
 
       const key = localSeed(house.id + '/garden/' + e.doorIndex, seed);
-      if (key % (modern ? 9 : 6) === 0 || (block.fabric === 'center' && key % 3 !== 0)) continue;
+      if (key % 17 === 0 || e.kind === 'public') continue;
       const wallA = house.poly[e.edgeIndex],
         wallB = house.poly[(e.edgeIndex + 1) % house.poly.length];
       const first = key & 1 ? 1 : -1;
@@ -206,7 +214,7 @@ export function residentialLandscape(
         if (!poly.every((p) => inside(p, boundary)) || !clear(poly, occupied) || !clear(poly, gardenSpace))
           continue;
         const rail =
-          block.fabric === 'micro' && key % 5 < 3
+          !modern && key % 10 < (block.fabric === 'center' ? 7 : 8)
             ? { a: point(0.1, front - 0.08), b: point(0.9, front - 0.08) }
             : undefined;
         const positions = modern && length > 6 ? [0.2, 0.46, 0.72] : [0.22, 0.54];
@@ -231,7 +239,7 @@ export function residentialLandscape(
   }
   // Extend a real rear landing into a sitting bay. First reserve the clear
   // path from the door and every planted bed, parking aisle and garden gate.
-  if (block.fabric !== 'estate') {
+  {
     const beds = gardens.map((g) => shape(g.poly, 0.3));
     const reserved = [...occupied, ...routes, ...doors, ...beds];
     for (const [index, house] of details.buildings.entries()) {
@@ -239,7 +247,7 @@ export function residentialLandscape(
       for (const e of house.entrances) {
         if (e.kind !== 'stairwell' || e.linkIndex === null) continue;
         const key = localSeed(house.id + '/court-seat/' + e.doorIndex, seed);
-        if (key % (block.fabric === 'center' ? 3 : 4) !== 0) continue;
+        if ((key % 100) / 100 >= profile.bench) continue;
         if (boundary.some((a, i) => dist(e.at, project(e.at, a, boundary[(i + 1) % boundary.length])) < 4))
           continue;
         const t = { x: e.outward.z, z: -e.outward.x };
@@ -254,36 +262,106 @@ export function residentialLandscape(
         if (!landing) continue;
         const wall = [house.poly[e.edgeIndex], house.poly[(e.edgeIndex + 1) % house.poly.length]];
         const preferred = key & 1 ? 1 : -1;
-        for (const side of [preferred, -preferred]) {
-          if (!wall.some((p) => side * ((p.x - e.at.x) * t.x + (p.z - e.at.z) * t.z) > 5.55)) continue;
-          const length = 1.65 + (key % 4) * 0.1;
-          const at = point(side * 3.65, 1.08),
-            bin = point(side * (3.98 + length / 2), 1.18);
-          const footprints = [rect(at, angle, length, 0.64), rect(bin, angle, 0.41, 0.41)];
-          if (footprints.some((poly) => !clear(poly, reserved))) continue;
-          // Edge-match the standard housing landing (1.65 m on either side).
+        const joinWidth = block.fabric === 'estate' ? 2.25 : 1.65;
+        const offsets = [joinWidth + 1.85, joinWidth + 1.2, joinWidth + 2.55];
+        placement: for (const side of [preferred, -preferred])
+          for (const offset of offsets) {
+            const length = 1.65 + (key % 4) * 0.1;
+            const end = offset + length / 2 + 0.92;
+            if (!wall.some((p) => side * ((p.x - e.at.x) * t.x + (p.z - e.at.z) * t.z) > end)) continue;
+            const at = point(side * offset, 0.95),
+              bin = point(side * (offset + length / 2 + 0.49), 1.02);
+            const footprints = [rect(at, angle, length, 0.64), rect(bin, angle, 0.41, 0.41)];
+            if (footprints.some((poly) => !clear(poly, reserved))) continue;
+            // Edge-match the standard housing landing (1.65 m on either side).
+            const pad = [
+              point(side * joinWidth, 0.48),
+              point(side * end, 0.48),
+              point(side * end, 2.1),
+              point(side * joinWidth, 2.1),
+            ];
+            if (
+              !pad.every((p) => inside(p, boundary)) ||
+              !clear(pad, occupied) ||
+              !clear(
+                pad,
+                walls.filter((_, j) => j !== index),
+              ) ||
+              !clear(pad, beds) ||
+              !clear(pad, driveEdges) ||
+              pavements.some(
+                (p) => p.building !== house.id && p.kind === 'landing' && conflict(shape(pad), shape(p.poly)),
+              )
+            )
+              continue;
+            pavements.push({ poly: pad, building: house.id, kind: 'landing', bearing: angle });
+            seats.push({ building: house.id, door: e.doorIndex, at, angle, length, bin, footprints });
+            reserved.push(shape(pad, 1.5));
+            break placement;
+          }
+      }
+    }
+    // At a play area the natural place to wait is a pocket off the path,
+    // facing the children and leaving the gate and the through route clear.
+    for (const site of yards.filter((y) => y.kind === 'play' || y.kind === 'pitch')) {
+      const centre = site.poly.reduce(
+        (p, q) => ({ x: p.x + q.x / site.poly.length, z: p.z + q.z / site.poly.length }),
+        { x: 0, z: 0 },
+      );
+      if (seats.some((s) => dist(s.at, centre) < 15)) continue;
+      const walks = links
+        .filter((l) => l.kind === 'foot' && l.walkRole !== 'desire' && dist(l.a, l.b) > 3.8)
+        .map((l) => ({ l, q: project(centre, l.a, l.b) }))
+        .filter(({ q }) => dist(q, centre) < 23)
+        .sort((a, b) => dist(a.q, centre) - dist(b.q, centre));
+      pocket: for (const { l, q } of walks) {
+        const len = dist(l.a, l.b),
+          ux = (l.b.x - l.a.x) / len,
+          uz = (l.b.z - l.a.z) / len;
+        const along = Math.max(2, Math.min(len - 2, dist(q, l.a)));
+        const p = mix(l.a, l.b, along / len),
+          width = (l.widthM ?? 1.45) / 2;
+        const toward = (centre.x - p.x) * -uz + (centre.z - p.z) * ux > 0 ? 1 : -1;
+        for (const sign of [-toward, toward]) {
+          const point = (s: number, n: number) => ({
+            x: p.x + s * ux - sign * n * uz,
+            z: p.z + s * uz + sign * n * ux,
+          });
           const pad = [
-            point(side * 1.65, 0.48),
-            point(side * 5.3, 0.48),
-            point(side * 5.3, 2.1),
-            point(side * 1.65, 2.1),
+            point(-1.85, width - 0.1),
+            point(1.85, width - 0.1),
+            point(1.85, width + 1.93),
+            point(-1.85, width + 1.93),
           ];
           if (
-            !pad.every((p) => inside(p, boundary)) ||
-            !clear(pad, occupied) ||
-            !clear(
-              pad,
-              walls.filter((_, j) => j !== index),
-            ) ||
-            !clear(pad, beds) ||
-            !clear(pad, routes) ||
-            pavements.some((p) => p !== landing && conflict(shape(pad), shape(p.poly)))
+            !pad.every((v) => inside(v, boundary)) ||
+            !clear(pad, [...occupied, ...beds, ...walls, ...driveEdges])
           )
             continue;
-          pavements.push({ poly: pad, building: house.id, kind: 'landing', bearing: angle });
-          seats.push({ building: house.id, door: e.doorIndex, at, angle, length, bin, footprints });
-          reserved.push(shape(pad, 1.5));
-          break;
+          const at = point(-0.32, width + 1.35),
+            bin = point(1.32, width + 1.25);
+          const facing = (centre.x - at.x) * -uz + (centre.z - at.z) * ux;
+          const angle = Math.atan2(uz, ux) + (facing < 0 ? Math.PI : 0);
+          const footprints = [rect(at, angle, 1.8, 0.65), rect(bin, angle, 0.44, 0.44)];
+          if (footprints.some((poly) => !clear(poly, reserved)) || seats.some((s) => dist(s.at, at) < 10))
+            continue;
+          const owner = details.buildings
+            .filter((b) => b.kind === 'house')
+            .flatMap((b) => b.entrances.filter((e) => e.kind === 'stairwell').map((e) => ({ b, e })))
+            .sort((a, b) => dist(a.e.at, at) - dist(b.e.at, at))[0];
+          if (!owner) break pocket;
+          pavements.push({ poly: pad, building: owner.b.id, kind: 'landing', bearing: angle });
+          seats.push({
+            building: owner.b.id,
+            door: owner.e.doorIndex,
+            at,
+            angle,
+            length: 1.8,
+            bin,
+            footprints,
+          });
+          reserved.push(shape(pad, 0.55));
+          break pocket;
         }
       }
     }
