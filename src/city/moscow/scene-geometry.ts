@@ -71,31 +71,45 @@ export class MeshBatch {
       material.addEventListener('dispose', () => flags.dispose());
     }
     const group = new THREE.Group();
+    const ab = new THREE.Vector3(), cb = new THREE.Vector3(), vertexB = new THREE.Vector3();
     // Convert and release one tile at a time during city startup.
     for (const [key, tile] of this.tiles) {
       const pos = tile.positions;
+      const positions = Float32Array.from(pos);
+      // The ground is flat-shaded per triangle. Pack unit normals and linear
+      // colours directly into the normalized GPU attributes.
+      const normals = new Int16Array(pos.length), rgb = new Uint16Array(pos.length);
       const uv = new Float32Array(pos.length / 3 * 2);
       const stone = flags ? new Uint8Array(pos.length / 3) : undefined;
       for (let i = 0; i < pos.length; i += 9) {
+        vertexB.fromArray(positions, i + 3);
+        ab.fromArray(positions, i).sub(vertexB);
+        cb.fromArray(positions, i + 6).sub(vertexB).cross(ab).normalize();
+        const nx = Math.round(cb.x * 32767), ny = Math.round(cb.y * 32767), nz = Math.round(cb.z * 32767);
         const bearing = tile.paving.get(i);
         const u = bearing === undefined ? 0 : Math.cos(bearing);
         const v = bearing === undefined ? 0 : Math.sin(bearing);
         if (stone && bearing !== undefined) stone.fill(1, i / 3, i / 3 + 3);
         for (let j = i; j < i + 9; j += 3) {
+          const shade = tile.colors[j / 3];
+          rgb[j] = Math.round(shade.r * 65535);
+          rgb[j + 1] = Math.round(shade.g * 65535);
+          rgb[j + 2] = Math.round(shade.b * 65535);
+          normals[j] = nx;
+          normals[j + 1] = ny;
+          normals[j + 2] = nz;
           const x = pos[j], z = pos[j + 2], k = j / 3 * 2;
           uv[k] = bearing === undefined ? x * 0.72 : x * u + z * v;
           uv[k + 1] = bearing === undefined ? z * 0.72 : z * u - x * v;
         }
       }
       const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      const rgb = new Float32Array(tile.colors.length * 3);
-      for (let i = 0; i < tile.colors.length; i++) tile.colors[i].toArray(rgb, i * 3);
-      geo.setAttribute('color', new THREE.BufferAttribute(rgb, 3));
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3, true));
+      geo.setAttribute('color', new THREE.BufferAttribute(rgb, 3, true));
       geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
       if (stone) geo.setAttribute('stone', new THREE.BufferAttribute(stone, 1));
       this.tiles.delete(key);
-      geo.computeVertexNormals();
       geo.computeBoundingSphere();
       group.add(new THREE.Mesh(geo, material));
     }
