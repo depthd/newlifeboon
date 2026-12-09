@@ -93,6 +93,25 @@ export const union = (a: Region, b: Region): Region => combine(ClipType.ctUnion,
 export const subtract = (a: Region, b: Region): Region => combine(ClipType.ctDifference, a, b);
 export const intersect = (a: Region, b: Region): Region => combine(ClipType.ctIntersection, a, b);
 
+/** Partition a finished surface. Both halves keep the very same intersections,
+ * including sub-centimetre wedges. Cleaning or dropping small rings on either
+ * output independently would leave holes between adjacent materials. */
+export function partition(surface: Region, mask: Region): [Region, Region] {
+  if (!surface.length || !mask.length) return [[], surface];
+  const scale = 10000;
+  const paths = (region: Region) =>
+    region.map(r => r.map(p => ({ X: Math.round(p.x * scale), Y: Math.round(p.z * scale) })));
+  const clipper = new Clipper();
+  clipper.AddPaths(paths(surface), PolyType.ptSubject, true);
+  clipper.AddPaths(paths(mask), PolyType.ptClip, true);
+  const cut = (kind: number) => {
+    const out: ClipperLib.Paths = [];
+    clipper.Execute(kind, out, PolyFillType.pftNonZero, PolyFillType.pftNonZero);
+    return out.map(r => r.map(p => ({ x: p.X / scale, z: p.Y / scale })));
+  };
+  return [cut(ClipType.ctIntersection), cut(ClipType.ctDifference)];
+}
+
 export function unionAll(regions: readonly Region[]): Region {
   let out: Region = [];
   for (const r of regions) out = union(out, r);

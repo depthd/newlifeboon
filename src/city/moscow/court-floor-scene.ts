@@ -1,12 +1,13 @@
-import { courtTriangles as triangles } from './court-triangles.ts';
-import { grow, inside as within, intersect, polygon, subtract, type Region } from '../../surface/clip.ts';
+import { courtTriangles as triangles, gradeTriangle } from './court-triangles.ts';
+import { grow, inside as within, intersect, partition, polygon, subtract, union, type Region } from '../../surface/clip.ts';
 import type { Material } from '../../surface/index.ts';
-import { edgeIndex, type CourtFloor } from './court-floor.ts';
+import { courtRampRun, edgeIndex, type CourtFloor } from './court-floor.ts';
 import type { District } from './district.ts';
 import { dist, mix, project, type P } from './geometry.ts';
 import { groundFacets } from './terrain.ts';
-import type { Surfaces } from './scene-geometry.ts';
+import type { Point3, Surfaces } from './scene-geometry.ts';
 import type { sidewalkJoins } from './sidewalk-joins.ts';
+import type { DrivewayAprons } from './driveway-aprons.ts';
 import { curbProfile } from './residential-court-ground.ts';
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
@@ -19,8 +20,10 @@ export function drawCourtFloor(
   surfaces: Surfaces,
   base: (p: P) => number,
   meetSidewalk: ReturnType<typeof sidewalkJoins>,
+  openings: DrivewayAprons,
 ) {
   const { road, walk, soft, profile, blockId, mouths, footings } = floor;
+  const clearAprons = (region: Region) => partition(region, openings.footprint)[1];
   const roadLevel = 0.048,
     walkLevel = roadLevel + profile.curb;
   const groundEdge = edgeIndex(soft),
@@ -42,66 +45,76 @@ export function drawCourtFloor(
     level: (p: P) => number,
     tone: string,
     material: Material,
-    flags = false,
-    join = false,
+    { flags = false, join = false, refine = false } = {},
   ) => {
     triangles(region, (tri) => {
       if (join) meetSidewalk(tri, blockId, walkLevel, tone, angle);
       for (const cell of groundFacets(tri)) {
-        const v = cell.map((p) => ({ ...p, y: base(p) + level(p) }));
-        for (let i = 2; i < v.length; i++)
-          surfaces.triangle(v[0], v[i - 1], v[i], tone, material, material, angle, flags ? angle : undefined);
+        const lift = (p: P) => ({ ...p, y: base(p) + level(p) });
+        const face = (a: Point3, b: Point3, c: Point3) =>
+          surfaces.triangle(a, b, c, tone, material, material, angle, flags ? angle : undefined);
+        const v = cell.map(lift);
+        for (let i = 2; i < v.length; i++) {
+          if (refine) gradeTriangle(v[0], v[i - 1], v[i], lift, face);
+          else face(v[0], v[i - 1], v[i]);
+        }
       }
     });
   };
   const mouthDistance = (p: P) => (inMouth(p.x, p.z) ? 0 : edgeMouth(p, 2.1));
-  const ramp = (p: P) =>
-    roadLevel + profile.curb * clamp(Math.max(edgeRoad(p, 1.8), mouthDistance(p)) / 1.75);
+  // Across a crossing the grade is straight; its side flares ease into the
+  // level walk with a horizontal tangent. The paving and stone share this grade.
+  const ramp = (p: P) => {
+    const side = clamp(mouthDistance(p) / courtRampRun);
+    return roadLevel + profile.curb * Math.max(edgeRoad(p, courtRampRun) / courtRampRun, side * (2 - side));
+  };
   {
-    const ramps = plan.ramps.filter((r) => r.blockId === blockId && r.kind === 'drive' && r.riseM > 0);
-    const backs = ramps.map((r) => {
-      const len = dist(r.a, r.b),
-        nx = (r.a.z - r.b.z) / len,
-        nz = (r.b.x - r.a.x) / len;
-      const at = (p: P, v: number) => ({ x: p.x + nx * v, z: p.z + nz * v });
-      return [
-        at(r.a, r.sidewalkWidthM),
-        at(r.b, r.sidewalkWidthM),
-        at(r.b, r.sidewalkWidthM + 1.79),
-        at(r.a, r.sidewalkWidthM + 1.79),
-      ];
-    });
-    draw(subtract(road, polygon(backs)), () => roadLevel, '#777774', 'asphalt');
-    draw(footings, () => 0.032, '#8e8d82', 'sidewalk');
-    // The full width of the pedestrian landing eases into a dropped stone.
-    // Split at each grade change to avoid interpolating a ramp across a lawn.
-    // Both distance fields set the grade. Where two dropped openings meet,
-    // the crest lies between them; a single triangle spanning both lips
-    // would otherwise flatten it. Cut the mesh at the same grade contours.
-    const contours = [0.23, 0.57, 0.97, 1.37, 1.75].map((reach) =>
-      intersect(grow(road, reach), grow(mouths, reach)),
+    draw(clearAprons(road), () => roadLevel, '#777774', 'asphalt');
+    draw(clearAprons(footings), () => 0.032, '#8e8d82', 'sidewalk');
+    const contours = [0.23, 0.57, 0.97, 1.37, courtRampRun].map((reach) =>
+      intersect(grow(road, reach), grow(mouths, courtRampRun * (1 - Math.sqrt(1 - reach / courtRampRun)))),
     );
-    surfaces.coloured(() => {
-      for (const [surface, tint, material, flags] of [
-        [floor.stone, '#b4ad9e', 'sidewalk', true],
-        [floor.tarmac, '#98968a', 'asphalt', false],
-      ] as const) {
-        const upper = subtract(surface, contours[contours.length - 1]);
-        draw(upper, () => walkLevel, tint, material, flags, true);
-        let previous: Region = [];
-        for (const contour of contours) {
-          const lower = intersect(surface, contour);
-          draw(subtract(lower, previous), ramp, tint, material, flags);
-          previous = lower;
-        }
+    const graded = (region: Region, level: (p: P) => number, tint: string, material: Material,
+      { flags = false, join = false, refine = true } = {}) => {
+      for (let i = contours.length - 1; i >= 0 && region.length; i--) {
+        const [inner, band] = partition(region, contours[i]);
+        const upper = i === contours.length - 1;
+        draw(band, level, tint, material, { flags, join: join && upper, refine: refine && !upper });
+        region = inner;
       }
-      // Cast-concrete ramp foot and dropped edging occupy the last 68 cm
-      // of the walk. Its joints end at the carriageway on both sides.
-      const throats = intersect(intersect(walk, mouths), grow(road, 0.68));
-      draw(throats, (p) => ramp(p) + 0.004, '#b1aa9c', 'sidewalk', true);
-      const stoneBand = intersect(throats, grow(road, 0.19));
-      draw(stoneBand, (p) => ramp(p) + 0.009, '#bcb7aa', 'curb');
+      draw(region, level, tint, material, { flags, refine });
+    };
+    const stoneWidth = 0.174, bevel = 0.022;
+    const stoneReach = grow(road, stoneWidth), faceReach = grow(road, bevel);
+    const [kerb, behindKerb] = partition(clearAprons(walk), stoneReach);
+    const [landing, paving] = partition(behindKerb, intersect(mouths, grow(road, 0.68)));
+    const [flags, other] = partition(paving, floor.stone);
+    const [desire, tarmac] = partition(other, floor.desire);
+    surfaces.coloured(() => {
+      graded(flags, ramp, '#b4ad9e', 'sidewalk', { flags: true, join: true });
+      graded(tarmac, ramp, '#98968a', 'asphalt', { join: true });
+      graded(landing, ramp, '#b1aa9c', 'sidewalk', { flags: true });
+      const [face, top] = partition(kerb, faceReach);
+      const outerFace = edgeIndex(faceReach);
+      const stoneLevel = (p: P) => {
+        const d = edgeRoad(p, stoneWidth);
+        return roadLevel + (ramp(p) - roadLevel) * d / (d + outerFace(p, stoneWidth) || 1);
+      };
+      graded(face, stoneLevel, '#99978c', 'curb');
+      graded(top, ramp, '#bcb7aa', 'curb');
     });
+    // The unpaved side has its own exposed back bevel. It ends at the
+    // building apron or parcel boundary and never runs across a paved ramp.
+    const verge = clearAprons(intersect(union(soft, footings), stoneReach));
+    const [front, back] = partition(verge, faceReach);
+    const [crown, heel] = partition(back, grow(road, stoneWidth - 0.026));
+    const vergeLevel = (p: P) => {
+      const d = edgeRoad(p, stoneWidth);
+      const rise = Math.min(ramp(p) - roadLevel,
+        profile.curb * Math.min(edgeBlock(p, 1.1) / 1.1, wallEdge(p, 0.65) / 0.65));
+      return roadLevel + rise * clamp(d / bevel) - (rise + 0.026) * clamp((d - stoneWidth + 0.026) / 0.026);
+    };
+    for (const strip of [front, crown, heel]) graded(strip, vergeLevel, '#aaa79d', 'curb', { refine: false });
     const hardEdge = edgeIndex([...floor.tarmac, ...floor.stone]);
     const soilAt = (p: P) => {
       const mottling = (Math.sin(p.x * 2.7 + Math.sin(p.z * 0.85)) + Math.cos(p.z * 2.1 - p.x * 0.27)) * 0.5;
@@ -113,31 +126,18 @@ export function drawCourtFloor(
       const rgb = edge.map((v, i) => v + (dust[i] - v) * trodden + mottling * 6);
       return { ...p, y: base(p) + ramp(p) + 0.014 - 0.024 * trodden, tint: shade(rgb[0], rgb[1], rgb[2]) };
     };
-    let remaining = floor.desire;
+    let remaining = desire;
     for (const depth of [0.15, 0.34, 0.5, Infinity]) {
-      const core = Number.isFinite(depth) ? grow(floor.desire, -depth) : [];
-      triangles(subtract(remaining, core), (tri) => {
+      const core = Number.isFinite(depth) ? grow(desire, -depth) : [];
+      const [inside, border] = partition(remaining, core);
+      triangles(border, (tri) => {
         for (const cell of groundFacets(tri)) {
           const vs = cell.map(soilAt);
           for (let i = 2; i < vs.length; i++) surfaces.earth(vs[0], vs[i - 1], vs[i], 'sidewalk');
         }
       });
-      remaining = core;
+      remaining = inside;
     }
-    for (const ring of road)
-      curbProfile(
-        ring,
-        (p) =>
-          profile.curb *
-          Math.min(
-            1,
-            edgeBlock(p, 1.1) / 1.1,
-            wallEdge(p, 0.65) / 0.65,
-            clamp((mouthDistance(p) - 0.08) / 0.63),
-          ),
-        base,
-        surfaces,
-      );
     // A lower garden edging belongs only to the soft side of the footway.
     // Suppress it at dirt tracks, curb cuts and where the building meets paving.
     for (const ring of walk)
@@ -153,9 +153,9 @@ export function drawCourtFloor(
             return 0;
           return profile.lawnLip * clamp(mouthDistance(p) / 1.65);
         },
-        base,
+        (p) => base(p) + ramp(p),
         surfaces,
-        walkLevel,
+        0,
         0.115,
       );
   }
@@ -276,7 +276,7 @@ export function drawCourtFloor(
       prev = cur;
     }
   };
-  triangles(floor.detailedSoil.length ? subtract(soft, floor.detailedSoil) : soft, (tri) => {
+  triangles(clearAprons(floor.detailedSoil.length ? subtract(soft, floor.detailedSoil) : soft), (tri) => {
     for (const cell of groundFacets(tri))
       for (let i = 2; i < cell.length; i++) triangle(cell[0], cell[i - 1], cell[i]);
   });

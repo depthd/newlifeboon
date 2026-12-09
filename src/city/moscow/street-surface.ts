@@ -188,6 +188,17 @@ export function blockCurbs(
       ramps.push(ramp);
       openings.push({ lo, hi, ramp });
     }
+    // A drive sharing the public crossing has the same grade across the
+    // footway. Two independently extruded openings made a step between them.
+    for (const entry of openings) {
+      if (entry.ramp.kind !== 'drive') continue;
+      const crossing = openings.find(o => o.ramp.kind !== 'drive' && o.hi > entry.lo && o.lo < entry.hi);
+      if (!crossing) continue;
+      const { ramp, lo, hi } = entry;
+      ramp.riseM = crossing.ramp.riseM;
+      ramp.runM = crossing.ramp.runM;
+      ramp.poly = [at(lo), at(hi), at(hi, ramp.runM), at(lo, ramp.runM)];
+    }
     function add(lo: number, hi: number, startHeightM: number, endHeightM: number,
       startBackHeightM = h, endBackHeightM = h, transitionM = sidewalkWidthM) {
       if (hi - lo > 1e-5) curbs.push({ a: at(lo), b: at(hi), blockId: block.id,
