@@ -191,8 +191,8 @@ export class Surfaces {
   private key(x: number, z: number) {
     return (x + 4096) * 8192 + z + 4096;
   }
-  earth(a: Point3 & {tint: string}, b: Point3 & {tint: string}, c: Point3 & {tint: string}) {
-    this.triangle(a, b, c, a.tint, 'grass', 'sidewalk', 0, undefined, [a.tint, b.tint, c.tint]);
+  earth(a: Point3 & {tint: string}, b: Point3 & {tint: string}, c: Point3 & {tint: string}, support: Material='grass') {
+    this.triangle(a, b, c, a.tint, support, 'sidewalk', 0, undefined, [a.tint, b.tint, c.tint]);
   }
   triangle(a: Point3, b: Point3, c: Point3, tint: string, material?: Material, cover = material, bearing = 0, pavingBearing?: number, soilTints?: string[]) {
     const u = b.x - a.x,

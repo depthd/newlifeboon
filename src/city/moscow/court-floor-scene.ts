@@ -85,7 +85,6 @@ export function drawCourtFloor(
       for (const [surface, tint, material, flags] of [
         [floor.stone, '#b4ad9e', 'sidewalk', true],
         [floor.tarmac, '#98968a', 'asphalt', false],
-        [floor.desire, '#a69877', 'sidewalk', false],
       ] as const) {
         const upper = subtract(surface, contours[contours.length - 1]);
         draw(upper, () => walkLevel, tint, material, flags, true);
@@ -103,6 +102,28 @@ export function drawCourtFloor(
       const stoneBand = intersect(throats, grow(road, 0.19));
       draw(stoneBand, (p) => ramp(p) + 0.009, '#bcb7aa', 'curb');
     });
+    const hardEdge = edgeIndex([...floor.tarmac, ...floor.stone]);
+    const soilAt = (p: P) => {
+      const mottling = (Math.sin(p.x * 2.7 + Math.sin(p.z * 0.85)) + Math.cos(p.z * 2.1 - p.x * 0.27)) * 0.5;
+      const trodden = clamp(
+        Math.max(desireEdge(p, 0.6) / (0.38 + 0.075 * mottling), 1 - hardEdge(p, 0.4) / 0.4),
+      );
+      const edge = [116, 137, 88],
+        dust = [151, 136, 103];
+      const rgb = edge.map((v, i) => v + (dust[i] - v) * trodden + mottling * 6);
+      return { ...p, y: base(p) + ramp(p) + 0.014 - 0.024 * trodden, tint: shade(rgb[0], rgb[1], rgb[2]) };
+    };
+    let remaining = floor.desire;
+    for (const depth of [0.15, 0.34, 0.5, Infinity]) {
+      const core = Number.isFinite(depth) ? grow(floor.desire, -depth) : [];
+      triangles(subtract(remaining, core), (tri) => {
+        for (const cell of groundFacets(tri)) {
+          const vs = cell.map(soilAt);
+          for (let i = 2; i < vs.length; i++) surfaces.earth(vs[0], vs[i - 1], vs[i], 'sidewalk');
+        }
+      });
+      remaining = core;
+    }
     for (const ring of road)
       curbProfile(
         ring,
@@ -228,10 +249,22 @@ export function drawCourtFloor(
   const triangle = (a: P, b: P, c: P) => {
     const len = Math.max(dist(a, b), dist(b, c), dist(c, a));
     const steps = Math.max(1, Math.ceil(len / 8.5));
+    const aa = vertex(a),
+      bb = vertex(b),
+      cc = vertex(c);
+    const rise = (u: number, v: number, t: number) => u + (v - u) * t;
     const row = (i: number) => {
       const u = mix(a, b, i / steps),
         v = mix(a, c, i / steps);
-      return Array.from({ length: i + 1 }, (_, j) => vertex(mix(u, v, i ? j / i : 0)));
+      return Array.from({ length: i + 1 }, (_, j) => {
+        const p = vertex(mix(u, v, i ? j / i : 0));
+        // Adjacent original triangles can have different subdivision counts.
+        // Both sides of their shared edge must describe the same elevation.
+        if (j === 0) p.y = rise(aa.y, bb.y, i / steps);
+        else if (j === i) p.y = rise(aa.y, cc.y, i / steps);
+        else if (i === steps) p.y = rise(bb.y, cc.y, j / i);
+        return p;
+      });
     };
     let prev = row(0);
     for (let n = 1; n <= steps; n++) {

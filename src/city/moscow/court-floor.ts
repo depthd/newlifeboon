@@ -12,7 +12,8 @@ import {
 import { зерно } from '../plan.ts';
 import { courtProfile } from './court-profile.ts';
 import type { DistrictLayout } from './district.ts';
-import { dist, inset, inside, project, sidewalkWidth, type P } from './geometry.ts';
+import { dist, inset, inside, mix, project, sidewalkWidth, type P } from './geometry.ts';
+import type { Link } from './access.ts';
 import { joinedStrips } from './residential-court-ground.ts';
 import { courtDriveWidth } from './street-surface.ts';
 import { footWidth } from './sidewalk-joins.ts';
@@ -58,6 +59,37 @@ export function edgeIndex(region: Region, cell = 8) {
 function plotRegions(plots: PavedPlot[], type: PavedPlot['material']) {
   return plots.filter((p) => p.material === type).flatMap((p) => [p.outline, ...p.holes]);
 }
+function wornTracks(links: Link[], seed: number) {
+  const strips: P[][] = [];
+  for (const l of links) {
+    const length = dist(l.a, l.b);
+    if (length < 0.1) continue;
+    const nx = (l.a.z - l.b.z) / length,
+      nz = (l.b.x - l.a.x) / length,
+      count = Math.ceil(length / 1.26);
+    const left: P[] = [],
+      right: P[] = [];
+    for (let i = 0; i <= count; i++) {
+      const t = i / count,
+        p = mix(l.a, l.b, t),
+        q = p.x * 0.94 + p.z * 0.51 + seed * 0.07;
+      const drift = Math.sin(Math.PI * t) * (0.12 * Math.sin(q * 0.44) + 0.055 * Math.cos(q * 1.6));
+      const half = (l.widthM ?? 1.02) * 0.5;
+      const off = (d: number) => ({ x: p.x + (d + drift) * nx, z: p.z + (d + drift) * nz });
+      left.push(off(half + 0.13 + 0.14 * Math.sin(q * 0.72) + 0.055 * Math.sin(p.z * 3.1)));
+      right.push(off(-half - 0.14 - 0.13 * Math.cos(q * 0.86) - 0.075 * Math.cos(p.x * 2.7)));
+    }
+    strips.push([...left, ...right.reverse()]);
+    for (const p of [l.a, l.b])
+      strips.push(
+        Array.from({ length: 10 }, (_, i) => ({
+          x: p.x + 0.61 * Math.cos((i * Math.PI) / 5),
+          z: p.z + 0.61 * Math.sin((i * Math.PI) / 5),
+        })),
+      );
+  }
+  return union([], polygon(strips));
+}
 
 export function planCourtFloor(plan: DistrictLayout, blockId: number) {
   const block = plan.blocks[blockId],
@@ -77,7 +109,15 @@ export function planCourtFloor(plan: DistrictLayout, blockId: number) {
     front = plan.frontages[blockId];
   const entries = links.filter((l) => l.kind === 'foot'),
     drives = links.filter((l) => l.kind === 'drive');
-  const routes = joinedStrips(entries, footWidth);
+  const formal = joinedStrips(
+    entries.filter((l) => l.walkRole !== 'desire'),
+    footWidth,
+  );
+  const tracks = wornTracks(
+    entries.filter((l) => l.walkRole === 'desire'),
+    plan.seed,
+  );
+  const routes = union(formal, tracks);
   const parking = plan.parking.filter((l) => l.blockId === blockId);
   const parkingPolys = parking.flatMap((l) => [l.aisle, l.connection.poly, ...l.spaces.map((s) => s.poly)]);
   const selected = plan.residentialCourts.find((c) => c.blockId === blockId);
@@ -95,13 +135,7 @@ export function planCourtFloor(plan: DistrictLayout, blockId: number) {
   const contacts = intersect(road, routes);
   const mouths = grow(contacts, 0.54);
   const walk = subtract(intersect(union(walks, mouths), available), road);
-  const desire = intersect(
-    walk,
-    joinedStrips(
-      entries.filter((l) => l.walkRole === 'desire'),
-      1.05,
-    ),
-  );
+  const desire = subtract(intersect(walk, tracks), union(formal, flags));
   const stone = profile.kind === 'estate' ? subtract(walk, desire) : intersect(walk, flags);
   const tarmac = subtract(walk, union(stone, desire));
   const sites = plan.yards.filter((s) => s.blockId === blockId && s.kind !== 'garden').map((s) => s.poly);
