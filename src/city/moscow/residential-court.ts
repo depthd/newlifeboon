@@ -1,3 +1,4 @@
+import { frontageShrubs } from './court-planting.ts';
 import {
   dist,
   fits,
@@ -340,25 +341,15 @@ export function fitResidentialCourt(
         if ((bound - start) * side < 2) continue;
         const depth = walkV - 1.38 - ((key + i * 3) % 4) * 0.18;
         const poly = box(s0, 0.4, s1, depth);
-        const length = s1 - s0,
-          dense = (key + 2 * i + side) % 4 !== 0;
-        const count = dense ? Math.min(7, Math.floor(length / 0.85)) : 1;
-        const shrubs = Array.from({ length: count }, (_, j) => {
-          const t = count === 1 ? 0.39 : 0.13 + (0.7 * j) / (count - 1);
-          return {
-            at: at(s0 + length * t, 1.04 + 0.56 * Math.sin(2.4 * j + 0.7 * i)),
-            heightM: 0.56 + 0.66 * Math.sin(Math.PI * t) + ((key + i + j) % 3) * 0.15,
-            lilac: (key + i + side) % 3 === 1 && j % 3 !== 2,
-          };
-        });
+        const bedSeed = localSeed(h.id + '/border/' + d.index + '/' + side, key);
         frontage.gardens.push({
           poly,
           building: h.id,
           door: d.index,
           fabric: 'micro',
           rail: (i + key + side) % 3 !== 0 ? { a: at(s0, depth), b: at(s1, depth) } : undefined,
-          shrubs,
-          seed: key + i,
+          shrubs: frontageShrubs(poly, 'micro', d.at, bedSeed),
+          seed: bedSeed,
         });
       }
     }

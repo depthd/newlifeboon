@@ -190,6 +190,7 @@ try {
     const { cityFacades } = await import('/src/city/moscow/facades-3d.ts');
     const { facadeLights } = await import('/src/city/moscow/facade-lights.ts');
     const { generateDistrict } = await import('/src/city/moscow/district.ts');
+    const { districtFacades } = await import('/src/city/moscow/residential-entrances.ts');
     const { elevation } = await import('/src/city/moscow/terrain.ts');
     const { urbanScene } = await import('/src/city/moscow/urban-scene.ts');
     const { Surfaces, Instances } = await import('/src/city/moscow/scene-geometry.ts');
@@ -198,20 +199,16 @@ try {
     const surfaces = new Surfaces(bare);
     urbanScene(plan, surfaces, new Instances());
     const pavement = (x, z) => surfaces.sample(x, z, bare(x, z)).height;
-    // Match the native renderer's geometry: a wing becomes separate facade sections.
-    const buildings = plan.buildings.flatMap(b => b.sections?.length ? b.sections.map((s, i) => ({
-      ...b, id: b.id + '-' + i, poly: s.poly, floors: s.floors, doors: [s.entry, ...(s.frontage.door ? [s.frontage.door] : [])],
-      heightM: s.height, eavesM: s.height - 0.55, finish: s.material, storefront: s.storefront,
-    })) : [b]);
+    const buildings = districtFacades(plan, new Set(plan.residentialCourts.map(court => court.buildingId)));
     const key = (x, z) => Math.floor(x) + ',' + Math.floor(z);
     const result = [];
     for (const [mode, support] of [['terrain', bare], ['pavement', pavement]]) {
       const facades = cityFacades(buildings, 44, support);
       const landings = new Map(), leaves = new Map(), apronLips = new Map();
-      function index(map, x, z, y, width) {
+      function index(map, x, z, y, width, height = 0) {
         const cell = key(x, z);
         if (!map.has(cell)) map.set(cell, []);
-        map.get(cell).push({x, z, y, width});
+        map.get(cell).push({x, z, y, width, height});
       }
       for (const mesh of facades.children) {
         if (!mesh.name.endsWith('/detail') || mesh.material.name !== 'city-entrance-panels') continue;
@@ -224,15 +221,16 @@ try {
             index(landings, x, z, pos.getY(i), width);
           } else if (norm.getY(i) > 0.7 && Math.abs(depth - 0.38) < 0.001) {
             for (const j of [i, i+1]) index(apronLips, pos.getX(j), pos.getZ(j), pos.getY(j), 0);
-          } else if (depth < 0.001 && pos.getY(i+2) - pos.getY(i) > 2.0) {
-            index(leaves, x, z, pos.getY(i), width);
+          } else if (depth < 0.001 && pos.getY(i+2) - pos.getY(i) > 0.4) {
+            // The one-storey surveyed sheds include service doors below two metres.
+            index(leaves, x, z, pos.getY(i), width, pos.getY(i+2) - pos.getY(i));
           }
         }
       }
-      const find = (map, x, z, width) => {
+      const find = (map, x, z, width, minHeight = 0) => {
         for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) {
           const item = map.get(key(x+dx, z+dz))?.find(p =>
-            Math.hypot(p.x - x, p.z - z) < 0.001 && Math.abs(p.width - width) < 0.001);
+            Math.hypot(p.x - x, p.z - z) < 0.001 && Math.abs(p.width - width) < 0.001 && p.height >= minHeight);
           if (item) return item;
         }
       };
@@ -250,7 +248,7 @@ try {
         const at = (s,d) => [point.x + n.x*d + n.z*s, point.z + n.z*d - n.x*s];
         const landing = find(landings, ...at(0,0.17), w);
         const shopDoor = b.storefront && Math.hypot(b.storefront.entrance.x-point.x, b.storefront.entrance.z-point.z) < 0.02;
-        const door = find(leaves, ...at(0, shopDoor ? 0.153 : 0.078), w);
+        const door = find(leaves, ...at(0, shopDoor ? 0.153 : 0.078), w, b.kind === 'service' ? 0.4 : 2);
         const light = find(lights, ...at(0,0.28), 0);
         const samples = [0,0.34].flatMap(d => [-w/2,0,w/2].map(s => support(...at(s,d))));
         const highest = Math.max(...samples), middle = support(...at(0,0));
@@ -260,7 +258,8 @@ try {
           leases++; leaseMisses += highGrade;
         }
         count++;
-        if (!landing || !door || !light) { bad.push({label, landing:!!landing, door:!!door, light:!!light}); continue; }
+        const separateLight = !(b.kind === 'house' && e.kind === 'stairwell');
+        if (!landing || !door || separateLight !== !!light) { bad.push({label, landing:!!landing, door:!!door, light:!!light}); continue; }
         maxLipError = Math.max(maxLipError, Math.abs(landing.y - highest - 0.015));
         maxCenterRise = Math.max(maxCenterRise, landing.y - middle);
         for (const s of [-w/2, 0, w/2]) {
@@ -268,9 +267,9 @@ try {
           if (!lip || Math.abs(lip.y - support(...tip) - 0.01) > 0.001) bad.push({label, lip});
           else maxApproachRise = Math.max(maxApproachRise, lip.y - support(...tip));
         }
-        if (Math.abs(door.y - landing.y - 0.02) > 0.001 || Math.abs(light.y - landing.y - 2.42) > 0.001)
-          bad.push({label, leaf:door.y, light:light.y, landing:landing.y});
-        if (label === 'm44-5/0' || label === 'm42-2/1') named.push({label, base:b.baseM, grade:middle, sill:landing.y, leaf:door.y});
+        if (Math.abs(door.y - landing.y - 0.02) > 0.001 || (light && Math.abs(light.y - landing.y - 2.42) > 0.001))
+          bad.push({label, leaf:door.y, light:light?.y, landing:landing.y});
+        if (label === 'm44-5/0' || label === 'm34-1/10') named.push({label, base:b.baseM, grade:middle, sill:landing.y, leaf:door.y});
       }
       facades.userData.dispose();
       result.push({mode, count, leases, leaseMisses, oldMisses, maxLipError, maxCenterRise, maxApproachRise, named, bad:bad.slice(0,10)});

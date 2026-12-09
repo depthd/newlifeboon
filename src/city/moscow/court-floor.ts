@@ -1,9 +1,9 @@
 import {
-  area,
   corridor,
   grow,
   inside as within,
   intersect,
+  partition,
   polygon,
   subtract,
   union,
@@ -15,6 +15,7 @@ import type { DistrictLayout } from './district.ts';
 import { dist, inset, inside, mix, project, sidewalkWidth, type P } from './geometry.ts';
 import type { Link } from './access.ts';
 import { joinedStrips } from './residential-court-ground.ts';
+import { apronDepth, rampFootprint } from './driveway-aprons.ts';
 import { courtDriveWidth } from './street-surface.ts';
 import { footWidth } from './sidewalk-joins.ts';
 import type { ParcelBoundary } from './parcel-boundaries.ts';
@@ -22,6 +23,8 @@ import type { PavedPlot } from './block-paving.ts';
 import { conflict, shape } from './courtyard.ts';
 import { localSeed } from './land-use.ts';
 import { courtCommons } from './court-commons.ts';
+
+export const courtRampRun = 1.75;
 
 /** A short-range index for distances to actual outlines, including holes. */
 export function edgeIndex(region: Region, cell = 8) {
@@ -167,11 +170,19 @@ export function planCourtFloor(plan: DistrictLayout, blockId: number) {
   const serviceBays = commonPaving(true),
     residentBays = commonPaving(false);
   const driveway = union(road, serviceBays),
-    footway = subtract(union(walk, residentBays), driveway);
+    [, footway] = partition(union(walk, residentBays), driveway);
   const finishes = intersect(footway, union(stone, residentBays));
   const paved = union(driveway, footway);
-  const bareSoil = subtract(soft, union(serviceBays, residentBays));
-  const atDoor = union(road, walls);
+  // Cropping a drive to a long parcel edge snaps the new endpoints. Keep
+  // the original continuous drive footprint out of the soil as well, so
+  // the crop cannot leave a millimetre-wide raised sod lip across the entry.
+  const [, bareSoil] = partition(subtract(soft, union(serviceBays, residentBays)), fixed);
+  // Keep the full landing and treads on level paving. Where a crossing
+  // reaches the façade, the doorway takes its sill from the sloping walk.
+  const rampLanding = intersect(grow(driveway, courtRampRun), grow(mouths, courtRampRun));
+  const streetLandings = plan.ramps.filter(r => r.blockId === blockId)
+    .map(r => rampFootprint(r, r.kind === 'drive' ? apronDepth(r, false) : r.sidewalkWidthM));
+  const reserved = union(union(driveway, walls), union(rampLanding, polygon(streetLandings)));
   const thresholds = houses.flatMap((h) =>
     h.entrances.flatMap((e) => {
       if (
@@ -193,11 +204,19 @@ export function planCourtFloor(plan: DistrictLayout, blockId: number) {
       const modern = h.housingType === 'estate',
         oldPanel = h.era === '1956-1970' || h.era === '1971-1991';
       const kind = modern ? 'level-entry' : oldPanel && key % 3 !== 0 ? 'double-tread' : 'single-tread';
-      const depth = modern ? 1.94 : kind === 'double-tread' ? 1.67 : 1.27;
+      const nominalDepth = modern ? 1.94 : kind === 'double-tread' ? 1.67 : 1.27;
       const half = Math.min(e.widthM / 2 + 0.24 + (key % 3) * 0.06, 1.34);
-      const corners = [at(-half, 0.04), at(half, 0.04), at(half, depth), at(-half, depth)];
-      if (!corners.every((p) => inside(p, pad.poly)) || area(intersect(polygon([corners]), atDoor)) > 0.015)
-        return [];
+      const width = half + (modern ? 0 : 0.024);
+      const corners = [at(-width, 0.04), at(width, 0.04), at(width, nominalDepth), at(-width, nominalDepth)];
+      if (!corners.every(p => inside(p, pad.poly))) return [];
+      // Keep the side faces and the outer tread short of both the yard and
+      // the public crossing. Retain the steps if a compact level landing fits.
+      const [overlap] = partition([corners], reserved);
+      let depth = nominalDepth;
+      for (const ring of overlap) for (const p of ring)
+        depth = Math.min(depth, (p.x - e.at.x) * normal.x + (p.z - e.at.z) * normal.z);
+      const minimum = modern ? nominalDepth : 0.9 + (kind === 'double-tread' ? 0.33 : 0);
+      if (depth < minimum) return [];
       return [{ building: h.id, door: e.doorIndex, kind, at: e.at, normal, half, depth } as const];
     }),
   );

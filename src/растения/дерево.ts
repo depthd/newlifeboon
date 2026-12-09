@@ -183,6 +183,24 @@ const поперёк = (v: Вектор): Вектор => норм(крест(v,
 /** Отрезков на ветку по уровням: ствол гнётся плавно, прутья — парой изломов. */
 const ОТРЕЗКОВ = [10, 7, 5, 3];
 
+// A crown reaching into a drive is bounded by a disc displaced towards it.
+// The same offset is used when reserving room around walls in the district.
+export const openCrownOffset = 0.60;
+
+export function horizontalEnvelope(s: Скелет, lifted: boolean) {
+  const offset = lifted ? openCrownOffset : 0, k = 1 - offset * offset;
+  let radius = 0, top = 0;
+  function include(x: number, y: number, z: number, pad: number) {
+    // Solve (x - offset * R)^2 + z^2 <= R^2. Include the tip of a leaf
+    // and the bark, not just the branch centreline.
+    radius = Math.max(radius, (Math.sqrt(x * x + k * z * z) - offset * x) / k + pad / (1 - offset));
+    top = Math.max(top, y + pad);
+  }
+  for (const b of s.ветки) for (const p of b.точки) include(p.x, p.y, p.z, p.радиус);
+  for (const l of s.листья) include(l.x, l.y, l.z, l.длина);
+  return { radius, top };
+}
+
 /**
  * Вырастить дерево. `вариант` — число: один вид, разные числа — разные
  * деревья того же вида.
@@ -195,7 +213,7 @@ export function вырастить(
    * ветках; `ветки: 'откуда попало'` — ветка начинается рядом с родителем,
    * а не на нём.
    */
-  как: { листья?: 'на шаре'; ветки?: 'откуда попало'; кПроезду?: boolean } = {},
+  как: { листья?: 'на шаре'; ветки?: 'откуда попало'; кПроезду?: boolean; высокийШтамб?: boolean } = {},
 ): Скелет {
   const порода = ВИДЫ[вид];
   // An open side lets a few heavier scaffold limbs reach out from the bed.
@@ -247,6 +265,7 @@ export function вырастить(
       const т = п.тяга[р.уровень] / Math.max(радиус, 0.02) * 0.1;
       const к = норм({ x: d.x, y: d.y + т, z: d.z });
       d = к;
+      if (как.высокийШтамб && р.уровень === 0 && доля < 0.6) d = { x: 0, y: 1, z: 0 };
       p = { x: p.x + d.x * шаг, y: p.y + d.y * шаг, z: p.z + d.z * шаг };
     }
     ветки.push({ уровень: р.уровень, точки });
@@ -315,6 +334,23 @@ export function вырастить(
           путь: из.вес * H,
         });
       }
+    }
+  }
+  if (как.высокийШтамб) {
+    // Lengthen the vertical bole below an existing trunk joint. Everything
+    // above the joint translates together, including twig attachments and leaves.
+    let low = Infinity, top = 0;
+    for (const b of ветки) for (const p of b.точки) {
+      if (b.уровень > 0) low = Math.min(low, p.y - p.радиус);
+      top = Math.max(top, p.y + p.радиус);
+    }
+    for (const l of листья) { low = Math.min(low, l.y - l.длина); top = Math.max(top, l.y + l.длина); }
+    const joint = ветки[0].точки.filter(p => p.y <= low && p.x === 0 && p.z === 0).at(-1)?.y ?? 0;
+    if (joint > 0) {
+      const lift = Math.max(0, (0.40 * top - joint) / 0.60);
+      const raise = (p: { y: number }) => { p.y += lift * Math.min(1, p.y / joint); };
+      for (const b of ветки) b.точки.forEach(raise);
+      листья.forEach(raise);
     }
   }
   return { вид, высота: H, размах, ветки, листья };

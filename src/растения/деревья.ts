@@ -21,7 +21,7 @@
 import * as THREE from 'three';
 import { cardShareGLSL, crownImpostor, crownLevels } from './crown-impostor.ts';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { type Вид, ВИДЫ, КУСТЫ, type Скелет, вырастить } from './дерево.ts';
+import { type Вид, ВИДЫ, КУСТЫ, type Скелет, вырастить, horizontalEnvelope, openCrownOffset } from './дерево.ts';
 import type { ОбщийВетер } from './показ.ts';
 
 /** Сколько разных деревьев на вид. */
@@ -89,14 +89,12 @@ export const ПОРЯДОК_ЛИСТВЫ = ['прямоугольник', 'ро�
 const оттенок = (п: Pick<Посадка, 'вариант'>): number => 0.9 + 0.2 * ((п.вариант * 0.618) % 1);
 
 /** Одно дерево в мире: где, какое и как повёрнуто. */
-function templateIndex(tree: Посадка) {
-  return tree.вариант % ВАРИАНТОВ + (tree.кПроезду ? ВАРИАНТОВ : 0);
-}
 export interface ОбмерКроны {
   высота: number; длина: number; ширина: number; смещениеX: number; смещениеZ: number;
 }
 export interface Посадка {
   readonly обмер?: ОбмерКроны;
+  readonly spread?: { along: number; across: number };
   readonly кПроезду?: boolean;
   readonly x: number;
   readonly z: number;
@@ -408,6 +406,7 @@ attribute float treeSlot;
 uniform vec3 uLeafEye;
 uniform vec3 uSunDir;
 varying vec3 vLeaf;
+varying vec3 vBlade;
 varying float vTrans;
 varying float vFade;
 
@@ -429,7 +428,9 @@ const ЛИСТ_ТЕЛО = /* glsl */`
 
   float cs = cos(t0.w), sn = sin(t0.w), S = t1.x;
   vec2 stretch = vec2(a.x * t3.z, a.z * t3.w);
-  vec2 lean = texelFetch(uTreeData, ivec2(lo, 4), 0).xy * a.y;
+  vec4 form = texelFetch(uTreeData, ivec2(lo, 4), 0);
+  vec2 lean = form.xy * a.y;
+  vBlade = vec3(position.xy, form.z);
   vec3 anchor = vec3(cs * stretch.x - sn * stretch.y + lean.x, a.y * S,
     sn * stretch.x + cs * stretch.y + lean.y) + vec3(t0.x, t0.y, t0.z);
   vec3 dir = normalize(vec3(cs * b.x - sn * b.z, b.y, sn * b.x + cs * b.z));
@@ -450,8 +451,9 @@ const ЛИСТ_ТЕЛО = /* glsl */`
   float eyeD = distance(uLeafEye.xz, t0.xz);
   float share = clamp(${(ПОЛНО * ПОЛНО).toFixed(1)} / max(eyeD * eyeD, 1.0), ${ПОЛ}, 1.0);
   float rank = (float(j) + 0.5) / t1.z;
-  float len = a.w * S * inversesqrt(share) * (1.0 - smoothstep(share * 0.8, share, rank));
-  vec3 leafP = anchor + dir * position.y * len + side * position.x * len * 0.32;
+  float leafScale = mix(S, min(S, max(t3.z, t3.w)), form.z);
+  float len = a.w * leafScale * inversesqrt(share) * (1.0 - smoothstep(share * 0.8, share, rank));
+  vec3 leafP = anchor + dir * position.y * len + side * position.x * len * mix(0.32, 0.46, form.z);
 
   // свет объёма: наполовину от листа, наполовину от середины кроны
   vec3 centre = vec3(t0.x, t0.y + H * 0.62, t0.z);
@@ -460,12 +462,23 @@ const ЛИСТ_ТЕЛО = /* glsl */`
   vec3 objectNormal = normalize(mix(face * facing, out3, 0.55));
   float bright = (0.8 + 0.4 * r1) * (facing < 0.0 ? 1.18 : 1.0);
   vec3 col = t2.rgb * bright;
+  col *= mix(vec3(1.0), mix(vec3(0.74,0.83,0.84), vec3(1.13,1.08,0.90),
+    clamp(a.y / max(0.1,t1.w) * 0.68 + r2 * 0.30, 0.0, 1.0)), form.z);
   col = mix(col, vec3(0.5, 0.42, 0.1), step(0.985, r3) * 0.8);
   // внутрь кроны и на дальнюю её сторону света меньше
   float toCam = dot(out3, normalize(uCam - centre));
   col *= mix(0.68, 1.05, smoothstep(-0.8, 0.7, toCam));
   vLeaf = col;
   vTrans = 0.55 * pow(max(dot(normalize(leafP - uCam), uSunDir), 0.0), 4.0);
+`;
+
+// Ovate blades taper at the petiole and at the tip. Use the same cutout in
+// the depth pass; the original debugging primitives keep their full outline.
+const bladeCutout = РАСТВОРИТЬ_ТОЧКУ + `
+  if (vBlade.z > 0.5) {
+    float width = 4.0 * vBlade.y * (1.0 - vBlade.y) * (1.16 - 0.31 * vBlade.y);
+    if (abs(vBlade.x) > width) discard;
+  }
 `;
 
 export interface ЦенаДеревьев {
@@ -489,7 +502,11 @@ export interface Деревья {
  * листьев видно, считается от места раскладки, а не от глаза, как до 27.09.
  */
 export function создатьДеревья(сцена: THREE.Scene, солнце: THREE.DirectionalLight, ветер: ОбщийВетер,
-  как: { редеть?: 'ступенями'; город?: boolean; кроныНадПроездом?: boolean } = {}): Деревья {
+  как: { редеть?: 'ступенями'; город?: boolean; кроныНадПроездом?: boolean; формованныеКроны?: boolean } = {}): Деревья {
+  function templateIndex(tree: Посадка) {
+    const group = !tree.кПроезду ? 0 : как.формованныеКроны && !tree.spread ? 2 : 1;
+    return tree.вариант % ВАРИАНТОВ + group * ВАРИАНТОВ;
+  }
   // В плотном квартале отдельные листья переходят в крону раньше.
   // Дальняя модель построена из того же скелета и остаётся до горизонта.
   const shrubFar = как.город ? 44 : КУСТ_ДАЛЬ;
@@ -504,12 +521,16 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
   }>();
   // Измеряем сам шаблон один раз. Ствол остаётся на точке инвентаризации,
   // а верхняя часть смещается к центру снятого с воздуха контура кроны.
-  const размеры = new Map<string, { x: number; z: number; top: number; midY: number; midX: number; midZ: number }>();
+  const размеры = new Map<string, { x: number; z: number; top: number; midY: number; midX: number; midZ: number; envelope: ReturnType<typeof horizontalEnvelope> }>();
   const листья: number[] = [];
   for (const вид of Object.keys(ВИДЫ) as Вид[]) {
-    const count = как.кроныНадПроездом && (вид === 'липа' || вид === 'клён' || вид === 'берёза') ? ВАРИАНТОВ*2 : ВАРИАНТОВ;
+    const deciduous = вид === 'липа' || вид === 'клён' || вид === 'берёза';
+    const extra = deciduous ? Number(!!как.формованныеКроны) + Number(!!как.кроныНадПроездом) : 0;
+    const count = ВАРИАНТОВ * (1 + extra);
     for (let в = 0; в < count; в++) {
-      const с = вырастить(вид, в + 1, { кПроезду: в >= ВАРИАНТОВ });
+      const wide = в >= ВАРИАНТОВ, lifted = wide && в < 2 * ВАРИАНТОВ && !!как.формованныеКроны;
+      const variant = в % ВАРИАНТОВ + (wide ? ВАРИАНТОВ : 0) + 1;
+      const с = вырастить(вид, variant, { кПроезду: wide, высокийШтамб: lifted });
       // перемешать: первые N листьев должны лечь по всей кроне
       const порядок = с.листья.map((_, i) => i);
       let h = 2166136261 ^ (в * 131 + вид.length);
@@ -527,7 +548,7 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
       }
       const n = Math.max(1, с.листья.length);
       размеры.set(`${вид}:${в}`, { x: Math.max(0.1, maxX-minX), z: Math.max(0.1, maxZ-minZ),
-        top: Math.max(0.1,topY), midX: sumX/n, midY: Math.max(0.1,sumY/n), midZ: sumZ/n });
+        top: Math.max(0.1,topY), midX: sumX/n, midY: Math.max(0.1,sumY/n), midZ: sumZ/n, envelope: horizontalEnvelope(с, в >= ВАРИАНТОВ) });
       const начало = листья.length / 12;
       for (const i of порядок) {
         const л = с.листья[i];
@@ -574,9 +595,9 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
     shader.vertexShader = ЛИСТ_ВЕРШИНА + shader.vertexShader
       .replace('#include <beginnormal_vertex>', ЛИСТ_ТЕЛО)
       .replace('#include <begin_vertex>', 'vec3 transformed = leafP;');
-    shader.fragmentShader = 'varying vec3 vLeaf;\nvarying float vTrans;\nuniform vec3 uSunColor;\n' + РАСТВОРИТЬ + shader.fragmentShader
-      .replace('void main() {', РАСТВОРИТЬ_ТОЧКУ)
-      .replace('#include <color_fragment>', 'diffuseColor.rgb *= vLeaf;')
+    shader.fragmentShader = 'varying vec3 vLeaf;\nvarying vec3 vBlade;\nvarying float vTrans;\nuniform vec3 uSunColor;\n' + РАСТВОРИТЬ + shader.fragmentShader
+      .replace('void main() {', bladeCutout)
+      .replace('#include <color_fragment>', 'diffuseColor.rgb *= vLeaf * (1.0 + vBlade.z * (0.10 * vBlade.x + 0.07 * vBlade.y));')
       .replace('#include <normal_fragment_begin>',
         'float faceDirection = 1.0;\nvec3 normal = normalize( vNormal );\nvec3 nonPerturbedNormal = normal;')
       .replace('#include <envmap_fragment>', 'outgoingLight += diffuseColor.rgb * uSunColor * vTrans;');
@@ -589,7 +610,7 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
     shader.vertexShader = ЛИСТ_ВЕРШИНА + shader.vertexShader
       .replace('#include <begin_vertex>', ЛИСТ_ТЕЛО + '\nvec3 transformed = leafP;');
     // тень растворяется вместе с листом, иначе на газоне лежала бы тень невидимого дерева
-    shader.fragmentShader = РАСТВОРИТЬ + shader.fragmentShader.replace('void main() {', РАСТВОРИТЬ_ТОЧКУ);
+    shader.fragmentShader = 'varying vec3 vBlade;\n' + РАСТВОРИТЬ + shader.fragmentShader.replace('void main() {', bladeCutout);
   };
   теньЛиста.customProgramCacheKey = () => 'лист-тень';
 
@@ -636,18 +657,25 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
   };
   задатьФорму('прямоугольник');
 
-  const surveyTransforms = new WeakMap<Посадка, { x: number; y: number; z: number; leanX: number; leanZ: number }>();
-  function fitSurvey(p: Посадка) {
-    if (!p.обмер) return;
-    const record = p.обмер, dims = размеры.get(`${p.вид}:${templateIndex(p)}`)!;
+  const plantTransforms = new WeakMap<Посадка, { x: number; y: number; z: number; leanX: number; leanZ: number }>();
+  function fitPlant(p: Посадка) {
+    if (!p.spread && !p.обмер) return;
+    const dims = размеры.get(`${p.вид}:${templateIndex(p)}`)!;
+    if (p.spread) {
+      const { radius, top } = dims.envelope;
+      plantTransforms.set(p, { x: p.spread.along / radius, z: p.spread.across / radius,
+        y: p.масштаб * ВИДЫ[p.вид].высота / top, leanX: 0, leanZ: 0 });
+      return;
+    }
+    const record = p.обмер!;
     const x = record.длина / dims.x, y = record.высота / dims.top, z = record.ширина / dims.z;
     const c = Math.cos(p.курс), s = Math.sin(p.курс);
     const leanX = (record.смещениеX - c * dims.midX * x + s * dims.midZ * z) / dims.midY;
     const leanZ = (record.смещениеZ - s * dims.midX * x - c * dims.midZ * z) / dims.midY;
-    surveyTransforms.set(p, { x, y, z, leanX, leanZ });
+    plantTransforms.set(p, { x, y, z, leanX, leanZ });
   }
   function trunkMatrix(p: Посадка, m: THREE.Matrix4, at: THREE.Vector3, rot: THREE.Quaternion, scale: THREE.Vector3) {
-    const fit = surveyTransforms.get(p);
+    const fit = plantTransforms.get(p);
     if (fit) scale.set(fit.x, fit.y, fit.z);
     else scale.setScalar(p.масштаб);
     m.compose(at.set(p.x,p.низ,p.z), rot, scale);
@@ -664,7 +692,7 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
     const reach = (height + 5) / Math.max(0.06, sunDir.y);
     top.set(p.x, p.низ + height * 0.5, p.z);
     shadowEnd.copy(top).addScaledVector(sunDir, -reach);
-    const reachXZ = p.обмер ? Math.hypot(p.обмер.смещениеX, p.обмер.смещениеZ) + 0.5 * Math.max(p.обмер.длина,p.обмер.ширина) : 0;
+    const reachXZ = p.spread ? (1 + openCrownOffset) * p.spread.along : p.обмер ? Math.hypot(p.обмер.смещениеX, p.обмер.смещениеZ) + 0.5 * Math.max(p.обмер.длина,p.обмер.ширина) : 0;
     const guard = Math.max(height * 1.15, reachXZ) + ШАГ_РАСКЛАДКИ + (distance + height + reach) * 0.16 + 2;
     return зрениеКрон.planes.every(plane =>
       Math.max(plane.distanceToPoint(top), plane.distanceToPoint(shadowEnd)) >= -guard);
@@ -740,14 +768,14 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
       const ближе = Math.max(d - ШАГ_РАСКЛАДКИ, 1);
       const n = Math.ceil(ш.листьев * Math.min(1, Math.max(ПОЛ, (ПОЛНО / ближе) ** 2)));
       деревоДанные.set([п.x, п.низ, п.z, п.курс], (0 * МАКС + i) * 4);
-      const fit = surveyTransforms.get(п);
+      const fit = plantTransforms.get(п);
       деревоДанные.set([fit?.y ?? п.масштаб, ш.начало, ш.листьев, ш.с.высота], (1 * МАКС + i) * 4);
       const в = оттенок(п);
       деревоДанные.set([ш.цвет.r * в, ш.цвет.g * в, ш.цвет.b * в, 1], (2 * МАКС + i) * 4);
       const куст = КУСТЫ.includes(п.вид);
       деревоДанные.set([куст ? shrubFar : крайДеревьев, куст ? shrubBand : полосаДерева,
         fit?.x ?? п.масштаб, fit?.z ?? п.масштаб], (3 * МАКС + i) * 4);
-      деревоДанные.set([fit?.leanX ?? 0, fit?.leanZ ?? 0, 0, 0], (4 * МАКС + i) * 4);
+      деревоДанные.set([fit?.leanX ?? 0, fit?.leanZ ?? 0, п.spread ? 1 : 0, 0], (4 * МАКС + i) * 4);
       суммаДанные[i * 4] = сумма;
       сумма += n;
       концы.push(сумма);
@@ -786,7 +814,7 @@ export function создатьДеревья(сцена: THREE.Scene, солнц
       фильтрыКрон.length = 0;
       const группы = new Map<string, Map<string, Посадка[]>>();
       for (const п of новые) {
-        fitSurvey(п);
+        fitPlant(п);
         const вид = `${п.вид}:${templateIndex(п)}`;
         let клетки = группы.get(вид);
         if (!клетки) группы.set(вид, клетки = new Map());

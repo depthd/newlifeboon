@@ -78,7 +78,9 @@ export function perennialBorders(plan: District, ground: (x: number, z: number) 
     }
   }
   const courtHouses = new Set(plan.residentialCourts.map((court) => court.buildingId));
-  for (const { gardens } of plan.frontages)
+  const managed = new Set(plan.underplants ? plan.courtFloors.map(f => f.blockId) : []);
+  for (const [blockId, { gardens }] of plan.frontages.entries()) {
+    if (managed.has(blockId)) continue;
     for (const { poly, seed, building } of gardens) {
       if (poly.length === 4) {
         const [a, b, c, d] = poly;
@@ -100,6 +102,7 @@ export function perennialBorders(plan: District, ground: (x: number, z: number) 
       // The front layer of flowers leaves the inner half for woody plants.
       drift(poly, mix(a, left, 0.43), mix(b, right, 0.43), mix(a, left, 0.83), mix(b, right, 0.83), seed, -0.023);
     }
+  }
   for (const [i, bay] of plan.restBays.entries()) {
     const [a,b,c,d] = bay.bed;
     drift(bay.bed,a,b,d,c,(plan.seed+i*251)>>>0,0.07);

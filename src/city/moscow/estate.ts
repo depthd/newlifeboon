@@ -320,7 +320,12 @@ function courtyard(lot: P[], depth: number, passages: EstatePassage[], rng: Rand
 /** block.widths[i] is the half carriageway width on poly[i] -> poly[i+1].
  * Input is a convex, positively wound axis polygon. An unusable parcel yields empty arrays.
  */
-export function estateFabric(block: Block, random: Random, housingClass: HousingClass): EstateFabric {
+export function estateFabric(
+  block: Block,
+  random: Random,
+  housingClass: HousingClass,
+  reserveArrival = false,
+): EstateFabric {
   const out: EstateFabric = { buildings: [], yards: [], passages: [], promenades: [] };
   if (
     !convex(block.poly) ||
@@ -328,12 +333,24 @@ export function estateFabric(block: Block, random: Random, housingClass: Housing
     block.widths.some((w) => !Number.isFinite(w) || w < 0)
   )
     return out;
-  const setback = 2.4,
-    pr = profiles[housingClass];
-  const offsets = block.widths.map((w) => w + sidewalkWidth(w) + setback);
+  const pr = profiles[housingClass];
+  const street = sides(block.poly);
+  const setbacks = block.widths.map(() => 2.4);
+  // A protected court needs space to arrive outside the residential wings.
+  // Reserve one quiet frontage before placing houses, alongside its pedestrian gate.
+  if (reserveArrival) {
+    const candidates = street
+      .map((edge, i) => ({ i, length: edge.length, width: block.widths[i] }))
+      .filter((e) => e.length >= 52)
+      .sort((a, b) => a.width - b.width || b.length - a.length);
+    if (candidates.length) {
+      const first = candidates[0];
+      setbacks[first.i] = area(block.poly) > 10500 ? 13.3 : 9.5;
+    }
+  }
+  const offsets = block.widths.map((w, i) => w + sidewalkWidth(w) + setbacks[i]);
   const lot = inset(block.poly, offsets);
   if (lot.length < 3 || area(lot) < 480) return out;
-  const street = sides(block.poly);
   for (const [parcelId, cell] of parcels(lot, out.promenades).entries()) {
     const depth = pr.depth + random() * 1.8;
     const core = inset(cell, depth + 5);
@@ -369,7 +386,7 @@ export function estateFabric(block: Block, random: Random, housingClass: Housing
       // Use the court-side projected midpoint, so acute corners cannot hide the gate.
       const [l, r] = span(core, f.x);
       const t = Math.max(6, Math.min(f.length - 6, (l + r) / 2));
-      const a = f.at(t, edge >= 0 ? -setback : -5);
+      const a = f.at(t, edge >= 0 ? -setbacks[edge] : -5);
       const b = project(a, ...nearestEdge(a, core));
       const width = e === service ? 6.5 : 3.2;
       if (dist(a, b) < 1) continue;

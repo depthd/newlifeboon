@@ -1,3 +1,4 @@
+import { courtUseNames } from "./court-uses.ts";
 import { center, dist, mix, project, type Street, type Yard, type P } from './geometry.ts';
 import type { Link } from './access.ts';
 import type { Venue } from './commerce.ts';
@@ -133,7 +134,7 @@ export function cityPlaces(
       yardIndex: i,
       kind: 'court',
       label:
-        (yard.kind === 'play' ? 'Детская площадка' : 'Спортивный двор') + ' · квартал ' + (yard.blockId + 1),
+        (yard.use ? courtUseNames[yard.use] : yard.kind === 'play' ? 'Детская площадка' : 'Спортивный двор') + ' · квартал ' + (yard.blockId + 1),
       at,
       approach,
       facing: { x: target.x - approach.x, z: target.z - approach.z },

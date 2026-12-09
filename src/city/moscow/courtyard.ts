@@ -46,7 +46,20 @@ export interface ParkingCourt {
     poly: P[]; // Entry throat, or approach on the shared drive for a parallel row.
   };
 }
+/** Horizontal radii of the foliage envelope in its own axes. */
+export interface PlantSpread {
+  along: number;
+  across: number;
+  heading: number;
+}
+export interface CourtyardShrub {
+  at: P;
+  heightM: number;
+  lilac: boolean;
+  spread?: PlantSpread;
+}
 export interface CourtyardTree {
+  spread?: PlantSpread;
   survey?: import('./minties-trees.ts').TreeSurvey;
   at: P;
   streetRow?: true;
@@ -61,7 +74,8 @@ export interface YardEquipment {
   kind:
     | 'slide' | 'toddler-house' | 'bridge-tower' | 'swing' | 'nest-swing'
     | 'sandbox' | 'shaded-sandbox' | 'spring-rider' | 'rope-pyramid' | 'hopscotch'
-    | 'pull-up-bars' | 'parallel-bars' | 'exercise-bench' | 'goal';
+    | 'pull-up-bars' | 'parallel-bars' | 'exercise-bench' | 'goal'
+    | 'ping-pong' | 'shade-bench' | 'drying-frame' | 'court-bench';
   yardIndex: number;
   headingRad: number; // Local length axis; goals face into the field.
   lengthM: number;
@@ -74,7 +88,7 @@ export interface CourtyardDetails {
   parking: ParkingCourt[];
   trees: CourtyardTree[];
   equipment: YardEquipment[];
-  shrubs: { at: P; heightM: number; lilac: boolean }[];
+  shrubs: CourtyardShrub[];
 }
 
 // Link stores centre lines only. These half-widths reserve the rendered path and its edge.
@@ -567,11 +581,26 @@ export function courtyardDetails(
       }
     }
 
-    if (yard.kind === 'pitch') {
+    if (yard.use==='table-tennis') {
+      place([['ping-pong',2.74,1.525,2.85]],0,-0.16,'sport');
+      place([['court-bench',1.8,0.64,1.15]],0.55,0.6,'sport',Math.PI);
+      return;
+    }
+    if (yard.use==='terrace') {
+      place([['shade-bench',3.65,2.55,2.43],['court-bench',1.85,0.64,1.18]],-0.31,-0.36,'junior');
+      place([['court-bench',1.85,0.64,1.18]],0.48,0.34,'junior',Math.PI);
+      return;
+    }
+    if (yard.use==='household') {
+      place([['drying-frame',3.45,1.24,2.2]],0.12,-0.2,'junior');
+      place([['court-bench',1.8,0.64,1.15]],-0.6,0.42,'junior');
+      return;
+    }
+    if (yard.kind === 'pitch'||yard.use==='fitness') {
       // Preserve the center of the marked pitch for ball games. If a checked
       // rectangle cannot fit, use the same site for a compact workout area.
       let fieldInstalled = false;
-      field: for (const shift of [0, -1.8, 1.8]) {
+      field: for (const shift of yard.kind==='pitch'?[0, -1.8, 1.8]:[]) {
         for (const trim of [2.4, 4, 6]) {
           if (length - 2 * trim < 9) continue;
           const pair = [lo + trim, hi - trim].map(
@@ -614,7 +643,7 @@ export function courtyardDetails(
       return;
     }
 
-    const active = size >= 145 && (length / width > 1.35 || size > 365);
+    const active = yard.use==='shared-play' || (yard.use!=='young-play' && size >= 145 && (length / width > 1.35 || size > 365));
     if (active) {
       place([bridge, slide, house], -0.12, -0.21, 'active');
       place([nest, swing, net], 0.58, -0.2, 'active');

@@ -34,6 +34,31 @@ export function obstacleOutlines(plan: District, rails: Rail[] = []): Obstacle[]
     outlines.push({ poly, closed, level });
   }
   for (const bay of plan.restBays) add(bay.seat,true);
+  for (const e of plan.equipment) {
+    const theta = e.headingRad,
+      co = Math.cos(theta),
+      si = Math.sin(theta);
+    const box = (x: number, z: number, length: number, depth: number) =>
+      add(
+        rect(
+          {
+            x: e.at.x + x * co - z * si,
+            z: e.at.z + x * si + z * co,
+          },
+          theta,
+          length,
+          depth,
+        ),
+        true,
+      );
+    if (e.kind === 'ping-pong' || e.kind === 'court-bench') box(0, 0, e.lengthM, e.widthM);
+    if (e.kind === 'shade-bench') {
+      box(0, -e.widthM * 0.18, Math.min(2.4, e.lengthM * 0.77), 0.6);
+      for (const x of [-0.44, 0.44])
+        for (const z of [-0.43, 0.43]) box(x * e.lengthM, z * e.widthM, 0.13, 0.13);
+    }
+    if (e.kind === 'drying-frame') for (const end of [-0.5, 0.5]) box(e.lengthM * end, 0, 0.09, 0.09);
+  }
   for(const floor of plan.courtFloors??[]) for(const place of floor.commons)
     for(const outline of place.obstacles)add(outline,true);
   for (const car of plan.parkedCars) add(carOutline(car), true, car.groundY);

@@ -1,7 +1,8 @@
 import { visitorParking } from './visitor-parking.ts';
 import type { ParkingCourt } from './courtyard.ts';
+import { courtPlanting } from './court-planting.ts';
 import { planCourtFloor, plantCourtFloor } from './court-floor.ts';
-import { addSharedPlay, completeCourtWalks } from './court-walks.ts';
+import { addCourtGrounds, completeCourtWalks } from './court-walks.ts';
 import { courtProfile } from './court-profile.ts';
 import { surveyedTrees } from './minties-trees.ts';
 import { isSurveyEquipment, municipalFurniture, type SurveyFurniture } from './minties-furniture.ts';
@@ -52,6 +53,8 @@ import { assignAddresses } from './addresses.ts';
 import { assignRetail, historicRetailChance } from './retail.ts';
 import { residentialLandscape } from './residential-landscape.ts';
 import { courtyardDetails } from './courtyard.ts';
+import { fiveStoreyBlocks, fiveStoreyFabric } from './five-storey-blocks.ts';
+import { assignCourtUses, customCourtUse, sharedGardenEnds } from './court-uses.ts';
 export type { Fabric } from './land-use.ts';
 export type Mode = Fabric | 'city';
 
@@ -118,15 +121,29 @@ function districtLayout(mode: Mode, seed: number, landscape: Landform = 'auto', 
         dist(p, s.b) > limits[i][1] + 5.5,
     );
   const surveyed = mode === 'city' && !kirov ? mintiesBlocks(blocks, seed, gateAllowed) : new Map<never,never>();
+  const olderBlocks = mode === 'city' && !kirov ? fiveStoreyBlocks(blocks, new Set(surveyed.keys()), seed) : new Set<number>();
   const plannedStops = transitPlan.places.map(p => p.at);
+  const protectedAccess = blocks.map((block) => {
+    if (kirov) return true;
+    const districtX = Math.floor(block.location.x / 460);
+    const districtZ = Math.floor(block.location.z / 460);
+    return (
+      block.use !== 'employment' &&
+      зерно(seed ^ Math.imul(districtX + 1, 0x863b) ^ Math.imul(districtZ + 1, 0xa051))() < 0.74
+    );
+  });
   const parcels = blocks.map((block) => {
     const mapped = surveyed.get(block.id);
     if (mapped) return { buildings: mapped.buildings, yards: mapped.yards };
     if (pilot && block.id === 4) return {buildings:pilot.buildings,yards:pilot.yards};
     const random = зерно(seed ^ Math.imul(block.id + 1, 0x45d9f3b));
     if (block.use === 'park') return { buildings: [] as Building[], yards: [] as Yard[] };
+    if (olderBlocks.has(block.id)) {
+      const parcel = fiveStoreyFabric(block,random,seed);
+      if (parcel.buildings.length) return parcel;
+    }
     if (block.fabric === 'estate' && block.use !== 'education') {
-      const estate = estateFabric(block, random, block.housingClass);
+      const estate = estateFabric(block, random, block.housingClass, protectedAccess[block.id] && !kirov);
       if (estate.buildings.length) return estate;
     }
     return block.fabric === 'center'
@@ -138,14 +155,14 @@ function districtLayout(mode: Mode, seed: number, landscape: Landform = 'auto', 
           block.use === 'education' ? 'campus' : block.use === 'employment' ? 'market' : 'residential',
         );
   });
+  for (const block of blocks)
+    if (block.fabric === 'center' && block.use !== 'park' && !surveyed.has(block.id) && !kirov)
+      sharedGardenEnds(parcels[block.id].yards, parcels[block.id].buildings);
   // Cluster access policies by neighbourhood. A protected estate must use the
   // gaps reserved by its footprint designer instead of a generic gate-to-gate drive.
-  const protectedPassages = blocks.map((b, i) => {
-    const parcel = parcels[i];
-    if (!('passages' in parcel) || !Array.isArray(parcel.passages)) return undefined;
-    const districtX = Math.floor(b.location.x / 460), districtZ = Math.floor(b.location.z / 460);
-    const protectedArea = зерно(seed ^ Math.imul(districtX + 1, 0x863b) ^ Math.imul(districtZ + 1, 0xa051))() < 0.74;
-    return kirov || (b.use !== 'employment' && protectedArea) ? (parcel as ReturnType<typeof estateFabric>).passages : undefined;
+  const protectedPassages = parcels.map((parcel, i) => {
+    if (protectedAccess[i] && 'passages' in parcel && Array.isArray(parcel.passages))
+      return (parcel as ReturnType<typeof estateFabric>).passages;
   });
   const residentialCourts = blocks.map((block, i) => {
     if (surveyed.has(i) || kirov || mode !== 'city' || block.fabric !== 'micro' || block.use !== 'residential') return null;
@@ -185,7 +202,15 @@ function districtLayout(mode: Mode, seed: number, landscape: Landform = 'auto', 
       seed + i,
       residentialCourts[i]?.footprint,
     );
-    addSharedPlay(block, parcels[i].buildings, parcels[i].yards, access[i], profile);
+    addCourtGrounds(block, parcels[i].buildings, parcels[i].yards, access[i], profile);
+    assignCourtUses(
+      parcels[i].yards,
+      parcels[i].buildings,
+      access[i],
+      profile,
+      seed + i,
+      residentialCourts[i]?.meta.play,
+    );
     if (protectedPassages[i])
       visitorLots.set(
         i,
@@ -273,6 +298,7 @@ function districtLayout(mode: Mode, seed: number, landscape: Landform = 'auto', 
     b.fabric !== 'estate' || surveyed.has(i)
       ? []
       : parcels[i].yards.flatMap((yard, j) => {
+          if (customCourtUse(yard.use)) return [];
           const occupied = courts[i].parking.flatMap((l) => [
             l.aisle,
             l.connection.poly,
@@ -440,11 +466,9 @@ function districtLayout(mode: Mode, seed: number, landscape: Landform = 'auto', 
     ),
     shrubs: courts.flatMap((c, i) => c.shrubs.map(s => ({ ...s, blockId: i }))),
     trees: courts.flatMap((c, i) => c.trees.map((t) => ({ ...t, blockId: i }))),
-    equipment: courts.flatMap((c, i) =>
-      blocks[i].fabric === 'estate' && !surveyed.has(i)
-        ? []
-        : c.equipment.map((e) => ({ ...e, wornPlay: !!pilot?.fiveStorey && i === 4 && pilot.yards[e.yardIndex].kind === 'play', blockId: i, yardIndex: e.yardIndex + offsets[i].yard })),
-    ),
+    equipment: courts.flatMap((c, i) => c.equipment
+      .filter(e=>blocks[i].fabric!=='estate'||surveyed.has(i)||customCourtUse(parcels[i].yards[e.yardIndex].use))
+      .map(e=>({...e,wornPlay:!!pilot?.fiveStorey&&i===4&&pilot.yards[e.yardIndex].kind==='play',blockId:i,yardIndex:e.yardIndex+offsets[i].yard}))),
     region: 'RU-MOW',
     mode,
     seed,
@@ -555,7 +579,8 @@ export function generateDistrict(...args: Parameters<typeof districtLayout>) {
     .filter((b) => b.use !== 'park' && !sourceIds.has(b.id) && !(plan.kirov && b.id === 4))
     .map((b) => planCourtFloor(plan, b.id));
   for (const floor of courtFloors) plantCourtFloor(plan, floor, boundaries);
-  return { ...plan, courtFloors, parcelBoundaries: boundaries };
+  const underplants = courtPlanting(plan, courtFloors);
+  return { ...plan, courtFloors, underplants, parcelBoundaries: boundaries };
 }
 export type District = ReturnType<typeof generateDistrict>;
 

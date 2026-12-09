@@ -21,7 +21,7 @@ export interface Street {
   width: number;
 }
 export interface Building {
-  series?: 'five-storey-brick';
+  series?: 'five-storey-brick' | 'five-storey-panel';
   surveyHeight?: {
     objectId: number; heightM: number; flatRoof: boolean; floors?: number; year?: number;
     wallMaterial?: 'panel' | 'brick' | 'block' | 'timber' | 'steel' | 'concrete';
@@ -40,6 +40,9 @@ export interface Building {
 export interface Yard {
   kind: 'garden' | 'play' | 'pitch';
   poly: P[];
+  /** Houses whose entrances share the space between their facades. */
+  servedHouses?: string[];
+  use?: 'young-play' | 'shared-play' | 'fitness' | 'table-tennis' | 'terrace' | 'household';
 }
 export const dist = (a: P, b: P) => Math.hypot(a.x - b.x, a.z - b.z);
 export const mix = (a: P, b: P, t: number): P => ({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t });

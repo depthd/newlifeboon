@@ -4,7 +4,8 @@ import type { Material } from '../../surface/index.ts';
 import type { Link } from './access.ts';
 import { clipGround, groundFacets } from './terrain.ts';
 import { cross, dist, inside, mix, project, type P } from './geometry.ts';
-import type { Surfaces } from './scene-geometry.ts';
+import type { Point3, Surfaces } from './scene-geometry.ts';
+import type { DrivewayAprons } from './driveway-aprons.ts';
 import { sourcePoint, surveyFeatures, surveyWorld, type SurveyPlacement } from './survey-paving.ts';
 
 // TDB500V material codes. Surface geometry and pedestrian/parking uses come from the survey.
@@ -98,6 +99,7 @@ export function surveyedGround(
   paths: Link[],
   surfaces: Surfaces,
   base: (p: P) => number,
+  openings: DrivewayAprons,
 ) {
   lawnBase(t, surfaces, base);
   const { covers, kerbs } = surveyFeatures(t);
@@ -116,10 +118,11 @@ export function surveyedGround(
     for (const tri of triangles(f.rings)) {
       const clipped = trim(tri, boundary);
       if (clipped.length < 3) continue;
-      for (const cell of groundFacets(clipped.map((p) => surveyWorld(t, p)))) {
+      const world = clipped.map((p) => surveyWorld(t, p));
+      for (const part of openings.cut(world, true)) for (const cell of groundFacets(part)) {
         const corners = cell.map((p) => ({
           ...p,
-          y: base(p) + (paved ? rise : 0.012),
+          y: base(p) + openings.level(p, paved ? rise : 0.012),
           tint: paved ? color : mutedSoil(p, f.code === 2404 || f.code === 2402 || f.code === 2307 ? lawnTone(t, p) : color),
         }));
         for (let i = 2; i < corners.length; i++) {
@@ -152,6 +155,19 @@ export function surveyedGround(
       }
     }
   }
+  const kerbFace = (a: Point3, b: Point3, c: Point3, tone: string, bearing: number) => {
+    const det = cross(a, b, c);
+    if (Math.abs(det) < 1e-8) return;
+    for (const part of openings.cut([a, b, c], true)) {
+      const corners = part.map(p => {
+        const y = a.y + ((b.y-a.y)*cross(a,p,c) + (c.y-a.y)*cross(a,b,p)) / det;
+        const ground = base(p);
+        return {...p, y: ground + openings.level(p, y-ground)};
+      });
+      for (let i=2; i<corners.length; i++)
+        surfaces.triangle(corners[0], corners[i-1], corners[i], tone, 'curb', 'curb', bearing);
+    }
+  };
   for (const kerb of kerbs) {
     for (let i = 1; i < kerb.path.length; i++) {
       const a = surveyWorld(t, kerb.path[i - 1]),
@@ -181,15 +197,15 @@ export function surveyedGround(
           farLeft = corner(end, 1, rise),
           farRight = corner(end, -1, rise);
         const bearing = Math.atan2(end.z - start.z, end.x - start.x);
-        surfaces.triangle(left, right, farRight, '#a6a396', 'curb', 'curb', bearing);
-        surfaces.triangle(left, farRight, farLeft, '#a6a396', 'curb', 'curb', bearing);
+        kerbFace(left, right, farRight, '#a6a396', bearing);
+        kerbFace(left, farRight, farLeft, '#a6a396', bearing);
         for (const k of [-1, 1]) {
           const l = corner(start, k, rise),
             r = corner(end, k, rise),
             u = corner(start, k * 1.14, 0.015),
             v = corner(end, k * 1.14, 0.015);
-          surfaces.triangle(l, u, v, '#949286', 'curb', 'curb', bearing);
-          surfaces.triangle(l, v, r, '#949286', 'curb', 'curb', bearing);
+          kerbFace(l, u, v, '#949286', bearing);
+          kerbFace(l, v, r, '#949286', bearing);
         }
       }
     }

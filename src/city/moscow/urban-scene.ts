@@ -1,9 +1,10 @@
+import { apronDepth, drivewayAprons, drivewayBackRun, drivewayRise } from './driveway-aprons.ts';
 import { drawCourtFloor } from './court-floor-scene.ts';
 import * as THREE from 'three';
 import { polygon, subtract } from '../../surface/clip.ts';
 import type { Material } from '../../surface/index.ts';
 import type { District } from './district.ts';
-import { inside, dist, fits, mix, project, segmentDistance, type P } from './geometry.ts';
+import { inside, dist, fits, mix, project, rect, segmentDistance, type P } from './geometry.ts';
 import { carriagewayGrades } from './carriageway-grade.ts';
 import { elevation, groundFacets, TERRAIN_STEP } from './terrain.ts';
 import { Instances, Surfaces } from './scene-geometry.ts';
@@ -58,6 +59,10 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
   const residential = new Set(plan.residentialCourts.map(court => court.blockId));
   const managed = new Set(plan.courtFloors.map(f=>f.blockId));
   const mapped = new Map(plan.sourcePlacements.map(s => [s.blockId, s]));
+  const openings = plan.blocks.map(b => drivewayAprons(
+    managed.has(b.id) || residential.has(b.id) || mapped.has(b.id) ? plan.ramps.filter(r => r.blockId === b.id) : [],
+    mapped.has(b.id),
+  ));
   const surface = (offset: number) => (p: P) => base(p) + offset;
   const grades = carriagewayGrades(plan, base);
   // Clip pavements to the survey planes. A long chord can bury the pavement
@@ -135,11 +140,11 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
     }
   const meetSidewalk = sidewalkJoins(plan, (poly, rise, tint, bearing) =>
     gradedPolygon(poly, rise, tint, 'sidewalk', bearing));
-  for (const floor of plan.courtFloors) drawCourtFloor(plan,floor,surfaces,base,meetSidewalk);
+  for (const floor of plan.courtFloors) drawCourtFloor(plan,floor,surfaces,base,meetSidewalk,openings[floor.blockId]);
   for (const court of plan.residentialCourts)
     residentialCourtGround(plan,court.blockId,court.buildingId,surfaces,base);
   for (const placement of mapped.values())
-    surveyedGround(placement, plan.links.filter(l => l.blockId === placement.blockId), surfaces, base);
+    surveyedGround(placement, plan.links.filter(l => l.blockId === placement.blockId), surfaces, base, openings[placement.blockId]);
   // Cut out planted ground before drawing any paving. The native grass mask and
   // tyre/foot sampler receive the same triangulated surface as the renderer.
   for (const [blockId, plots] of plan.pavedPlots.entries()) for (const plot of plots) {
@@ -204,7 +209,7 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
   for (const bank of plan.kirov?.banks ?? []) plantedGround(bank, base, surfaces);
   const cutouts = plan.kirov?.flares ?? [];
   function pavingBand(a: P, b: P, lo: number, hi: number, material: Material,
-    height: (depth: number, along: number) => number, tint: string, cutMouths = false) {
+    height: (depth: number, along: number) => number, tint: string, blockId?: number, cutFlares = false) {
     const length = dist(a, b);
     if (length < 0.001 || hi - lo < 0.001) return;
     const ux = (b.x - a.x) / length, uz = (b.z - a.z) / length;
@@ -215,9 +220,10 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
       && Math.min(...p.map(v=>v.x)) <= Math.max(...ring.map(v=>v.x))
       && Math.max(...p.map(v=>v.z)) >= Math.min(...ring.map(v=>v.z))
       && Math.min(...p.map(v=>v.z)) <= Math.max(...ring.map(v=>v.z));
-    const cuts = cutMouths ? cutouts.filter(intersects) : [];
+    const cuts = cutFlares ? cutouts.filter(intersects) : [];
     const strips = cuts.length ? subtract(polygon([ring]),polygon(cuts)) : [ring];
-    for (const strip of strips) for (const cell of groundFacets(strip)) surfaces.polygon(cell, p => {
+    const clear = blockId === undefined ? strips : strips.flatMap(p => openings[blockId].cut(p));
+    for (const strip of clear) for (const cell of groundFacets(strip)) surfaces.polygon(cell, p => {
       const dx = p.x - a.x, dz = p.z - a.z;
       return base(p) + 0.048 + height(ux * dz - uz * dx, (ux * dx + uz * dz) / length);
     }, tint, material, material, bearing);
@@ -231,11 +237,11 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
       return lip + k * (back - lip);
     };
     const band = (lo: number, hi: number, material: Material) =>
-      pavingBand(a, b, lo, hi, material, top, '#949584', c.blockId===4);
+      pavingBand(a, b, lo, hi, material, top, '#949584', c.blockId, c.blockId === 4);
     // Exposed face, eased arris and top of the same stone. The tyre sampler
     // receives these faces too, including the disappearing lip at a dropped curb.
-    pavingBand(a, b, 0, 0.018, 'curb', (n,t) => top(n,t) * 0.88 * n / 0.018, '#97978c', c.blockId===4);
-    pavingBand(a, b, 0.018, 0.04, 'curb', (n,t) => top(n,t) * (0.88 + 0.12 * (n - 0.018) / 0.022), '#a5a598', c.blockId===4);
+    pavingBand(a, b, 0, 0.018, 'curb', (n,t) => top(n,t) * 0.88 * n / 0.018, '#97978c', c.blockId, c.blockId === 4);
+    pavingBand(a, b, 0.018, 0.04, 'curb', (n,t) => top(n,t) * (0.88 + 0.12 * (n - 0.018) / 0.022), '#a5a598', c.blockId, c.blockId === 4);
     band(0.04, 0.16, 'curb');
     if (plan.blocks[c.blockId].fabric !== 'center' && full >= 3 &&
       c.startHeightM > 0.12 && c.endHeightM > 0.12 && dist(a, b) >= 6) {
@@ -309,7 +315,14 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
       const tint = drive ? '#787872' : '#97927d', material = drive ? 'asphalt' : 'sidewalk';
       // The centre of a mapped route stays connected through sub-metre survey gaps.
       // All municipal finishes are above this backing, including paved crossings.
-      gradedStrip(l.a, l.b, Math.min(width, drive ? 2.8 : 1.15), .034, tint, material);
+      const surveyStrip = (a: P, b: P, span: number, h: number) => {
+        const length = dist(a, b), bearing = Math.atan2(b.z-a.z, b.x-a.x);
+        if (length < 0.01) return;
+        const joins = openings[l.blockId];
+        for (const part of joins.cut(rect(mix(a, b, 0.5), bearing, length, span), true))
+          gradedPolygon(part, p => joins.level(p, h), tint, material, bearing);
+      };
+      surveyStrip(l.a, l.b, Math.min(width, drive ? 2.8 : 1.15), .034);
       const count = Math.ceil(dist(l.a, l.b) / .8);
       let first = -1;
       for (let j = 0; j <= count; j++) {
@@ -320,7 +333,7 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
         if (!missing && first >= 0) {
           const a = mix(l.a, l.b, Math.max(0, first - .5) / count);
           const b = mix(l.a, l.b, Math.min(count, j + .5) / count);
-          gradedStrip(a, b, width, drive ? .045 : .039, tint, material);
+          surveyStrip(a, b, width, drive ? .045 : .039);
           first = -1;
         }
       }
@@ -362,15 +375,15 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
     // A flush granite threshold along the road, followed by paving in the
     // direction of the footway. A raised vehicle crossover also needs a way down.
     if (drive && (managed.has(r.blockId) || residential.has(r.blockId) || mapped.has(r.blockId))) {
-      pavingBand(r.a,r.b,0,r.runM,'asphalt',slope,'#81817a');
-      pavingBand(r.a,r.b,r.runM,r.sidewalkWidthM,'asphalt',()=>r.riseM,'#81817a');
-      if (r.riseM>0) pavingBand(r.a,r.b,r.sidewalkWidthM,r.sidewalkWidthM+1.8,'asphalt',
-        depth=>r.riseM*(1-(depth-r.sidewalkWidthM)/1.8),'#81817a');
+      const back = r.sidewalkWidthM + (r.riseM ? drivewayBackRun : 0);
+      const breaks = [0, r.runM, r.sidewalkWidthM, back, apronDepth(r, mapped.has(r.blockId))];
+      for (let i = 1; i < breaks.length; i++)
+        pavingBand(r.a, r.b, breaks[i - 1], breaks[i], 'asphalt', depth => drivewayRise(r, depth), '#81817a');
       continue;
     }
-    pavingBand(r.a, r.b, 0, 0.16, 'curb', n => slope(n) + 0.0015, '#a5a598');
-    pavingBand(r.a, r.b, 0.16, r.runM, drive && r.riseM ? 'curb' : material, slope, '#a6a59a');
-    pavingBand(r.a, r.b, r.runM, r.sidewalkWidthM, material, () => r.riseM, '#a6a59a');
+    pavingBand(r.a, r.b, 0, 0.16, 'curb', n => slope(n) + 0.0015, '#a5a598', r.blockId);
+    pavingBand(r.a, r.b, 0.16, r.runM, drive && r.riseM ? 'curb' : material, slope, '#a6a59a', r.blockId);
+    pavingBand(r.a, r.b, r.runM, r.sidewalkWidthM, material, () => r.riseM, '#a6a59a', r.blockId);
     if (drive && r.widthM > 0.30) for (const edge of [0, 1]) {
       const a = mix(r.a, r.b, edge ? 1 - 0.14 / r.widthM : 0);
       const b = mix(r.a, r.b, edge ? 1 : 0.14 / r.widthM);
@@ -447,9 +460,11 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
       continue;
     }
     if (yard.kind === 'garden' && managed.has(yard.blockId)) continue;
-    const tint = yard.kind === 'pitch' ? '#648e78' : equipped.has(i) ? '#999c8e' : '#af9476';
+    const tint = yard.use==='household' ? '#a59b85' : yard.use==='terrace' ? '#bfac91' : yard.use==='table-tennis' ? '#92978d' :
+      yard.use==='fitness' || yard.kind === 'pitch' ? '#648e78' : equipped.has(i) ? '#999c8e' : '#af9476';
     for (const cell of groundFacets(yard.poly)) {
       if (yard.kind === 'garden') surfaces.polygon(cell, surface(0.014), '#789066', 'grass');
+      else if(yard.use==='terrace') surfaces.polygon(cell, surface(0.09), tint, 'sidewalk','sidewalk', Math.atan2(yard.poly[1].z-yard.poly[0].z,yard.poly[1].x-yard.poly[0].x));
       else surfaces.polygon(cell, surface(0.09), tint, undefined, 'sidewalk');
     }
   }

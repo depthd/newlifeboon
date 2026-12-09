@@ -240,7 +240,8 @@ function draw() {
     for (const y of plan.yards) {
       polygon(
         y.poly,
-        { garden: '#a7bd93', pitch: '#9eb997', play: '#d8bb91' }[y.kind],
+        y.use==='terrace'?'#d4c6ad':y.use==='fitness'||y.use==='table-tennis'?'#9eb997':y.use==='household'?'#b8b2a1':
+          { garden: '#a7bd93', pitch: '#9eb997', play: '#d8bb91' }[y.kind],
         { garden: '#8fa97f', pitch: '#759570', play: '#ba9b71' }[y.kind],
         0.6,
       );

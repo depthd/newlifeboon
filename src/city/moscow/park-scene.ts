@@ -926,6 +926,32 @@ function yardObject(e: YardEquipment, props: Instances, pave: Pavement) {
   }
   const f = new Frame(props, pave.ground, e.at, e.headingRad, 0.122);
   const l = e.lengthM, d = e.widthM, grip = '#df985c';
+  if(e.kind==='shade-bench'){pergola(f,l,d,2.46);return;}
+  if(e.kind==='court-bench'){bench(f,l,0,true,true);return;}
+  if(e.kind==='ping-pong'){
+    const top='#52776d', side='#e5e3d3';
+    for(const x of [-l*.34,l*.34]){
+      f.box(x,.12,0,.26,.23,d*.67,'#a8a699');
+      f.box(x,.45,0,.15,.57,d*.56,'#94968d');
+    }
+    f.box(0,.728,0,l,.06,d,top);
+    for(const z of [-d/2+.011,0,d/2-.011])f.box(0,.761,z,l,.005,.021,side);
+    for(const x of [-l/2+.011,l/2-.011])f.box(x,.761,0,.02,.005,d,side);
+    f.box(0,.84,0,.022,.15,d+.12,'#586762');
+    f.box(0,.919,0,.022,.012,d+.12,side);
+    return;
+  }
+  if(e.kind==='drying-frame'){
+    for(const x of [-l/2,l/2]){
+      f.leg(x,0,[x,1.87,0],.075,'#60786c');
+      f.rod([x,1.85,-d/2],[x,1.85,d/2],.058,'#60786c');
+    }
+    for(const z of [-.46,-.15,.15,.46]){
+      f.rod([-l/2,1.84,z*d],[0,1.79,z*d],.015,'#9b9d8e');
+      f.rod([0,1.79,z*d],[l/2,1.84,z*d],.015,'#9b9d8e');
+    }
+    return;
+  }
   if (e.kind !== 'goal') yardPad(e, pave);
   switch (e.kind) {
     case 'toddler-house':

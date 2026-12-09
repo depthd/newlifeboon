@@ -49,21 +49,31 @@ export function visitorParking(
       uz = (q.z - p.z) / len;
     const at = (s: number, n: number) => ({ x: p.x + ux * s - uz * n, z: p.z + uz * s + ux * n });
     const walk = sidewalkWidth(width),
-      inner = width + walk,
-      spine = inner + 3.45;
-    for (let start = 17; start < len - 20 && spaces < goal; start += 5.4) {
-      for (const count of [8, 6, 4, 3]) {
-        const end = start + 7.6 + count * 2.7;
+      inner = width + walk;
+    for (let start = 14; start < len - 17 && spaces < goal; start += 3.1) {
+      // Narrow street frontages can take cars parallel to the street, although
+      // there is too little depth for a complete row of perpendicular spaces.
+      for (const spec of [8, 6, 4, 3, -3, -2, -1]) {
+        const parallel = spec < 0,
+          count = Math.abs(spec),
+          pitch = parallel ? 6.25 : 2.7;
+        const lane = parallel ? 3.5 : 4.8,
+          half = lane / 2,
+          spine = inner + (parallel ? 2.16 : 3.45);
+        const back = spine + half + 0.32,
+          nose = back + (parallel ? 2.32 : 5.32);
+        const margin = parallel ? 2.85 : 3.8,
+          end = start + 2 * margin + count * pitch;
         if (end > len - 13) continue;
         const outline = [
-          at(start - 2.45, inner + 0.18),
-          at(end + 2.45, inner + 0.18),
-          at(end + 2.45, spine + 2.6),
-          at(end - 3.5, spine + 2.6),
-          at(end - 3.5, spine + 8.45),
-          at(start + 3.5, spine + 8.45),
-          at(start + 3.5, spine + 2.6),
-          at(start - 2.45, spine + 2.6),
+          at(start - half - 0.05, inner + 0.18),
+          at(end + half + 0.05, inner + 0.18),
+          at(end + half + 0.05, back),
+          at(end - margin + 0.3, back),
+          at(end - margin + 0.3, nose + 0.4),
+          at(start + margin - 0.3, nose + 0.4),
+          at(start + margin - 0.3, back),
+          at(start - half - 0.05, back),
         ];
         if (
           !outline.every((p) => inside(p, land)) ||
@@ -82,7 +92,7 @@ export function visitorParking(
           continue;
         const parts = (a: P, b: P) => {
           const index = links.length;
-          links.push({ a, b, kind: 'drive', widthM: 4.8 });
+          links.push({ a, b, kind: 'drive', widthM: lane });
           return index;
         };
         for (const [j, s] of stations.entries()) {
@@ -98,19 +108,18 @@ export function visitorParking(
           at(hi, w),
           at(lo, w),
         ];
-        const first = start + 3.8,
-          last = first + count * 2.7,
-          nose = spine + 8.04,
-          back = spine + 2.72;
+        const first = start + margin,
+          last = first + count * pitch;
         const row = Array.from({ length: count }, (_, n) => ({
-          poly: box(first + n * 2.7, first + (n + 1) * 2.7, back, nose),
-          at: at(first + (n + 0.5) * 2.7, (back + nose) / 2),
-          headingRad: Math.atan2(ux, -uz),
+          poly: box(first + n * pitch, first + (n + 1) * pitch, back, nose),
+          at: at(first + (n + 0.5) * pitch, (back + nose) / 2),
+          headingRad: parallel ? Math.atan2(uz, ux) : Math.atan2(ux, -uz),
         }));
         const anchor = at((first + last) / 2, spine),
-          apron = box(first, last, spine - 2.4, back);
+          apron = box(first, last, spine - half, back);
         lots.push({
           kerbside: true,
+          layout: parallel ? 'parallel' : undefined,
           spaces: row,
           aisle: apron,
           connection: { driveIndex, at: anchor, aisleAt: anchor, poly: apron },

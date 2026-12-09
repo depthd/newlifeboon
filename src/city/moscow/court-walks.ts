@@ -284,7 +284,7 @@ export function completeCourtWalks(
 
 /** Reserve playable space for a cluster of homes before trees, parking and
  * furniture are fitted. The gate is on an existing walk, with a clear landing. */
-export function addSharedPlay(
+export function addCourtGrounds(
   block: Block,
   houses: Building[],
   yards: Yard[],
@@ -308,7 +308,14 @@ export function addSharedPlay(
       ),
     ),
   ];
-  const destinations = yards.filter((y) => y.kind === 'play').map((y) => y.poly[0]);
+  const destinations = yards
+    .filter((y) => y.kind !== 'garden')
+    .map((y) =>
+      y.poly.reduce((c, p) => ({ x: c.x + p.x / y.poly.length, z: c.z + p.z / y.poly.length }), {
+        x: 0,
+        z: 0,
+      }),
+    );
   const sites = links
     .flatMap((l) => {
       const len = dist(l.a, l.b);
@@ -329,28 +336,43 @@ export function addSharedPlay(
         z: p.z + u.z * s + sign * u.x * n,
       });
       const front = (l.widthM ?? 1.45) / 2 + 1.05;
-      for (const [w, d] of [
-        [15.8, 11],
-        [11.8, 8.2],
+      const hash = localSeed(Math.round(p.x) + ',' + Math.round(p.z), block.id);
+      const broad = profile.kind === 'estate' ? 17.2 : 14.6;
+      for (const [w, d, offset] of [
+        [broad + (hash % 7) * 0.55, 9.3 + ((hash >>> 4) % 6) * 0.72, 0],
+        [12.4 + (hash % 5) * 0.49, 8.4, 4.2],
+        [10.8, 7.8, 0],
+        [8.8, 6.6, 1.4],
       ]) {
+        const face = front + offset;
         const h = w / 2,
-          k = 1.2;
+          k = profile.kind === 'estate' ? 1.5 + (hash % 3) * 0.65 : 0.45 + (hash % 4) * 0.26;
         const poly = [
-          at(-h + k, front),
-          at(h - k, front),
-          at(h, front + k),
-          at(h, front + d - k),
-          at(h - k, front + d),
-          at(-h + k, front + d),
-          at(-h, front + d - k),
-          at(-h, front + k),
+          at(-h + k, face),
+          at(h - k, face),
+          at(h, face + k),
+          at(h, face + d - k),
+          at(h - k, face + d),
+          at(-h + k, face + d),
+          at(-h, face + d - k),
+          at(-h, face + k),
         ];
         const zone = shape(poly, 0.36);
         if (!poly.every((q) => inside(q, land)) || obstacles.some((o) => conflict(zone, o))) continue;
-        const gate = at(0, front),
-          inner = at(0, front + 1.2),
+        const gate = at(0, face),
+          inner = at(0, face + 1.2),
           entry: Link = { a: p, b: gate, kind: 'foot', widthM: 1.75 };
-        if (houses.some((h) => conflict(shape([p, inner], 1), shape(h.poly)))) continue;
+        const approach = shape([p, inner], 0.88);
+        if (
+          houses.some((h) => conflict(approach, shape(h.poly))) ||
+          yards.some((y) => conflict(approach, shape(y.poly))) ||
+          links.some(
+            (s) =>
+              s.kind === 'drive' &&
+              conflict(approach, shape([s.a, s.b], (s.widthM ?? courtDriveWidth) / 2 + 0.12)),
+          )
+        )
+          continue;
         // A selected connector can have been split when a previously chosen
         // site joined it. Anchor to the current segment containing this point.
         const carrier = links.find((s) => s.kind === 'foot' && dist(p, project(p, s.a, s.b)) < 0.001);
@@ -362,7 +384,7 @@ export function addSharedPlay(
         links.push(entry, { ...entry, a: gate, b: inner });
         yards.push({ poly, kind: 'play' });
         obstacles.push(zone, shape([p, inner], 1.2));
-        destinations.push(at(0, front + d / 2));
+        destinations.push(at(0, face + d / 2));
         placed = true;
         break;
       }

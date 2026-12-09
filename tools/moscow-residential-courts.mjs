@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { зерно } from '../src/city/plan.ts';
 import { generateDistrict } from '../src/city/moscow/district.ts';
+import { fiveStoreyBlocks, fiveStoreyFabric } from '../src/city/moscow/five-storey-blocks.ts';
 import { microFabric } from '../src/city/moscow/micro.ts';
 import { cross, dist, inside, mix, project } from '../src/city/moscow/geometry.ts';
 import { sourcePoint } from '../src/city/moscow/survey-paving.ts';
@@ -145,10 +146,13 @@ for (const seed of [44, 70]) {
     checkRoute(t.walkPath, false, ground, sample, occupied, label + ' walk');
   }
   assert.deepEqual(new Set(plan.residentialCourts.map((c) => c.accessType)), new Set(['through', 'turnaround']));
+  const olderBlocks = fiveStoreyBlocks(plan.blocks, new Set(plan.sourcePlacements.map(c => c.blockId)), seed);
   for (const court of plan.residentialCourts) {
     const block = plan.blocks[court.blockId],
       label = `city ${seed} block ${block.id}`;
-    const original = microFabric(block, зерно(seed ^ Math.imul(block.id + 1, 0x45d9f3b)), 'residential');
+    const random = зерно(seed ^ Math.imul(block.id + 1, 0x45d9f3b));
+    const older = olderBlocks.has(block.id) ? fiveStoreyFabric(block, random, seed) : undefined;
+    const original = older?.buildings.length ? older : microFabric(block, random, 'residential');
     const houses = plan.buildings.filter((b) => b.blockId === block.id),
       h = houses.find((b) => b.id === court.buildingId);
     assert.deepEqual(houses.map(footprint), original.buildings.map(footprint), label);

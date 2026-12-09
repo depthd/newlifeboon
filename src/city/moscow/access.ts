@@ -68,7 +68,7 @@ function join(p: P, link: Link, links: Link[]) {
 /** A visibility route is a working centreline for a pedestrian. A car also
  * needs room to turn. Remove unnecessary reversals before attaching doors,
  * then give genuine two-arm corners tangents within the available footprint. */
-function roundDriveways(links: Link[], walls: Barrier[], interior: P[]) {
+function roundDriveways(links: Link[], walls: Barrier[], interior: P[], keep: ReadonlySet<P> = new Set()) {
   const graph = () => {
     const nodes = new Map<string, { at: P; arms: Link[] }>();
     for (const l of links.filter((l) => l.kind === 'drive'))
@@ -77,7 +77,7 @@ function roundDriveways(links: Link[], walls: Barrier[], interior: P[]) {
         if (!nodes.has(k)) nodes.set(k, { at: p, arms: [] });
         nodes.get(k)!.arms.push(l);
       }
-    return [...nodes.values()].filter((n) => n.arms.length === 2 && inside(n.at, interior));
+    return [...nodes.values()].filter((n) => n.arms.length === 2 && !keep.has(n.at) && inside(n.at, interior));
   };
   const close = (a: P, b: P) => dist(a, b) < 0.012;
   const opposite = (l: Link, at: P) => (close(at, l.a) ? l.b : l.a);
@@ -223,6 +223,168 @@ function attach(start: P, kind: 'drive' | 'foot', links: Link[], walls: Barrier[
     if (dist(path[i - 1], path[i]) > 1e-5) links.push({ a: path[i - 1], b: path[i], kind });
   return true;
 }
+
+type StreetGate = { a: P; b: P; axis: P; side: number; cost: number };
+
+/** A long slab can have six stairwells. A single stop outside its middle door
+ * leaves the other entrances across a field. Fit a shared service run, attached
+ * to an existing driveway or a clear street mouth, for each unserved frontage. */
+function serveHousingRows(
+  buildings: Building[],
+  links: Link[],
+  walls: Barrier[],
+  interior: P[],
+  street: Block,
+  streetGates: StreetGate[],
+  openGate: (gate: StreetGate) => void,
+  fixedHouse?: Building,
+) {
+  const clear = (a: P, b: P) =>
+    inside(a, interior) && inside(b, interior) && open(a, b, walls, courtDriveWidth / 2 + 0.12);
+  const distances = (p: P) => {
+    let best = Infinity;
+    for (const l of links) if (l.kind === 'drive') best = Math.min(best, dist(p, project(p, l.a, l.b)));
+    for (const [j, a] of street.poly.entries())
+      best = Math.min(best, dist(p, project(p, a, street.poly[(j + 1) % street.poly.length])));
+    return best;
+  };
+  const runs = buildings
+    .filter((h) => h.kind === 'house' && h !== fixedHouse && !('sections' in h))
+    .flatMap((h) =>
+      h.poly.flatMap((a, i) => {
+        const b = h.poly[(i + 1) % h.poly.length],
+          length = dist(a, b);
+        if (length < 22) return [];
+        const doors = h.doors
+          .filter((d) => dist(d, project(d, a, b)) < 0.08)
+          .sort((p, q) => dist(p, a) - dist(q, a));
+        return doors.length > 1
+          ? [
+              {
+                a,
+                b,
+                doors,
+                normal: facadeNormal(doors[0], h.poly),
+                score: Math.max(...doors.map(distances)),
+              },
+            ]
+          : [];
+      }),
+    )
+    .sort((a, b) => b.score - a.score);
+  for (const row of runs) {
+    if (row.doors.every((d) => distances(d) < 25)) continue;
+    const tangent = {
+      x: (row.b.x - row.a.x) / dist(row.a, row.b),
+      z: (row.b.z - row.a.z) / dist(row.a, row.b),
+    };
+    const at = (d: P, v: number, t = 0) => ({
+      x: d.x + row.normal.x * v + tangent.x * t,
+      z: d.z + row.normal.z * v + tangent.z * t,
+    });
+    for (const offset of [8.4, 10.6, 13]) {
+      const strips: P[][] = [];
+      let span: P[] = [];
+      for (const d of row.doors) {
+        const q = at(d, offset);
+        if (!clear(q, q)) {
+          if (span.length > 1) strips.push(span);
+          span = [];
+          continue;
+        }
+        if (span.length && !clear(span[span.length - 1], q)) {
+          if (span.length > 1) strips.push(span);
+          span = [];
+        }
+        span.push(q);
+      }
+      if (span.length > 1) strips.push(span);
+      let installed = false;
+      for (const strip of strips) {
+        const ends = [strip[0], strip[strip.length - 1]];
+        if (strip.every((p) => distances(p) < 16)) continue;
+        const hosts = links.filter((l) => l.kind === 'drive');
+        const gates = streetGates.filter((g) =>
+          hosts.every((l) => dist(g.axis, project(g.axis, l.a, l.b)) > 39),
+        );
+        const choices = ends
+          .flatMap((from, i) => {
+            const current = hosts
+              .map((l) => ({ l, p: project(from, l.a, l.b) }))
+              .filter((c) => clear(from, c.p))
+              .map((c) => ({
+                i,
+                p: c.p,
+                l: c.l,
+                gate: undefined as StreetGate | undefined,
+                cost: dist(from, c.p),
+              }));
+            const outside = gates
+              .filter((g) => clear(from, g.b))
+              .map((g) => ({
+                i,
+                p: g.b,
+                l: undefined as Link | undefined,
+                gate: g,
+                cost: dist(from, g.b) + 23,
+              }));
+            return [...current, ...outside];
+          })
+          .sort((a, b) => a.cost - b.cost);
+        const best = choices[0];
+        if (!best || best.cost > 115) continue;
+        if (best.gate) openGate(best.gate);
+        if (best.l) join(best.p, best.l, links);
+        const fresh: Link[] = [];
+        const segment = (a: P, b: P) => {
+          if (dist(a, b) > 0.03) fresh.push({ a, b, kind: 'drive' });
+        };
+        const from = ends[best.i],
+          end = ends[1 - best.i];
+        segment(best.p, from);
+        segment(from, end);
+        const exit = hosts
+          .map((l) => ({ l, p: project(end, l.a, l.b) }))
+          .filter((v) => dist(v.p, best.p) > 16 && dist(v.p, end) < 27 && clear(end, v.p))
+          .sort((a, b) => dist(end, a.p) - dist(end, b.p))[0];
+        if (exit) {
+          join(exit.p, exit.l, links);
+          segment(end, exit.p);
+        } else {
+          // A blind lane ends with a hammerhead where a car can reverse off
+          // the running lane. It must fit outside the clear pedestrian space.
+          const turn = at(end, 6.6);
+          if (clear(end, turn)) segment(end, turn);
+        }
+        for (const piece of fresh) {
+          const cuts: P[] = [];
+          const vx = piece.b.x - piece.a.x,
+            vz = piece.b.z - piece.a.z;
+          for (const host of links.filter((l) => l.kind === 'drive')) {
+            const dx = host.b.x - host.a.x,
+              dz = host.b.z - host.a.z,
+              det = vx * dz - vz * dx;
+            if (Math.abs(det) < 0.0001) continue;
+            const x = host.a.x - piece.a.x,
+              z = host.a.z - piece.a.z;
+            const t = (x * dz - z * dx) / det,
+              u = (x * vz - z * vx) / det;
+            if (t <= 0.0001 || t >= 0.9999 || u < 0 || u > 1) continue;
+            const p = mix(piece.a, piece.b, t);
+            join(p, host, links);
+            cuts.push(p);
+          }
+          const nodes = [piece.a, ...cuts.sort((a, b) => dist(a, piece.a) - dist(b, piece.a)), piece.b];
+          for (let j = 1; j < nodes.length; j++)
+            if (dist(nodes[j - 1], nodes[j]) > 0.025)
+              links.push({ a: nodes[j - 1], b: nodes[j], kind: 'drive' });
+        }
+        installed = true;
+      }
+      if (installed) break;
+    }
+  }
+}
 export function blockAccess(
   block: Block,
   buildings: Building[],
@@ -260,7 +422,7 @@ export function blockAccess(
     ...(residentialCourt.meta.turningHead ? [barrier(residentialCourt.meta.turningHead)] : []),
   ] : walls;
   const driveInterior = inset(block.poly, block.widths.map(w => w + sidewalkWidth(w) + courtDriveWidth / 2 + 0.05));
-  const gates: { a: P; b: P; axis: P; side: number; cost: number }[] = [];
+  const gates: StreetGate[] = [];
   for (let i = 0; !pedestrianCourt && i < block.poly.length; i++) {
     const a = block.poly[i],
       b = block.poly[(i + 1) % block.poly.length],
@@ -381,8 +543,10 @@ export function blockAccess(
             links.push({ a: choice.path[i - 1], b: choice.path[i], kind: 'drive' });
       }
     }
+    if(micro)serveHousingRows(buildings,links,driveBarriers,driveInterior,block,gates,openGate,residentialCourt?.building);
   }
-  if(!pedestrianCourt&&!residentialCourt)roundDriveways(links,driveBarriers,driveInterior);
+  if(!pedestrianCourt)roundDriveways(links,driveBarriers,driveInterior,
+    new Set(residentialCourt?.links.filter(l=>l.kind==='drive').flatMap(l=>[l.a,l.b])));
   for (const building of buildings)
     for (const door of building.doors) {
       if (residentialCourt?.doors.includes(door)) continue;

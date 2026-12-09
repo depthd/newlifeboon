@@ -1,3 +1,4 @@
+import { clearPorchWall, porchDepth, type EntranceSpace, type PorchWall } from './residential-entrances.ts';
 import type { KirovPorch } from './kirov-yard.ts';
 import { brightShop } from './night-light.ts';
 import * as THREE from 'three';
@@ -33,6 +34,7 @@ export type FacadeBuilding = Building & {
   oldBrick?: boolean;
   residentialPanel?: boolean;
   yardPorches?: readonly KirovPorch[];
+  entranceSpace?: readonly (EntranceSpace | undefined)[];
   groundFloorHeight?: number;
   sections?: readonly EstateSection[];
   parentId?: string;
@@ -363,6 +365,8 @@ interface Side {
   dx: number;
   dz: number;
   level?: number; // local datum for a level portal
+  portalStart?: number;
+  portalEnd?: number;
 }
 function side(a: P, b: P): Side {
   const len = Math.hypot(b.x - a.x, b.z - a.z);
@@ -992,6 +996,7 @@ function roofMaterial(seed: number) {
 // llvmpipe's anisotropic sampler can return black for collapsed UVs.
 const detailWhiteUV: UV = [206 / 512, 1 - 538 / 768, 210 / 512, 1 - 534 / 768];
 const plaqueCell = (digit: number) => [112 + (digit % 4) * 32, 574 + Math.floor(digit / 4) * 34];
+const keypadUV: UV = [124 / 512, 1 - 565 / 768, 157 / 512, 1 - 517 / 768];
 const noticeUV: UV = [121 / 512, 1 - 759 / 768, 238 / 512, 1 - 681 / 768];
 function entranceMaterial(seed: number) {
   const g = canvas(512, 768), rand = noise(seed, 'entrance joinery');
@@ -1027,6 +1032,8 @@ function entranceMaterial(seed: number) {
   box('#a4aaa7', 0, 0, 256, 256);
   box('#787f7e', 7, 5, 242, 247);
   box('#a7aeab', 11, 8, 234, 239);
+  for (let i = 0; i < 1450; i++)
+    box(i % 4 ? '#f2eee024' : '#39484b1e', 12 + rand() * 231, 10 + rand() * 229, 1 + rand() * 2, 1);
   box('#5a6668', 22, 24, 53, 105);
   box('#a5b6b7', 26, 28, 45, 98);
   for (let x = 30; x < 71; x += 8) box('#788886', x, 28, 1, 98);
@@ -1086,6 +1093,13 @@ function entranceMaterial(seed: number) {
     g.fillStyle = '#fff6e2';
     g.fillText(String(digit), x + 16, y + 18);
   }
+  // Brushed intercom face. The display, key reader and buttons fit one 13 cm unit.
+  box('#9caaa8', 123, 516, 36, 51);
+  box('#3c4647', 128, 521, 24, 9);
+  box('#91c7a8', 132, 524, 12, 3);
+  for (let j = 0; j < 4; j++) for (let i = 0; i < 3; i++)
+    box('#394343', 129 + i * 6, 534 + j * 5, 4, 3);
+  box('#444e50', 135, 556, 10, 5);
   // The spare swatch below the address digits is a glazed residents' notice board.
   box('#575c56', 120, 680, 120, 80);
   box('#acac9a', 123, 683, 114, 74);
@@ -1219,13 +1233,17 @@ function locateDoor(q: P, edges: Side[], entries?: readonly Entrance[]): FacadeD
   let edge = 0, nearest = near(q, edges[0]);
   for (let i = 1; i < edges.length; i++) {
     const next = near(q, edges[i]);
-    if (next.d < nearest.d) { edge = i; nearest = next; }
+    const alignment = (e: Side) => info ? e.dx * info.outward.z - e.dz * info.outward.x : 0;
+    if (next.d < nearest.d - 1e-7 ||
+      (Math.abs(next.d - nearest.d) <= 1e-7 && alignment(edges[i]) > alignment(edges[edge]))) {
+      edge = i; nearest = next;
+    }
   }
   return { i: edge, s: nearest.s, info, level: 0, bottom: -0.06 };
 }
 function opening(e: Side, door: FacadeDoor, publicEntry: boolean) {
   const half = Math.min(e.len / 2, Math.max(0.35, (door.info?.widthM ?? (publicEntry ? 1.8 : 1.25)) / 2));
-  return { half, x: Math.max(half, Math.min(e.len - half, door.s)) };
+  return { half, x: Math.max((e.portalStart ?? 0) + half, Math.min((e.portalEnd ?? e.len) - half, door.s)) };
 }
 const brass = new THREE.Color('#bf9d64'), trimStone = new THREE.Color('#a69b88');
 const enamel = ['#778882', '#82949c', '#9c877b'].map(c => new THREE.Color(c));
@@ -1273,190 +1291,195 @@ function masonryEntrance(g: Batch, e: Side, l: number, r: number, h: number,
     ledge(g, e, s, s + 0.035, 0.88, 0.24, 0.09, 0.16, brass);
 }
 
-// A projecting concrete porch and painted replacement steel door, P-44:
-// https://lori.ru/53850109 (Nizhnyaya Pervomayskaya 59, Moscow).
-function panelEntrance(g: Batch, lights: Batch, e: Side,
-  l: number, r: number, left: number, right: number, h: number, paint: THREE.Color, deep: boolean) {
-  face(g, e, l, r, 0.035, h, 0.088, paint, entranceUV(1, 0));
-  const top = h + 0.36;
-  face(g, e, l, r, h, top, 0.077, frame);
-  face(g, e, l + 0.035, r - 0.035, h + 0.035, top - 0.035, 0.092, white, entranceUV(1, 2));
-  const projection = deep ? 1.03 : 0.72;
-  for (const [a, b] of [[left, l], [r, right]]) {
-    if (b - a < 0.08) continue;
-    const [u0, v0, u1, v1] = entranceUV(0, 2);
-    face(g, e, a, b, 0.025, top, 0.075, white, [u0, v0, u0 + (u1-u0) * (b-a) / top, v1]);
-    const start = a === left ? a : Math.max(a, b - 0.16);
-    ledge(g, e, start, Math.min(b, start + 0.16), deep ? 0.015 : h - 0.21, deep ? top : 0.57,
-      0.03, deep ? 0.77 : 0.48, sill);
-  }
-  ledge(g, e, left, right, top, deep ? 0.18 : 0.11, 0, projection, sill);
-  face(g, e, left, right, top + (deep ? 0.14 : 0.075), top + (deep ? 0.19 : 0.115), projection + 0.005, metal);
-  if (l - left > 0.49) {
-    ledge(g, e, left + 0.18, l - 0.05, 1.16, 0.54, 0.06, 0.11, frame);
-    face(g, e, left + 0.22, l - 0.09, 1.20, 1.66, 0.114, plinth);
-    face(g, e, left + 0.24, l - 0.19, 1.28, 1.60, 0.118, white);
-  }
-  const pull = r - 0.15;
-  ledge(g, e, pull - 0.025, pull + 0.025, 0.90, 0.30, 0.095, 0.17, metal);
-  const mid = (l + r) / 2;
-  const light = projection - 0.41;
-  ledge(g, e, mid - 0.15, mid + 0.15, top - 0.07, 0.07, light, light + 0.16, frame);
-  lights.quad([at(e, mid - 0.12, top - 0.071, light + 0.01), at(e, mid + 0.12, top - 0.071, light + 0.01),
-    at(e, mid + 0.12, top - 0.071, light + 0.15), at(e, mid - 0.12, top - 0.071, light + 0.15)], lamp);
+interface PorchSite {
+  space?: EntranceSpace;
+  floor: (s: number, d: number) => number;
+  register?: (wall: PorchWall) => void;
 }
 
-// Repairs to one panel-house series. Keep the sill, door axis, intercom and
-// numbered plaque in their surveyed places when the outer porch is replaced.
-function yardEntrance(
-  g: Batch,
-  lights: Batch,
-  e: Side,
-  l: number,
-  r: number,
-  left: number,
-  right: number,
-  h: number,
-  porch: KirovPorch,
-) {
-  const x = (l + r) / 2,
-    boxed = porch.canopy === 'concrete',
-    glazed = porch.canopy === 'glazed';
-  const skin = new THREE.Color(porch.enamel),
-    casing = new THREE.Color(boxed ? '#c3bdad' : '#95968a');
-  const top = h + (boxed ? 0.21 : glazed ? 0.39 : 0.18);
-  const depth = boxed ? 1.14 : glazed ? 0.84 : 0.98;
-  // Repainted door and fixed leaf; the dark kick strip and handle stay legible in shade.
-  face(g, e, l, r, 0.035, h, 0.088, skin, boxed || glazed ? undefined : entranceUV(1, 0));
-  if (boxed) {
-    face(g, e, l + 0.23, l + 0.247, 0.06, h - 0.015, 0.1, frame);
-    ledge(g, e, l + 0.05, r - 0.04, h - 0.068, 0.047, 0.085, 0.134, metal);
-  }
-  face(g, e, l, r, 0.05, 0.22, 0.102, doorDark);
-  face(g, e, l, r, h, top, 0.08, glazed ? glass : skin, glazed ? entranceUV(1, 2) : undefined);
+function returnWall(e: Side, site: PorchSite, lo: number, hi: number, front: number, level: number) {
+  const pos = (d: number) => {
+    const [x, , z] = at(e, (lo + hi) / 2, 0, d);
+    return { x, z };
+  };
+  const wall = { a: pos(0), b: pos(front), width: hi - lo, level };
+  if (!clearPorchWall(wall, site.space)) return;
+  site.register?.(wall);
+  return Math.min(site.floor(lo, 0), site.floor(hi, 0), site.floor(lo, front), site.floor(hi, front)) - 0.015;
+}
+
+// Projecting slab with side returns at Kirovogradskaya 16k1: https://pastvu.com/p/574509
+// Low painted surround and board at Fersmana 7: https://commons.wikimedia.org/wiki/File:Moscow,_Fersmana_Street_7_(3).jpg
+// Sizes below are design dimensions in metres. Only the finish and replacement joinery vary by stair.
+function yardEntrance(g: Batch, lights: Batch, e: Side, l: number, r: number, left: number, right: number,
+  h: number, ceiling: number, depth: number, porch: KirovPorch, site: PorchSite, level: number) {
+  const x = (l + r) / 2, folded = porch.canopy === 'folded', glazed = porch.canopy === 'glazed';
+  const skin = new THREE.Color(porch.enamel), casing = glazed ? metal : folded ? skin.clone().lerp(sill, 0.48) : sill;
+  const thickness = folded ? 0.055 : glazed ? 0.10 : 0.16;
+  const fall = folded ? Math.min(0.16, depth * 0.15) : 0;
+  const head = Math.min(h + (glazed ? 0.41 : 0.31), ceiling - thickness - fall);
+  const canopy = head >= h + 0.09 && depth >= 0.30;
+  const transom = canopy ? head : Math.min(h + 0.28, ceiling);
+  const paintedLeaf: UV = [343/512, 1-252/768, 508/512, 1-5/768];
+  face(g, e, l, r, 0.035, h, 0.088, skin, folded ? paintedLeaf : entranceUV(1, 0));
+  const meeting = l + Math.max(0, r - l - 0.94);
+  if (meeting > l + 0.12) face(g, e, meeting, meeting + 0.018, 0.04, h, 0.097, frame);
+  face(g, e, l + 0.026, r - 0.026, 0.055, 0.21, 0.099, metal);
   if (glazed) {
-    face(g, e, l + 0.09, x - 0.12, h * 0.58, h - 0.16, 0.106, glass, entranceUV(1, 2));
-    ledge(g, e, l + 0.09, x - 0.12, h * 0.58, 0.034, 0.095, 0.135, metal);
+    face(g, e, meeting + 0.10, r - 0.16, 1.03, h - 0.15, 0.102, white, entranceUV(1, 2));
   }
-  for (const [a, b] of [
-    [left, l],
-    [r, right],
-  ]) {
-    face(g, e, a, b, 0.025, top, 0.075, casing);
-    const edge = a === left ? a : b - 0.105;
-    if (boxed) ledge(g, e, edge, edge + 0.105, 0.025, top - 0.025, 0.02, 0.7, casing);
-    else if (glazed) {
-      ledge(g, e, edge, edge + 0.075, 0.025, top - 0.025, 0.025, 0.4, metal);
-      face(g, e, a + 0.085, b - 0.085, 0.78, top - 0.16, 0.12, glass, entranceUV(1, 2));
-    } else {
-      // Triangular cantilever bracket under a folded sheet hood.
-      const mid = (a + b) / 2;
-      for (const side of [-0.023, 0.023]) {
-        const strip = (d: number, y: number) => at(e, mid + side, y, d);
-        g.quad(
-          [
-            strip(0.06, h - 0.28),
-            strip(0.06, h - 0.21),
-            strip(depth - 0.09, top),
-            strip(depth - 0.09, top - 0.07),
-          ],
-          metal,
-        );
+  if (transom > h + 0.06) {
+    face(g, e, l, r, h, transom, 0.084, frame);
+    face(g, e, l + 0.035, r - 0.035, h + 0.032, transom - 0.025, 0.09, white, entranceUV(1, 2));
+    face(g, e, x - 0.017, x + 0.017, h, transom, 0.105, casing);
+  }
+  const handle = r - 0.14, pull = glazed ? 0.51 : 0.27;
+  for (const y of [0.92, 0.92 + pull - 0.033])
+    ledge(g, e, handle-0.017, handle+0.017, y, 0.033, 0.09, 0.163, metal);
+  ledge(g, e, handle-0.02, handle+0.02, 0.92, pull, 0.151, 0.185, metal);
+  const cap = folded ? skin : glazed ? frame : sill;
+  for (const [a, b] of [[left, l], [r, right]]) {
+    if (b - a < 0.055) continue;
+    // Keep tiled concrete, painted steel and glass distinguishable in low sun.
+    const [u0, v0, , v1] = entranceUV(0, 2);
+    const jambLeft = folded && b === l ? Math.max(a, l - 0.19) : a;
+    const jambRight = folded && a === r ? Math.min(b, r + 0.19) : b;
+    face(g, e, jambLeft, jambRight, 0.018, Math.max(h, transom), 0.075, casing,
+      porch.canopy === 'concrete' ? [u0, v0, u0 + Math.min(0.16, (b-a) / 6), v1] : undefined);
+    if (!canopy || b - a < 0.26) continue;
+    const inset = 0.055, width = glazed ? 0.067 : 0.145;
+    const lo = a === left ? a + inset : b - inset - width, hi = lo + width;
+    const front = Math.min(depth - 0.11, glazed ? 0.99 : 0.77);
+    const floor = folded ? undefined : returnWall(e, site, lo, hi, front, level);
+    if (floor !== undefined) {
+      if (glazed) {
+        // A wind screen runs perpendicular to the wall between the front post and the rear jamb.
+        for (const d of [0, front - width]) ledge(g, e, lo, hi, floor, head - 0.055 - floor, d, d + width, frame);
+        ledge(g, e, lo, hi, head - 0.055, 0.055, 0, front, frame);
+        ledge(g, e, lo, hi, 0.46, 0.055, width, front - width, frame);
+        for (const [d0, d1] of [[width, front - width], [front - width, width]]) {
+          const s = d0 === width ? lo + 0.014 : hi - 0.014;
+          g.quad([at(e,s,0.515,d0), at(e,s,0.515,d1), at(e,s,head-0.055,d1), at(e,s,head-0.055,d0)],
+            white, entranceUV(1, 2));
+        }
+      } else {
+        ledge(g, e, lo, hi, floor, head - floor, 0, front, casing);
+        face(g, e, lo, hi, floor, Math.min(0.38, head), front + 0.003, plinth);
       }
+    } else {
+      // A wall-hung bracket keeps the full approach open. Its top follows the roof soffit.
+      const mid = (lo + hi) / 2, tip = depth - 0.08;
+      const bearing = head + fall * (1 - tip / depth);
+      const heel = Math.max(2.08, head - 0.37);
+      ledge(g, e, mid-0.045, mid+0.045, heel-0.035, 0.15, 0, 0.042, metal);
+      for (const [s, reverse] of [[mid - 0.024, false], [mid + 0.024, true]] as const) {
+        const points: Face = [at(e,s,heel,0), at(e,s,bearing-0.052,tip), at(e,s,bearing,tip), at(e,s,heel+0.055,0)];
+        if (reverse) points.reverse();
+        g.quad(points, frame);
+      }
+      g.quad([at(e,mid-0.024,heel,0), at(e,mid+0.024,heel,0),
+        at(e,mid+0.024,bearing-0.052,tip), at(e,mid-0.024,bearing-0.052,tip)], frame);
     }
   }
-  const cap = boxed ? new THREE.Color('#566062') : glazed ? skin : metal;
-  const overhang = boxed ? 0.13 : glazed ? 0.23 : 0.07,
-    a = left - overhang,
-    b = right + overhang;
-  const rise = boxed ? 0.06 : glazed ? 0.1 : 0.27,
-    thickness = boxed ? 0.16 : glazed ? 0.09 : 0.055;
-  const back = top + rise;
-  g.quad(
-    [
-      at(e, a, top + thickness, depth),
-      at(e, b, top + thickness, depth),
-      at(e, b, back + thickness, 0.02),
-      at(e, a, back + thickness, 0.02),
-    ],
-    cap,
-  );
-  g.quad([at(e, a, back, 0.02), at(e, b, back, 0.02), at(e, b, top, depth), at(e, a, top, depth)], cap);
-  for (const end of [a, b])
-    g.quad(
-      [
-        at(e, end, back, 0.02),
-        at(e, end, top, depth),
-        at(e, end, top + thickness, depth),
-        at(e, end, back + thickness, 0.02),
-      ],
-      cap,
-    );
-  face(g, e, a, b, top, top + thickness, depth, cap);
-  if (!boxed && !glazed && l - left > 0.48) {
-    ledge(g, e, left + 0.04, l - 0.035, 1.08, 0.67, 0.075, 0.119, new THREE.Color('#586557'));
-    face(g, e, left + 0.083, l - 0.07, 1.13, 1.7, 0.122, new THREE.Color('#a9a897'));
-    face(g, e, left + 0.1, l - 0.2, 1.3, 1.61, 0.124, new THREE.Color('#ece8da'));
+  if (canopy) {
+    const back = head + fall;
+    g.quad([at(e,left,head+thickness,depth), at(e,right,head+thickness,depth),
+      at(e,right,back+thickness), at(e,left,back+thickness)], cap);
+    g.quad([at(e,left,back), at(e,right,back), at(e,right,head,depth), at(e,left,head,depth)], cap);
+    face(g, e, left, right, head, head + thickness, depth, cap);
+    for (const [s, reverse] of [[left, false], [right, true]] as const) {
+      const points: Face = [at(e,s,back), at(e,s,head,depth), at(e,s,head+thickness,depth), at(e,s,back+thickness)];
+      if (reverse) points.reverse();
+      g.quad(points, cap);
+    }
+    const d = depth * 0.54, soffit = back - fall * d / depth;
+    ledge(g, e, x-0.17, x+0.17, soffit-0.065, 0.08, d-0.065, d+0.065, frame);
+    lights.quad([at(e,x-0.14,soffit-0.067,d-0.05), at(e,x+0.14,soffit-0.067,d-0.05),
+      at(e,x+0.14,soffit-0.067,d+0.05), at(e,x-0.14,soffit-0.067,d+0.05)], lamp);
+  } else {
+    ledge(g, e, x - 0.15, x + 0.15, h + 0.003, 0.065, 0, 0.124, frame);
+    face(lights, e, x - 0.13, x + 0.13, h + 0.012, h + 0.055, 0.126, lamp);
   }
-  ledge(g, e, r - 0.16, r - 0.12, 0.87, 0.28, 0.09, 0.16, sill);
-  ledge(g, e, x - 0.13, x + 0.13, top - 0.075, 0.073, 0.28, 0.43, frame);
-  lights.quad(
-    [
-      at(e, x - 0.11, top - 0.077, 0.29),
-      at(e, x + 0.11, top - 0.077, 0.29),
-      at(e, x + 0.11, top - 0.077, 0.42),
-      at(e, x - 0.11, top - 0.077, 0.42),
-    ],
-    lamp,
-  );
 }
 
-// ZILART street photographs: full-height glazing, visible second set of doors
-// and a deep metal-lined reveal. One continuous image sits behind real mullions.
-// https://realty.yandex.ru/journal/post/zhiloy-kompleks-zilart/
-function glazedEntrance(g: Batch, lights: Batch, e: Side,
-  l: number, r: number, left: number, right: number, h: number, top: number, rich: boolean) {
-  const jamb = rich ? 0.16 : 0.09, depth = rich ? 0.46 : 0.25;
-  const a = Math.min(l, left + jamb), b = Math.max(r, right - jamb);
+function noticeBoard(g: Batch, e: Side, lo: number, hi: number, d: number) {
+  const width = Math.min(0.63, hi - lo - 0.04);
+  if (width < 0.32) return;
+  const x = (lo + hi) / 2, y = 1.46, halfH = width * 0.34;
+  ledge(g, e, x-width/2, x+width/2, y-halfH, 2*halfH, d, d+0.035, frame);
+  face(g, e, x-width/2+0.012, x+width/2-0.012, y-halfH+0.012, y+halfH-0.012, d+0.037, white, noticeUV);
+}
+
+// The built ZILART courtyard has glazed bays flanking a solid service pier.
+// https://burowhite.com/zilart (Daniil Annenkov, courtyard elevation).
+function glazedEntrance(g: Batch, lights: Batch, e: Side, l: number, r: number, left: number, right: number,
+  h: number, top: number, depth: number, rich: boolean, site: PorchSite, level: number) {
+  const jamb = rich ? 0.16 : 0.09;
+  const pier = Math.min(0.52, (l-left) * 0.53);
+  const a = Math.min(l, left + jamb + pier), b = Math.max(r, right - jamb);
   const finish = rich ? brass : metal;
   face(g, e, a, b, 0.045, top, 0.09, white, entranceUV(rich ? 1 : 0, 1));
-  for (const [lo, hi] of [[left, a], [b, right]]) {
-    if (hi - lo > 0.01) ledge(g, e, lo, hi, 0.02, top, 0.05, depth, finish);
+  if (a > left + 0.05) {
+    ledge(g, e, left, a, 0.015, top - 0.015, 0, 0.113, frame);
+    noticeBoard(g, e, left + 0.025, a - 0.035, 0.113);
+  }
+  for (const [lo, hi] of [[left, Math.min(left+jamb, a)], [b, right]]) {
+    if (hi - lo < 0.01) continue;
+    const floor = returnWall(e, site, lo, hi, depth, level);
+    const bottom = floor ?? 0.012;
+    ledge(g, e, lo, hi, bottom, top - bottom, 0, floor === undefined ? 0.12 : depth, finish);
   }
   ledge(g, e, left, right, top, rich ? 0.16 : 0.10, 0, depth, finish);
-  for (const x of [l, r]) {
-    const post = x === l ? x - 0.045 : x;
+  for (const q of [l, r]) {
+    const post = q === l ? q - 0.045 : q;
     if (post >= left && post + 0.045 <= right)
       ledge(g, e, post, post + 0.045, 0.04, top - 0.04, 0.09, 0.155, frame);
   }
   ledge(g, e, a, b, h - 0.055, 0.055, 0.09, 0.15, frame);
   face(g, e, a, b, 0.045, 0.10, 0.112, frame);
-  const pull = r - 0.13;
-  ledge(g, e, pull - 0.022, pull + 0.022, 0.67, rich ? 1.08 : 0.68, 0.13, 0.21, finish);
-  // A warm strip is inset into the soffit, with its normal facing the pavement.
-  lights.quad([at(e, left, top - 0.004, depth - 0.08), at(e, right, top - 0.004, depth - 0.08),
-    at(e, right, top - 0.004, depth - 0.04), at(e, left, top - 0.004, depth - 0.04)], lamp);
+  // One fixed narrow leaf beside the active leaf. A continuous pull gives scale from the path.
+  const meeting = r - 0.96;
+  if (meeting > l + 0.14) face(g, e, meeting - 0.016, meeting + 0.016, 0.10, h, 0.116, frame);
+  ledge(g, e, r - 0.15, r - 0.105, 0.70, rich ? 1.06 : 0.76, 0.11, 0.196, finish);
+  if (top - h > 0.32) {
+    const y = top - 0.16;
+    face(g, e, a, b, y, top, 0.118, frame);
+    for (let j = 0; j < 3; j++) face(g, e, a, b, y+0.026+j*0.046, y+0.037+j*0.046, 0.129, metal);
+  }
+  lights.quad([at(e, left+jamb, top-0.003, depth*0.62), at(e, right-jamb, top-0.003, depth*0.62),
+    at(e, right-jamb, top-0.003, depth*0.80), at(e, left+jamb, top-0.003, depth*0.80)], lamp);
 }
 
-function entranceWing(style: Style, housingClass?: string) {
-  if (style === 'stone') return housingClass === 'premium' ? 1.55 : 1.16;
-  if (style === 'modern') return housingClass === 'comfort' ? 0.76 : 0.42;
-  return style === 'panel' ? 0.69 : 0.20;
+type EntryFamily = 'masonry' | 'porch' | 'lobby';
+function entryFamily(b: FacadeBuilding): EntryFamily {
+  if (b.yardPorches || b.oldBrick) return 'porch';
+  if (b.sections?.length || b.era === 'post1991') return 'lobby';
+  return b.era === 'pre1917' || b.era === '1917-1955' ? 'masonry' : 'porch';
+}
+function entranceWing(family: EntryFamily, housingClass?: string) {
+  if (family === 'lobby') return housingClass === 'premium' ? 1.55 : housingClass === 'business' ? 1.16 :
+    housingClass === 'comfort' ? 0.76 : 0.45;
+  return family === 'porch' ? 0.95 : 0.24;
+}
+// Extra stationary pier on the left carries the notice case, clear of the active leaf.
+function noticePier(family: EntryFamily) {
+  return family === 'masonry' ? 0.69 : family === 'lobby' ? 0.55 : 0;
 }
 function residentialDoor(b: FacadeBuilding, door: FacadeDoor, shopDoor?: FacadeDoor) {
   return b.kind === 'house' && door !== shopDoor && (!door.info || door.info.kind === 'stairwell');
 }
 function entrance(
   g: Batch, lights: Batch, edge: Side, door: FacadeDoor, b: FacadeBuilding, style: Style,
-  neighbours: FacadeDoor[], shopDoor: FacadeDoor | undefined, storeyTop: number, street: boolean, groundAt?: FacadeGround,
+  neighbours: FacadeDoor[], shopDoor: FacadeDoor | undefined, storeyTop: number, street: boolean, groundAt?: FacadeGround, register?: (wall: PorchWall) => void,
 ) {
   const e = { ...edge, level: door.level }, store = door === shopDoor;
   const broad = store || door.info?.kind === 'public' || b.kind === 'school' || b.kind === 'nursery';
-  const lobby = !broad && (style === 'modern' || style === 'stone');
+  const residential = residentialDoor(b, door, shopDoor), family = entryFamily(b);
+  const lobby = !broad && (residential ? family === 'lobby' : style === 'modern' || style === 'stone');
   const classic = style === 'brick' || style === 'plaster';
   const { half, x } = opening(e, door, broad);
   const l = x - half, r = x + half;
-  const h = Math.min((b.eavesM - door.level) * 0.90, broad || lobby ? 2.54 : 2.24);
+  const h = Math.min((b.eavesM - door.level) * 0.90, broad ? 2.54 : residential ? (lobby ? 2.23 : 2.14) : 2.24);
   const d = store ? 0.14 : 0.065;
   const dark = classic ? timber : frame;
   ledge(g, e, l, r, door.bottom - door.level, door.level - door.bottom, 0, thresholdDepth, sill);
@@ -1486,10 +1509,11 @@ function entrance(
     ledge(g, e, l - 0.10, r + 0.10, h + 0.05, 0.12, 0, 0.12, sill);
     return;
   }
-  if (residentialDoor(b, door, shopDoor) && half > 0.38 && h >= 2.05) {
-    const rich = style === 'stone';
-    const wing = entranceWing(style, b.housingClass);
-    let left = Math.max(0, l - wing), right = Math.min(e.len, r + wing);
+  if (residential && half > 0.38 && h >= 2.05) {
+    const rich = lobby && (b.housingClass === 'business' || b.housingClass === 'premium');
+    const wing = entranceWing(family, b.housingClass);
+    let left = Math.max(e.portalStart ?? 0, l - wing - noticePier(family));
+    let right = Math.min(e.portalEnd ?? e.len, r + wing);
     for (const other of neighbours) {
       if (other === door || other.i !== door.i) continue;
       const span = opening(e, other, other.info?.kind === 'public');
@@ -1501,44 +1525,70 @@ function entrance(
         else right = Math.min(right, r + 0.34);
       }
     }
-    const headroom = Math.min(storeyTop, b.eavesM) - door.level - h;
-    if (classic) {
-      const pad = Math.min(l - left, right - r);
-      masonryEntrance(g, e, l, r, h, pad, Math.max(0.10, Math.min(street ? 0.62 : 0.30, headroom - pad - 0.11)),
-        street && b.era === 'pre1917', street);
-    } else if (style === 'panel') {
-      const porch = b.yardPorches?.[door.info?.doorIndex ?? -1];
-      if (porch) {
-        yardEntrance(g, lights, e, l, r, left, right, h, porch);
-        if (b.residentialPanel && l - left >= 0.6 && porch.canopy !== 'glazed') {
-          face(g, e, left + 0.12, l - 0.035, 1.34, 1.71, 0.115, white, noticeUV);
-        }
+    const ceiling = Math.min(storeyTop, b.eavesM) - door.level - 0.055;
+    const space = b.entranceSpace?.[door.info?.doorIndex ?? -1];
+    const site: PorchSite = { space, register, floor(s, d) {
+      const [px, , pz] = at(e, s, 0, d);
+      return (groundAt?.(px, pz) ?? (b.baseM ?? 0)) - (b.baseM ?? 0) - door.level;
+    } };
+    const plannedDepth = (d: number) => porchDepth(space, edge.a, { x: e.dx, z: e.dz }, left, right, d);
+    let intercomFace = 0.078;
+    let unit = r + 0.045;
+    if (family === 'masonry') {
+      const pad = Math.min(wing, l - left, right - r);
+      const rise = Math.max(0.10, Math.min(street ? 0.62 : 0.30, ceiling - h - pad - 0.09));
+      masonryEntrance(g, e, l, r, h, pad, rise, street && b.era === 'pre1917', street);
+      noticeBoard(g, e, left, l - pad - 0.06, 0);
+      // A brass-framed bulkhead on the jamb, within reach of the masonry head.
+      if (pad >= 0.16) {
+        ledge(g, e, r + 0.012, r + pad - 0.012, 1.99, 0.16, 0.19, 0.255, timber);
+        face(lights, e, r + 0.03, r + pad - 0.03, 2.015, 2.12, 0.257, lamp);
+      } else {
+        face(lights, e, x - 0.09, x + 0.09, h + 0.012, h + 0.048, 0.152, lamp);
       }
-      else panelEntrance(g, lights, e, l, r, left, right, h, select(enamel, noise(b.blockId, b.id)), b.era === '1971-1991');
+      if (pad >= 0.17) intercomFace = 0.235;
+      else {
+        unit = r + pad + 0.012;
+        intercomFace = 0;
+      }
+    } else if (family === 'porch') {
+      const porch = b.yardPorches?.[door.info?.doorIndex ?? -1] ?? {
+        canopy: b.era === '1971-1991' ? 'concrete' : 'folded',
+        enamel: select(enamel, noise(b.blockId, b.parentId ?? b.id)).getStyle(),
+      };
+      const projection = porch.canopy === 'concrete' ? 1.18 : porch.canopy === 'glazed' ? 1.12 : 0.96;
+      yardEntrance(g, lights, e, l, r, left, right, h, ceiling, plannedDepth(projection), porch, site, (b.baseM ?? 0) + door.level);
+      const bareWall = porch.canopy === 'folded';
+      if (l - left >= 0.56)
+        noticeBoard(g, e, left + (bareWall ? 0.07 : 0.21), l - (bareWall ? 0.22 : 0.03), bareWall ? 0 : 0.075);
+      else noticeBoard(g, e, r + 0.22, right - 0.21, bareWall ? 0 : 0.075);
     } else {
-      glazedEntrance(g, lights, e, l, r, left, right, h,
-        h + Math.max(0.10, Math.min(rich ? 0.85 : 0.41, headroom - 0.17)), rich);
+      const depth = Math.max(0.12, plannedDepth(rich ? 0.48 : 0.28));
+      const top = h + Math.max(0.10, Math.min(rich ? 0.86 : 0.44, ceiling - h - 0.17));
+      glazedEntrance(g, lights, e, l, r, left, right, h, top, depth, rich, site, (b.baseM ?? 0) + door.level);
+      // The fixed service pier also carries the entry phone, below the notice case.
+      unit = left + Math.min(0.23, (l - left) * 0.40);
+      intercomFace = 0.113;
     }
-    if (right - r > 0.18) {
-      const unit = rich ? right - 0.15 : r + 0.045;
-      const d = rich ? 0.46 : classic ? 0.21 : style === 'panel' ? 0.075 : 0.09;
-      ledge(g, e, unit, unit + 0.105, 1.15, 0.25, d, d + 0.035, frame);
-      face(lights, e, unit + 0.018, unit + 0.087, 1.31, 1.35, d + 0.039, lamp);
-      face(g, e, unit + 0.025, unit + 0.080, 1.19, 1.26, d + 0.039, metal);
+    const lcdY = lobby ? 1.04 : 1.23;
+    if ((lobby ? l-left : right-r) >= 0.19 && unit + 0.123 <= right) {
+      ledge(g, e, unit, unit+0.123, lcdY-0.095, 0.23, intercomFace, intercomFace+0.030, frame);
+      face(g, e, unit+0.007, unit+0.116, lcdY-0.088, lcdY+0.128, intercomFace+0.032, white, keypadUV);
     }
     const doorIndex = door.info?.doorIndex;
     if (doorIndex !== undefined) {
       const number = b.entrances?.filter(entry => entry.kind === 'stairwell' && entry.doorIndex <= doorIndex).length;
       if (number) {
         const digits = String(number), width = lobby ? 0.22 : 0.16;
-        const cheek = style === 'panel' && right - r > digits.length * width + 0.23;
-        const center = cheek ? r + 0.12 + digits.length * width / 2 : x + half * (classic ? 0.52 : 0.32);
+        const cheek = family === 'porch' && right - r > digits.length * width + 0.23;
+        const onPier = lobby && l - left >= digits.length * width + 0.39;
+        const center = onPier ? left + Math.min(0.34, (l - left) * 0.40) : cheek ? r + 0.12 + digits.length * width / 2 : x + half * 0.32;
         // The plaque sits on one leaf or beside it at standing eye level. Use the same
         // parent-house sequence as the map and apartment directory.
         for (const [i, digit] of [...digits].entries()) {
           const [sx, sy] = plaqueCell(Number(digit));
           const start = center + (i - digits.length / 2) * width;
-          face(g, e, start, start + width, 1.73, 1.96, cheek ? 0.080 : 0.094, white,
+          face(g, e, start, start + width, 1.73, 1.96, onPier ? 0.118 : cheek ? 0.080 : 0.109, white,
             [(sx + 1) / 512, 1 - (sy + 33) / 768, (sx + 31) / 512, 1 - (sy + 1) / 768]);
         }
       }
@@ -1691,7 +1741,8 @@ function storeFront(
   solid.quad([b, c, raised(c), raised(b)], frame);
 }
 /** Builds one owned set of materials/textures per city. Dispose it via group.userData.dispose(). */
-export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?: FacadeGround): THREE.Group {
+export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?: FacadeGround,
+  registerWall?: (wall: PorchWall) => void): THREE.Group {
   const group = new THREE.Group();
   group.name = 'city-facades';
   const base = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -1723,6 +1774,16 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
     const p = clean(b.poly);
     if (p.length < 3) continue;
     const edges = p.map((q, i) => side(q, p[(i + 1) % p.length]));
+    // Surveyed landings can sit exactly on a vertex of an otherwise straight wall.
+    // Continue the mounting plane only while the kink fits behind the 6 cm door frame.
+    for (const [i, edge] of edges.entries()) {
+      const next = edges[(i + 1) % edges.length];
+      if (edge.dx * next.dx + edge.dz * next.dz > 0.95) {
+        const reach = 0.06 / Math.max(1e-8, Math.abs(edge.dx * next.dz - edge.dz * next.dx));
+        edge.portalEnd = edge.len + Math.min(next.len, reach);
+        next.portalStart = -Math.min(edge.len, reach);
+      }
+    }
     const r = noise(seed, b.blockId + '/' + b.id),
       style = skin(b, r);
     const modern = style === 'modern' || style === 'stone' || (b.surveyHeight?.year ?? 0) >= 1999;
@@ -1788,7 +1849,7 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
       const entries = doorEdges.filter(d => d.i === i);
       const blindEnd = style === 'panel' && b.kind === 'house' && n >= 5 && !entries.length &&
         p.length === 4 && e.len < edges[major].len * 0.54;
-      const stairs = style === 'panel' && n >= 4 ? entries.filter(d => residentialDoor(b, d, shopDoor)) : [];
+      const stairs = entryFamily(b) === 'porch' && n >= 4 ? entries.filter(d => residentialDoor(b, d, shopDoor)) : [];
       const rhythm = b.kind !== 'house' || blindEnd || e.len < 12 ? [1] :
         classic && street ? [[0.92, 0.92, 1.16], [1.12, 0.91, 0.91, 1.06], [1.15, 0.90, 0.90, 1.05]][rhythmVariant] :
         modern ? [[1.14, 0.86], [1], [1.10, 1.10, 0.80]][rhythmVariant] : [1];
@@ -1832,7 +1893,8 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
           mid - halfWindow < address + housePlate.center + housePlate.width / 2)) return true;
         return residential.some(door => {
           const { x, half } = opening(e, door, false);
-          return Math.abs(mid - x) < half + entranceWing(style, b.housingClass) + halfWindow;
+          const family = entryFamily(b), wing = entranceWing(family, b.housingClass);
+          return mid + halfWindow > x - half - wing - noticePier(family) && mid - halfWindow < x + half + wing;
         });
       });
       function wallRows(lo: number, hi: number, bottom: number, top: number, floor: boolean) {
@@ -1991,7 +2053,7 @@ export function cityFacades(buildings: FacadeBuilding[], seed: number, groundAt?
           doorEdges, pitch, groundTop, store, brightShop(store.kind, store.entrance ?? e.a, seed), classic, !!b.sections?.length, tint, runs, baseY, grade);
       }
       for (const door of entries)
-        entrance(solid, batch(detailTile, lit), e, door, b, style, doorEdges, shopDoor, groundTop, street, groundAt);
+        entrance(solid, batch(detailTile, lit), e, door, b, style, doorEdges, shopDoor, groundTop, street, groundAt, registerWall);
     }
     const roofColor = new THREE.Color(
       select(

@@ -9,8 +9,7 @@ import { зерно } from '../plan.ts';
 import type { Material, Surface, SurfaceGroup } from '../../surface/index.ts';
 import { круг, коробка, глубинаКруга, собратьТвердь, type Твердь, type Форма } from '../твердь.ts';
 import type { District, Mode } from './district.ts';
-import { localSeed } from './land-use.ts';
-import type { KirovPorch } from './kirov-yard.ts';
+import { districtFacades, type PorchWall } from './residential-entrances.ts';
 import { obstacleOutlines, obstacles, selectedSpawn, spawnPoint } from './drive-space.ts';
 import { addressPlates } from './address-plates.ts';
 import { cityFacades } from './facades-3d.ts';
@@ -28,6 +27,8 @@ import { transitScene } from './transit-scene.ts';
 import { parcelBoundaryScene } from './parcel-boundary-scene.ts';
 import { renewalDetails } from './yard-renewal.ts';
 import { bankUnderstory, earthTexture } from './planted-ground.ts';
+import type { PlantSpread, CourtyardTree, CourtyardShrub } from './courtyard.ts';
+import { courtUnderstory } from './court-understory.ts';
 import { perennialBorders } from './perennial-borders.ts';
 import { municipalUnderstory } from './surveyed-planting.ts';
 import { municipalLawns } from './survey-lawn.ts';
@@ -87,7 +88,7 @@ function surfaceMesh(textured = false) {
   return { triangle, finish };
 }
 
-function staticCollisions(plan: District, rails: ReturnType<typeof waterfrontScene>, courtPoles: Point3[]) {
+function staticCollisions(plan: District, rails: ReturnType<typeof waterfrontScene>, courtPoles: Point3[], porchWalls: PorchWall[]) {
   const shapes: Форма[] = [],
     levels: (number | undefined)[] = [];
   function add(shape: Форма, level?: number) {
@@ -104,6 +105,7 @@ function staticCollisions(plan: District, rails: ReturnType<typeof waterfrontSce
       add(коробка(p.x, p.z, yaw, length / steps, width), level);
     }
   }
+  for (const wall of porchWalls) barrier(wall.a, wall.b, wall.level, wall.width);
   for (const p of courtPoles) add(круг(p.x, p.z, 0.058), p.y);
   for (const { poly, closed, level } of obstacleOutlines(plan, rails)) {
     if (closed && poly.length === 4) {
@@ -202,33 +204,7 @@ export function buildResolvedMoscowWorld(plan: District, params: URLSearchParams
   };
   group.add(urbanScene(plan, surfaces, props));
   const courtHouses = new Set(plan.residentialCourts.map(court => court.buildingId));
-  const facades = plan.buildings.flatMap((house) => {
-    let yardPorches = plan.kirov?.entrances[house.id];
-    const residentialPanel = courtHouses.has(house.id) || (house.surveyHeight?.wallMaterial === 'panel' && house.kind === 'house' && house.floors >= 4);
-    const renovatedEntrances = house.kind === 'house' && !house.surveyHeight && !house.sections
-      && (house.era === '1956-1970' || house.era === '1971-1991');
-    if (residentialPanel || (renovatedEntrances && !yardPorches)) {
-      const repairs=localSeed(house.id,plan.seed);
-      const canopies: KirovPorch['canopy'][]=['concrete','folded','concrete','glazed'];
-      const enamels=['#455d54','#575d5d','#695951','#555d63'];
-      yardPorches=house.doors.map((_,i)=>({canopy:canopies[(repairs+i)%4],enamel:enamels[(repairs+i*3)%4]}));
-    }
-    const b = { ...house, oldBrick: house.series === 'five-storey-brick', yardPorches, residentialPanel, streetBlock: plan.blocks[house.blockId], addressPlaque: plan.addresses.buildings[house.id]?.plaque };
-    return b.sections?.length
-      ? b.sections.map((s, i) => ({
-          ...b,
-          id: b.id + '-' + i,
-          parentId: b.id,
-          poly: s.poly,
-          doors: [s.entry, ...(s.frontage.door ? [s.frontage.door] : [])],
-          floors: s.floors,
-          heightM: s.height,
-          eavesM: s.height - 0.55,
-          storefront: s.storefront,
-          finish: s.material,
-        }))
-      : [b];
-  });
+  const facades = districtFacades(plan, courtHouses);
   // Exclude the exact exterior footprints from the grass field. Use the roof
   // elevation so the footprint also covers a sloping site beneath a level house.
   for (const b of facades) {
@@ -260,7 +236,8 @@ export function buildResolvedMoscowWorld(plan: District, params: URLSearchParams
         ['#bf705d','#dfad54','#b5b28a','#8e5c72'][i%4]);
     }
   }
-  const buildings = cityFacades(facades, plan.seed,thresholdGround);
+  const porchWalls: PorchWall[] = [];
+  const buildings = cityFacades(facades, plan.seed, thresholdGround, wall => porchWalls.push(wall));
   buildings.traverse((o) => {
     if (o instanceof THREE.Mesh) o.castShadow = true;
   });
@@ -272,6 +249,7 @@ export function buildResolvedMoscowWorld(plan: District, params: URLSearchParams
   group.add(municipalLawns(plan.sourcePlacements,surfaces,plan.courtFloors));
   const roads = surfaces.compileSampler();
   sampleSurface = roads;
+  group.add(courtUnderstory(plan.underplants ?? [], sample));
   if (plan.kirov?.renewal) renewalDetails(plan.kirov.renewal,sample,props,surfaces.paint);
   for (const bank of plan.kirov?.banks ?? []) bankUnderstory(bank,thresholdGround,surfaces.paint);
   group.add(parcelBoundaryScene(plan.parcelBoundaries ?? [], props, p => sample(p.x, p.z).height));
@@ -281,13 +259,19 @@ export function buildResolvedMoscowWorld(plan: District, params: URLSearchParams
   function plant(at: P, kind: keyof typeof species, height: number, heading?: number) {
     nativePlant(at, species[kind], height, undefined, heading);
   }
-  function nativePlant(at: P, вид: Посадка['вид'], height: number, groundY = sample(at.x, at.z).height, heading?: number) {
+  function courtTree(t: CourtyardTree) {
+    nativePlant(t.at, species[t.species], t.heightM, undefined, t.crownHeading, t.spread);
+  }
+  function bush(s: CourtyardShrub) {
+    nativePlant(s.at, s.lilac ? 'сирень' : 'изгородь', s.heightM, undefined, undefined, s.spread);
+  }
+  function nativePlant(at: P, вид: Посадка['вид'], height: number, groundY = sample(at.x, at.z).height, heading?: number, spread?: PlantSpread) {
     plantings.push({ ...at, низ: groundY, вид,
-      вариант: Math.floor(random() * ВАРИАНТОВ), курс: heading ?? random() * Math.PI * 2, кПроезду: heading !== undefined,
+      вариант: Math.floor(random() * ВАРИАНТОВ), курс: spread?.heading ?? heading ?? random() * Math.PI * 2, кПроезду: heading !== undefined, spread,
       масштаб: height / ВИДЫ[вид].высота });
   }
   for (const t of plan.trees) if (!t.streetRow) {
-    if (!t.survey) { plant(t.at, t.species, t.heightM, t.crownHeading); continue; }
+    if (!t.survey) { courtTree(t); continue; }
     const s = t.survey;
     if (s.trunkOnly || s.model === 'ель' || s.model === 'сосна') continue;
     plantings.push({ ...t.at, низ: sample(t.at.x,t.at.z).height, вид: s.model, вариант: s.stemId % ВАРИАНТОВ,
@@ -298,18 +282,18 @@ export function buildResolvedMoscowWorld(plan: District, params: URLSearchParams
   for (const park of plan.parks) for (const t of park.trees)
     plant(t.at, t.species, t.crownM * (heightPerDiameter[t.species] + random() * 0.19) + 0.65);
   for (const t of plan.shoreFurniture) if (t.kind === 'linden') plant(t.at, t.kind, t.height);
-  for (const t of plan.trees) if (t.streetRow) plant(t.at, t.species, t.heightM);
-  for (const s of plan.shrubs) nativePlant(s.at, s.lilac ? 'сирень' : 'изгородь', s.heightM);
+  for (const t of plan.trees) if (t.streetRow) courtTree(t);
+  for (const s of plan.shrubs) bush(s);
   for (const avenue of plan.parkAvenues) for (const s of avenue.shrubs)
     nativePlant(s.at, s.lilac ? 'сирень' : 'изгородь', s.heightM);
   for (const t of plan.shoreFurniture) if (t.kind === 'native') nativePlant(t.at, t.species, t.height, t.groundY);
   for (const t of plan.fringe?.trees ?? []) nativePlant(t.at, t.species, t.height, t.at.y);
   for (const frontage of plan.frontages) for (const garden of frontage.gardens)
-    for (const s of garden.shrubs) nativePlant(s.at, s.lilac ? 'сирень' : 'изгородь', s.heightM, thresholdGround(s.at.x,s.at.z));
+    for (const s of garden.shrubs) bush(s);
   // The cut edge of the turf and the exposed earth belong to the same planting.
   // Limit mulch to maintained rows; older garden trees keep their established turf.
   for (const t of plan.trees) {
-    if (!t.streetRow) continue;
+    if (!t.streetRow || t.spread) continue;
     const root = t.at;
     if (sample(root.x, root.z).material !== 'grass') continue;
     const vertices = Array.from({ length: 10 }, (_, i) => {
@@ -323,7 +307,7 @@ export function buildResolvedMoscowWorld(plan: District, params: URLSearchParams
         i % 3 === 1 ? '#76634a' : '#726048', undefined, 'sidewalk');
   }
   const courtPoles = courtyardLamps(plan, props, sample, occupied);
-  const { solid, solidAt } = staticCollisions(plan, rails, courtPoles);
+  const { solid, solidAt } = staticCollisions(plan, rails, courtPoles, porchWalls);
   const blocked = (p: P, radius: number, referenceY = base(p.x, p.z)) =>
     глубинаКруга(solidAt(referenceY), p.x, p.z, radius) > 0;
   const lights = facadeLights(plan,thresholdGround);
@@ -365,15 +349,18 @@ export function buildResolvedMoscowWorld(plan: District, params: URLSearchParams
     return {x:a.x+(s-19)*dx-(b.widths[i]-1.7)*dz,z:a.z+(s-19)*dz+(b.widths[i]-1.7)*dx,yaw:Math.atan2(dz,dx)+0.15};
   })() : undefined;
   const carView = shot.startsWith('estate') && estateSide ? estateSide : views && (shot === 'street' ? views.street : shot === 'gate' ? views.gate : shot === 'junction' ? views.junction : views.drive);
-  const courtRoutes:Parameters<typeof courtyardStart>[0] = [...plan.sourcePlacements, ...plan.residentialCourts];
+  const courtRoutes: Parameters<typeof courtyardStart>[0] = [
+    ...plan.sourcePlacements,
+    ...plan.residentialCourts,
+  ];
   const requestedCourt = params.get('courtyard');
-  if (
-    requestedCourt &&
-    /^\d+$/.test(requestedCourt) &&
-    !courtRoutes.some((c) => c.blockId === Number(requestedCourt))
-  ) {
-    const ordinary = ordinaryCourtRoute(plan, Number(requestedCourt));
-    if (ordinary) courtRoutes.push(ordinary);
+  if (requestedCourt && /^\d+$/.test(requestedCourt)) {
+    const id = Number(requestedCourt);
+    const fiveStorey = plan.buildings.some((h) => h.blockId === id && h.series);
+    if (fiveStorey || !courtRoutes.some((c) => c.blockId === id)) {
+      const ordinary = ordinaryCourtRoute(plan, id);
+      if (ordinary?.walkPath.length) courtRoutes.unshift(ordinary);
+    }
   }
   const courtStart = courtyardStart(courtRoutes, params);
   const courtCar = courtStart?.walking

@@ -121,7 +121,7 @@ function epoch(b: Building, mode: Mode, draw: number): Era {
   return draw < 0.11 ? '1917-1955' : draw < 0.72 ? '1956-1970' : draw < 0.89 ? '1971-1991' : 'post1991';
 }
 function detail(b: Building, mode: Mode, cohort: number, random: Random, links: Link[]): DetailedBuilding {
-  const era = b.series === 'five-storey-brick' ? '1956-1970' : epoch(b, mode, mode === 'micro' && random() < 0.65 ? cohort : random());
+  const era = b.series ? '1956-1970' : epoch(b, mode, mode === 'micro' && random() < 0.65 ? cohort : random());
   const older = era === 'pre1917' || era === '1917-1955';
   const publicUse = b.kind !== 'house';
   const floorM = older
@@ -335,6 +335,7 @@ export function buildingDetails(
   yards.forEach((yard, index) => {
     const footprint = area(yard.poly);
     if (footprint < 1 || !yard.poly.every((p) => inside(p, block.poly))) return;
+    if(yard.use==='terrace'||yard.use==='table-tennis'||yard.use==='fitness')return;
     if (yard.kind === 'garden') {
       if (mode !== 'center' || footprint > 420 || random() > 0.56) return;
       const nearHouse = buildings.some(
@@ -358,7 +359,7 @@ export function buildingDetails(
     // Keep an unserved site open if no unobstructed connection to the supplied routes exists.
     if (!arriving.length && !spur) return;
     const style: Pick<Fence, 'kind' | 'heightM'> =
-      yard.kind === 'pitch'
+      yard.use==='household' ? {kind:'railing',heightM:0.66} : yard.kind === 'pitch'
         ? { kind: 'mesh', heightM: metres(2.8 + 0.7 * random()) }
         : yard.kind === 'play'
           ? { kind: 'picket', heightM: metres(0.9 + 0.25 * random()) }
