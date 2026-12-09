@@ -46,7 +46,20 @@ export interface ParkingCourt {
     poly: P[]; // Entry throat, or approach on the shared drive for a parallel row.
   };
 }
+/** Horizontal radii of the foliage envelope in its own axes. */
+export interface PlantSpread {
+  along: number;
+  across: number;
+  heading: number;
+}
+export interface CourtyardShrub {
+  at: P;
+  heightM: number;
+  lilac: boolean;
+  spread?: PlantSpread;
+}
 export interface CourtyardTree {
+  spread?: PlantSpread;
   survey?: import('./minties-trees.ts').TreeSurvey;
   at: P;
   streetRow?: true;
@@ -74,7 +87,7 @@ export interface CourtyardDetails {
   parking: ParkingCourt[];
   trees: CourtyardTree[];
   equipment: YardEquipment[];
-  shrubs: { at: P; heightM: number; lilac: boolean }[];
+  shrubs: CourtyardShrub[];
 }
 
 // Link stores centre lines only. These half-widths reserve the rendered path and its edge.

@@ -607,7 +607,7 @@ export function show(
    * в код. Город менялся, ракурсы смотрели в одно и то же место.
    */
   ещё: Record<string, View> = {},
-  scenery?: { group: THREE.Object3D; plan: { seed: number; parkedCars: ParkedCar[] }; plantings?: readonly { кПроезду?: boolean }[]; night: ReturnType<typeof cityNight> },
+  scenery?: { group: THREE.Object3D; plan: { seed: number; parkedCars: ParkedCar[] }; plantings?: readonly { кПроезду?: boolean; spread?: { along: number; across: number } }[]; night: ReturnType<typeof cityNight> },
 ): Viewer {
   /** Все ракурсы: постоянные и наведённые. Один список, других нет. */
   const ВСЕ: Record<string, View> = { ...VIEWS, ...ещё };
@@ -1067,7 +1067,8 @@ export function show(
   небосвод?.ветер(трава.ветерОбщий);
   /** `?редеть=ступенями` — заведомо сломанная листва для проверки проявления (`tools/обход.ts`). */
   const деревья = создатьДеревья(scene, sun, трава.ветерОбщий,
-    { город: !!scenery, кроныНадПроездом: scenery?.plantings?.some(p => p.кПроезду), редеть: new URLSearchParams(location.search).get('редеть') === 'ступенями' ? 'ступенями' : undefined });
+    { город: !!scenery, кроныНадПроездом: scenery?.plantings?.some(p => p.кПроезду && !p.spread),
+      формованныеКроны: scenery?.plantings?.some(p => p.кПроезду && !!p.spread), редеть: new URLSearchParams(location.search).get('редеть') === 'ступенями' ? 'ступенями' : undefined });
   const multiDraw = renderer.extensions.has('WEBGL_multi_draw');
   const parking = scenery && parkedCarScene(scenery.plan.parkedCars, multiDraw);
   if (scenery && parking) scenery.group.add(parking.group);

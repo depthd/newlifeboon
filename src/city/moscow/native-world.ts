@@ -28,6 +28,8 @@ import { transitScene } from './transit-scene.ts';
 import { parcelBoundaryScene } from './parcel-boundary-scene.ts';
 import { renewalDetails } from './yard-renewal.ts';
 import { bankUnderstory, earthTexture } from './planted-ground.ts';
+import type { PlantSpread, CourtyardTree, CourtyardShrub } from './courtyard.ts';
+import { courtUnderstory } from './court-understory.ts';
 import { perennialBorders } from './perennial-borders.ts';
 import { municipalUnderstory } from './surveyed-planting.ts';
 import { municipalLawns } from './survey-lawn.ts';
@@ -272,6 +274,7 @@ export function buildResolvedMoscowWorld(plan: District, params: URLSearchParams
   group.add(municipalLawns(plan.sourcePlacements,surfaces,plan.courtFloors));
   const roads = surfaces.compileSampler();
   sampleSurface = roads;
+  group.add(courtUnderstory(plan.underplants ?? [], sample));
   if (plan.kirov?.renewal) renewalDetails(plan.kirov.renewal,sample,props,surfaces.paint);
   for (const bank of plan.kirov?.banks ?? []) bankUnderstory(bank,thresholdGround,surfaces.paint);
   group.add(parcelBoundaryScene(plan.parcelBoundaries ?? [], props, p => sample(p.x, p.z).height));
@@ -281,13 +284,19 @@ export function buildResolvedMoscowWorld(plan: District, params: URLSearchParams
   function plant(at: P, kind: keyof typeof species, height: number, heading?: number) {
     nativePlant(at, species[kind], height, undefined, heading);
   }
-  function nativePlant(at: P, вид: Посадка['вид'], height: number, groundY = sample(at.x, at.z).height, heading?: number) {
+  function courtTree(t: CourtyardTree) {
+    nativePlant(t.at, species[t.species], t.heightM, undefined, t.crownHeading, t.spread);
+  }
+  function bush(s: CourtyardShrub) {
+    nativePlant(s.at, s.lilac ? 'сирень' : 'изгородь', s.heightM, undefined, undefined, s.spread);
+  }
+  function nativePlant(at: P, вид: Посадка['вид'], height: number, groundY = sample(at.x, at.z).height, heading?: number, spread?: PlantSpread) {
     plantings.push({ ...at, низ: groundY, вид,
-      вариант: Math.floor(random() * ВАРИАНТОВ), курс: heading ?? random() * Math.PI * 2, кПроезду: heading !== undefined,
+      вариант: Math.floor(random() * ВАРИАНТОВ), курс: spread?.heading ?? heading ?? random() * Math.PI * 2, кПроезду: heading !== undefined, spread,
       масштаб: height / ВИДЫ[вид].высота });
   }
   for (const t of plan.trees) if (!t.streetRow) {
-    if (!t.survey) { plant(t.at, t.species, t.heightM, t.crownHeading); continue; }
+    if (!t.survey) { courtTree(t); continue; }
     const s = t.survey;
     if (s.trunkOnly || s.model === 'ель' || s.model === 'сосна') continue;
     plantings.push({ ...t.at, низ: sample(t.at.x,t.at.z).height, вид: s.model, вариант: s.stemId % ВАРИАНТОВ,
@@ -298,18 +307,18 @@ export function buildResolvedMoscowWorld(plan: District, params: URLSearchParams
   for (const park of plan.parks) for (const t of park.trees)
     plant(t.at, t.species, t.crownM * (heightPerDiameter[t.species] + random() * 0.19) + 0.65);
   for (const t of plan.shoreFurniture) if (t.kind === 'linden') plant(t.at, t.kind, t.height);
-  for (const t of plan.trees) if (t.streetRow) plant(t.at, t.species, t.heightM);
-  for (const s of plan.shrubs) nativePlant(s.at, s.lilac ? 'сирень' : 'изгородь', s.heightM);
+  for (const t of plan.trees) if (t.streetRow) courtTree(t);
+  for (const s of plan.shrubs) bush(s);
   for (const avenue of plan.parkAvenues) for (const s of avenue.shrubs)
     nativePlant(s.at, s.lilac ? 'сирень' : 'изгородь', s.heightM);
   for (const t of plan.shoreFurniture) if (t.kind === 'native') nativePlant(t.at, t.species, t.height, t.groundY);
   for (const t of plan.fringe?.trees ?? []) nativePlant(t.at, t.species, t.height, t.at.y);
   for (const frontage of plan.frontages) for (const garden of frontage.gardens)
-    for (const s of garden.shrubs) nativePlant(s.at, s.lilac ? 'сирень' : 'изгородь', s.heightM, thresholdGround(s.at.x,s.at.z));
+    for (const s of garden.shrubs) bush(s);
   // The cut edge of the turf and the exposed earth belong to the same planting.
   // Limit mulch to maintained rows; older garden trees keep their established turf.
   for (const t of plan.trees) {
-    if (!t.streetRow) continue;
+    if (!t.streetRow || t.spread) continue;
     const root = t.at;
     if (sample(root.x, root.z).material !== 'grass') continue;
     const vertices = Array.from({ length: 10 }, (_, i) => {

@@ -1,5 +1,6 @@
 import { visitorParking } from './visitor-parking.ts';
 import type { ParkingCourt } from './courtyard.ts';
+import { courtPlanting } from './court-planting.ts';
 import { planCourtFloor, plantCourtFloor } from './court-floor.ts';
 import { addSharedPlay, completeCourtWalks } from './court-walks.ts';
 import { courtProfile } from './court-profile.ts';
@@ -555,7 +556,8 @@ export function generateDistrict(...args: Parameters<typeof districtLayout>) {
     .filter((b) => b.use !== 'park' && !sourceIds.has(b.id) && !(plan.kirov && b.id === 4))
     .map((b) => planCourtFloor(plan, b.id));
   for (const floor of courtFloors) plantCourtFloor(plan, floor, boundaries);
-  return { ...plan, courtFloors, parcelBoundaries: boundaries };
+  const underplants = courtPlanting(plan, courtFloors);
+  return { ...plan, courtFloors, underplants, parcelBoundaries: boundaries };
 }
 export type District = ReturnType<typeof generateDistrict>;
 

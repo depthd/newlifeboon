@@ -13,7 +13,8 @@ import {
 } from './geometry.ts';
 import { courtProfile } from './court-profile.ts';
 import { localSeed, type Fabric, type LandUse } from './land-use.ts';
-import { conflict, shape, type CourtyardDetails } from './courtyard.ts';
+import { conflict, shape, type CourtyardDetails, type CourtyardShrub } from './courtyard.ts';
+import { frontageShrubs } from './court-planting.ts';
 import type { DetailedBuilding, Fence } from './buildings-detail.ts';
 import type { CyclePath } from './cycling.ts';
 import type { Link } from './access.ts';
@@ -25,7 +26,7 @@ export interface FrontGarden {
   door: number;
   fabric: Fabric;
   rail?: { a: P; b: P };
-  shrubs: { at: P; heightM: number; lilac: boolean }[];
+  shrubs: CourtyardShrub[];
   seed: number;
 }
 export interface CourtSeat {
@@ -217,19 +218,13 @@ export function residentialLandscape(
           !modern && key % 10 < (block.fabric === 'center' ? 7 : 8)
             ? { a: point(0.1, front - 0.08), b: point(0.9, front - 0.08) }
             : undefined;
-        const positions = modern && length > 6 ? [0.2, 0.46, 0.72] : [0.22, 0.54];
-        const shrubs = positions.map((s, j) => ({
-          at: point(s, rear + 0.52),
-          heightM: modern ? 0.59 + ((key + j) % 4) * 0.06 : 0.8 + ((key + j) % 5) * 0.14,
-          lilac: !modern && j === 0 && key % 3 !== 0,
-        }));
         gardens.push({
           poly,
           building: house.id,
           door: e.doorIndex,
           fabric: block.fabric,
           rail,
-          shrubs,
+          shrubs: frontageShrubs(poly, block.fabric, e.at, key),
           seed: key,
         });
         gardenSpace.push(shape(poly, 0.6));
