@@ -34,6 +34,7 @@ export interface ParkingCourt {
   /** Bay interpreted from the dated Vilnius orthophoto. Occupancy is generated. */
   sourceBayId?: string;
   kerbside?: true;
+  visitor?: true;
   markings?: 'none';
   layout?: 'parallel'; // Omitted on the perpendicular courts.
   outerCurb?: { a: P; b: P; widthM: number; riseM: number };

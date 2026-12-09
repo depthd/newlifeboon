@@ -119,6 +119,7 @@ export function visitorParking(
           apron = box(first, last, spine - half, back);
         lots.push({
           kerbside: true,
+          visitor: true,
           layout: parallel ? 'parallel' : undefined,
           spaces: row,
           aisle: apron,

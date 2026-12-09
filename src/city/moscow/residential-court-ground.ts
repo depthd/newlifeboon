@@ -9,13 +9,13 @@ import type { Surfaces } from './scene-geometry.ts';
 
 // Draw the footprint once even where two paths turn, parking opens off an aisle,
 // or a pedestrian route uses part of the driveway. All dimensions are metres.
-export function joinedStrips(links: { a: P; b: P; widthM?: number }[], width: number) {
+export function joinedStrips(links: { a: P; b: P; widthM?: number }[], width: number, endOverlap = 0) {
   const shapes: P[][] = [];
   const nodes = new Map<string, { at: P; radius: number; count: number }>();
   for (const { a, b, widthM = width } of links) {
     const length = dist(a, b);
     if (length < 0.015) continue;
-    shapes.push(rect(mix(a, b, 0.5), Math.atan2(b.z - a.z, b.x - a.x), length, widthM));
+    shapes.push(rect(mix(a, b, 0.5), Math.atan2(b.z - a.z, b.x - a.x), length + 2 * endOverlap, widthM));
     for (const at of [a, b]) {
       const key = `${Math.round(at.x * 100)},${Math.round(at.z * 100)}`;
       const found = nodes.get(key);

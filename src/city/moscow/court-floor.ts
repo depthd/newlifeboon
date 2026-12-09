@@ -115,6 +115,7 @@ export function planCourtFloor(plan: DistrictLayout, blockId: number) {
   const formal = joinedStrips(
     entries.filter((l) => l.walkRole !== 'desire'),
     footWidth,
+    0.025, // The ends meet the drive even after the input outlines snap to centimetres.
   );
   const tracks = wornTracks(
     entries.filter((l) => l.walkRole === 'desire'),
@@ -137,7 +138,8 @@ export function planCourtFloor(plan: DistrictLayout, blockId: number) {
   const road = intersect(union(fixed, service), available);
   const contacts = intersect(road, routes);
   const mouths = grow(contacts, 0.54);
-  const walk = subtract(intersect(union(walks, mouths), available), road);
+  const walkEnvelope = intersect(union(walks, mouths), available);
+  const walk = subtract(walkEnvelope, road);
   const desire = subtract(intersect(walk, tracks), union(formal, flags));
   const stone = profile.kind === 'estate' ? subtract(walk, desire) : intersect(walk, flags);
   const tarmac = subtract(walk, union(stone, desire));
@@ -170,7 +172,7 @@ export function planCourtFloor(plan: DistrictLayout, blockId: number) {
   const serviceBays = commonPaving(true),
     residentBays = commonPaving(false);
   const driveway = union(road, serviceBays),
-    [, footway] = partition(union(walk, residentBays), driveway);
+    [, footway] = partition(union(walkEnvelope, residentBays), driveway);
   const finishes = intersect(footway, union(stone, residentBays));
   const paved = union(driveway, footway);
   // Cropping a drive to a long parcel edge snaps the new endpoints. Keep

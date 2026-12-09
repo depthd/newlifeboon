@@ -53,6 +53,12 @@ for (const seed of seeds.length ? seeds : [44, 70, 152, 81]) {
     const protectedPlots = plan.yards.filter(y => y.blockId === id);
     for (const p of r.drivePath) assert.ok(!protectedPlots.some(y => inside(p, y.poly)));
     assert.ok(homes.some(h => h.entrances.some(e => dist(r.walkPath.at(-1), e.at) < 0.02)));
+    const visitorLots = plan.parking.filter(lot => lot.blockId === id && lot.visitor);
+    const capacity = visitorLots.reduce((n, lot) => n + lot.spaces.length, 0);
+    if (capacity >= 6) {
+      const parked = plan.parkedCars.filter(car => plan.parking[car.lot].blockId === id && plan.parking[car.lot].visitor);
+      assert.ok(parked.length > 0 && parked.length < capacity, `seed ${seed}, estate ${id}: visitor parking occupancy`);
+    }
     arrivals++;
   }
   assert.ok(fiveStorey.size >= 2 && uses.size >= 4);

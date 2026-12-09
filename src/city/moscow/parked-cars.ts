@@ -57,7 +57,8 @@ export function placeParkedCars(plan: ParkingPlan): ParkedCar[] {
     ...plan.gates.map(g => shape([g.a,g.b], 1.4)),
     ...plan.buildings.flatMap(b => b.entrances.map(e => shape([e.at], 4))),
   ];
-  const standard=reserved.concat(plan.links.map(l=>shape([l.a,l.b],pad[l.kind])));
+  const standard=reserved.concat(plan.links.map(l=>shape([l.a,l.b],
+    l.kind === 'drive' && l.widthM !== undefined ? l.widthM / 2 + 0.20 : pad[l.kind])));
   const surveyed=reserved.concat(plan.links.map(l=>shape([l.a,l.b],
     l.kind==='drive' ? LOGAN.width/2+.38 : pad[l.kind])));
   for (const [lotIndex, lot] of plan.parking.entries()) {
@@ -79,7 +80,7 @@ export function placeParkedCars(plan: ParkingPlan): ParkedCar[] {
     // A one-car parallel bay serves the neighbouring drive. It may be occupied
     // even though a conventional parking row always keeps a vacant stall.
     const kerbRate = courtProfile(block.fabric,block.use).occupied;
-    const count = lot.kerbside ? Math.min(n,Math.max(1,Math.round(n*(kerbRate+(random()-.5)*.16)))) : n === 1 ? Number(random() < rate) : Math.min(n - 1, Math.max(0, Math.round(n * rate)));
+    const count = lot.kerbside && !lot.visitor ? Math.min(n,Math.max(1,Math.round(n*(kerbRate+(random()-.5)*.16)))) : n === 1 ? Number(random() < rate) : Math.min(n - 1, Math.max(0, Math.round(n * rate)));
     const order = lot.spaces.map((_, i) => ({ i, key: random() })).sort((a,b) => a.key - b.key);
     const bounds = shape(lot.spaces.flatMap(s => s.poly), 1);
     const nearby = (lot.sourceBayId ? surveyed : standard).filter(b => b.x0 <= bounds.x1 && b.x1 >= bounds.x0 && b.z0 <= bounds.z1 && b.z1 >= bounds.z0);

@@ -20,7 +20,7 @@ for (const [mode, seed] of selected) {
   }
   const outlines=obstacleOutlines({...p,parkedCars:[]}).map(o=>shape(o.poly,0.06));
   const protectedAreas=[
-    ...outlines,...p.links.map(l=>shape([l.a,l.b],{drive:2.4,foot:0.725,sidewalk:1.55,crossing:2}[l.kind])),
+    ...outlines,...p.links.map(l=>shape([l.a,l.b],l.kind === 'drive' ? (l.widthM ?? 4.8) / 2 : {foot:0.725,sidewalk:1.55,crossing:2}[l.kind])),
     ...p.streets.map(s=>shape([s.a,s.b],s.width/2)),
     ...(p.shore?.roads ?? []).flatMap(s=>s.points.slice(1).map((b,i)=>shape([s.points[i],b],s.widthM/2))),
     ...(p.shore?.paths ?? []).flatMap(s=>s.points.slice(1).map((b,i)=>shape([s.points[i],b],s.widthM/2))),
