@@ -3,7 +3,7 @@ import { grow, inside as within, intersect, partition, polygon, type Region } fr
 import type { Material } from '../../surface/index.ts';
 import { courtRampRun, edgeIndex, type CourtFloor } from './court-floor.ts';
 import type { District } from './district.ts';
-import { dist, mix, project, type P } from './geometry.ts';
+import { cross, dist, mix, project, type P } from './geometry.ts';
 import { groundFacets } from './terrain.ts';
 import type { Point3, Surfaces } from './scene-geometry.ts';
 import type { sidewalkJoins } from './sidewalk-joins.ts';
@@ -13,6 +13,30 @@ import { curbProfile } from './residential-court-ground.ts';
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 const shade = (r: number, g: number, b: number) =>
   '#' + ((1 << 24) + (Math.round(r) << 16) + (Math.round(g) << 8) + Math.round(b)).toString(16).slice(1);
+
+type Face = (a: Point3, b: Point3, c: Point3) => void;
+type FinishOptions = { flags?: boolean; join?: boolean; refine?: number; sides?: Face };
+
+// Close the exposed sides using the final top edges, including any terrain and
+// grade subdivisions. A vertical face contributes no area to the support mesh.
+function retainingFaces(outline: Region, bottom: (p: P) => number, surfaces: Surfaces, tint: string): Face {
+  const edge = edgeIndex(outline, 4);
+  // Successive partitions round intersections to a tenth of a millimetre.
+  const onEdge = (p: P) => edge(p, 0.0002) < 0.0002;
+  const side = (a: Point3, b: Point3) => {
+    if (!onEdge(mix(a, b, 0.5))) return;
+    const lowA = bottom(a), lowB = bottom(b);
+    if (a.y <= lowA && b.y <= lowB) return;
+    surfaces.paint.quad(a, b, { ...b, y: Math.min(lowB, b.y) }, { ...a, y: Math.min(lowA, a.y) }, tint);
+  };
+  return (a, b, c) => {
+    if (Math.abs(cross(a, b, c)) < 1e-8) return;
+    const atA = onEdge(a), atB = onEdge(b), atC = onEdge(c);
+    if (atA && atB) side(a, b);
+    if (atB && atC) side(b, c);
+    if (atC && atA) side(c, a);
+  };
+}
 
 export function drawCourtFloor(
   plan: District,
@@ -45,14 +69,16 @@ export function drawCourtFloor(
     level: (p: P) => number,
     tone: string,
     material: Material,
-    { flags = false, join = false, refine = 0 } = {},
+    { flags = false, join = false, refine = 0, sides }: FinishOptions = {},
   ) => {
     triangles(region, (tri) => {
       if (join) meetSidewalk(tri, blockId, walkLevel, tone, angle);
       for (const cell of groundFacets(tri)) {
         const lift = (p: P) => ({ ...p, y: base(p) + level(p) });
-        const face = (a: Point3, b: Point3, c: Point3) =>
+        const face: Face = (a, b, c) => {
           surfaces.triangle(a, b, c, tone, material, material, angle, flags ? angle : undefined);
+          sides?.(a, b, c);
+        };
         const v = cell.map(lift);
         for (let i = 2; i < v.length; i++) {
           if (refine) gradeTriangle(v[0], v[i - 1], v[i], lift, face, refine);
@@ -85,6 +111,7 @@ export function drawCourtFloor(
       const [surface, rim] = partition(openGround, grow(area, -0.145));
       const [cap, face] = partition(rim, grow(area, -0.034));
       const edge = edgeIndex(area);
+      const sides = retainingFaces(openGround, base, surfaces, '#948f81');
       const finish = finishes[room.use!];
       const surfaceLevel = 0.115;
       const drawPart = (part: Region, tint: string, stone: boolean, bevel: boolean) => {
@@ -98,8 +125,8 @@ export function drawCourtFloor(
         };
         const material = stone ? 'curb' : 'sidewalk';
         const flags = !stone && room.use === 'terrace';
-        draw(free, level, tint, material, {flags});
-        draw(joins, meet, tint, material, {flags, refine: 1});
+        draw(free, level, tint, material, { flags, sides });
+        draw(joins, meet, tint, material, { flags, sides, refine: 1 });
       };
       surfaces.coloured(() => {
         drawPart(surface, finish, false, false);
@@ -110,27 +137,29 @@ export function drawCourtFloor(
   }
   const stoneWidth = 0.174, bevel = 0.022;
   const stoneReach = grow(road, stoneWidth);
+  const faceReach = grow(road, bevel);
   {
-    // At a dropped crossing the asphalt continues under the first row of stone.
-    // Keep a single road surface through the joint, including on oblique cuts.
+    // The wearing course runs under the toe of the kerb, and under the full
+    // first row at a dropped crossing. The original lane stays continuous.
     const crossingBase = intersect(mouths, stoneReach);
-    const [, remainingLane] = partition(road, crossingBase);
-    draw(clearAprons([...remainingLane, ...crossingBase]), () => roadLevel, '#777774', 'asphalt');
+    const [, toe] = partition(faceReach, road);
+    const [, remainingLane] = partition([...road, ...toe], crossingBase);
+    const asphalt = clearAprons([...remainingLane, ...crossingBase]);
+    draw(asphalt, () => roadLevel, '#777774', 'asphalt');
     draw(clearAprons(footings), () => 0.032, '#8e8d82', 'sidewalk');
     const contours = [0.23, 0.57, 0.97, 1.37, courtRampRun].map((reach) =>
       intersect(grow(road, reach), grow(mouths, courtRampRun * (1 - Math.sqrt(1 - reach / courtRampRun)))),
     );
     const graded = (region: Region, level: (p: P) => number, tint: string, material: Material,
-      { flags = false, join = false, refine = 1, upperRefine = 0 } = {}) => {
+      { flags = false, join = false, refine = 1, upperRefine = 0, sides }: FinishOptions & { upperRefine?: number } = {}) => {
       for (let i = contours.length - 1; i >= 0 && region.length; i--) {
         const [inner, band] = partition(region, contours[i]);
         const upper = i === contours.length - 1;
-        draw(band, level, tint, material, { flags, join: join && upper, refine: upper ? upperRefine : refine });
+        draw(band, level, tint, material, { flags, join: join && upper, refine: upper ? upperRefine : refine, sides });
         region = inner;
       }
-      draw(region, level, tint, material, { flags, refine });
+      draw(region, level, tint, material, { flags, refine, sides });
     };
-    const faceReach = grow(road, bevel);
     const outerFace = edgeIndex(faceReach);
     // A quarter ellipse leaves the asphalt vertically and meets the crown flat.
     // Use the two actual edges, including around the tip of a narrow island.
@@ -139,7 +168,11 @@ export function drawCourtFloor(
       const t = d / (d + outerFace(p, stoneWidth) || 1);
       return Math.sqrt(t * (2 - t));
     };
-    const [kerb, behindKerb] = partition(clearAprons(walk), stoneReach);
+    const pavingWithKerb = clearAprons(walk);
+    const [kerb, behindKerb] = partition(pavingWithKerb, stoneReach);
+    const onAsphalt = within(asphalt);
+    const bed = (p: P) => base(p) + (onAsphalt(p.x, p.z) ? roadLevel : 0);
+    const kerbSides = retainingFaces(pavingWithKerb, bed, surfaces, '#99978c');
     const [landing, paving] = partition(behindKerb, intersect(mouths, grow(road, 0.68)));
     const [flags, other] = partition(paving, floor.stone);
     const [desire, tarmac] = partition(other, floor.desire);
@@ -151,23 +184,24 @@ export function drawCourtFloor(
       const stoneLevel = (p: P) => roadLevel + (ramp(p) - roadLevel) * faceFraction(p);
       // On a narrow island one crossing can reach the curved foot of the
       // opposite stone. Subdivide that curve more finely inside the ramp.
-      graded(face, stoneLevel, '#99978c', 'curb', { refine: 2, upperRefine: 1 });
-      graded(top, ramp, '#bcb7aa', 'curb');
+      graded(face, stoneLevel, '#99978c', 'curb', { refine: 2, upperRefine: 1, sides: kerbSides });
+      graded(top, ramp, '#bcb7aa', 'curb', { sides: kerbSides });
     });
     // The unpaved side has its own exposed back bevel. It ends at the
     // building apron or parcel boundary and never runs across a paved ramp.
     const [, outsideLane] = partition(stoneReach, road);
     const [verge] = partition(clearAprons([...soft, ...footings]), outsideLane);
+    const vergeSides = retainingFaces(verge, bed, surfaces, '#99978c');
     const [front, back] = partition(verge, faceReach);
     const [crown, heel] = partition(back, grow(road, stoneWidth - 0.026));
     const vergeRise = (p: P) => Math.min(ramp(p) - roadLevel,
         profile.curb * Math.min(edgeBlock(p, 1.1) / 1.1, wallEdge(p, 0.65) / 0.65));
-    graded(front, p => roadLevel + vergeRise(p) * faceFraction(p), '#aaa79d', 'curb', { upperRefine: 1 });
+    graded(front, p => roadLevel + vergeRise(p) * faceFraction(p), '#aaa79d', 'curb', { upperRefine: 1, sides: vergeSides });
     const vergeLevel = (p: P) => {
       const rise = vergeRise(p);
       return roadLevel + rise - (rise + 0.026) * clamp((edgeRoad(p, stoneWidth) - stoneWidth + 0.026) / 0.026);
     };
-    for (const strip of [crown, heel]) graded(strip, vergeLevel, '#aaa79d', 'curb', { refine: 0 });
+    for (const strip of [crown, heel]) graded(strip, vergeLevel, '#aaa79d', 'curb', { refine: 0, sides: vergeSides });
     const hardEdge = edgeIndex([...floor.tarmac, ...floor.stone]);
     const soilAt = (p: P) => {
       const mottling = (Math.sin(p.x * 2.7 + Math.sin(p.z * 0.85)) + Math.cos(p.z * 2.1 - p.x * 0.27)) * 0.5;
@@ -297,14 +331,17 @@ export function drawCourtFloor(
       0.072 * clamp(1 - mouthDistance(p) / 1.3) * (1 - shoulder);
     return { ...p, y: base(p) + rise, tint: shade(c[0], c[1], c[2]) };
   };
-  // Subdivide inside terrain facets. Barycentric subdivision keeps the original
-  // boundary and costs proportionally to area, including thin planted strips.
+  // Cut the turf and its exposed soil edge from the same finished outline.
+  const [, soil] = partition(soft, [...stoneReach, ...openings.footprint, ...floor.detailedSoil]);
+  const soilSides = retainingFaces(soil, base, surfaces, '#827556');
+  // Barycentric subdivision preserves the exact boundary of thin planting strips.
   const triangle = (a: P, b: P, c: P) => {
     const len = Math.max(dist(a, b), dist(b, c), dist(c, a));
     const steps = Math.max(1, Math.ceil(len / 8.5));
     const aa = vertex(a),
       bb = vertex(b),
       cc = vertex(c);
+    soilSides(aa, bb, cc);
     const rise = (u: number, v: number, t: number) => u + (v - u) * t;
     const row = (i: number) => {
       const u = mix(a, b, i / steps),
@@ -329,9 +366,6 @@ export function drawCourtFloor(
       prev = cur;
     }
   };
-  // Sod stops behind the stone. Reuse its finished outline when cutting the
-  // ground so a thin blade of raised turf cannot show through a dropped joint.
-  const [, soil] = partition(soft, [...stoneReach, ...openings.footprint, ...floor.detailedSoil]);
   triangles(soil, (tri) => {
     for (const cell of groundFacets(tri))
       for (let i = 2; i < cell.length; i++) triangle(cell[0], cell[i - 1], cell[i]);
