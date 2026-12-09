@@ -1,5 +1,5 @@
 import { courtTriangles as triangles, gradeTriangle } from './court-triangles.ts';
-import { grow, inside as within, intersect, partition, polygon, subtract, union, type Region } from '../../surface/clip.ts';
+import { grow, inside as within, intersect, partition, polygon, type Region } from '../../surface/clip.ts';
 import type { Material } from '../../surface/index.ts';
 import { courtRampRun, edgeIndex, type CourtFloor } from './court-floor.ts';
 import type { District } from './district.ts';
@@ -45,7 +45,7 @@ export function drawCourtFloor(
     level: (p: P) => number,
     tone: string,
     material: Material,
-    { flags = false, join = false, refine = false } = {},
+    { flags = false, join = false, refine = 0 } = {},
   ) => {
     triangles(region, (tri) => {
       if (join) meetSidewalk(tri, blockId, walkLevel, tone, angle);
@@ -55,7 +55,7 @@ export function drawCourtFloor(
           surfaces.triangle(a, b, c, tone, material, material, angle, flags ? angle : undefined);
         const v = cell.map(lift);
         for (let i = 2; i < v.length; i++) {
-          if (refine) gradeTriangle(v[0], v[i - 1], v[i], lift, face);
+          if (refine) gradeTriangle(v[0], v[i - 1], v[i], lift, face, refine);
           else face(v[0], v[i - 1], v[i]);
         }
       }
@@ -99,7 +99,7 @@ export function drawCourtFloor(
         const material = stone ? 'curb' : 'sidewalk';
         const flags = !stone && room.use === 'terrace';
         draw(free, level, tint, material, {flags});
-        draw(joins, meet, tint, material, {flags, refine: true});
+        draw(joins, meet, tint, material, {flags, refine: 1});
       };
       surfaces.coloured(() => {
         drawPart(surface, finish, false, false);
@@ -108,31 +108,36 @@ export function drawCourtFloor(
       });
     }
   }
+  const stoneWidth = 0.174, bevel = 0.022;
+  const stoneReach = grow(road, stoneWidth);
   {
-    draw(clearAprons(road), () => roadLevel, '#777774', 'asphalt');
+    // At a dropped crossing the asphalt continues under the first row of stone.
+    // Keep a single road surface through the joint, including on oblique cuts.
+    const crossingBase = intersect(mouths, stoneReach);
+    const [, remainingLane] = partition(road, crossingBase);
+    draw(clearAprons([...remainingLane, ...crossingBase]), () => roadLevel, '#777774', 'asphalt');
     draw(clearAprons(footings), () => 0.032, '#8e8d82', 'sidewalk');
     const contours = [0.23, 0.57, 0.97, 1.37, courtRampRun].map((reach) =>
       intersect(grow(road, reach), grow(mouths, courtRampRun * (1 - Math.sqrt(1 - reach / courtRampRun)))),
     );
     const graded = (region: Region, level: (p: P) => number, tint: string, material: Material,
-      { flags = false, join = false, refine = true, refineUpper = false } = {}) => {
+      { flags = false, join = false, refine = 1, upperRefine = 0 } = {}) => {
       for (let i = contours.length - 1; i >= 0 && region.length; i--) {
         const [inner, band] = partition(region, contours[i]);
         const upper = i === contours.length - 1;
-        draw(band, level, tint, material, { flags, join: join && upper, refine: refine && (!upper || refineUpper) });
+        draw(band, level, tint, material, { flags, join: join && upper, refine: upper ? upperRefine : refine });
         region = inner;
       }
       draw(region, level, tint, material, { flags, refine });
     };
-    const stoneWidth = 0.174, bevel = 0.022;
-    const stoneReach = grow(road, stoneWidth), faceReach = grow(road, bevel);
+    const faceReach = grow(road, bevel);
     const outerFace = edgeIndex(faceReach);
-    // The face rises steeply from the asphalt and rounds into the crown.
+    // A quarter ellipse leaves the asphalt vertically and meets the crown flat.
     // Use the two actual edges, including around the tip of a narrow island.
     const faceFraction = (p: P) => {
       const d = edgeRoad(p, stoneWidth);
       const t = d / (d + outerFace(p, stoneWidth) || 1);
-      return t * (2 - t);
+      return Math.sqrt(t * (2 - t));
     };
     const [kerb, behindKerb] = partition(clearAprons(walk), stoneReach);
     const [landing, paving] = partition(behindKerb, intersect(mouths, grow(road, 0.68)));
@@ -144,22 +149,25 @@ export function drawCourtFloor(
       graded(landing, ramp, '#b1aa9c', 'sidewalk', { flags: true });
       const [face, top] = partition(kerb, faceReach);
       const stoneLevel = (p: P) => roadLevel + (ramp(p) - roadLevel) * faceFraction(p);
-      graded(face, stoneLevel, '#99978c', 'curb', { refineUpper: true });
+      // On a narrow island one crossing can reach the curved foot of the
+      // opposite stone. Subdivide that curve more finely inside the ramp.
+      graded(face, stoneLevel, '#99978c', 'curb', { refine: 2, upperRefine: 1 });
       graded(top, ramp, '#bcb7aa', 'curb');
     });
     // The unpaved side has its own exposed back bevel. It ends at the
     // building apron or parcel boundary and never runs across a paved ramp.
-    const verge = clearAprons(intersect(union(soft, footings), stoneReach));
+    const [, outsideLane] = partition(stoneReach, road);
+    const [verge] = partition(clearAprons([...soft, ...footings]), outsideLane);
     const [front, back] = partition(verge, faceReach);
     const [crown, heel] = partition(back, grow(road, stoneWidth - 0.026));
     const vergeRise = (p: P) => Math.min(ramp(p) - roadLevel,
         profile.curb * Math.min(edgeBlock(p, 1.1) / 1.1, wallEdge(p, 0.65) / 0.65));
-    graded(front, p => roadLevel + vergeRise(p) * faceFraction(p), '#aaa79d', 'curb', { refineUpper: true });
+    graded(front, p => roadLevel + vergeRise(p) * faceFraction(p), '#aaa79d', 'curb', { upperRefine: 1 });
     const vergeLevel = (p: P) => {
       const rise = vergeRise(p);
       return roadLevel + rise - (rise + 0.026) * clamp((edgeRoad(p, stoneWidth) - stoneWidth + 0.026) / 0.026);
     };
-    for (const strip of [crown, heel]) graded(strip, vergeLevel, '#aaa79d', 'curb', { refine: false });
+    for (const strip of [crown, heel]) graded(strip, vergeLevel, '#aaa79d', 'curb', { refine: 0 });
     const hardEdge = edgeIndex([...floor.tarmac, ...floor.stone]);
     const soilAt = (p: P) => {
       const mottling = (Math.sin(p.x * 2.7 + Math.sin(p.z * 0.85)) + Math.cos(p.z * 2.1 - p.x * 0.27)) * 0.5;
@@ -321,7 +329,10 @@ export function drawCourtFloor(
       prev = cur;
     }
   };
-  triangles(clearAprons(floor.detailedSoil.length ? subtract(soft, floor.detailedSoil) : soft), (tri) => {
+  // Sod stops behind the stone. Reuse its finished outline when cutting the
+  // ground so a thin blade of raised turf cannot show through a dropped joint.
+  const [, soil] = partition(soft, [...stoneReach, ...openings.footprint, ...floor.detailedSoil]);
+  triangles(soil, (tri) => {
     for (const cell of groundFacets(tri))
       for (let i = 2; i < cell.length; i++) triangle(cell[0], cell[i - 1], cell[i]);
   });
@@ -339,9 +350,9 @@ export function drawCourtFloor(
     }
     curbProfile(polygon([bed.poly])[0], () => profile.lawnLip, base, surfaces, walkLevel, 0.098);
   }
-  // Physical edging on equipped islands also has a gap at the installed gate.
+  // Activity rooms already have an edge clipped to the actual road and walk.
   const entries = plan.links.filter((l) => l.blockId === blockId && l.kind === 'foot');
-  for (const yard of plan.yards.filter((y) => y.blockId === blockId && y.kind !== 'garden')) {
+  for (const yard of plan.yards.filter((y) => y.blockId === blockId && y.kind !== 'garden' && !y.use)) {
     const perimeter = polygon([yard.poly])[0];
     if (!perimeter) continue;
     curbProfile(

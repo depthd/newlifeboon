@@ -62,6 +62,7 @@ export function courtTriangles(region: Region, emit: (tri: P[]) => void) {
 // shared edge at the same place, including at a change of finish.
 export function gradeTriangle(
   a: Point3, b: Point3, c: Point3, lift: (p: P) => Point3, emit: (a: Point3, b: Point3, c: Point3) => void,
+  passes = 1,
 ) {
   const ring: Point3[] = [];
   for (const [from, to] of [[a, b], [b, c], [c, a]]) {
@@ -71,5 +72,9 @@ export function gradeTriangle(
   }
   const center = lift({ x: (a.x + b.x + c.x) / 3, z: (a.z + b.z + c.z) / 3 });
   if (ring.length === 3 && Math.abs(center.y - (a.y + b.y + c.y) / 3) <= 0.0025) emit(a, b, c);
-  else for (const [i, p] of ring.entries()) emit(center, p, ring[(i + 1) % ring.length]);
+  else for (const [i, p] of ring.entries()) {
+    const next = ring[(i + 1) % ring.length];
+    if (passes > 1) gradeTriangle(center, p, next, lift, emit, passes - 1);
+    else emit(center, p, next);
+  }
 }
