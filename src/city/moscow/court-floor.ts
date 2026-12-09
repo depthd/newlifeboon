@@ -173,15 +173,15 @@ export function planCourtFloor(plan: DistrictLayout, blockId: number) {
     [, footway] = partition(union(walk, residentBays), driveway);
   const finishes = intersect(footway, union(stone, residentBays));
   const paved = union(driveway, footway);
-  // Cropping a drive to a long parcel edge snaps the new endpoints. Keep
-  // the original continuous drive footprint out of the soil as well, so
-  // the crop cannot leave a millimetre-wide raised sod lip across the entry.
-  const [, bareSoil] = partition(subtract(soft, union(serviceBays, residentBays)), fixed);
+  // Cut the soil against the finished paving. A cropped service bay and its
+  // original drive can have different vertices along the same long edge.
+  // Both outlines must stay clear of sod, even across a narrow tip.
+  const [, bareSoil] = partition(soft, [...fixed, ...driveway, ...footway]);
   // Keep the full landing and treads on level paving. Where a crossing
   // reaches the façade, the doorway takes its sill from the sloping walk.
   const rampLanding = intersect(grow(driveway, courtRampRun), grow(mouths, courtRampRun));
   const streetLandings = plan.ramps.filter(r => r.blockId === blockId)
-    .map(r => rampFootprint(r, r.kind === 'drive' ? apronDepth(r, false) : r.sidewalkWidthM));
+    .map(r => rampFootprint(r, r.kind === 'drive' ? apronDepth(r) : r.sidewalkWidthM));
   const reserved = union(union(driveway, walls), union(rampLanding, polygon(streetLandings)));
   const thresholds = houses.flatMap((h) =>
     h.entrances.flatMap((e) => {

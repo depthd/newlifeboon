@@ -28,6 +28,8 @@ export interface Link {
   finish?: 'asphalt';
   walkRole?: 'front-walk' | 'kerb-cut' | 'desire' | 'promenade';
   surveyRole?: 'mapped' | 'street-join' | 'entrance';
+  /** Yard end shared by the two legs of a surveyed driveway entrance. */
+  surveyDriveEnd?: P;
   sourceId?: string;
 }
 interface Barrier {

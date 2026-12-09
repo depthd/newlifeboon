@@ -107,7 +107,11 @@ function staticCollisions(plan: District, rails: ReturnType<typeof waterfrontSce
   }
   for (const wall of porchWalls) barrier(wall.a, wall.b, wall.level, wall.width);
   for (const p of courtPoles) add(круг(p.x, p.z, 0.058), p.y);
-  for (const { poly, closed, level } of obstacleOutlines(plan, rails)) {
+  for (const { poly, closed, level, circle } of obstacleOutlines(plan, rails)) {
+    if (circle) {
+      add(circle, level);
+      continue;
+    }
     if (closed && poly.length === 4) {
       const [a, b, c, d] = poly,
         x = b.x - a.x,

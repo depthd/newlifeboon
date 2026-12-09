@@ -75,17 +75,25 @@ export function drawCourtFloor(
       intersect(grow(road, reach), grow(mouths, courtRampRun * (1 - Math.sqrt(1 - reach / courtRampRun)))),
     );
     const graded = (region: Region, level: (p: P) => number, tint: string, material: Material,
-      { flags = false, join = false, refine = true } = {}) => {
+      { flags = false, join = false, refine = true, refineUpper = false } = {}) => {
       for (let i = contours.length - 1; i >= 0 && region.length; i--) {
         const [inner, band] = partition(region, contours[i]);
         const upper = i === contours.length - 1;
-        draw(band, level, tint, material, { flags, join: join && upper, refine: refine && !upper });
+        draw(band, level, tint, material, { flags, join: join && upper, refine: refine && (!upper || refineUpper) });
         region = inner;
       }
       draw(region, level, tint, material, { flags, refine });
     };
     const stoneWidth = 0.174, bevel = 0.022;
     const stoneReach = grow(road, stoneWidth), faceReach = grow(road, bevel);
+    const outerFace = edgeIndex(faceReach);
+    // The face rises steeply from the asphalt and rounds into the crown.
+    // Use the two actual edges, including around the tip of a narrow island.
+    const faceFraction = (p: P) => {
+      const d = edgeRoad(p, stoneWidth);
+      const t = d / (d + outerFace(p, stoneWidth) || 1);
+      return t * (2 - t);
+    };
     const [kerb, behindKerb] = partition(clearAprons(walk), stoneReach);
     const [landing, paving] = partition(behindKerb, intersect(mouths, grow(road, 0.68)));
     const [flags, other] = partition(paving, floor.stone);
@@ -95,12 +103,8 @@ export function drawCourtFloor(
       graded(tarmac, ramp, '#98968a', 'asphalt', { join: true });
       graded(landing, ramp, '#b1aa9c', 'sidewalk', { flags: true });
       const [face, top] = partition(kerb, faceReach);
-      const outerFace = edgeIndex(faceReach);
-      const stoneLevel = (p: P) => {
-        const d = edgeRoad(p, stoneWidth);
-        return roadLevel + (ramp(p) - roadLevel) * d / (d + outerFace(p, stoneWidth) || 1);
-      };
-      graded(face, stoneLevel, '#99978c', 'curb');
+      const stoneLevel = (p: P) => roadLevel + (ramp(p) - roadLevel) * faceFraction(p);
+      graded(face, stoneLevel, '#99978c', 'curb', { refineUpper: true });
       graded(top, ramp, '#bcb7aa', 'curb');
     });
     // The unpaved side has its own exposed back bevel. It ends at the
@@ -108,13 +112,14 @@ export function drawCourtFloor(
     const verge = clearAprons(intersect(union(soft, footings), stoneReach));
     const [front, back] = partition(verge, faceReach);
     const [crown, heel] = partition(back, grow(road, stoneWidth - 0.026));
-    const vergeLevel = (p: P) => {
-      const d = edgeRoad(p, stoneWidth);
-      const rise = Math.min(ramp(p) - roadLevel,
+    const vergeRise = (p: P) => Math.min(ramp(p) - roadLevel,
         profile.curb * Math.min(edgeBlock(p, 1.1) / 1.1, wallEdge(p, 0.65) / 0.65));
-      return roadLevel + rise * clamp(d / bevel) - (rise + 0.026) * clamp((d - stoneWidth + 0.026) / 0.026);
+    graded(front, p => roadLevel + vergeRise(p) * faceFraction(p), '#aaa79d', 'curb', { refineUpper: true });
+    const vergeLevel = (p: P) => {
+      const rise = vergeRise(p);
+      return roadLevel + rise - (rise + 0.026) * clamp((edgeRoad(p, stoneWidth) - stoneWidth + 0.026) / 0.026);
     };
-    for (const strip of [front, crown, heel]) graded(strip, vergeLevel, '#aaa79d', 'curb', { refine: false });
+    for (const strip of [crown, heel]) graded(strip, vergeLevel, '#aaa79d', 'curb', { refine: false });
     const hardEdge = edgeIndex([...floor.tarmac, ...floor.stone]);
     const soilAt = (p: P) => {
       const mottling = (Math.sin(p.x * 2.7 + Math.sin(p.z * 0.85)) + Math.cos(p.z * 2.1 - p.x * 0.27)) * 0.5;

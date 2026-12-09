@@ -33,6 +33,7 @@ export interface Curb {
 }
 export interface Ramp extends Passage {
   blockId: number;
+  surveyDriveEnd?: P;
   poly: P[];
   riseM: number;
   runM: number;
@@ -184,6 +185,7 @@ export function blockCurbs(
         poly: [at(lo), at(hi), at(hi, run), at(lo, run)],
         riseM: lowered ? 0 : h,
         runM: run, sidewalkWidthM,
+        ...(l.surveyDriveEnd && { surveyDriveEnd: l.surveyDriveEnd }),
       };
       ramps.push(ramp);
       openings.push({ lo, hi, ramp });
