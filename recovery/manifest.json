@@ -1,0 +1,1090 @@
+{
+  "version": 1,
+  "project": "depthd/newlifeboon",
+  "gameCommit": "34903b5a1e32ca93445f17dc47355a5eaa5d9c92",
+  "archives": {
+    "workspace": {
+      "format": "git-bundle",
+      "name": "workspace",
+      "bytes": 757965577,
+      "sha256": "85bbf59b1ed1f29dbfdab739d8f93685a21a0aad0953864197c73c066e1074bc",
+      "parts": [
+        {
+          "path": "parts/workspace/0001.part",
+          "bytes": 4718592,
+          "sha256": "e603c238a38eec9fc9e31f3dfc8283bd3c535dffd55e06ff915d31820f613d86"
+        },
+        {
+          "path": "parts/workspace/0002.part",
+          "bytes": 4718592,
+          "sha256": "9ab1af693dd040b5e92dd5582ae1ee6762b1bc238266e8af7f2c5d7237c10ef5"
+        },
+        {
+          "path": "parts/workspace/0003.part",
+          "bytes": 4718592,
+          "sha256": "fe11fb41b152eb4837761c2cf1182bce52aca6cb1b4d9f8b04152b17549bd489"
+        },
+        {
+          "path": "parts/workspace/0004.part",
+          "bytes": 4718592,
+          "sha256": "17ce45ba414d87845c8d4867aeaf3799b4017c619095a697b8fa5f51dd6180f9"
+        },
+        {
+          "path": "parts/workspace/0005.part",
+          "bytes": 4718592,
+          "sha256": "edac11fa012693babef3ea1c6212ee0644cf203bd8158b9c3179915f3831c30c"
+        },
+        {
+          "path": "parts/workspace/0006.part",
+          "bytes": 4718592,
+          "sha256": "5dc15e912e15ac2f19cec2a7dbf86e521dc577997802039eb660e530d2e75500"
+        },
+        {
+          "path": "parts/workspace/0007.part",
+          "bytes": 4718592,
+          "sha256": "918fc9abc6a35fea59268b5b3fb0b114f039e3ae65367277dfee4994708e8b5b"
+        },
+        {
+          "path": "parts/workspace/0008.part",
+          "bytes": 4718592,
+          "sha256": "72996b59060743fc86c4a314dc116aa2a5c4a2a5e59075822c1c28a9c3fa36cc"
+        },
+        {
+          "path": "parts/workspace/0009.part",
+          "bytes": 4718592,
+          "sha256": "8c21278d8d6283ee137565c40d93433835ea774ab9381f10ed410045e42127cb"
+        },
+        {
+          "path": "parts/workspace/0010.part",
+          "bytes": 4718592,
+          "sha256": "f188f5acd70cdb6b281b20edeacbb2b68ce00ca7ef30dbaac7d3ff473ab3089d"
+        },
+        {
+          "path": "parts/workspace/0011.part",
+          "bytes": 4718592,
+          "sha256": "f0db963baf3772110b06452ded6f0aee060cef165196f87948ed8df7816b8019"
+        },
+        {
+          "path": "parts/workspace/0012.part",
+          "bytes": 4718592,
+          "sha256": "20d91ddc944beb9a3a43fa1b34bfa82a38be3f541353ee0d56e5c5a1dd2000ad"
+        },
+        {
+          "path": "parts/workspace/0013.part",
+          "bytes": 4718592,
+          "sha256": "9ab1783aa33509ee169cc47313cab2cb0c8a6ad26f55bdabe3d85fc9a969ee31"
+        },
+        {
+          "path": "parts/workspace/0014.part",
+          "bytes": 4718592,
+          "sha256": "b0dfc6604a302e2dde9213d8caf3d8dbf77a79677a3760eac9661854588d4f6e"
+        },
+        {
+          "path": "parts/workspace/0015.part",
+          "bytes": 4718592,
+          "sha256": "a62cf341397abdd418ccdcd5e52a4a5c96c9e29f05ea7167f27ada828dc9b82d"
+        },
+        {
+          "path": "parts/workspace/0016.part",
+          "bytes": 4718592,
+          "sha256": "8ecb5211bcc697c9529c0e6bfef16509c1eba934d432f5e74e67705611a33c7c"
+        },
+        {
+          "path": "parts/workspace/0017.part",
+          "bytes": 4718592,
+          "sha256": "d84d34462934064463bbdbb1528fed20fcad02d19b5f7f13f1ca1d7ecb6031ec"
+        },
+        {
+          "path": "parts/workspace/0018.part",
+          "bytes": 4718592,
+          "sha256": "0545fa31ba8192e447b9ecc8ef9cb0fcafb18e58e37d60b2d39d93934726842e"
+        },
+        {
+          "path": "parts/workspace/0019.part",
+          "bytes": 4718592,
+          "sha256": "116fec0fdba9a43e68d98e382803fb5f1a4214d21387192cfddc66b5e23b10ce"
+        },
+        {
+          "path": "parts/workspace/0020.part",
+          "bytes": 4718592,
+          "sha256": "c8f9bb7debde861ebe2b7491914d731870b633359f74819b5e8ed5f7357d3dcc"
+        },
+        {
+          "path": "parts/workspace/0021.part",
+          "bytes": 4718592,
+          "sha256": "347d4f17942cf872b0d721a1395a8e50341e171723fcb9290db0d7bac9892b88"
+        },
+        {
+          "path": "parts/workspace/0022.part",
+          "bytes": 4718592,
+          "sha256": "b65591e6c208e7387e8faa8ac06575d5a30110f6b9c191665ff48d72cc4ab5d1"
+        },
+        {
+          "path": "parts/workspace/0023.part",
+          "bytes": 4718592,
+          "sha256": "7f8370d076133231d912e90fc7f379798c4531629f506a1facd8245ab654cefd"
+        },
+        {
+          "path": "parts/workspace/0024.part",
+          "bytes": 4718592,
+          "sha256": "0093ad90e699c55e437b3ec7bedd77396b9251f6241bb90f73f91ca34ec283d9"
+        },
+        {
+          "path": "parts/workspace/0025.part",
+          "bytes": 4718592,
+          "sha256": "d537be04619c3c1f595f704b976c18bd3de3de0ecf3f5a260c51fa99ae5ad2c4"
+        },
+        {
+          "path": "parts/workspace/0026.part",
+          "bytes": 4718592,
+          "sha256": "e7e31f63196c3bfef2a13654479315093323e96c8dd39f7781e923f2390c3f07"
+        },
+        {
+          "path": "parts/workspace/0027.part",
+          "bytes": 4718592,
+          "sha256": "a57b767fe433340aefced5fdf90ff76c4ec640e661295e57ff26ca294a962f50"
+        },
+        {
+          "path": "parts/workspace/0028.part",
+          "bytes": 4718592,
+          "sha256": "67e346ca75b705f6b761f817c219e10d8684108d1c8680c4bd6962780b621aca"
+        },
+        {
+          "path": "parts/workspace/0029.part",
+          "bytes": 4718592,
+          "sha256": "1dcc233921b0755af675a949e3466978abc4e7abe30503b5718bd5560e79a507"
+        },
+        {
+          "path": "parts/workspace/0030.part",
+          "bytes": 4718592,
+          "sha256": "0c4d0292cc85b7f705d4c9d3308d071e1c2ea81dd3bd8e83bb77d577686b9185"
+        },
+        {
+          "path": "parts/workspace/0031.part",
+          "bytes": 4718592,
+          "sha256": "63a68938c49a5e0f574b3ca7c24d4b09a3732a016f41c28405572611a6235c96"
+        },
+        {
+          "path": "parts/workspace/0032.part",
+          "bytes": 4718592,
+          "sha256": "a22079e4c3f10303f664b159503a586f6427a2e016879ea261f9080c23e941d0"
+        },
+        {
+          "path": "parts/workspace/0033.part",
+          "bytes": 4718592,
+          "sha256": "9f69e9d244899200280d9342fa4b3726c91d89269b6e7e5066c2b094b7b4e340"
+        },
+        {
+          "path": "parts/workspace/0034.part",
+          "bytes": 4718592,
+          "sha256": "bf3932b9adb7421a218bcb97389feb1603e043d7c0c482310f20965a0b18efd8"
+        },
+        {
+          "path": "parts/workspace/0035.part",
+          "bytes": 4718592,
+          "sha256": "383b949577fd706174f99ed4b5245550b510070fab886d470475aa1164321d7c"
+        },
+        {
+          "path": "parts/workspace/0036.part",
+          "bytes": 4718592,
+          "sha256": "06ab15504fc6d0d884dfb0feb1ba17203361eddc3236013a111d8d61273cd438"
+        },
+        {
+          "path": "parts/workspace/0037.part",
+          "bytes": 4718592,
+          "sha256": "f05ded102722602e47e41d9d1e15df86ce2f508fc5d7d106f4b9eb5c309fc4fc"
+        },
+        {
+          "path": "parts/workspace/0038.part",
+          "bytes": 4718592,
+          "sha256": "5d7258fa5b7f6b009985aa5452a6a0d3fec6a22c33b7dbc89233dec6accaadeb"
+        },
+        {
+          "path": "parts/workspace/0039.part",
+          "bytes": 4718592,
+          "sha256": "2c37c4602c3bca00492c9ac800f2d0e7365edb8ca25dcd2edf9c60aa9d8248fd"
+        },
+        {
+          "path": "parts/workspace/0040.part",
+          "bytes": 4718592,
+          "sha256": "ea07743c4c9531737067bb3bf9c9af56052f1842eacdd6915b0ded0b69329476"
+        },
+        {
+          "path": "parts/workspace/0041.part",
+          "bytes": 4718592,
+          "sha256": "3aca13209971ab209becffcfa84fb42016a7c814255f76aa33a9f1f6e7723798"
+        },
+        {
+          "path": "parts/workspace/0042.part",
+          "bytes": 4718592,
+          "sha256": "3d30518d1785a992412897ce1107c17ee68e9b2b363e207a696d3c5699eaa391"
+        },
+        {
+          "path": "parts/workspace/0043.part",
+          "bytes": 4718592,
+          "sha256": "96202c575169627a8ad026d34b6282fbb6496d1705ba6dd10c5e94b8a60a712e"
+        },
+        {
+          "path": "parts/workspace/0044.part",
+          "bytes": 4718592,
+          "sha256": "fb5a2fe2201ff200fec2eec2627a98965ebe6a23016086b23b2f3c6dd699cf2e"
+        },
+        {
+          "path": "parts/workspace/0045.part",
+          "bytes": 4718592,
+          "sha256": "d95d7200097de4b7d1b528746a390899e9bacc14f80cd1dec11ec4a5af6456fb"
+        },
+        {
+          "path": "parts/workspace/0046.part",
+          "bytes": 4718592,
+          "sha256": "68147902e3e066ef4dfc7ef3902172db4ba50e9c2eba5e4c9252515c1d9757dc"
+        },
+        {
+          "path": "parts/workspace/0047.part",
+          "bytes": 4718592,
+          "sha256": "06529d82d4c9c13bc5872d90c780ad7da554ba8e7ad0266042ea21db17c02f0c"
+        },
+        {
+          "path": "parts/workspace/0048.part",
+          "bytes": 4718592,
+          "sha256": "203a7776e01536bff129fd08c426187fd8aec53f1b53b659809f88af862ff10b"
+        },
+        {
+          "path": "parts/workspace/0049.part",
+          "bytes": 4718592,
+          "sha256": "7eb6c27ee3e264d904a75529ef0aab3847406cca3293aaeebeafc7318460cadc"
+        },
+        {
+          "path": "parts/workspace/0050.part",
+          "bytes": 4718592,
+          "sha256": "b881834c833f113fc15ed016b45005b2667d94fb5b77f0a62cb36ece9a7e2343"
+        },
+        {
+          "path": "parts/workspace/0051.part",
+          "bytes": 4718592,
+          "sha256": "1045c7991fab5c2b99f82f006d0acbfe0249f4121d383e75d9ebf79cc822cf64"
+        },
+        {
+          "path": "parts/workspace/0052.part",
+          "bytes": 4718592,
+          "sha256": "1d06679931adf882658f21756ebb48bb3b3037afbbb9fa5ed0850fb8d5cdc483"
+        },
+        {
+          "path": "parts/workspace/0053.part",
+          "bytes": 4718592,
+          "sha256": "4d3ad0152709c3bb66fdb5c3e127eaf67cd942ab6ff5355423642642ab30cbef"
+        },
+        {
+          "path": "parts/workspace/0054.part",
+          "bytes": 4718592,
+          "sha256": "d57234d4a73eb2610dee76ecb0848dfc6e06c7b97d8e754b7d275a83d22a812f"
+        },
+        {
+          "path": "parts/workspace/0055.part",
+          "bytes": 4718592,
+          "sha256": "838795971a52ebcd3f326d51c0f569f202a019a2bab1c3e74cb74606ebd5a046"
+        },
+        {
+          "path": "parts/workspace/0056.part",
+          "bytes": 4718592,
+          "sha256": "43909deb5a9b021ad10012ff02a6c0aecb47dbbd8cf99baf35ee02fc1d5e9f90"
+        },
+        {
+          "path": "parts/workspace/0057.part",
+          "bytes": 4718592,
+          "sha256": "76310b0288ecaf59a72c183b173f5628dd6a1decc596441e5c72581357087399"
+        },
+        {
+          "path": "parts/workspace/0058.part",
+          "bytes": 4718592,
+          "sha256": "6470d715406d98926ca5e81c042573f1aaaf28d2c8f9de3bdfb962b1f2edaf58"
+        },
+        {
+          "path": "parts/workspace/0059.part",
+          "bytes": 4718592,
+          "sha256": "11b0f1391897f0b3f38b63145f789013da9cae2aaa2e63c4403cd553986014f4"
+        },
+        {
+          "path": "parts/workspace/0060.part",
+          "bytes": 4718592,
+          "sha256": "07907ce6e056029d2f6e34dc9ad2c55b06dda0aa1862d9208203d87c5092f614"
+        },
+        {
+          "path": "parts/workspace/0061.part",
+          "bytes": 4718592,
+          "sha256": "35566bce6ee2b4615ef5930849b5ecda7d993c3eab39293784b199b339a201bb"
+        },
+        {
+          "path": "parts/workspace/0062.part",
+          "bytes": 4718592,
+          "sha256": "b8fffb98d70dde97b262b5b29c5402c6d9be52a75a9a073a8fc935dc983bee16"
+        },
+        {
+          "path": "parts/workspace/0063.part",
+          "bytes": 4718592,
+          "sha256": "ec0ce138d8080ae3c95f8b17276609e77676cadc0b4dce13e831b0ac9c8012ba"
+        },
+        {
+          "path": "parts/workspace/0064.part",
+          "bytes": 4718592,
+          "sha256": "75e2fc1808415c672408e9939eee81603e4d22025d4f602921d8b7abf4e530a9"
+        },
+        {
+          "path": "parts/workspace/0065.part",
+          "bytes": 4718592,
+          "sha256": "2a88796d26425e82294874bb60c40a65018ca6236de63895b51a94914e8e514a"
+        },
+        {
+          "path": "parts/workspace/0066.part",
+          "bytes": 4718592,
+          "sha256": "0c1103d606cc2e3d7da1b5ece2d7e66c471451f4499b89f8c8a6584b2c970630"
+        },
+        {
+          "path": "parts/workspace/0067.part",
+          "bytes": 4718592,
+          "sha256": "b12500c79672463e529ab941d7384aae0b545a6994569a4e985c202991bfbe56"
+        },
+        {
+          "path": "parts/workspace/0068.part",
+          "bytes": 4718592,
+          "sha256": "1a9d9be22d31f1db1963ec7e44a932029b15ca78c2726824cbc81004cbcb7c59"
+        },
+        {
+          "path": "parts/workspace/0069.part",
+          "bytes": 4718592,
+          "sha256": "6e2586967ece1efdd95b8a5fe8d4eb11ef10c9929cac66c7020ee9ab86cd1a3e"
+        },
+        {
+          "path": "parts/workspace/0070.part",
+          "bytes": 4718592,
+          "sha256": "671e73e7010893a21c8dffff096b5f152506f6d9c165769be9d868ddfb451514"
+        },
+        {
+          "path": "parts/workspace/0071.part",
+          "bytes": 4718592,
+          "sha256": "ae4ed12727346d22b467a5d3b8e27a194d7c4220b8fb7b8fefe32cb9ff234a29"
+        },
+        {
+          "path": "parts/workspace/0072.part",
+          "bytes": 4718592,
+          "sha256": "8849c62488f47810f518455bd82d7217ad68f88a836aad9cf136480958fc180a"
+        },
+        {
+          "path": "parts/workspace/0073.part",
+          "bytes": 4718592,
+          "sha256": "021f8d09c5e089cf3314116e6e8b221e444ab5aef8e77e9060aa8563bdb26b58"
+        },
+        {
+          "path": "parts/workspace/0074.part",
+          "bytes": 4718592,
+          "sha256": "2f79ab436e8633465c02acbec316b8e0af768343104bfb99d98a6079c1d17ab7"
+        },
+        {
+          "path": "parts/workspace/0075.part",
+          "bytes": 4718592,
+          "sha256": "a6007a6c0e0e5b8fff01b1a9223b494a51187d6c572381fda9a67307da512c6d"
+        },
+        {
+          "path": "parts/workspace/0076.part",
+          "bytes": 4718592,
+          "sha256": "0ee1b3816437aaaa6d3455f0ab85c3b962dea024fdb122477469d2e57fd1d312"
+        },
+        {
+          "path": "parts/workspace/0077.part",
+          "bytes": 4718592,
+          "sha256": "0ec37691a49374b3aa6286814f6e1cc24a0b906db0939c71e6b72e3ba7b15292"
+        },
+        {
+          "path": "parts/workspace/0078.part",
+          "bytes": 4718592,
+          "sha256": "e8d6f701fd79231856182f23a8ddc228b34ffc917b832ff06e9bf1242220d84a"
+        },
+        {
+          "path": "parts/workspace/0079.part",
+          "bytes": 4718592,
+          "sha256": "fd31b8dfe25ef751a772ccc1014d39da2ae90606ca9a157cca53586012e2109f"
+        },
+        {
+          "path": "parts/workspace/0080.part",
+          "bytes": 4718592,
+          "sha256": "5ce11e4283bdf2fde7ee42d1ce0daaa8ef6ebca4f1e0e4be842c0c32e8504039"
+        },
+        {
+          "path": "parts/workspace/0081.part",
+          "bytes": 4718592,
+          "sha256": "f138b88ef3911a5ade60098e16ab8efc0c4a89f3b7533e4f6c4f7cb6e7f2e2da"
+        },
+        {
+          "path": "parts/workspace/0082.part",
+          "bytes": 4718592,
+          "sha256": "045e2e6b2591bd933e456e1a2a8809ea297f552f1ea8e5444fd475a0342446e2"
+        },
+        {
+          "path": "parts/workspace/0083.part",
+          "bytes": 4718592,
+          "sha256": "51ec5107938777b9933b67d9b8ed870dcc31c61d6a2246f6fb4a3e8b358848f6"
+        },
+        {
+          "path": "parts/workspace/0084.part",
+          "bytes": 4718592,
+          "sha256": "485492bfa1f9a2760ca3d49db154dbd52b2be7defb2368fbb97284d5f9109fa6"
+        },
+        {
+          "path": "parts/workspace/0085.part",
+          "bytes": 4718592,
+          "sha256": "084f7d97bb3efd593d80fabcdedbf4adf0892d30a0b4fbc15ee5a1a408ccfb5a"
+        },
+        {
+          "path": "parts/workspace/0086.part",
+          "bytes": 4718592,
+          "sha256": "2159d338578bf6937891a73e8fe78ad506c407a117a7db1d8b5570811c8eae19"
+        },
+        {
+          "path": "parts/workspace/0087.part",
+          "bytes": 4718592,
+          "sha256": "e21103513bb6d82c98d0c1bc9a422ad4efa5f1ae19a67849802ed5299927a9ba"
+        },
+        {
+          "path": "parts/workspace/0088.part",
+          "bytes": 4718592,
+          "sha256": "5e4fb23ba6f15a7f59cfc6c551bea6f5acb80d704fe3bcc2a7b9fe432dafe268"
+        },
+        {
+          "path": "parts/workspace/0089.part",
+          "bytes": 4718592,
+          "sha256": "8d2268791fa5d25e7272fcbeb471acead494c562e39e5536084991164837687b"
+        },
+        {
+          "path": "parts/workspace/0090.part",
+          "bytes": 4718592,
+          "sha256": "18441487d03ae1a7d3b7d497a5d1e73115397c61407fcf7f794bfbb8f768932e"
+        },
+        {
+          "path": "parts/workspace/0091.part",
+          "bytes": 4718592,
+          "sha256": "73a1fa7bce0463580e410467391436bef03bda750b56d15378d62eae3f1411be"
+        },
+        {
+          "path": "parts/workspace/0092.part",
+          "bytes": 4718592,
+          "sha256": "a9b46d523ea86e26e9efc001b470682981e349fe206c697abd86624c79971b61"
+        },
+        {
+          "path": "parts/workspace/0093.part",
+          "bytes": 4718592,
+          "sha256": "c42a4d491f5445a364a7d55dd2037873673332f0287d83f9aa534a6cc0772bff"
+        },
+        {
+          "path": "parts/workspace/0094.part",
+          "bytes": 4718592,
+          "sha256": "c3d1c372d15bd5ddf39efdef246ebd5e297c1ba2a573836e6e164169c392fb27"
+        },
+        {
+          "path": "parts/workspace/0095.part",
+          "bytes": 4718592,
+          "sha256": "cef60576d222fdb23900e3c4f7244bf3709d1bce8d406a238854959bc9fa0886"
+        },
+        {
+          "path": "parts/workspace/0096.part",
+          "bytes": 4718592,
+          "sha256": "870c22b0532310ae1c57387a6872087c01367ecad36948b2b6a1b7b591064900"
+        },
+        {
+          "path": "parts/workspace/0097.part",
+          "bytes": 4718592,
+          "sha256": "7b27a735474127b69e861adc50722d979e653ec4639a43da8437f75bad6e4511"
+        },
+        {
+          "path": "parts/workspace/0098.part",
+          "bytes": 4718592,
+          "sha256": "fe2ce3e4b90ca3159111ef7e6317c4e387f8dc07ca6088d77a3adb8f2e8ce43b"
+        },
+        {
+          "path": "parts/workspace/0099.part",
+          "bytes": 4718592,
+          "sha256": "0e4d101f261fef94baee03ef64bd91e906f0aed31956e67916683de451ec26b6"
+        },
+        {
+          "path": "parts/workspace/0100.part",
+          "bytes": 4718592,
+          "sha256": "b48d3dc31dd514d2f8e72ad2f0d5b93eeffebb4e2a4fecc7c46b20e7b0a0e2af"
+        },
+        {
+          "path": "parts/workspace/0101.part",
+          "bytes": 4718592,
+          "sha256": "9f87f1e22b705d9465b43a032ade903eb964fc80bc30ce29670ebfd5e3e20bf1"
+        },
+        {
+          "path": "parts/workspace/0102.part",
+          "bytes": 4718592,
+          "sha256": "738b2554e172a675fcb5161f4f66f5ba001c81387b997071cae32b0fd5343702"
+        },
+        {
+          "path": "parts/workspace/0103.part",
+          "bytes": 4718592,
+          "sha256": "ccc77060d629cc2457108da3d3aa6620020d0ef199383ef12311c42d7e7be370"
+        },
+        {
+          "path": "parts/workspace/0104.part",
+          "bytes": 4718592,
+          "sha256": "a2c47b9ecb7d9193771cdd008d813dc40e851ff073a80c6687dc0ad09ece1f88"
+        },
+        {
+          "path": "parts/workspace/0105.part",
+          "bytes": 4718592,
+          "sha256": "1fde6eda3f74942c452f1594bf63cda5fe42083c7557d763df22efbb9565a502"
+        },
+        {
+          "path": "parts/workspace/0106.part",
+          "bytes": 4718592,
+          "sha256": "11b4d1b74a8320c8ef2d15ea0396886cac2421d8b8e7e736a45c0f0e06ff0cf1"
+        },
+        {
+          "path": "parts/workspace/0107.part",
+          "bytes": 4718592,
+          "sha256": "3bb90498db2deba12928425b13b986c82b4738172c6a5f11c4677fc7aaec00f3"
+        },
+        {
+          "path": "parts/workspace/0108.part",
+          "bytes": 4718592,
+          "sha256": "30b2d0c36b05ec9f6007940c838cfc74806bc12cbae6b8e413e247e85ff00339"
+        },
+        {
+          "path": "parts/workspace/0109.part",
+          "bytes": 4718592,
+          "sha256": "854dd6f2e0ed3df2dd9bc1abb6ad7890e1f31f248c83542b3fdbcfbbc9aa950c"
+        },
+        {
+          "path": "parts/workspace/0110.part",
+          "bytes": 4718592,
+          "sha256": "bdbfa637edb8c8604b7e544ab8e189102e4c25ad27529861f003e2f58eb6e849"
+        },
+        {
+          "path": "parts/workspace/0111.part",
+          "bytes": 4718592,
+          "sha256": "66d16e3c727b468e0f69b92fe704f2cd05064211889b547f10bfd3e6a2d9055c"
+        },
+        {
+          "path": "parts/workspace/0112.part",
+          "bytes": 4718592,
+          "sha256": "144fbafa2bc107df0098d568cdaed01b4ee203dd99932f35e035ca92040e0f86"
+        },
+        {
+          "path": "parts/workspace/0113.part",
+          "bytes": 4718592,
+          "sha256": "483fd496ead6e8eafb506f18340a87ed140cb58ba2a7447b83ee537e2b8e1815"
+        },
+        {
+          "path": "parts/workspace/0114.part",
+          "bytes": 4718592,
+          "sha256": "121c7a3e56e6bf8fd9349cb4e39b1abac1f6d4d18506afc67d49085526af7a29"
+        },
+        {
+          "path": "parts/workspace/0115.part",
+          "bytes": 4718592,
+          "sha256": "48df7ffcb25c1338547722fa85a7c2a830f85d55f9bc3430be1c88a4e21adb73"
+        },
+        {
+          "path": "parts/workspace/0116.part",
+          "bytes": 4718592,
+          "sha256": "3c81fd67f0da9623d034c4fd5f75b10d42beaa9bb7a10ce9a06e4c92c78f0ae3"
+        },
+        {
+          "path": "parts/workspace/0117.part",
+          "bytes": 4718592,
+          "sha256": "0c67cd05475e03d3f27d908acf14702cdf8b54eba3b9c902ab799f4a0683efa4"
+        },
+        {
+          "path": "parts/workspace/0118.part",
+          "bytes": 4718592,
+          "sha256": "31fe9627f35b6d47113cf510f68639492fd9bb882a46fa25d95df40d8721de50"
+        },
+        {
+          "path": "parts/workspace/0119.part",
+          "bytes": 4718592,
+          "sha256": "04a575ea99b0a7c91bcc3741b616bdbf8dac1984f01e9240cafe065b52c4c789"
+        },
+        {
+          "path": "parts/workspace/0120.part",
+          "bytes": 4718592,
+          "sha256": "1d26c6277ce0f6ce0b559be7e435c802e0e9ba446c438d007257609458f33988"
+        },
+        {
+          "path": "parts/workspace/0121.part",
+          "bytes": 4718592,
+          "sha256": "909f56dceeade23cf6787bf9d7faacc1d64c9040873e91fa6e7a2908da783bb6"
+        },
+        {
+          "path": "parts/workspace/0122.part",
+          "bytes": 4718592,
+          "sha256": "cf70de48d5767fea018708b22b5a70393a2ecc76786c05d6f0ef690d8cd638a8"
+        },
+        {
+          "path": "parts/workspace/0123.part",
+          "bytes": 4718592,
+          "sha256": "ea7eb5c205e41989940895184c9fb644cc41e1c926a73ed591b8c2affe5753e5"
+        },
+        {
+          "path": "parts/workspace/0124.part",
+          "bytes": 4718592,
+          "sha256": "e6d2f64335fdd529ace644812f43560a9d926587bd24c13aab9c719bb1a1c8fa"
+        },
+        {
+          "path": "parts/workspace/0125.part",
+          "bytes": 4718592,
+          "sha256": "1d03ab920937b5536c6c9afe9ae8a99207248559151b55e41417c52ed9971822"
+        },
+        {
+          "path": "parts/workspace/0126.part",
+          "bytes": 4718592,
+          "sha256": "2eb4646172171c0d8e3703be1e9d3632cf20afbf0eacb18be6db2e53341b3a8c"
+        },
+        {
+          "path": "parts/workspace/0127.part",
+          "bytes": 4718592,
+          "sha256": "a523ef894f9333a7a4b6eeee04799e494d6321635e465320d5bfaf9a7fd20c1c"
+        },
+        {
+          "path": "parts/workspace/0128.part",
+          "bytes": 4718592,
+          "sha256": "577027880527f082ce0212d06854d8e2324ec5f4d97a603ccc9bd245587622f5"
+        },
+        {
+          "path": "parts/workspace/0129.part",
+          "bytes": 4718592,
+          "sha256": "307bcb66cf584a49e18367cee713d58d4cae5041e0a8e940449d4969c0b02595"
+        },
+        {
+          "path": "parts/workspace/0130.part",
+          "bytes": 4718592,
+          "sha256": "1fb573bebad993f177c571a5a1ff843e7fda54c3ce7eb3290b85b20970b60157"
+        },
+        {
+          "path": "parts/workspace/0131.part",
+          "bytes": 4718592,
+          "sha256": "7a6ec69bf7a6905cc2c281310d510fb91d65487f10fd8901240aea25b2997401"
+        },
+        {
+          "path": "parts/workspace/0132.part",
+          "bytes": 4718592,
+          "sha256": "e3166c637fddfcf13148af0a69d62e707f064ca0ca4caf4a464e15df310f79ac"
+        },
+        {
+          "path": "parts/workspace/0133.part",
+          "bytes": 4718592,
+          "sha256": "7af9345aed029e7dd0809246c12da25c1ab9df5f3ea819d7dd888965d70a0fac"
+        },
+        {
+          "path": "parts/workspace/0134.part",
+          "bytes": 4718592,
+          "sha256": "166b818655bbe604bb3fc9c2b6655ae9f78256adba38e2869a60c72c379a597f"
+        },
+        {
+          "path": "parts/workspace/0135.part",
+          "bytes": 4718592,
+          "sha256": "e504dcf62b1dfd99db849032e6f976934a6e8b04f161f87126c7977ba57ef745"
+        },
+        {
+          "path": "parts/workspace/0136.part",
+          "bytes": 4718592,
+          "sha256": "54fb3734fec78a32a88e0f7a347e6bfbaa1a46cb419a886ad852ac37c51ddcc6"
+        },
+        {
+          "path": "parts/workspace/0137.part",
+          "bytes": 4718592,
+          "sha256": "9e30b3d37f791dc44b26dd7a452775f6dc9aaa883943960424aae293e7cc332d"
+        },
+        {
+          "path": "parts/workspace/0138.part",
+          "bytes": 4718592,
+          "sha256": "ad2750b8956aacfb7ebbcd184e411adf863b58587223aa6f9ba74476780a69cc"
+        },
+        {
+          "path": "parts/workspace/0139.part",
+          "bytes": 4718592,
+          "sha256": "4c5b2c52a58fb0259dc8b216a98a35acfc52d0084ac9564bacac2d1920fb07c8"
+        },
+        {
+          "path": "parts/workspace/0140.part",
+          "bytes": 4718592,
+          "sha256": "769db06b5f65c96eace47ff27b85da6ecebb49fb7888decdf1d87537f6b9fc5e"
+        },
+        {
+          "path": "parts/workspace/0141.part",
+          "bytes": 4718592,
+          "sha256": "f083b3d83a73d51ee6f70b09a1df773a590cb66c7fece2868620695bdd9d305f"
+        },
+        {
+          "path": "parts/workspace/0142.part",
+          "bytes": 4718592,
+          "sha256": "a33c470ea27322b3dae503f8d87ea2a1647a9ec5c67fc31a0753a9875a37873d"
+        },
+        {
+          "path": "parts/workspace/0143.part",
+          "bytes": 4718592,
+          "sha256": "31546ec78be9b1d10e8f88e651e70fbce3e9c22aa07fddd337d2630365f40626"
+        },
+        {
+          "path": "parts/workspace/0144.part",
+          "bytes": 4718592,
+          "sha256": "3d8bfa8e304a7ee95b915c902db34e0ff9d158352c0cfc2eb6fbfe8e30dc3a80"
+        },
+        {
+          "path": "parts/workspace/0145.part",
+          "bytes": 4718592,
+          "sha256": "e24cd415370a7ead7a595d613ed708c0a3d9c6d2f51d0db12823e419191ec6c5"
+        },
+        {
+          "path": "parts/workspace/0146.part",
+          "bytes": 4718592,
+          "sha256": "830e3948b6a96a1ebe55fdfc977dd5f4e90a2549ea76bc92b984a0737cf54c20"
+        },
+        {
+          "path": "parts/workspace/0147.part",
+          "bytes": 4718592,
+          "sha256": "872b1b5e54f866e4920b2a2b43b159aaf8d1eaa7f3875dbe6aff0bde2467ff2c"
+        },
+        {
+          "path": "parts/workspace/0148.part",
+          "bytes": 4718592,
+          "sha256": "b1f92a85e30a1d5a5cb5963ca8b6860c7ded2403a7769dc8a0f28ad19a3507e2"
+        },
+        {
+          "path": "parts/workspace/0149.part",
+          "bytes": 4718592,
+          "sha256": "730b46499b5986ba4c689e633c40ba529d5ddda926d0ef389813dc9a0bbe80b1"
+        },
+        {
+          "path": "parts/workspace/0150.part",
+          "bytes": 4718592,
+          "sha256": "1c7e6b55f40a62ada25b17e7409894834f7a45da0bc1021d96bcb602b9656bf2"
+        },
+        {
+          "path": "parts/workspace/0151.part",
+          "bytes": 4718592,
+          "sha256": "26bd3df64b64ee3f9247007de60ad16f7ae42986755a5b0fc1c379aad812f2f3"
+        },
+        {
+          "path": "parts/workspace/0152.part",
+          "bytes": 4718592,
+          "sha256": "849b39ca032e2bfab74fee5b751006aeb13fdc786d9390fe590d59d0ecf699e3"
+        },
+        {
+          "path": "parts/workspace/0153.part",
+          "bytes": 4718592,
+          "sha256": "e55c0ecf9f088c534c05bde7ec8801da7a6f76e926db02675de07477fbb2bfe4"
+        },
+        {
+          "path": "parts/workspace/0154.part",
+          "bytes": 4718592,
+          "sha256": "c6fba9ed8d6c3c7535fc687f8af9e85fdb08b0d56b91049d471f6f5b7b07c578"
+        },
+        {
+          "path": "parts/workspace/0155.part",
+          "bytes": 4718592,
+          "sha256": "c3815699ff2c990cf7af0e13e6e471fb437789ad7b902746a31ab120b5431805"
+        },
+        {
+          "path": "parts/workspace/0156.part",
+          "bytes": 4718592,
+          "sha256": "72d352116f9752af3b1a88c2bc2abb278b58aea327179afaf06a21649fb548c8"
+        },
+        {
+          "path": "parts/workspace/0157.part",
+          "bytes": 4718592,
+          "sha256": "24d2e1f6d016fa81dcdc7f89ad73f628eadf99cb61878cd423767c4172641aa8"
+        },
+        {
+          "path": "parts/workspace/0158.part",
+          "bytes": 4718592,
+          "sha256": "767bd7ee11eea9b406c01ea7b7076df6d0c4a2ac6ab5fb138dd47321a9ea4427"
+        },
+        {
+          "path": "parts/workspace/0159.part",
+          "bytes": 4718592,
+          "sha256": "22f2ea26dcaa7622643a4f268c61ec03d58ca153121cee73133ef76578a23047"
+        },
+        {
+          "path": "parts/workspace/0160.part",
+          "bytes": 4718592,
+          "sha256": "242d9388632e636fe4e54fa0a1ae8970f18809c744c6583d40494e66f0bc2ef1"
+        },
+        {
+          "path": "parts/workspace/0161.part",
+          "bytes": 2990857,
+          "sha256": "36eece8e0f07d0bda7abfe63192ebcb39ae9621174eb9aa233ac627b4d2efe67"
+        }
+      ],
+      "head": "63aea7d6116c4e6fddbd4787ca5e725fc3be115b",
+      "files": 14030,
+      "fileBytes": 1850550532
+    },
+    "local-history": {
+      "format": "git-bundle",
+      "name": "local-history",
+      "bytes": 38776311,
+      "sha256": "57d2e6a40905a2a23a28932f38f284d1428bac19d86f0aa33f6f54279753dc43",
+      "parts": [
+        {
+          "path": "parts/local-history/0001.part",
+          "bytes": 4718592,
+          "sha256": "06a136dc1b2ebad3602062dbfb98d6ea3c838c98ba8015f362480f248eca8ea3"
+        },
+        {
+          "path": "parts/local-history/0002.part",
+          "bytes": 4718592,
+          "sha256": "d3b48339cc0a6601d960d6bdb4609512e6c20f7c016f6292597da151f33ea13a"
+        },
+        {
+          "path": "parts/local-history/0003.part",
+          "bytes": 4718592,
+          "sha256": "d2c85c6f05f9a3544529a0409b2ddf26a35495cf448abb8ecfd93182c0d7e8c6"
+        },
+        {
+          "path": "parts/local-history/0004.part",
+          "bytes": 4718592,
+          "sha256": "c3185e1d241adc932b43701debdc00251978d3e963fb8583de11be895d3e0b6c"
+        },
+        {
+          "path": "parts/local-history/0005.part",
+          "bytes": 4718592,
+          "sha256": "58c2a2ad853be0726401ff468971683a30ac83b0cd18c9b05485cc2e046949b5"
+        },
+        {
+          "path": "parts/local-history/0006.part",
+          "bytes": 4718592,
+          "sha256": "662aa95b4585fcd42d54d508810f597d05ff1f6ae7779ffc0c6750e60b3316e4"
+        },
+        {
+          "path": "parts/local-history/0007.part",
+          "bytes": 4718592,
+          "sha256": "71109b7ba9d967508752fc75440f7efc71fe89eb0db46235e42930b177111ffb"
+        },
+        {
+          "path": "parts/local-history/0008.part",
+          "bytes": 4718592,
+          "sha256": "715f5066683f95b7bb2485d753e6e7d97552b56559a4e369f6a690cf54448005"
+        },
+        {
+          "path": "parts/local-history/0009.part",
+          "bytes": 1027575,
+          "sha256": "3da428bae66b3afffc6edc799bbdf38b3a0973a18c975d9c67ad50c8e29b2c5f"
+        }
+      ],
+      "refs": {
+        "refs/heads/local/2026-12-02--f-x20--newlifeboon-bundle-check/refs/heads/verified/niva-combined-review": "19ce439ba3066fb0c28c0bd7c9c4d074f15fcee2",
+        "refs/heads/local/2026-12-02--f-x20--newlifeboon-bundle-check/refs/heads/verified/niva-forest-review": "8d3eaf718a47b0107923d096a1e0a538602b1a30",
+        "refs/heads/local/2026-12-02--f-x20--newlifeboon-bundle-check/refs/heads/verified/niva-stock-review": "f70ae639f50f5c09af2c29c2dd1da207e54ac4ce",
+        "refs/heads/local/2026-12-02--f-x20--newlifeboon-game-release/refs/heads/city-fleet-release": "d03b00dea37722ee53c0d7477805d3a8cdb7ccb5",
+        "refs/heads/local/2026-12-02--f-x20--niva-traffic-audit/refs/remotes/origin/integration/niva-combined-review": "19ce439ba3066fb0c28c0bd7c9c4d074f15fcee2",
+        "refs/heads/local/2026-12-02--f-x20--niva-traffic-audit/refs/remotes/origin/integration/niva-forest-review": "8d3eaf718a47b0107923d096a1e0a538602b1a30",
+        "refs/heads/local/2026-12-02--f-x20--niva-traffic-audit/refs/remotes/origin/integration/niva-stock-review": "f70ae639f50f5c09af2c29c2dd1da207e54ac4ce",
+        "refs/heads/local/2026-12-02--gh--fleet-review/checkout": "52a6a957638ac9d8eca890fab96bf12d0f2f9f77",
+        "refs/heads/local/2026-12-02--gh--fleet-review/refs/heads/integration/fleet-driving-review": "52a6a957638ac9d8eca890fab96bf12d0f2f9f77",
+        "refs/heads/local/2026-12-02--gh--fleet-review/refs/heads/integration/niva-combined-review": "19ce439ba3066fb0c28c0bd7c9c4d074f15fcee2",
+        "refs/heads/local/2026-12-02--gh--fleet-review/refs/heads/integration/niva-forest-review": "8d3eaf718a47b0107923d096a1e0a538602b1a30",
+        "refs/heads/local/2026-12-02--gh--fleet-review/refs/heads/integration/niva-stock-review": "f70ae639f50f5c09af2c29c2dd1da207e54ac4ce",
+        "refs/heads/local/2026-12-02--gh--integration-qa/checkout": "be64d78a5bc33a2eb17d69935343d573636074df",
+        "refs/heads/local/2026-12-02--gh--integration-qa/refs/heads/integration/fleet-driving-review": "52a6a957638ac9d8eca890fab96bf12d0f2f9f77",
+        "refs/heads/local/2026-12-02--gh--integration-qa/refs/heads/integration/niva-combined-review": "19ce439ba3066fb0c28c0bd7c9c4d074f15fcee2",
+        "refs/heads/local/2026-12-02--gh--integration-qa/refs/heads/integration/niva-forest-review": "8d3eaf718a47b0107923d096a1e0a538602b1a30",
+        "refs/heads/local/2026-12-02--gh--integration-qa/refs/heads/integration/niva-stock-review": "f70ae639f50f5c09af2c29c2dd1da207e54ac4ce",
+        "refs/heads/local/2026-12-02--gh--physics-candidate/checkout": "23a9025af2fa32456af66a6c75207779a865cccc",
+        "refs/heads/local/2026-12-02--gh--physics-candidate/refs/heads/integration/fleet-driving-review": "52a6a957638ac9d8eca890fab96bf12d0f2f9f77",
+        "refs/heads/local/2026-12-02--gh--physics-candidate/refs/heads/integration/niva-combined-review": "19ce439ba3066fb0c28c0bd7c9c4d074f15fcee2",
+        "refs/heads/local/2026-12-02--gh--physics-candidate/refs/heads/integration/niva-forest-review": "8d3eaf718a47b0107923d096a1e0a538602b1a30",
+        "refs/heads/local/2026-12-02--gh--physics-candidate/refs/heads/integration/niva-stock-review": "f70ae639f50f5c09af2c29c2dd1da207e54ac4ce",
+        "refs/heads/local/2026-12-02--gh--vehicle-review/refs/heads/integration/fleet-driving-review": "52a6a957638ac9d8eca890fab96bf12d0f2f9f77",
+        "refs/heads/local/2026-12-02--gh--vehicle-review/refs/heads/integration/niva-combined-review": "19ce439ba3066fb0c28c0bd7c9c4d074f15fcee2",
+        "refs/heads/local/2026-12-02--gh--vehicle-review/refs/heads/integration/niva-forest-review": "8d3eaf718a47b0107923d096a1e0a538602b1a30",
+        "refs/heads/local/2026-12-02--gh--vehicle-review/refs/heads/integration/niva-stock-review": "f70ae639f50f5c09af2c29c2dd1da207e54ac4ce",
+        "refs/heads/local/2026-12-04--new-chat-2--city-903-audit-check/refs/heads/codex/moscow-city-character-review": "7f49cc496e28dd7bd48ac8940362246cae477fab",
+        "refs/heads/local/2026-12-04--new-chat-2--city-903-audit-check/refs/heads/codex/moscow-city-final-integration": "61f4dc5d8e4d5cd42f33f8b2375b5950ecd99142",
+        "refs/heads/local/2026-12-04--new-chat-2--city-903-audit-check/refs/heads/codex/moscow-city-streets-and-places": "d56febf00f03d4563b7488aeb0cbc494b8a8dcfd",
+        "refs/heads/local/2026-12-04--new-chat-2--city-903-audit-check/refs/heads/codex/moscow-finish-inspection": "77920d158cc55024dafe4275cbd30d8dd529bc2b",
+        "refs/heads/local/2026-12-04--new-chat-2--city-903-audit-check/refs/heads/codex/moscow-layout": "c7f074df9c4f7c55fe038f327c5d487c57599bd2",
+        "refs/heads/local/2026-12-04--new-chat-2--city-903-audit-check/refs/heads/codex/moscow-native-vegetation": "af1966d7a5105f09c4440322a78a6be0ae9b3a99",
+        "refs/heads/local/2026-12-04--new-chat-2--city-903-audit-check/refs/heads/codex/moscow-render-fix": "654352c2571e66c817c008477d4b4ab84c18e79d",
+        "refs/heads/local/2026-12-04--new-chat-2--city-903-audit-check/refs/heads/codex/moscow-street-character": "3f3f5a21747ed36791e5107ed11e40379ede7ecb",
+        "refs/heads/local/2026-12-04--new-chat-2--city-903-audit-check/refs/heads/codex/moscow-street-landscape": "7f372b3894d172bb5f3e688d55580ddbe8f84ab7",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-city-route-baseline/refs/heads/codex/moscow-city-character-review": "7f49cc496e28dd7bd48ac8940362246cae477fab",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-city-route-baseline/refs/heads/codex/moscow-city-final-integration": "61f4dc5d8e4d5cd42f33f8b2375b5950ecd99142",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-city-route-baseline/refs/heads/codex/moscow-city-streets-and-places": "d56febf00f03d4563b7488aeb0cbc494b8a8dcfd",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-city-route-baseline/refs/heads/codex/moscow-finish-inspection": "77920d158cc55024dafe4275cbd30d8dd529bc2b",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-city-route-baseline/refs/heads/codex/moscow-layout": "c7f074df9c4f7c55fe038f327c5d487c57599bd2",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-city-route-baseline/refs/heads/codex/moscow-native-vegetation": "af1966d7a5105f09c4440322a78a6be0ae9b3a99",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-city-route-baseline/refs/heads/codex/moscow-render-fix": "654352c2571e66c817c008477d4b4ab84c18e79d",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-city-route-baseline/refs/heads/codex/moscow-street-character": "3f3f5a21747ed36791e5107ed11e40379ede7ecb",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-city-route-baseline/refs/heads/codex/moscow-street-landscape": "7f372b3894d172bb5f3e688d55580ddbe8f84ab7",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-flora-release/refs/heads/codex/moscow-city-character-review": "7f49cc496e28dd7bd48ac8940362246cae477fab",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-flora-release/refs/heads/codex/moscow-city-final-integration": "61f4dc5d8e4d5cd42f33f8b2375b5950ecd99142",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-flora-release/refs/heads/codex/moscow-city-streets-and-places": "d56febf00f03d4563b7488aeb0cbc494b8a8dcfd",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-flora-release/refs/heads/codex/moscow-finish-inspection": "77920d158cc55024dafe4275cbd30d8dd529bc2b",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-flora-release/refs/heads/codex/moscow-layout": "c7f074df9c4f7c55fe038f327c5d487c57599bd2",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-flora-release/refs/heads/codex/moscow-native-vegetation": "af1966d7a5105f09c4440322a78a6be0ae9b3a99",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-flora-release/refs/heads/codex/moscow-render-fix": "654352c2571e66c817c008477d4b4ab84c18e79d",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-flora-release/refs/heads/codex/moscow-street-character": "3f3f5a21747ed36791e5107ed11e40379ede7ecb",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-flora-release/refs/heads/codex/moscow-street-landscape": "7f372b3894d172bb5f3e688d55580ddbe8f84ab7",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-frame-fix/checkout": "654352c2571e66c817c008477d4b4ab84c18e79d",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-frame-fix/refs/heads/codex/moscow-city-character-review": "7f49cc496e28dd7bd48ac8940362246cae477fab",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-frame-fix/refs/heads/codex/moscow-city-final-integration": "61f4dc5d8e4d5cd42f33f8b2375b5950ecd99142",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-frame-fix/refs/heads/codex/moscow-city-streets-and-places": "d56febf00f03d4563b7488aeb0cbc494b8a8dcfd",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-frame-fix/refs/heads/codex/moscow-finish-inspection": "77920d158cc55024dafe4275cbd30d8dd529bc2b",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-frame-fix/refs/heads/codex/moscow-layout": "c7f074df9c4f7c55fe038f327c5d487c57599bd2",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-frame-fix/refs/heads/codex/moscow-native-vegetation": "af1966d7a5105f09c4440322a78a6be0ae9b3a99",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-frame-fix/refs/heads/codex/moscow-render-fix": "654352c2571e66c817c008477d4b4ab84c18e79d",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-frame-fix/refs/heads/codex/moscow-street-character": "3f3f5a21747ed36791e5107ed11e40379ede7ecb",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-frame-fix/refs/heads/codex/moscow-street-landscape": "7f372b3894d172bb5f3e688d55580ddbe8f84ab7",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-frame-release/refs/heads/codex/moscow-city-character-review": "7f49cc496e28dd7bd48ac8940362246cae477fab",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-frame-release/refs/heads/codex/moscow-city-final-integration": "61f4dc5d8e4d5cd42f33f8b2375b5950ecd99142",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-frame-release/refs/heads/codex/moscow-city-streets-and-places": "d56febf00f03d4563b7488aeb0cbc494b8a8dcfd",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-frame-release/refs/heads/codex/moscow-finish-inspection": "77920d158cc55024dafe4275cbd30d8dd529bc2b",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-frame-release/refs/heads/codex/moscow-layout": "c7f074df9c4f7c55fe038f327c5d487c57599bd2",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-frame-release/refs/heads/codex/moscow-native-vegetation": "af1966d7a5105f09c4440322a78a6be0ae9b3a99",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-frame-release/refs/heads/codex/moscow-render-fix": "654352c2571e66c817c008477d4b4ab84c18e79d",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-frame-release/refs/heads/codex/moscow-street-character": "3f3f5a21747ed36791e5107ed11e40379ede7ecb",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-frame-release/refs/heads/codex/moscow-street-landscape": "7f372b3894d172bb5f3e688d55580ddbe8f84ab7",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-layout/checkout": "c7f074df9c4f7c55fe038f327c5d487c57599bd2",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-layout/refs/heads/codex/moscow-city-character-review": "7f49cc496e28dd7bd48ac8940362246cae477fab",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-layout/refs/heads/codex/moscow-city-final-integration": "61f4dc5d8e4d5cd42f33f8b2375b5950ecd99142",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-layout/refs/heads/codex/moscow-city-streets-and-places": "d56febf00f03d4563b7488aeb0cbc494b8a8dcfd",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-layout/refs/heads/codex/moscow-finish-inspection": "77920d158cc55024dafe4275cbd30d8dd529bc2b",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-layout/refs/heads/codex/moscow-layout": "c7f074df9c4f7c55fe038f327c5d487c57599bd2",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-layout/refs/heads/codex/moscow-native-vegetation": "af1966d7a5105f09c4440322a78a6be0ae9b3a99",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-layout/refs/heads/codex/moscow-render-fix": "654352c2571e66c817c008477d4b4ab84c18e79d",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-layout/refs/heads/codex/moscow-street-character": "3f3f5a21747ed36791e5107ed11e40379ede7ecb",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-layout/refs/heads/codex/moscow-street-landscape": "7f372b3894d172bb5f3e688d55580ddbe8f84ab7",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-native-release/checkout": "af1966d7a5105f09c4440322a78a6be0ae9b3a99",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-native-release/refs/heads/codex/moscow-city-character-review": "7f49cc496e28dd7bd48ac8940362246cae477fab",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-native-release/refs/heads/codex/moscow-city-final-integration": "61f4dc5d8e4d5cd42f33f8b2375b5950ecd99142",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-native-release/refs/heads/codex/moscow-city-streets-and-places": "d56febf00f03d4563b7488aeb0cbc494b8a8dcfd",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-native-release/refs/heads/codex/moscow-finish-inspection": "77920d158cc55024dafe4275cbd30d8dd529bc2b",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-native-release/refs/heads/codex/moscow-layout": "c7f074df9c4f7c55fe038f327c5d487c57599bd2",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-native-release/refs/heads/codex/moscow-native-vegetation": "af1966d7a5105f09c4440322a78a6be0ae9b3a99",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-native-release/refs/heads/codex/moscow-render-fix": "654352c2571e66c817c008477d4b4ab84c18e79d",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-native-release/refs/heads/codex/moscow-street-character": "3f3f5a21747ed36791e5107ed11e40379ede7ecb",
+        "refs/heads/local/2026-12-04--new-chat-2--moscow-native-release/refs/heads/codex/moscow-street-landscape": "7f372b3894d172bb5f3e688d55580ddbe8f84ab7",
+        "refs/heads/local/2026-12-04--new-chat-2--newlifeboon/refs/heads/codex/moscow-city-character-review": "7f49cc496e28dd7bd48ac8940362246cae477fab",
+        "refs/heads/local/2026-12-04--new-chat-2--newlifeboon/refs/heads/codex/moscow-city-final-integration": "61f4dc5d8e4d5cd42f33f8b2375b5950ecd99142",
+        "refs/heads/local/2026-12-04--new-chat-2--newlifeboon/refs/heads/codex/moscow-city-streets-and-places": "d56febf00f03d4563b7488aeb0cbc494b8a8dcfd",
+        "refs/heads/local/2026-12-04--new-chat-2--newlifeboon/refs/heads/codex/moscow-finish-inspection": "77920d158cc55024dafe4275cbd30d8dd529bc2b",
+        "refs/heads/local/2026-12-04--new-chat-2--newlifeboon/refs/heads/codex/moscow-layout": "c7f074df9c4f7c55fe038f327c5d487c57599bd2",
+        "refs/heads/local/2026-12-04--new-chat-2--newlifeboon/refs/heads/codex/moscow-native-vegetation": "af1966d7a5105f09c4440322a78a6be0ae9b3a99",
+        "refs/heads/local/2026-12-04--new-chat-2--newlifeboon/refs/heads/codex/moscow-render-fix": "654352c2571e66c817c008477d4b4ab84c18e79d",
+        "refs/heads/local/2026-12-04--new-chat-2--newlifeboon/refs/heads/codex/moscow-street-character": "3f3f5a21747ed36791e5107ed11e40379ede7ecb",
+        "refs/heads/local/2026-12-04--new-chat-2--newlifeboon/refs/heads/codex/moscow-street-landscape": "7f372b3894d172bb5f3e688d55580ddbe8f84ab7",
+        "refs/heads/local/2026-12-07--realtime-voice-chat--sedan-review--game/checkout": "fe45012867df53286251f23cc0f0abcd2a76ad45",
+        "refs/heads/local/2026-12-07--realtime-voice-chat--sedan-review--game/refs/remotes/origin/codex/moscow-city-character-review": "7f49cc496e28dd7bd48ac8940362246cae477fab",
+        "refs/heads/local/2026-12-07--realtime-voice-chat--sedan-review--game/refs/remotes/origin/codex/moscow-city-final-integration": "61f4dc5d8e4d5cd42f33f8b2375b5950ecd99142",
+        "refs/heads/local/2026-12-07--realtime-voice-chat--sedan-review--game/refs/remotes/origin/codex/moscow-city-streets-and-places": "d56febf00f03d4563b7488aeb0cbc494b8a8dcfd",
+        "refs/heads/local/2026-12-07--realtime-voice-chat--sedan-review--game/refs/remotes/origin/codex/moscow-finish-inspection": "77920d158cc55024dafe4275cbd30d8dd529bc2b",
+        "refs/heads/local/2026-12-07--realtime-voice-chat--sedan-review--game/refs/remotes/origin/codex/moscow-layout": "c7f074df9c4f7c55fe038f327c5d487c57599bd2",
+        "refs/heads/local/2026-12-07--realtime-voice-chat--sedan-review--game/refs/remotes/origin/codex/moscow-native-vegetation": "af1966d7a5105f09c4440322a78a6be0ae9b3a99",
+        "refs/heads/local/2026-12-07--realtime-voice-chat--sedan-review--game/refs/remotes/origin/codex/moscow-render-fix": "654352c2571e66c817c008477d4b4ab84c18e79d",
+        "refs/heads/local/2026-12-07--realtime-voice-chat--sedan-review--game/refs/remotes/origin/codex/moscow-street-character": "3f3f5a21747ed36791e5107ed11e40379ede7ecb",
+        "refs/heads/local/2026-12-07--realtime-voice-chat--sedan-review--game/refs/remotes/origin/codex/moscow-street-landscape": "7f372b3894d172bb5f3e688d55580ddbe8f84ab7",
+        "refs/heads/local/2026-12-08--x20--citywide--previous/checkout": "3b88afd09e1ae895044accc48fbc04692f810978",
+        "refs/heads/local/2026-12-08--x20--citywide--previous/refs/heads/feature/moscow-residential-courts": "3e212f9a4da1a3be201970d948123b1a45896b0f",
+        "refs/heads/local/2026-12-08--x20--citywide--previous/refs/heads/prototype/five-storey-recovered": "af78a89a5968c7209dd2f73c26285229d275a902",
+        "refs/heads/local/2026-12-08--x20--citywide--release/checkout": "e258b5d142f4a684ada37a4dbcd63cdc9d4c9828",
+        "refs/heads/local/2026-12-08--x20--citywide--release/refs/heads/feature/moscow-residential-courts": "e258b5d142f4a684ada37a4dbcd63cdc9d4c9828",
+        "refs/heads/local/2026-12-08--x20--game/checkout": "3e212f9a4da1a3be201970d948123b1a45896b0f",
+        "refs/heads/local/2026-12-08--x20--game/refs/heads/feature/moscow-residential-courts": "3e212f9a4da1a3be201970d948123b1a45896b0f",
+        "refs/heads/local/2026-12-08--x20--game/refs/heads/prototype/five-storey-recovered": "af78a89a5968c7209dd2f73c26285229d275a902",
+        "refs/heads/local/recovered/17204ee7211b": "17204ee7211bc27ecaba6fd728878872e9127ec4",
+        "refs/heads/local/recovered/1fdc5500c8d2": "1fdc5500c8d298bb0e2844fa60a5be9ff76fc170",
+        "refs/heads/local/recovered/23edf923c7d2": "23edf923c7d23e23114ab7798f29dbb824e40de7",
+        "refs/heads/local/recovered/3c6c2567bee1": "3c6c2567bee1d23a7ec9e69ac64a4c2e671623e5",
+        "refs/heads/local/recovered/4d4bb36d5e4a": "4d4bb36d5e4a9837be306eb5e25240a19bab8cff",
+        "refs/heads/local/recovered/517f10ce1bfb": "517f10ce1bfb9b5c526a0e425c80063d4d6eec00",
+        "refs/heads/local/recovered/54092da2a3a7": "54092da2a3a76c5d616e5fee7865f945277fb0ee",
+        "refs/heads/local/recovered/5603cd2bdacd": "5603cd2bdacdb46ad75f85e58a24bb7e6aa0dcf2",
+        "refs/heads/local/recovered/56f4318b38c8": "56f4318b38c8e971666f8eab0ee0544a9328fef9",
+        "refs/heads/local/recovered/57672033e61c": "57672033e61c9c44a1c2c16025d2831ab414be23",
+        "refs/heads/local/recovered/716435035950": "716435035950c9ea96aca1433d8fc109a1d99b33",
+        "refs/heads/local/recovered/7727db5827e6": "7727db5827e639a3c3c35158d3f7c557354c414c",
+        "refs/heads/local/recovered/a9b966dd97f3": "a9b966dd97f383e0838ac2662ef8e0e6459dc088",
+        "refs/heads/local/recovered/ac0dcba92e94": "ac0dcba92e94367c543c1968aad8fdbdbff18764",
+        "refs/heads/local/recovered/bf24ba14c7cb": "bf24ba14c7cb511e6e3585d02fe6098349c00b16",
+        "refs/heads/local/recovered/c0f5c4de0c92": "c0f5c4de0c92d6f990db981d9eceb539deaa8796",
+        "refs/heads/local/recovered/c294046f5d27": "c294046f5d27fe0d0e549d85180ea9289c3b25bf",
+        "refs/heads/local/recovered/c51aec30a663": "c51aec30a663bceaceb67d3d2ce163acf437c05e",
+        "refs/heads/local/recovered/cb61119853a8": "cb61119853a8d4b7829f941c017407e8d0b5801b",
+        "refs/heads/local/recovered/e49132360b19": "e49132360b192e1b6be5bdd1f5be4205096112b1",
+        "refs/heads/local/recovered/e4f247b8db5e": "e4f247b8db5ec1bb9d83c2ce78dcf2b8c578d9ad",
+        "refs/heads/local/recovered/f11557a4fec0": "f11557a4fec081fc5e7df7f2ec5925efa8c070be",
+        "refs/heads/local/recovered/f60fba7bd8bc": "f60fba7bd8bc40e5e6e56fea60794d4f8b063924",
+        "refs/heads/local/restored-five-storey": "af78a89a5968c7209dd2f73c26285229d275a902"
+      },
+      "localCompleteCommits": 174,
+      "allCommitsWithAncestry": 325
+    }
+  },
+  "sidecars": [
+    {
+      "path": "inventory/checkouts-already-public.tsv",
+      "bytes": 11504,
+      "sha256": "773a0883f5ac06d035a2b8cf136a5cd5dc334654ae21b8e5ab9606deeae21df3"
+    },
+    {
+      "path": "inventory/checkouts.json",
+      "bytes": 7233,
+      "sha256": "7e9e4aeac7d329d0962acbfa5681ffdcc58f9444ec89964401809a716926f93a"
+    },
+    {
+      "path": "inventory/local-commits.tsv",
+      "bytes": 40175,
+      "sha256": "56a7274724cfa585617a1961ee9efc4e4134da27fbd201d8ef093fa2faec8cf8"
+    },
+    {
+      "path": "inventory/local-refs.tsv",
+      "bytes": 18486,
+      "sha256": "97f4a5483d242cde7edf83a9830be6a2c6846246071cd529f2bb608a34eb5be7"
+    },
+    {
+      "path": "inventory/published-branches.tsv",
+      "bytes": 7082,
+      "sha256": "299f49c39eb6037fc78446cd1fe8e31ea7f94198d875df28822f5a42fb32e177"
+    },
+    {
+      "path": "partial-8f8487b/objects/17/78895d13dd9fd1c7c3560bb2db6c8667dba112",
+      "bytes": 4368,
+      "sha256": "633232fdf8bdc478183e02ef8b54ce99791ffd5c48ba4291fc6af06cecfd05c0"
+    },
+    {
+      "path": "partial-8f8487b/objects/5a/9d6be024877346218debb4fb3bffffe44d465f",
+      "bytes": 654,
+      "sha256": "c94eb2311ee9c5d2f4cdd89d82bc681e58462b3af750fd13329f1d2f419dc580"
+    },
+    {
+      "path": "partial-8f8487b/objects/8f/8487be2d394b7e5356df4585e7a147b471b6b7",
+      "bytes": 195,
+      "sha256": "95e35bd58b75b5feaae3ae795603d6ca08682168fbcb19c903852ecd7a8ee41a"
+    },
+    {
+      "path": "partial-8f8487b/objects/d7/40c2b03ff3dcb33af1f75cc4cfdfb512307004",
+      "bytes": 610,
+      "sha256": "ae09be0bb6da5054634ca6843dc5ebc364df5974fdd70bb935f60d73444c1469"
+    },
+    {
+      "path": "partial-8f8487b/objects/e2/0723faa0081d8b6a7fe3e320c1f030bf8311ec",
+      "bytes": 595,
+      "sha256": "2cdb995ae9cc6cc40bebf9d100ffca9f99a19a2198cfef0cbacab026d584a30e"
+    },
+    {
+      "path": "partial-8f8487b/objects/ee/a4465f08677d6602b4aacfc8fc3a5a2c584817",
+      "bytes": 8553,
+      "sha256": "349a6b9d0fa1c28ca99b8d6ad5923b4fa0d41ed25d8c64ee6625622917ad711d"
+    },
+    {
+      "path": "partial-8f8487b/objects/f2/9a6e59cb93612371a2142034e52ac101c0521f",
+      "bytes": 2403,
+      "sha256": "989619101fff7073cadb351fb0a78e8b563db48e411899071f44f4e21b306548"
+    },
+    {
+      "path": "partial-8f8487b/record.json",
+      "bytes": 846,
+      "sha256": "0bc16af22d725fd3e20f5462b7b06b2e9cb731b056f4b059e0f15959a7a92934"
+    }
+  ]
+}

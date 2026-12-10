@@ -1,0 +1,249 @@
+[
+  {
+    "path": "2026-12-02/f-x20/work/newlifeboon-game-release",
+    "branch": "",
+    "head": "0702e46e4a74ce4312c5eaa74420eaf9b4b58428",
+    "bare": false,
+    "status": []
+  },
+  {
+    "path": "2026-12-02/f-x20/work/niva-traffic-audit",
+    "branch": "",
+    "head": "c9faa71a16fde48c2beb0db362189b82bb958149",
+    "bare": false,
+    "status": [
+      "M  STATE.md",
+      "M  docs/decisions.md",
+      "M  docs/how-traffic-works.md",
+      "M  src/city/traffic.ts",
+      "M  src/city/жизнь.ts",
+      "M  src/city/путь.ts",
+      "M  tools/all.mjs",
+      "A  tools/traffic-morning.ts",
+      "A  tools/traffic-routing.ts",
+      "?? node_modules"
+    ]
+  },
+  {
+    "path": "2026-12-02/gh/work/fleet-review",
+    "branch": "integration/fleet-driving-review",
+    "head": "52a6a957638ac9d8eca890fab96bf12d0f2f9f77",
+    "bare": false,
+    "status": [
+      "?? node_modules"
+    ]
+  },
+  {
+    "path": "2026-12-02/gh/work/integration-qa",
+    "branch": "",
+    "head": "be64d78a5bc33a2eb17d69935343d573636074df",
+    "bare": false,
+    "status": [
+      "?? node_modules"
+    ]
+  },
+  {
+    "path": "2026-12-02/gh/work/physics-candidate",
+    "branch": "",
+    "head": "23a9025af2fa32456af66a6c75207779a865cccc",
+    "bare": false,
+    "status": [
+      "?? node_modules"
+    ]
+  },
+  {
+    "path": "2026-12-02/gh/work/vehicle-review",
+    "branch": "integration/niva-forest-scene-review",
+    "head": "1045ecc2e6066fb3a762cfdaff0411c0067abdfb",
+    "bare": false,
+    "status": [
+      "?? error.log"
+    ]
+  },
+  {
+    "path": "2026-12-04/new-chat-2/work/city-903-audit-check",
+    "branch": "",
+    "head": "903d8958e700fb95d44ae3ad6b4433569dec954c",
+    "bare": false,
+    "status": []
+  },
+  {
+    "path": "2026-12-04/new-chat-2/work/moscow-city-route-baseline",
+    "branch": "",
+    "head": "7d37c63fe5ff0fd720d3ecce3cd784f5e627dfc4",
+    "bare": false,
+    "status": []
+  },
+  {
+    "path": "2026-12-04/new-chat-2/work/moscow-flora-release",
+    "branch": "codex/moscow-frame-time",
+    "head": "a609e3fcc8728f9f15a04414e1b0ccd581c9f627",
+    "bare": false,
+    "status": []
+  },
+  {
+    "path": "2026-12-04/new-chat-2/work/moscow-frame-fix",
+    "branch": "codex/moscow-render-fix",
+    "head": "654352c2571e66c817c008477d4b4ab84c18e79d",
+    "bare": false,
+    "status": []
+  },
+  {
+    "path": "2026-12-04/new-chat-2/work/moscow-frame-release",
+    "branch": "",
+    "head": "87ace41f0db4242dcb1c7596249b3a24c5dea2c8",
+    "bare": false,
+    "status": []
+  },
+  {
+    "path": "2026-12-04/new-chat-2/work/moscow-layout",
+    "branch": "codex/moscow-layout",
+    "head": "c7f074df9c4f7c55fe038f327c5d487c57599bd2",
+    "bare": false,
+    "status": []
+  },
+  {
+    "path": "2026-12-04/new-chat-2/work/moscow-native-release",
+    "branch": "codex/moscow-native-vegetation",
+    "head": "af1966d7a5105f09c4440322a78a6be0ae9b3a99",
+    "bare": false,
+    "status": []
+  },
+  {
+    "path": "2026-12-04/new-chat-2/work/newlifeboon",
+    "branch": "codex/text-city-life",
+    "head": "c9faa71a16fde48c2beb0db362189b82bb958149",
+    "bare": false,
+    "status": [
+      " M src/city/житель.ts",
+      "?? src/city/сеть-2д.ts"
+    ]
+  },
+  {
+    "path": "2026-12-07/realtime-voice-chat/work/sedan-review/game",
+    "branch": "",
+    "head": "fe45012867df53286251f23cc0f0abcd2a76ad45",
+    "bare": false,
+    "status": [
+      "?? node_modules"
+    ]
+  },
+  {
+    "path": "2026-12-08/x20/work/citywide/previous",
+    "branch": "",
+    "head": "3b88afd09e1ae895044accc48fbc04692f810978",
+    "bare": false,
+    "status": [
+      "?? node_modules"
+    ]
+  },
+  {
+    "path": "2026-12-08/x20/work/citywide/release",
+    "branch": "feature/moscow-residential-courts",
+    "head": "e258b5d142f4a684ada37a4dbcd63cdc9d4c9828",
+    "bare": false,
+    "status": [
+      "?? node_modules"
+    ]
+  },
+  {
+    "path": "2026-12-08/x20/work/district-pass/shipping",
+    "branch": "",
+    "head": "34903b5a1e32ca93445f17dc47355a5eaa5d9c92",
+    "bare": false,
+    "status": [
+      "?? node_modules"
+    ]
+  },
+  {
+    "path": "2026-12-08/x20/work/game",
+    "branch": "feature/moscow-residential-courts",
+    "head": "3e212f9a4da1a3be201970d948123b1a45896b0f",
+    "bare": false,
+    "status": [
+      "?? node_modules",
+      "?? probe-crowns.mjs",
+      "?? probe-pilot.mjs",
+      "?? probe-research.mjs"
+    ]
+  },
+  {
+    "path": "2026-12-08/x20/work/publish-minties-testing",
+    "branch": "gh-pages",
+    "head": "fa703216fc5133b5adf95c35b7d5f3512ffab671",
+    "bare": false,
+    "status": [
+      "D  .nojekyll",
+      "D  driving-report.html",
+      "D  engine-audio/16v/bench.html",
+      "D  engine-audio/16v/clips/hybrid-pipe.wav",
+      "D  engine-audio/16v/clips/hybrid-stock.wav",
+      "D  engine-audio/16v/clips/idle-a.mp3",
+      "D  engine-audio/16v/clips/idle-b.mp3",
+      "D  engine-audio/16v/clips/idle-c.mp3",
+      "D  engine-audio/16v/clips/run-a.mp3",
+      "D  engine-audio/16v/clips/run-b.mp3",
+      "D  engine-audio/16v/clips/run-c.mp3",
+      "D  engine-audio/16v/clips/street-pipe.wav",
+      "D  engine-audio/16v/clips/street-stock.wav",
+      "D  engine-audio/16v/elantra-cruise.pcm",
+      "D  engine-audio/16v/exhaust.js",
+      "D  engine-audio/16v/granta/controls.js",
+      "D  engine-audio/16v/granta/index.html",
+      "D  engine-audio/16v/granta/style.css",
+      "D  engine-audio/16v/granta/three-loads.mp3",
+      "D  engine-audio/16v/granta/timbre.json",
+      "D  engine-audio/16v/granta/verified-sweep.mp3",
+      "D  engine-audio/16v/granta/voice.js",
+      "D  engine-audio/16v/granta/worklet.js",
+      "D  engine-audio/16v/index.html",
+      "D  engine-audio/16v/mechanical.pcm",
+      "D  engine-audio/16v/motor.js",
+      "D  engine-audio/16v/notes.html",
+      "D  engine-audio/16v/profile.js",
+      "D  engine-audio/16v/recorded-engine.js",
+      "D  engine-audio/16v/scenario.js",
+      "D  engine-audio/16v/street-ui.js",
+      "D  engine-audio/16v/street-worker.js",
+      "D  engine-audio/16v/street.js",
+      "D  engine-audio/16v/style.css",
+      "D  engine-audio/16v/ui.js",
+      "D  engine-audio/16v/worklet.js",
+      "D  engine-audio/LICENSE.txt",
+      "D  engine-audio/assets/audio-lab-B6aT4V5b.css",
+      "D  engine-audio/assets/audio-lab-bn3J8Rk7.js",
+      "D  engine-audio/assets/engine-worklet-vNKbT6S1.js",
+      "D  engine-audio/full.wav",
+      "D  engine-audio/index.html",
+      "D  engine-audio/lab.html",
+      "D  engine-audio/light.wav",
+      "D  engine-audio/sweep.mp3",
+      "D  index.html",
+      "D  moscow-game.html",
+      "D  moscow-review-extra.html",
+      "D  moscow-review.html",
+      "D  moscow.html",
+      "D  niva-review/index.html",
+      "D  steering-comparison.png",
+      "D  testing/index.html",
+      "D  testing/moscow-game.html",
+      "D  testing/moscow.html",
+      "D  testing/trial.html",
+      "D  trial.html"
+    ]
+  },
+  {
+    "path": "2026-12-02/f-x20/work/newlifeboon-bundle-check.git",
+    "branch": "main",
+    "head": "c9faa71a16fde48c2beb0db362189b82bb958149",
+    "bare": true,
+    "status": []
+  },
+  {
+    "path": "2026-12-02/f-x20/work/chat-verification/newlifeboon.git",
+    "branch": "main",
+    "head": "c9faa71a16fde48c2beb0db362189b82bb958149",
+    "bare": true,
+    "status": []
+  }
+]
