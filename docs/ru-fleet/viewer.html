@@ -1,0 +1,1734 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Лайфбон · Автопарк РФ</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #172d32;
+        background: #f3f5f2;
+        font:
+          15px/1.48 'Segoe UI',
+          Arial,
+          sans-serif;
+        --ink: #172d32;
+        --teal: #086657;
+        --muted: #526967;
+        --line: #dbe3dd;
+        --paper: #fff;
+        --soft: #ecf4ef;
+        --accent: #bff18f;
+        --blue: #12668b;
+        font-variant-numeric: tabular-nums;
+      }
+      a {
+        color: var(--teal);
+        text-underline-offset: 3px;
+        overflow-wrap: anywhere;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      select {
+        cursor: pointer;
+      }
+      button,
+      select,
+      input {
+        border-radius: 8px;
+        border: 1px solid #cdd9d1;
+        background: white;
+        padding: 9px 13px;
+      }
+      select {
+        max-width: 100%;
+        text-overflow: ellipsis;
+      }
+      button {
+        font-weight: 600;
+        transition: background 0.12s;
+      }
+      button:hover {
+        background: #e2eee8;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      button.active,
+      .primary {
+        background: var(--teal);
+        border-color: var(--teal);
+        color: white;
+      }
+      .primary:hover {
+        background: #0b574b;
+      }
+      button.flat {
+        padding: 5px 8px;
+        border: none;
+        background: transparent;
+        color: var(--teal);
+      }
+      button.flat:hover {
+        background: var(--soft);
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      summary:focus-visible,
+      a:focus-visible {
+        outline: 3px solid #c58626;
+        outline-offset: 3px;
+      }
+      input[type='checkbox'] {
+        accent-color: var(--teal);
+      }
+      .brand {
+        font-weight: 750;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        letter-spacing: -0.3px;
+        font-size: 19px;
+      }
+      .brand strong {
+        font-weight: 700;
+        color: var(--teal);
+      }
+      .brand i {
+        border-left: 1px solid #c7d0cc;
+        height: 20px;
+      }
+      .brand svg {
+        width: 37px;
+      }
+      .shell {
+        max-width: 1512px;
+        margin: auto;
+        padding: 0 36px;
+      }
+      header {
+        background: white;
+        border-bottom: 1px solid var(--line);
+      }
+      header .shell,
+      .row,
+      .tools,
+      .tabs {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      header .shell {
+        justify-content: space-between;
+        min-height: 75px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+      }
+      .row {
+        justify-content: space-between;
+      }
+      .workspace {
+        display: grid;
+        grid-template-columns: 296px minmax(0, 1fr);
+        gap: 30px;
+        padding: 27px 0 55px;
+      }
+      aside {
+        min-width: 0;
+      }
+      aside > div {
+        position: sticky;
+        top: 17px;
+      }
+      .eyebrow,
+      .tag {
+        font-size: 11.5px;
+        font-weight: 700;
+        letter-spacing: 1.55px;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .eyebrow {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+      }
+      .tag {
+        color: var(--teal);
+      }
+      .muted,
+      small {
+        color: var(--muted);
+      }
+      small,
+      .small {
+        font-size: 13px;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(28px, 3vw, 40px);
+        font-weight: 670;
+        letter-spacing: -1.3px;
+        line-height: 1.18;
+        margin: 5px 0 7px;
+      }
+      h2 {
+        font-size: 20px;
+        letter-spacing: -0.4px;
+        margin-bottom: 8px;
+      }
+      h3 {
+        font-size: 16px;
+        margin: 0 0 8px;
+      }
+      p + p {
+        margin-top: 8px;
+      }
+      .search {
+        margin: 12px 0 9px;
+        width: 100%;
+        font-size: 15px;
+        padding: 11px 12px;
+      }
+      .filter {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 6px;
+        margin-bottom: 12px;
+      }
+      .filter select {
+        font-size: 13px;
+        padding: 8px 6px;
+        min-width: 0;
+      }
+      .families {
+        margin-top: 12px;
+        display: grid;
+        gap: 6px;
+        max-height: calc(100vh - 321px);
+        overflow: auto;
+        padding: 2px;
+      }
+      .family {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        text-align: left;
+        width: 100%;
+        background: #fff;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 10px 12px;
+        justify-content: space-between;
+        font-size: 15px;
+        line-height: 1.28;
+      }
+      .family span {
+        display: block;
+      }
+      .family small {
+        font-size: 12px;
+        font-weight: 400;
+      }
+      .family b {
+        min-width: 28px;
+        text-align: center;
+        padding: 3px 4px;
+        color: #496461;
+        background: #edf2f0;
+        border-radius: 6px;
+        font-size: 13px;
+      }
+      .family.active small {
+        color: #d8ece6;
+      }
+      .family.active b {
+        color: #144940;
+        background: var(--accent);
+      }
+      .family:hover {
+        border-color: var(--teal);
+      }
+      .asideNote {
+        margin: 14px 3px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      main {
+        min-width: 0;
+      }
+      .top {
+        align-items: flex-start;
+        gap: 12px;
+      }
+      .top .actions {
+        margin-top: 12px;
+      }
+      .picker {
+        display: flex;
+        align-items: flex-end;
+        gap: 12px;
+        margin: 16px 0;
+      }
+      .picker label {
+        flex: 1;
+        min-width: 0;
+      }
+      .picker select {
+        display: block;
+        margin-top: 5px;
+        width: 100%;
+        font-weight: 600;
+        min-height: 44px;
+      }
+      .picker button {
+        min-height: 44px;
+      }
+      .added {
+        background: #e1f3eb;
+        color: #086657;
+      }
+      .hero {
+        background: #123639;
+        border-radius: 15px;
+        overflow: hidden;
+        color: #ebfaf4;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 210px;
+        align-items: center;
+        position: relative;
+      }
+      .diagram {
+        padding: 10px 5px 5px 17px;
+        min-width: 0;
+        background:
+          linear-gradient(to right, #36606044 1px, transparent 1px),
+          linear-gradient(to bottom, #36606044 1px, transparent 1px);
+        background-size: 27px 27px;
+      }
+      .diagram svg {
+        width: 100%;
+        display: block;
+        max-height: 312px;
+      }
+      .diagram .eyebrow {
+        color: #b2d8d0;
+        letter-spacing: 1px;
+        font-size: 11px;
+        justify-content: space-between;
+        margin: 5px 10px 2px 3px;
+      }
+      .diagram button {
+        padding: 3px 7px;
+        border-color: #629086;
+        background: #183c3e;
+        color: white;
+        font-size: 12px;
+        font-weight: 500;
+        letter-spacing: 0;
+      }
+      .figureNote {
+        font-size: 11.8px;
+        color: #c1d9d3;
+        padding: 0 5px 8px;
+      }
+      .numbers {
+        padding: 12px 22px 14px;
+        display: grid;
+        align-content: center;
+        gap: 0;
+      }
+      .numbers > div {
+        padding: 10px 0;
+        border-bottom: 1px solid #335354;
+      }
+      .numbers > div:last-child {
+        border: 0;
+      }
+      .numbers b {
+        display: block;
+        font-size: 23px;
+        font-weight: 600;
+        color: #cdf7a6;
+        line-height: 1.3;
+      }
+      .numbers small {
+        color: #c6ddd7;
+        font-size: 12px;
+      }
+      .numbers em {
+        font-size: 14px;
+        font-style: normal;
+      }
+      .context {
+        font-size: 14px;
+        margin: 14px 1px;
+        color: #354e51;
+      }
+      .tabs {
+        gap: 20px;
+        border-bottom: 1px solid #cbd9d1;
+        margin-bottom: 16px;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+      }
+      .tabs button {
+        border: 0;
+        font-size: 15px;
+        padding: 11px 0 10px;
+        background: transparent;
+        white-space: nowrap;
+        color: var(--muted);
+        font-weight: 600;
+        border-radius: 0;
+        border-bottom: 3px solid transparent;
+      }
+      .tabs button.chosen {
+        color: var(--teal);
+        border-color: var(--teal);
+      }
+      .tabs button:hover {
+        color: #113936;
+      }
+      .card {
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 18px 20px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .card + .card,
+      .space {
+        margin-top: 13px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 13px;
+        align-items: start;
+      }
+      .grid > .card + .card {
+        margin-top: 0;
+      }
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 13px;
+      }
+      .stack > .card + .card {
+        margin-top: 0;
+      }
+      .kv {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: baseline;
+        padding: 7px 0;
+        border-bottom: 1px solid #e8ede8;
+        font-size: 14px;
+      }
+      .kv:last-child {
+        border: none;
+      }
+      .kv > span:first-child {
+        color: #4d6464;
+        flex: 0 1 54%;
+      }
+      .kv > span + span {
+        text-align: right;
+        font-weight: 600;
+        min-width: 0;
+        max-width: 60%;
+        overflow-wrap: anywhere;
+      }
+      .link {
+        display: inline-block;
+        font-size: 11px;
+        line-height: 1.6;
+        border-radius: 4px;
+        padding: 0 4px;
+        text-decoration: none;
+        vertical-align: 1px;
+        color: var(--teal);
+        background: #e7f2eb;
+        white-space: nowrap;
+        margin-left: 4px;
+      }
+      .link.cat {
+        color: #51696e;
+        background: #f1f3f4;
+      }
+      .link:hover {
+        background: #cae2d6;
+      }
+      .status {
+        border-radius: 5px;
+        padding: 3px 7px;
+        color: var(--teal);
+        background: #e5f4ec;
+        font-size: 12px;
+        font-weight: 600;
+        display: inline-block;
+      }
+      .warn {
+        background: #fff0d6;
+        color: #86511a;
+      }
+      .notice {
+        border-left: 3px solid #c28a30;
+        background: #fff7e8;
+        border-radius: 4px 9px 9px 4px;
+        padding: 12px 15px;
+        color: #5a432a;
+        font-size: 14px;
+        margin: 12px 0;
+      }
+      .tip {
+        background: #e2efe9;
+        color: #214c40;
+        border-left-color: #148366;
+      }
+      .intro {
+        margin-bottom: 14px;
+        color: #465f60;
+        font-size: 14px;
+      }
+      .lead {
+        font-size: 16px;
+        color: var(--muted);
+      }
+      .scroller {
+        overflow-x: auto;
+        margin-top: 9px;
+      }
+      table {
+        width: 100%;
+        border-spacing: 0;
+        border-collapse: separate;
+        white-space: normal;
+        text-align: right;
+        font-size: 14px;
+      }
+      td,
+      th {
+        padding: 9px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: top;
+      }
+      th {
+        font-size: 12px;
+        color: #3b5f58;
+        background: #eff5f0;
+      }
+      td:first-child,
+      th:first-child {
+        text-align: left;
+      }
+      tr:last-child td {
+        border-bottom: 0;
+      }
+      td {
+        word-break: normal;
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+        color: #195a50;
+      }
+      details[open] summary {
+        margin-bottom: 9px;
+      }
+      .note {
+        font-size: 13px;
+        color: var(--muted);
+        margin: 7px 0;
+      }
+      .sref {
+        padding: 12px 0;
+        border-top: 1px solid var(--line);
+      }
+      .sref .small {
+        margin-top: 4px;
+      }
+      .sref a {
+        font-weight: 600;
+      }
+      .sref strong {
+        color: var(--teal);
+      }
+      .inline {
+        display: inline-flex;
+        gap: 5px;
+        align-items: center;
+      }
+      .empty {
+        padding: 30px 8px;
+      }
+      .testBlock {
+        margin-top: 14px;
+      }
+      .testBlock .kv {
+        font-size: 14px;
+      }
+      .inputs {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 10px;
+        margin: 14px 0;
+      }
+      .inputs label {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .inputs input {
+        width: 100%;
+        display: block;
+        margin-top: 4px;
+      }
+      .result {
+        padding: 12px;
+        border-radius: 10px;
+        background: #eff6f0;
+      }
+      .bar {
+        height: 13px;
+        overflow: hidden;
+        width: 100%;
+        border-radius: 20px;
+        background: #acd47c;
+        margin: 12px 0 8px;
+      }
+      .bar div {
+        background: #0b7364;
+        height: 100%;
+      }
+      .compare {
+        padding: 22px 0 80px;
+      }
+      .compare .scroller {
+        max-height: calc(100vh - 236px);
+        background: white;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+      }
+      .compare table {
+        table-layout: fixed;
+        text-align: left;
+      }
+      .compare td,
+      .compare th {
+        padding: 10px 14px;
+        overflow-wrap: anywhere;
+      }
+      .compare thead th {
+        position: sticky;
+        top: 0;
+        z-index: 3;
+        font-size: 14px;
+        color: var(--ink);
+        box-shadow: 0 1px var(--line);
+      }
+      .compare tr td:first-child,
+      .compare th:first-child {
+        width: 215px;
+        position: sticky;
+        left: 0;
+        background: #f7faf6;
+        z-index: 1;
+      }
+      .compare th:first-child {
+        z-index: 4;
+      }
+      .compare .section td:first-child {
+        background: #1b544c;
+        color: white;
+        font-weight: 600;
+      }
+      .compare .diff td:not(:first-child) {
+        background: #f6faf1;
+      }
+      .compare td:not(:first-child) {
+        font-weight: 600;
+      }
+      .compare .tag {
+        font-size: 11px;
+      }
+      .weight {
+        font-size: 20px;
+        font-weight: 600;
+        color: var(--teal);
+      }
+      .compareHead {
+        margin: 14px 0;
+      }
+      .chart {
+        width: 100%;
+        max-width: 660px;
+        display: block;
+        margin: 10px auto;
+      }
+      .plain {
+        padding: 0;
+        border: none;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+        color: var(--teal);
+        text-align: left;
+        background: none;
+      }
+      footer {
+        color: var(--muted);
+        font-size: 12.5px;
+        margin: 24px 0;
+      }
+      #compareNum {
+        font-size: 13px;
+        margin-left: 5px;
+        background: #e8f4ec;
+        color: #115549;
+        padding: 2px 6px;
+        border-radius: 4px;
+      }
+      @media (min-width: 1350px) {
+        .hero {
+          grid-template-columns: minmax(0, 1fr) 236px;
+        }
+        .workspace {
+          grid-template-columns: 302px minmax(0, 1fr);
+          gap: 36px;
+        }
+        .numbers > div {
+          padding: 12px 0;
+        }
+      }
+      @media (max-width: 1110px) {
+        .shell {
+          padding: 0 20px;
+        }
+        .workspace {
+          grid-template-columns: 245px minmax(0, 1fr);
+          gap: 21px;
+        }
+        .hero {
+          grid-template-columns: minmax(0, 1fr) 160px;
+        }
+        .numbers {
+          padding: 9px 12px;
+        }
+        .numbers b {
+          font-size: 20px;
+        }
+        .grid {
+          grid-template-columns: 1fr;
+        }
+        .picker button {
+          font-size: 13px;
+        }
+        .tabs {
+          gap: 16px;
+        }
+        .card {
+          padding: 16px;
+        }
+        .numbers > div {
+          padding: 7px 0;
+        }
+      }
+      @media (max-width: 840px) {
+        .workspace {
+          display: block;
+          padding: 18px 0;
+        }
+        aside > div {
+          position: static;
+        }
+        .families {
+          display: flex;
+          overflow-x: auto;
+          gap: 7px;
+          margin: 8px 0 16px;
+        }
+        .family {
+          min-width: max-content;
+          gap: 13px;
+        }
+        .family small,
+        .asideNote {
+          display: none;
+        }
+        .filter {
+          margin-bottom: 7px;
+        }
+        .brand {
+          font-size: 16px;
+        }
+        .brand svg {
+          width: 31px;
+        }
+        header .tools button {
+          padding: 7px 9px;
+          font-size: 13px;
+        }
+        .top .actions {
+          margin-top: 0;
+        }
+        .picker {
+          margin-top: 12px;
+        }
+        .compare .scroller {
+          max-height: 70vh;
+        }
+        .compare tr td:first-child,
+        .compare th:first-child {
+          width: 145px;
+        }
+        .compare td,
+        .compare th {
+          padding: 8px;
+        }
+        .shell {
+          padding: 0 14px;
+        }
+        .search {
+          margin: 7px 0;
+        }
+        .tools {
+          gap: 5px;
+        }
+      }
+      @media (max-width: 600px) {
+        .hero {
+          display: block;
+        }
+        .diagram {
+          padding: 9px 6px 6px;
+        }
+        .diagram .eyebrow {
+          font-size: 10px;
+          padding-left: 4px;
+        }
+        .figureNote {
+          font-size: 11px;
+        }
+        .numbers {
+          grid-template-columns: 1fr 1fr;
+          gap: 0 15px;
+          padding: 3px 14px 7px;
+        }
+        .numbers > div {
+          padding: 7px 0;
+        }
+        .numbers > div:nth-child(3) {
+          border: 0;
+        }
+        .numbers b {
+          font-size: 18px;
+        }
+        .inputs {
+          grid-template-columns: 1fr 1fr;
+        }
+        .tabs {
+          gap: 15px;
+        }
+        .tabs button {
+          font-size: 14px;
+        }
+        .picker {
+          gap: 6px;
+          flex-wrap: wrap;
+        }
+        .picker label {
+          flex-basis: 100%;
+        }
+        .picker button {
+          flex: 1;
+          min-height: 34px;
+          padding: 6px;
+        }
+        .top {
+          gap: 3px;
+        }
+        .actions {
+          font-size: 13px;
+        }
+        .card {
+          padding: 13px;
+        }
+        .kv {
+          gap: 6px;
+          font-size: 13px;
+        }
+        .top h1 {
+          margin-bottom: 4px;
+        }
+        .brand {
+          gap: 7px;
+        }
+        .brand svg {
+          width: 27px;
+        }
+        .context {
+          font-size: 13px;
+        }
+        .compare .lead {
+          font-size: 14px;
+        }
+        .compare .scroller table {
+          font-size: 13px;
+        }
+        .compare tr td:first-child,
+        .compare th:first-child {
+          width: 118px;
+        }
+        #allDownload {
+          display: none;
+        }
+        .family {
+          padding: 8px 10px;
+          font-size: 14px;
+        }
+        header .shell {
+          min-height: 58px;
+        }
+        .small {
+          font-size: 12.5px;
+        }
+      }
+      @media print {
+        aside,
+        header,
+        .tools,
+        .tabs,
+        .picker button,
+        .actions,
+        button {
+          display: none !important;
+        }
+        .workspace {
+          display: block;
+        }
+        .card {
+          break-inside: avoid;
+        }
+        .hero {
+          print-color-adjust: exact;
+        }
+        .compare .scroller {
+          max-height: none;
+          overflow: visible;
+        }
+        .compare table {
+          min-width: 0 !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="shell">
+        <div class="brand">
+          <svg viewBox="0 0 40 36" aria-hidden="true">
+            <rect width="40" height="36" rx="9" fill="#086657" />
+            <path d="M7 28 17 8h6l-7 14h10l4 6Z" fill="#c6ef98" />
+            <path d="M24 19h8l-4-8Z" fill="white" /></svg
+          ><strong>Лайфбон</strong><i></i>Автопарк РФ
+        </div>
+        <div class="tools">
+          <button id="allDownload" class="flat">Скачать базу ↓</button
+          ><button id="compare" class="primary">Сравнить <span id="compareNum">0</span></button>
+        </div>
+      </div>
+    </header>
+    <div class="shell">
+      <div class="workspace" id="workspace">
+        <aside>
+          <div>
+            <div class="row">
+              <div class="eyebrow" id="catalogCount"></div>
+              <button class="flat small" id="reset">Сбросить</button>
+            </div>
+            <input
+              class="search"
+              type="search"
+              autocomplete="off"
+              id="query"
+              aria-label="Поиск по каталогу"
+              placeholder="Модель, мотор, шина, год…"
+            />
+            <div class="filter">
+              <select id="drive" aria-label="Привод">
+                <option value="">Все приводы</option>
+                <option>Передний</option>
+                <option>Задний</option>
+                <option value="Полный (4WD)">Полный</option></select
+              ><select id="gear" aria-label="Коробка передач">
+                <option value="">Все КПП</option>
+              </select>
+            </div>
+            <select id="coverage" aria-label="Полнота данных" style="width: 100%; margin-bottom: 8px">
+              <option value="">Любая полнота данных</option>
+              <option value="axle">Есть развесовка по модели</option>
+              <option value="test">Есть связанное испытание</option>
+              <option value="similar">Испытан такой же агрегат</option>
+              <option value="gear">Есть ряд и главная пара</option>
+              <option value="dim">Известны оба свеса</option>
+              <option value="conflict">Есть расхождения</option>
+            </select>
+            <div class="small muted" id="count" aria-live="polite"></div>
+            <div class="families" id="families"></div>
+            <div class="asideNote">
+              Статистика охватывает всё семейство. В подборку вошли отдельные поколения и комплектации
+              российского рынка.
+            </div>
+          </div>
+        </aside>
+        <main id="detail"></main>
+      </div>
+      <div id="comparison" hidden></div>
+    </div>
+    <script>
+      'use strict';
+      /*__LIB__*/
+      const db = FLEET_CATALOG;
+
+      const $ = (id) => document.getElementById(id);
+      const esc = (x) =>
+        String(x)
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;');
+      const num = (x) =>
+        typeof x === 'number' ? x.toLocaleString('ru-RU', { maximumFractionDigits: 5 }) : String(x);
+      const fmt = (x) =>
+        x == null
+          ? '—'
+          : Array.isArray(x)
+            ? x.map(fmt).join(' / ')
+            : typeof x === 'boolean'
+              ? x
+                ? 'Да'
+                : 'Нет'
+              : esc(num(x));
+      const unit = (x, u = '') => fmt(x) + (u && x != null ? ' ' + esc(u) : '');
+      const dt = (x) => x.slice(5) + '.' + x.slice(0, 4);
+      const period = (v) => dt(v.start) + ' — ' + dt(v.end);
+      const heading = (v) => v.trim + ' · ' + v.catalog.powerHp + ' л.с. · ' + period(v);
+      const url = (u, t, cls = '') =>
+        `<a href="${esc(u)}" target="_blank" rel="noreferrer noopener" class="${cls}">${esc(t)} ↗</a>`;
+      const tag = (s, w = false) => `<span class="status${w ? ' warn' : ''}">${esc(s)}</span>`;
+      const kv = (k, x) => `<div class="kv"><span>${esc(k)}</span><span>${x}</span></div>`;
+      const box = (t, body) => `<section class="card"><h3>${esc(t)}</h3>${body}</section>`;
+      const groups = [...new Set(Object.values(db.fields).map((f) => f[0]))];
+      const normalize = (s) =>
+        s
+          .toLowerCase()
+          .replaceAll('ё', 'е')
+          .replace(/(\d)[×х](\d)/g, '$1x$2')
+          .replace(/([0-9]),([0-9])/g, '$1.$2')
+          .replace(/[\s\-./_]+/g, '');
+      const rows = db.variants.map((car) => {
+        const { values: v, source, changes } = resolve(db, car);
+        const d = derive(v),
+          model = db.models[car.family];
+        const search = normalize(
+          [
+            model.name,
+            model.aliases,
+            model.generation.split('·')[0],
+            car.trim,
+            car.id,
+            v.engine,
+            v.bodyCode,
+            v.powerHp + ' лс',
+            v.gearboxCode,
+            v.drive,
+            v.transmission,
+            v.frontTyre,
+            v.cc,
+            v.rimCatalog,
+            v.tyreOption,
+            v.body,
+            v.offsetMm != null ? 'ET' + v.offsetMm : '',
+            v.pcdMm ? v.boltCount + 'x' + v.pcdMm : '',
+          ].join('|'),
+        );
+        return { car, model, v, d, source, changes, search, id: car.id };
+      });
+      const byId = (id) => rows.find((r) => r.id === id);
+      let current = byId(location.hash.slice(1)) || byId('logan-75560') || rows[0],
+        tab = 'Паспорт',
+        view = 'side',
+        picks = [],
+        matches = rows,
+        comparing = false,
+        onlyDiff = false;
+      try {
+        picks = JSON.parse(localStorage.getItem('lb-archive-1') || '[]')
+          .filter((id) => byId(id))
+          .slice(0, 4);
+      } catch {}
+      const download = (name, obj) => {
+        const a = document.createElement('a'),
+          u = URL.createObjectURL(
+            new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json;charset=utf-8' }),
+          );
+        a.href = u;
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(u), 1500);
+      };
+      const update = () => {
+        $('compareNum').textContent = picks.length;
+        try {
+          localStorage.setItem('lb-archive-1', JSON.stringify(picks));
+        } catch {}
+      };
+      const choose = (id) => {
+        current = byId(id);
+        view = 'side';
+
+        filter();
+      };
+      const keyCombinations = new Set(
+        rows.map(({ car, v }) => [car.family, v.engine, v.powerHp, v.transmission, v.drive].join(':')),
+      );
+      $('catalogCount').textContent = Object.keys(db.models).length + ' моделей · ' + rows.length + ' версий';
+      $('gear').innerHTML += [...new Set(rows.map((r) => r.v.transmission))]
+        .sort()
+        .map((g) => `<option>${esc(g)}</option>`)
+        .join('');
+      function filter() {
+        const q = $('query').value.toLowerCase().trim().split(/\s+/).filter(Boolean);
+        const drive = $('drive').value,
+          gear = $('gear').value,
+          scope = $('coverage').value;
+        const eligible = ({ car, v, d, changes }) =>
+          ({
+            axle: d.frontPct != null,
+            test: car.trials.length > 0,
+            similar: car.trials.some((id) => db.trials[id].scope === 'powertrain'),
+            gear: d.gearPlan.length > 0,
+            dim: v.frontOverhangMm != null,
+            conflict: changes.length > 0,
+          })[scope] ?? true;
+        matches = rows.filter(eligible).filter(
+          ({ v, search, car }) =>
+            (!drive || v.drive === drive) &&
+            (!gear || v.transmission === gear) &&
+            q.every((k) => {
+              if (/^(19|20)\d{2}$/.test(k)) return k >= car.start.slice(0, 4) && k <= car.end.slice(0, 4);
+              return search.includes(normalize(k));
+            }),
+        );
+        if (!matches.includes(current))
+          current = matches.find((x) => x.car.family === current.car.family) || matches[0] || current;
+        if (matches.length && location.hash !== '#' + current.id)
+          try {
+            history.replaceState(null, '', '#' + current.id);
+          } catch {}
+        $('count').textContent = `Найдено ${matches.length} из ${rows.length} комплектаций`;
+        $('families').innerHTML = Object.entries(db.models)
+          .map(([id, m]) => {
+            const cars = matches.filter((r) => r.car.family === id);
+            if (!cars.length) return '';
+            return `<button data-car="${cars[0].id}" class="family ${id === current.car.family ? 'active' : ''}"><span>${esc(m.name)}<span><small>${esc(m.generation)}</small></span></span><b>${cars.length}</b></button>`;
+          })
+          .join('');
+        renderDetail();
+      }
+      const reset = () => {
+        for (const id of ['query', 'drive', 'gear', 'coverage']) $(id).value = '';
+        filter();
+      };
+      $('reset').onclick = reset;
+      $('query').oninput = filter;
+      $('drive').onchange = filter;
+      $('gear').onchange = filter;
+      $('coverage').onchange = filter;
+      $('families').onclick = (e) => {
+        const target = e.target.closest('[data-car]');
+        if (target) choose(target.dataset.car);
+      };
+      $('allDownload').onclick = () => download('catalog.json', db);
+      function partLink(r, key) {
+        const pid = r.source[key],
+          pack = db.packs[pid],
+          s = pack ? db.sources[pack.source] : null;
+        const label = s
+          ? {
+              завод: 'З',
+              подбор: 'П',
+              полигон: 'Т',
+              руководство: 'Р',
+              справочник: 'С',
+              обзор: 'О',
+              исследование: 'И',
+              'смежная версия': 'С',
+            }[s.kind] || '↗'
+          : 'К';
+        const note = s ? s.title + ' · ' + pack.context : 'Дром · ' + heading(r.car);
+        return `<a class="link${s ? '' : ' cat'}" href="${esc(s?.url || r.car.url)}" title="${esc(note)}" aria-label="Источник — ${esc(note)}" target="_blank" rel="noreferrer noopener">${label}</a>`;
+      }
+      const show = (k, x) => unit(x, db.fields[k]?.[2]);
+      function drawing({ v, model, d }) {
+        const s = 536 / v.lengthMm,
+          L = 536,
+          H = v.heightMm * s,
+          W = v.widthMm * s;
+        const x = 82,
+          mid = 350,
+          front = x + (v.frontOverhangMm ?? d.overhangTotalMm / 2) * s,
+          rear = front + v.wheelbaseMm * s;
+        const radius = d.wheelFront.radiusMm * s,
+          ground = 239,
+          base = ground - v.clearanceMm * s,
+          hub = ground - radius,
+          roof = ground - H;
+        const topY = Math.min(34, roof - 16),
+          topEdge = Math.min(0, topY - 29);
+        const mint = '#c4f499',
+          chalk = '#c7e9e3',
+          thin = '#74a59c';
+        const line = (x1, y1, x2, y2, c = thin, dash = '') =>
+          `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${c}" stroke-width="1" ${dash ? 'stroke-dasharray="' + dash + '"' : ''}/>`;
+        const label = (x, y, t, c = chalk, angle = 0, z = 14) =>
+          `<text x="${x}" y="${y}" fill="${c}" font-size="${z}" text-anchor="middle" font-family="Segoe UI,Arial" font-weight="600" transform="rotate(${angle} ${x} ${y})">${t}</text>`;
+        function dim(a, b, y, t, c = chalk) {
+          return (
+            line(a, y, b, y, c) +
+            line(a, y - 5, a, y + 5, c) +
+            line(b, y - 5, b, y + 5, c) +
+            label((a + b) / 2, y - 7, t, c)
+          );
+        }
+        function vert(a, b, tx, t) {
+          return (
+            line(tx, a, tx, b) +
+            line(tx - 5, a, tx + 5, a) +
+            line(tx - 5, b, tx + 5, b) +
+            label(tx - 9, (a + b) / 2, t, chalk, -90)
+          );
+        }
+        let svg = '';
+        if (view === 'side') {
+          const short = model.shape === 'short',
+            suv = short || model.shape === 'suv',
+            classic = model.shape === 'classic',
+            spare = v.lengthWithoutSpareMm != null;
+          const end = spare ? v.lengthWithoutSpareMm * s : L,
+            R = radius;
+          const tyreAt = (xx) =>
+            `<g transform="translate(${xx} ${hub})"><circle r="${R}" fill="#102c30" stroke="${chalk}" stroke-width="2"/><circle r="${R - 5}" fill="none" stroke="#376364" stroke-width="3"/><circle r="${d.wheelFront.rimIn * 12.7 * s}" fill="#417072" stroke="${chalk}" stroke-width="1.8"/>${Array.from({ length: 10 }, (_, i) => `<path d="M0 -6V-${d.wheelFront.rimIn * 12.7 * s - 3}" transform="rotate(${i * 36})" stroke="#a8d7ce" stroke-width="2"/>`).join('')}<circle r="5" fill="#163a3d" stroke="${chalk}"/></g>`;
+          const b = base,
+            f = front - x,
+            r = rear - x,
+            g = hub,
+            a = H * (classic ? 0.55 : 0.5) + roof;
+          const s1 = suv ? 0.255 : 0.29,
+            s2 = classic ? 0.39 : suv ? 0.355 : 0.435,
+            s3 = suv ? 0.83 : classic ? 0.674 : 0.654,
+            s4 = suv ? 0.932 : 0.819;
+          const c1 = end * s1,
+            c2 = end * s2,
+            c3 = end * s3,
+            c4 = end * s4;
+          const sill = g - 2;
+          const body = `M0 ${b - 13} L1 ${a + 22} Q4 ${a + 7} ${f - 19} ${a + 4} L${c1} ${a - 1}
+  Q${c2 - 16} ${roof + 5} ${c2 + 3} ${roof + 3} Q${(c2 + c3) / 2} ${roof - 2} ${c3} ${roof + 2}
+  Q${c3 + 18} ${roof + 3} ${c4} ${a - 7} L${end - 9} ${a + (suv ? 0 : -1)} L${end - 1} ${a + 10} L${end} ${b - 13}
+  L${r + R + 7} ${b} Q${r + R + 4} ${g - R - 7} ${r} ${g - R - 6} Q${r - R - 4} ${g - R - 7} ${r - R - 7} ${b}
+  H${f + R + 7} Q${f + R + 4} ${g - R - 7} ${f} ${g - R - 6} Q${f - R - 4} ${g - R - 7} ${f - R - 7} ${b}Z`;
+          const divider = short ? 0.613 : 0.537;
+          svg +=
+            line(58, ground, 645, ground, thin) +
+            line(x, topY + 4, x, ground + 26, thin, '3 6') +
+            line(x + L, topY + 4, x + L, ground + 26, thin, '3 6');
+          svg += `<g transform="translate(${x},0)" stroke-linejoin="round"><path d="${body}" fill="#3c7773" stroke="${chalk}" stroke-width="2.2"/>
+  <path d="M${c1 + 11} ${a - 7}Q${c2 - 5} ${roof + 8} ${c2 + 7} ${roof + 9}L${end * divider - 5} ${roof + 9} L${end * divider - 9} ${a - 9}Z
+  M${end * divider + 2} ${roof + 9}L${c3} ${roof + 9} Q${c3 + 15} ${roof + 11} ${c4 - 12} ${a - 12} L${end * divider - 2} ${a - 9} Z" stroke="#a0cec5" stroke-width="1.4" fill="#163f43"/>
+  <path d="M${c1 + 9} ${a - 7}l-9 12L${f + R + 10} ${b - 5}H${end * divider - 4}L${end * divider} ${a - 7} M${end * divider} ${b - 5}H${r - R - 10}L${c4 - 14} ${a - 9}" stroke="#9bc4bc" fill="none" stroke-width="1.2"/>
+  <path d="M${end * divider - 36} ${a + 4}h19 M${short ? 0 : r - 23} ${a + 1}h${short ? 0 : 18}" stroke="#d6eae4" stroke-width="3.5"/>
+  <path d="M4 ${a + 23}L${f - 26} ${a + 13}l-12 13H5Z" fill="#cfefad"/><path d="M${end - 31} ${a + 10}h28v14h-18Z" fill="#fcb68c"/>
+  ${spare ? `<rect x="${end}" y="${a - 20}" width="${L - end}" height="${R * 1.65}" rx="7" stroke="${chalk}" fill="#234a4d"/>` : ''}</g>`;
+          svg += tyreAt(front) + tyreAt(rear);
+          for (const z of [front, rear]) svg += line(z, hub, z, 277, thin, '3 4');
+          svg += dim(front, rear, 265, 'База ' + num(v.wheelbaseMm), mint);
+          if (v.frontOverhangMm != null)
+            svg += dim(x, front, 265, num(v.frontOverhangMm)) + dim(rear, x + L, 265, num(d.rearEnvelopeMm));
+          svg +=
+            dim(x, x + L, topY, 'Длина ' + num(v.lengthMm) + ' мм') + vert(roof, ground, 52, num(v.heightMm));
+          svg +=
+            line(mid, b, mid, ground, mint) +
+            line(mid - 5, b, mid + 5, b, mint) +
+            line(mid - 5, ground, mid + 5, ground, mint) +
+            label(mid + 35, ground - 6, v.clearanceMm, mint);
+        } else {
+          const c = 148,
+            top = c - W / 2;
+          svg += `<rect x="${x}" y="${top}" width="${L}" height="${W}" rx="24" fill="#326360" fill-opacity="0.62" stroke="${chalk}" stroke-width="2"/>`;
+          svg += line(x - 8, c, x + L + 8, c, thin, '6 4') + vert(top, top + W, 51, num(v.widthMm));
+          for (const [pos, track, t] of [
+            [front, v.frontTrackMm, d.wheelFront],
+            [rear, v.rearTrackMm, d.wheelRear],
+          ]) {
+            const y = c - (track * s) / 2,
+              h = t.widthMm * s,
+              r = t.radiusMm * s;
+            for (const oy of [y, 2 * c - y])
+              svg += `<rect x="${pos - r}" y="${oy - h / 2}" width="${r * 2}" height="${h}" rx="5" stroke="${chalk}" stroke-width="1.8" fill="#15363b"/>`;
+            svg += vert(y, 2 * c - y, pos, num(track));
+          }
+          svg +=
+            label(mid, c - 6, 'КОЛЕЯ  /  ММ', mint, 0, 13) +
+            label(mid, c + 15, '← Передняя   ·   Задняя →', chalk, 0, 13);
+        }
+        return `<svg viewBox="0 ${view === 'side' ? topEdge : 0} 690 ${view === 'side' ? 289 - topEdge : 289}" role="img" aria-label="Схема ${esc(model.name)}, размеры в миллиметрах">${svg}</svg>`;
+      }
+      function renderDetail() {
+        if (!matches.length) {
+          $('detail').innerHTML =
+            '<div class="card empty"><h2>Совпадений нет</h2>Попробуйте код двигателя, например K7M, или сбросьте фильтры.</div>';
+          return;
+        }
+        const { model: m, car, v, d, id } = current,
+          fam = matches.filter((r) => r.car.family === car.family);
+        const picked = picks.includes(id);
+        const kpi = (title, n, u) => `<div><small>${title}</small><b>${num(n)} <em>${u}</em></b></div>`;
+        $('detail').innerHTML =
+          `<div class="row top"><div><div class="eyebrow">${esc(m.generation)}</div><h1>${esc(m.name)}</h1><p class="lead">${esc(v.engine)} · ${esc(v.transmission)} · ${v.drive.toLowerCase()} привод</p></div>
+ <div class="actions"><button id="export" class="flat small">Карточка JSON ↓</button></div></div>
+ <div class="picker"><label><span class="tag">Комплектация · ${fam.length}</span><select id="version" aria-label="Комплектация">${fam.map((r) => `<option value="${r.id}" ${r.id === id ? 'selected' : ''}>${esc(heading(r.car))}</option>`).join('')}</select></label>
+ <button id="pick" class="${picked ? 'added' : ''}" ${!picked && picks.length >= 4 ? 'disabled' : ''}>${picked ? '✓ Убрать из сравнения' : picks.length >= 4 ? 'Выбрано 4 из 4' : '＋ К сравнению'}</button></div>
+ <div class="hero"><div class="diagram"><div class="eyebrow"><span>${view === 'side' ? 'Габариты' : 'План осей'} · мм</span><button id="flip">${view === 'side' ? 'Вид сверху' : 'Вид сбоку'} ↻</button></div>${drawing(current)}<div class="figureNote">${v.frontOverhangMm == null ? 'Свесы не подтверждены. Оси условно центрированы.' : 'Габариты в масштабе. Контур и форма днища условны.'}${v.bodyRearOverhangMm ? ' С учётом запаски.' : ''}</div></div>
+ <div class="numbers">${kpi('Мощность', v.powerHp, 'л.с.') + kpi('Момент', v.torqueNm, 'Н·м') + kpi('Масса по каталогу', v.massKg, 'кг') + kpi('Клиренс по каталогу', v.clearanceMm, 'мм')}</div></div>
+ <p class="context"><b>${esc(m.stat)}.</b> ${esc(m.role)} ${url(db.sources[m.statSource].url, 'АВТОСТАТ', 'link')} ${(m.regional || []).map((q) => url(db.sources[q.source].url, q.place + ' · ' + num(q.count) + ' ' + q.metric + ' · ' + q.period, 'link')).join(' ')}</p>
+ <nav class="tabs">${['Паспорт', 'Испытания', 'Расчёты', 'Источники'].map((t) => `<button data-tab="${t}" class="${tab === t ? 'chosen' : ''}">${t}</button>`).join('')}</nav><div id="body"></div>
+ <footer>Лайфбон · Архив РФ на ${db.asOf.split('-').reverse().join('.')} · ${keyCombinations.size} сочетаний двигателя, мощности, КПП и привода. Для моделирования в игре. <button class="flat small" id="bottomDownload">База JSON ↓</button></footer>`;
+        $('version').onchange = (e) => choose(e.target.value);
+        $('flip').onclick = () => {
+          view = view === 'side' ? 'top' : 'side';
+          renderDetail();
+        };
+        $('pick').onclick = () => {
+          if (picked) picks = picks.filter((i) => i !== id);
+          else if (picks.length < 4) picks.push(id);
+          update();
+          renderDetail();
+        };
+        $('export').onclick = () => download(id + '.json', exportCar(db, car));
+        $('bottomDownload').onclick = $('allDownload').onclick;
+        for (const el of document.querySelectorAll('[data-tab]'))
+          el.onclick = () => {
+            tab = el.dataset.tab;
+            for (const item of document.querySelectorAll('[data-tab]'))
+              item.classList.toggle('chosen', item.dataset.tab === tab);
+            content();
+            if (el.getBoundingClientRect().top > window.innerHeight * 0.52)
+              el.parentNode.scrollIntoView({ block: 'start' });
+          };
+        content();
+      }
+      function passport(r) {
+        const { v, car, model, changes } = r;
+        const byGroup = (g) =>
+          box(
+            g,
+            Object.entries(db.fields)
+              .filter(([k, a]) => a[0] === g && k in v)
+              .map(([k, [, name]]) => kv(name, show(k, v[k]) + partLink(r, k)))
+              .join(''),
+          );
+        const conflict = changes.length
+          ? `<details class="notice"><summary>Уточнения к данным · ${changes.length}</summary>${changes.map((c) => `<p>${esc(db.fields[c.field][1])} · ${show(c.field, c.before)} ${partLink({ ...r, source: { [c.field]: c.from } }, c.field)} → ${show(c.field, c.after)} ${partLink({ ...r, source: { [c.field]: c.to } }, c.field)}. ${esc(db.packs[c.to].context)}</p>`).join('')}</details>`
+          : '';
+        const missing = [
+          !r.d.frontPct ? 'статическая развесовка' : '',
+          !v.gears && !v.cvtRange ? 'индивидуальные передачи' : '',
+          !v.finalDrive ? 'точная главная пара' : '',
+          v.frontOverhangMm == null ? 'раздельные свесы' : '',
+          !v.offsetMm && !v.rimChoices ? 'вылет обода' : '',
+          'измеренная высота центра масс',
+          'пиковое сцепление штатных шин',
+        ]
+          .filter(Boolean)
+          .join(', ');
+        const list = (col) => `<div class="stack">${col.map((g) => byGroup(groups[g])).join('')}</div>`;
+        return `<p class="intro">${esc(model.notes)}</p>${conflict}<p class="note">Буквы у значений открывают источники. К — каталог, З — завод, Р — руководство, П — подбор, С — справочник, О — обзор, И — исследование, Т — тест.</p>
+ <div class="grid">${list([0, 1, 4, 6])}${list([2, 3, 5])}</div>
+ <details class="card space"><summary>Оснащение комплектации</summary>${Object.entries(db.fields)
+   .filter(([k, a]) => a[0] === 'Оснащение' && k in v)
+   .map(([k, [, name]]) => kv(name, show(k, v[k]) + partLink(r, k)))
+   .join('')}<p class="note">Пустое поле означает, что для этой версии в архиве нет сведений.</p></details>
+ <p class="notice">Для этой версии остаются неизвестными ${esc(missing)}.</p>`;
+      }
+      function sources(r) {
+        const { car } = r;
+        const srcLink = (k) => url(db.sources[k].url, db.sources[k].title);
+        const layer = (id) => {
+          const x = db.packs[id],
+            s = db.sources[x.source];
+          return `<div class="sref">${tag(s.kind)} ${srcLink(x.source)}<p class="small">${esc(x.context)}</p><p class="note">${esc(s.detail)}</p><details><summary>Значения · ${Object.keys(x.values).length}</summary>${Object.entries(
+            x.values,
+          )
+            .map(([k, v]) => kv(db.fields[k][1], show(k, v)))
+            .join('')}</details></div>`;
+        };
+        const ids = [
+          ...new Set([
+            r.model.statSource,
+            ...(r.model.regional || []).map((x) => x.source),
+            ...car.trials.map((t) => db.trials[t].source),
+            'allen',
+            'tyres',
+          ]),
+        ];
+        return `<div class="card"><h2>Паспорт и уточнения</h2><p class="intro">${esc(r.model.name)} · ${esc(heading(car))} · ${r.id}</p>
+ <div class="sref">${tag('каталог')} ${url(car.url, 'Дром · комплектация ' + car.trim)}<p class="note">Исходная карточка. При расхождении её значения сохраняются в JSON и отмечаются в паспорте.</p></div>
+ ${car.layers.map(layer).join('')}</div>
+ ${car.references.length ? `<div class="card"><h2>Данные для сверки</h2><p class="intro">Другой год, рынок, двигатель или спорная привязка. Эти поля не подставляются в расчёты.</p>${car.references.map(layer).join('')}</div>` : ''}
+ <div class="card"><h2>Дополнительные материалы</h2>${ids.map((k) => `<div class="sref">${tag(db.sources[k].kind)} ${srcLink(k)}<p class="note">${esc(db.sources[k].detail)}</p></div>`).join('')}</div>
+ <details class="card"><summary>Весь указатель · ${Object.keys(db.sources).length} материалов и ${rows.length} карточек</summary>${Object.entries(
+   db.sources,
+ )
+   .map(([k, s]) => `<div class="sref">${srcLink(k)}<p class="note">${esc(s.detail)}</p></div>`)
+   .join(
+     '',
+   )}${rows.map((x) => `<p class="small">${url(x.car.url, x.model.name + ' · ' + heading(x.car))}</p>`).join('')}</details>`;
+      }
+      function table(headers, body) {
+        return `<div class="scroller"><table><thead><tr>${headers.map((t) => `<th>${esc(t)}</th>`).join('')}</tr></thead><tbody>${body.map((row) => '<tr>' + row.map((t) => `<td>${t}</td>`).join('') + '</tr>').join('')}</tbody></table></div>`;
+      }
+      function curve(x) {
+        const coords = (y, i) => [55 + ((x.rpm[i] - 1000) / 4800) * 484, 174 - (y - 80) * 2.65];
+        const line = (a, c) =>
+          `<polyline points="${a.map((y, i) => coords(y, i).join(',')).join(' ')}" fill="none" stroke="${c}" stroke-width="2.5"/>${a.map((y, i) => `<circle cx="${coords(y, i)[0]}" cy="${coords(y, i)[1]}" r="3" fill="${c}"/>`).join('')}`;
+        return `<svg class="chart" viewBox="0 0 570 213" aria-label="Две кривые крутящего момента" role="img"><g font-size="12" fill="#435d60">${[80, 90, 100, 110, 120, 130].map((y) => `<path d="M55 ${coords(y, 0)[1]}H539" stroke="#dce8df"/><text x="20" y="${coords(y, 0)[1] + 4}">${y}</text>`).join('')}
+ ${x.rpm.map((rpm, i) => (i % 2 === 0 || i === 11 ? `<text x="${coords(0, i)[0]}" text-anchor="middle" y="193">${rpm}</text>` : '')).join('')}<text x="17" y="18">Н·м</text><text x="500" y="210">об/мин</text>
+ <text x="290" y="16" fill="#087566">● Евро-2</text><text x="378" y="16" fill="#c15d1d">● Евро-3</text></g>
+ ${line(x.torqueEuro2Nm, '#087566')}${line(x.torqueEuro3Nm, '#c15d1d')}</svg>
+ ${table(
+   ['об/мин', 'Евро-2, Н·м', 'Евро-3, Н·м', 'На колесе Евро-2, Н'],
+   x.rpm.map((rpm, i) => [rpm, x.torqueEuro2Nm[i], x.torqueEuro3Nm[i], x.wheelForceN[i]].map(fmt)),
+ )}`;
+      }
+      function trialCard(t) {
+        const s = db.sources[t.source],
+          x = t.values,
+          calc = trialMath(t);
+        const labels = {
+          testFrontPct: 'Передняя ось в опыте',
+          cornerG: 'Ускорение на дуге',
+          mean100to0G: 'Среднее 100–0',
+          mean80to0G: 'Среднее 80–0',
+          mean150to0G: 'Среднее 150–0',
+        };
+        return `<div class="card"><div class="row"><h3>${esc(t.title)}</h3>${tag(t.scope === 'related' ? 'Другая версия' : 'Тот же силовой агрегат', t.scope === 'related')}</div>
+ <p class="intro">${esc(t.context)}</p>${Object.entries(x)
+   .filter(([, v]) => !Array.isArray(v) || v.length < 4)
+   .map(([k, v]) => kv(db.trialFields[k][0], unit(v, db.trialFields[k][1])))
+   .join('')}
+ ${x.rpm ? curve(x) : ''}
+ ${
+   Object.keys(calc).length
+     ? `<div class="result space"><span class="tag">Рассчитано из замера</span>${Object.entries(calc)
+         .map(([k, v]) => kv(labels[k], unit(v, k === 'testFrontPct' ? '%' : 'g')))
+         .join('')}</div>`
+     : ''
+ }
+ <p class="note">${url(s.url, s.title)} · ${esc(s.kind)}</p></div>`;
+      }
+      function experiments(r) {
+        const t = db.tyreTest;
+        const links = r.car.trials.map((id) => trialCard(db.trials[id])).join('');
+        return `<p class="intro">Одно испытание может относиться к нескольким комплектациям. Оно сохраняет условия исходного заезда. Результат в g характеризует замедление всей машины.</p>
+ ${links || '<div class="notice">Для этой модификации подходящий дорожный тест пока не найден. Данные разгона в паспорте взяты из спецификации.</div>'}
+ <div class="card space"><div class="row"><h2>Сцепление на разных покрытиях</h2>${tag('Отдельный тест шин', true)}</div>
+ <p class="intro">${esc(t.size)} · ${esc(t.context)} Размер на выбранной машине — ${esc(r.v.frontTyre)}.</p>
+ ${table(
+   ['Покрытие', 'км/ч', ...Object.keys(t.stopsM)],
+   t.surfaces.map((s, i) => [
+     s,
+     t.speedKmh[i] + '–0',
+     ...Object.values(t.stopsM).map(
+       (a) => unit(a[i], 'м') + '<br><small>' + unit(stopG(t.speedKmh[i], 0, a[i]), 'g') + '</small>',
+     ),
+   ]),
+ )}
+ <p class="note">В ячейке — измеренный путь и расчётное среднее замедление. Сравнивайте шины в пределах одной строки. ${url(db.sources.tyres.url, db.sources.tyres.title)}</p>
+ <h3>Тяга и аквапланирование</h3>
+ ${table(
+   ['Измерение', ...Object.keys(t.stopsM)],
+   Object.entries(t.extraFields).map(([k, [name, u]]) => [
+     esc(name + ', ' + u),
+     ...Object.keys(t.stopsM).map((b) => fmt(t.extra[b][k])),
+   ]),
+ )}
+ <p class="note">Значения относятся к условиям опыта ADAC. Для пересчёта тяги в коэффициент трения потребовалась бы нормальная нагрузка на ведущие колёса.</p></div>
+ <details class="card"><summary>Как интерпретировать зацеп</summary><p>Среднее замедление в долях g равно (v₀² − v₁²) / (2 · s · g), где скорость в м/с, путь в метрах. На результат влияют ABS, шины, загрузка, тормоза и воздух. Получается ориентир для проверки отклика всей машины. Сам пик трения шины остаётся неизвестным.</p><p>Для виража оценка равна v² / (R · g). Переставка с переменным радиусом не даёт такого коэффициента. По этим данным нельзя восстановить точную кривую сцепления от проскальзывания.</p></details>
+ <details class="card"><summary>Все испытания в архиве · ${Object.keys(db.trials).length}</summary>${Object.values(db.trials).map(trialCard).join('')}</details>`;
+      }
+      function calculations(r) {
+        const { d, v } = r,
+          w = d.wheelFront,
+          a = estimate(v, db, r.car);
+        const fuel = box(
+          'Мощность и запас хода',
+          kv('Удельная мощность', unit(d.kwPerTonne, 'кВт/т')) +
+            kv('Удельный момент', unit(d.nmPerTonne, 'Н·м/т')) +
+            kv('Момент при пике мощности', unit(d.powerTorqueNm, 'Н·м')) +
+            kv('Мощность при пике момента', unit(d.kwAtPeakTorque, 'кВт')) +
+            kv('На баке по смешанному циклу', unit(d.nominalRangeKm, 'км')) +
+            '<p class="note">Зависимость мощности и момента даёт отдельные точки. Для заполнения промежутков нужны стендовые замеры.</p>',
+        );
+        const wheel = box(
+          'Геометрия колеса',
+          kv('Маркировка', v.frontTyre) +
+            kv('Высота боковины', unit(w.sidewallMm, 'мм')) +
+            kv('Наружный диаметр', unit(w.diameterMm, 'мм')) +
+            kv('Геометрический радиус', unit(w.radiusMm, 'мм')) +
+            kv('Окружность', unit(w.circumferenceM, 'м')) +
+            kv('Оборотов на километр', fmt(w.nominalRevPerKm)) +
+            (v.staticRadiusMm ? kv('Статический радиус из паспорта', unit(v.staticRadiusMm, 'мм')) : '') +
+            '<p class="note">Номинальный диаметр равен диаметру обода × 25,4 плюс две боковины. Радиус качения под нагрузкой требует замера.</p>',
+        );
+        const gear = d.gearPlan.length
+          ? table(
+              ['Ступень', 'Общее число', 'км/ч при 1000 об/мин', 'На оси, Н·м', 'На шине, Н'],
+              d.gearPlan.map((g) => [
+                (g.range === 'low' ? 'Пон. ' : '') + g.gear,
+                ...[g.reduction, g.kmhPer1000Rpm, g.idealAxleNm, g.idealForceN].map(fmt),
+              ]),
+            ) +
+            '<p class="note">На пике момента двигателя, без потерь, буксования и умножения гидротрансформатором. Сила суммарная по ведущим колёсам. Общее число учитывает главную передачу и раздатку.</p>'
+          : `<p>${v.cvtRange ? 'Вариатор не имеет постоянных ступеней. Диапазон ' + fmt(v.cvtRange) + ' без главной передачи.' : 'Полного подтверждённого ряда с единственной главной парой нет. Доступные передаточные числа и варианты для сверки собраны на вкладке «Источники».'}</p>`;
+        const limits = d.cvtLimits
+          ? table(
+              ['i вариатора', 'Общее число', 'км/ч при 1000 об/мин', 'На оси, Н·м', 'На шине, Н'],
+              d.cvtLimits.map((g) =>
+                [g.ratio, g.reduction, g.kmhPer1000Rpm, g.idealAxleNm, g.idealForceN].map(fmt),
+              ),
+            ) +
+            '<p class="note">Крайние положения при постоянной главной передаче. Идеальный расчёт при максимальном моменте без потерь и скольжения.</p>'
+          : '';
+        const variations = (a.gearScenarios || [])
+          .map((sc) => {
+            const id = sc.pack || r.source.finalCandidates;
+            const src = db.packs[id] ? db.sources[db.packs[id].source] : null;
+            const caption = sc.finalByGear
+              ? 'Разные главные пары по ступеням'
+              : 'Главная пара ' + num(sc.finalDrive);
+            return `<details class="notice"><summary>Гипотеза · ${caption}</summary>
+  <p>${esc(sc.label)} ${src ? url(src.url, src.title) : url(r.car.url, 'Каталог')}</p>
+  ${table(
+    ['Ступень', 'Главная пара', 'Общее число', 'км/ч при 1000 об/мин', 'На шине, Н'],
+    sc.gearPlan.map((g) => [g.gear, g.finalDrive, g.reduction, g.kmhPer1000Rpm, g.idealForceN].map(fmt)),
+  )}
+  <p class="note">Расчёт по альтернативной спецификации. Суммарная идеальная сила при пике момента без потерь.</p></details>`;
+          })
+          .join('');
+        const rot = a.inertiaKgM2;
+        const inertial = `<div class="card"><div class="row"><h3>Моменты инерции</h3>${tag('Статистическая оценка', true)}</div>
+ ${kv('Крен · продольная ось X', unit(rot.rollX, 'кг·м²'))}
+ ${kv('Тангаж · поперечная ось Y', unit(rot.pitchY, 'кг·м²'))}
+ ${kv('Рыскание · вертикальная ось Z', unit(rot.yawZ, 'кг·м²'))}
+ <p class="note">Для всей машины относительно центра масс, масса ${unit(v.massKg, 'кг')}. ${esc(a.caveat)} ${url(db.sources.allen.url, 'Таблицы 2–4, Allen и др.')}</p>
+ <details><summary>Как получена оценка</summary><p class="note">В регрессию подставлены колёсная база, средняя колея и высота в футах, вес в фунтах. Десятичный антилогарифм даёт оценку в slug·ft². Для перевода в кг·м² использован множитель 1,35582. Полученные значения подходят как начальные параметры до замеров конкретной машины.</p></details></div>`;
+        const params = [
+          ['m', 'Базовая масса, кг', v.massKg],
+          ['p', 'Передняя доля, %', d.frontPct ?? ''],
+          ['z', 'Высота центра, мм', a.cgHeightMm],
+          ['load', 'Доп. масса, кг', 0],
+          ['x', 'От передней оси, мм', Math.round(0.5 * v.wheelbaseMm)],
+          ['height', 'Высота груза, мм', 680],
+          ['acc', 'Ускорение, g', -0.6],
+        ];
+        return `<p class="intro">Здесь собраны геометрические расчёты и отдельный эксперимент с нагрузкой. Значения из паспорта остаются неизменными.</p>
+ <div class="grid">${wheel}${fuel}</div>
+ <div class="card space"><h3>Передачи и тяга</h3>${gear}${limits}${variations}</div>${inertial}
+ <div class="card"><h2>Развесовка и перенос нагрузки</h2>${tag(d.frontPct ? 'Есть данные по модели' : 'Нужна передняя доля', !d.frontPct)}
+ <p class="note">${d.frontPct ? 'Исходное распределение относится к модели в снаряжённом состоянии.' : 'Для этой версии не найдено надёжное взвешивание. Можно задать долю вручную или попробовать сценарий по статистике.'} Оценка высоты центра масс — 0,39 высоты кузова по ${url(db.sources.allen.url, 'Allen и др.')}. Это приближение по выборке NHTSA.</p>
+ <div class="inputs">${params.map(([k, t, n]) => `<label>${t}<input id="load-${k}" type="number" step="any" value="${n}" placeholder="Введите"></label>`).join('')}</div>
+ <div class="row"><button id="fallback">Сценарий 56 / 44</button><button class="flat" id="load-reset">Сбросить</button></div>
+ <p class="note">56% — медиана общей выборки Allen. Положение груза отсчитывается назад от передней оси. Знак минус у ускорения означает торможение.</p>
+ ${a.relatedFront ? `<div class="notice"><button id="near" class="small" data-share="${a.relatedFront.frontPct}">Попробовать ${num(round(a.relatedFront.frontPct, 2))}% от другой версии</button><p class="note">${esc(a.relatedFront.context)} ${url(db.sources[db.packs[a.relatedFront.pack].source].url, 'Сверить источник')}</p></div>` : ''}
+ <div class="result" id="load-result" aria-live="polite"></div>
+ <details class="space"><summary>Формулы и границы расчёта</summary><p class="note">Для базы L, массы M и доли f спереди продольная координата центра от передней оси равна L · (1 − f). При добавлении груза обе координаты усредняются с весами по массе. Продольный перенос в ньютонах равен M · a · h / L. Сила на передней оси при разгоне уменьшается на эту величину. Ровная дорога, без аэродинамики и колебаний подвески.</p><p class="note">Масса из каталога может уже учитывать водителя. Разница до полной массы ${unit(d.massMarginKg, 'кг')} относится к выбранной отправной точке. Для расчёта укажите реальное состояние машины.</p></details></div>`;
+      }
+      function loadInputs() {
+        const { v, d } = current;
+        function calculate() {
+          const [massKg, frontPct, cgHeightMm, extraKg, extraXMm, extraHeightMm, accelG] = [
+            'm',
+            'p',
+            'z',
+            'load',
+            'x',
+            'height',
+            'acc',
+          ].map((k) => $('load-' + k).valueAsNumber);
+          const target = $('load-result');
+          if (!Number.isFinite(frontPct)) {
+            target.textContent = 'Укажите долю массы на передней оси, чтобы увидеть расчёт.';
+            return;
+          }
+          try {
+            const a = loadCase({
+              massKg,
+              frontPct,
+              cgHeightMm,
+              extraKg,
+              extraXMm,
+              extraHeightMm,
+              accelG,
+              wheelbaseMm: v.wheelbaseMm,
+            });
+            target.innerHTML =
+              tag('Сценарий · оценка', true) +
+              (a.totalKg > v.grossKg ? '<p class="notice">Задана масса выше паспортной полной.</p>' : '') +
+              `<div class="bar"><div style="width:${Math.max(0, Math.min(100, a.staticFrontPct))}%"></div></div>
+   <div class="row"><b>Перед ${unit(a.staticFrontPct, '%')}</b><b>Зад ${unit(round(100 - a.staticFrontPct, 2), '%')}</b></div>` +
+              kv('Статика, перед / зад', unit([a.staticFrontKg, a.staticRearKg], 'кг')) +
+              kv('Центр масс от передней оси', unit(a.cgFromFrontMm, 'мм')) +
+              kv('Высота с грузом', unit(a.combinedHeightMm, 'мм')) +
+              (a.contact
+                ? kv('Под нагрузкой, перед / зад', unit([a.frontN, a.rearN], 'Н')) +
+                  kv('Перенос назад (+) или вперёд (−)', unit(a.transferN, 'Н'))
+                : '<p class="notice">Расчёт дал разгрузку оси до нуля. Двухопорная модель здесь неприменима.</p>');
+          } catch (e) {
+            target.textContent = e.message;
+          }
+        }
+        for (const i of document.querySelectorAll('.inputs input')) i.oninput = calculate;
+        if ($('near'))
+          $('near').onclick = () => {
+            $('load-p').value = $('near').dataset.share;
+            calculate();
+          };
+        $('fallback').onclick = () => {
+          $('load-p').value = 56;
+          calculate();
+        };
+        $('load-reset').onclick = content;
+        calculate();
+      }
+      function content() {
+        $('body').innerHTML = {
+          Паспорт: passport,
+          Испытания: experiments,
+          Расчёты: calculations,
+          Источники: sources,
+        }[tab](current);
+        if (tab === 'Расчёты') loadInputs();
+      }
+      function compare() {
+        const list = picks.map(byId);
+        $('workspace').style.display = comparing ? 'none' : '';
+        $('comparison').hidden = !comparing;
+        if (!comparing) {
+          filter();
+          return;
+        }
+        const first = `<div class="compare"><div class="row"><div><div class="eyebrow">Лайфбон / автопарк</div><h1>Сравнение версий</h1></div><button id="back">← В каталог</button></div>`;
+        const head = `<div class="row compareHead"><p class="muted">Выбрано ${list.length} из 4. Буквы у значений паспорта открывают источники.</p><div class="tools"><label class="inline"><input type="checkbox" id="diff" ${onlyDiff ? 'checked' : ''}>Только различия</label><button class="flat" id="clear">Очистить</button></div></div>`;
+        let body = '',
+          n = 0;
+        for (const g of groups) {
+          let section = '';
+          for (const [k, [group, label, u]] of Object.entries(db.fields)) {
+            if (g !== group || !list.some((r) => k in r.v)) continue;
+            const difference = new Set(list.map((r) => JSON.stringify(r.v[k]))).size > 1;
+            if (onlyDiff && !difference) continue;
+            section += `<tr class="${difference ? 'diff' : ''}"><td>${esc(label)}${u ? ', ' + esc(u) : ''}</td>${list.map((r) => `<td>${k in r.v ? fmt(r.v[k]) + partLink(r, k) : '—'}</td>`).join('')}</tr>`;
+            n++;
+          }
+          if (section)
+            body += `<tr class="section"><td>${g}</td><td colspan="${list.length}"></td></tr>` + section;
+        }
+        const calcRows = [
+          ['Номинальный диаметр, мм', (r) => r.d.wheelFront.diameterMm],
+          ['Передняя доля, %', (r) => r.d.frontPct],
+          ['Удельная мощность, кВт/т', (r) => r.d.kwPerTonne],
+          ['Сумма свесов, мм', (r) => r.d.overhangTotalMm],
+          ['1-я, км/ч на 1000 об/мин', (r) => r.d.gearPlan[0]?.kmhPer1000Rpm],
+          ['Высота ЦМ, оценка, мм', (r) => estimate(r.v).cgHeightMm],
+          ['Крен Ix, оценка, кг·м²', (r) => estimate(r.v).inertiaKgM2.rollX],
+          ['Тангаж Iy, оценка, кг·м²', (r) => estimate(r.v).inertiaKgM2.pitchY],
+          ['Рыскание Iz, оценка, кг·м²', (r) => estimate(r.v).inertiaKgM2.yawZ],
+        ];
+        const extra = calcRows
+          .filter(([, f]) => !onlyDiff || new Set(list.map(f)).size > 1)
+          .map(
+            ([label, f]) => `<tr><td>${label}</td>${list.map((r) => `<td>${fmt(f(r))}</td>`).join('')}</tr>`,
+          )
+          .join('');
+        if (extra)
+          body += `<tr class="section"><td>Расчёты</td><td colspan="${list.length}"></td></tr>` + extra;
+        const grid = `<div class="scroller"><table style="min-width:${175 + list.length * 205}px"><thead><tr><th>${n} полей<br><small>— Нет данных</small></th>${list.map((r) => `<th><button class="plain" data-read="${r.id}">${esc(r.model.name)}</button><br>${esc(r.car.trim)} · ${r.v.powerHp} л.с.<br><small>${period(r.car)}</small><br><button data-rm="${r.id}" class="flat small">Убрать ×</button></th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
+        $('comparison').innerHTML =
+          first +
+          head +
+          (list.length < 2
+            ? `<div class="notice tip">${list.length ? 'Сохранено — ' + esc(list[0].model.name + ' · ' + heading(list[0].car)) + '. ' : ''}В каталоге нажмите «＋ К сравнению» у ${list.length ? 'второй машины' : 'двух машин'}. Можно выбрать разные комплектации одной модели.</div>`
+            : '') +
+          (list.length ? grid : '') +
+          '</div>';
+        $('back').onclick = () => {
+          comparing = false;
+          compare();
+        };
+        $('diff').onchange = (e) => {
+          onlyDiff = e.target.checked;
+          compare();
+        };
+        $('clear').onclick = () => {
+          picks = [];
+          onlyDiff = false;
+          update();
+          compare();
+        };
+        for (const b of document.querySelectorAll('[data-rm]'))
+          b.onclick = () => {
+            picks = picks.filter((id) => b.dataset.rm !== id);
+            update();
+            if (picks.length < 2) onlyDiff = false;
+            compare();
+          };
+        for (const b of document.querySelectorAll('[data-read]'))
+          b.onclick = () => {
+            current = byId(b.dataset.read);
+            tab = 'Паспорт';
+            comparing = false;
+            reset();
+            compare();
+          };
+      }
+      $('compare').onclick = () => {
+        comparing = !comparing;
+        compare();
+        window.scrollTo(0, 0);
+      };
+      update();
+      filter();
+    </script>
+  </body>
+</html>
