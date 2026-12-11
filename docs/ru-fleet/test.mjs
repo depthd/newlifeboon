@@ -108,13 +108,45 @@ function checkCar(car) {
   if (v.frontOverhangMm != null) {
     positive(v.frontOverhangMm);
     positive(d.rearEnvelopeMm);
-    if (v.rearOverhangMm != null) assert.equal(v.rearOverhangMm, d.rearEnvelopeMm);
+    if (v.rearOverhangMm != null) {
+      // В NCF NM04FAE у седана 935 + 2600 + 1005 = 4540 при габарите 4545.
+      if (car.family === 'corolla' && db.packs[x.source.rearOverhangMm]?.source === 'corNcf') {
+        assert.deepEqual(
+          [v.lengthMm, v.frontOverhangMm, v.wheelbaseMm, v.rearOverhangMm],
+          [4545, 935, 2600, 1005],
+        );
+        assert.equal(d.overhangGapMm, 5);
+      } else assert.equal(v.rearOverhangMm, d.rearEnvelopeMm);
+    }
     if (v.lengthWithoutSpareMm != null) {
       assert.equal(v.lengthWithoutSpareMm, v.frontOverhangMm + v.wheelbaseMm + v.bodyRearOverhangMm);
       assert.equal(d.spareProtrusionMm, v.lengthMm - v.lengthWithoutSpareMm);
     }
   }
   if (v.axleCurbKg) assert.equal(v.axleCurbKg[0] + v.axleCurbKg[1], v.massKg);
+  if (v.trunkMaxL) assert(v.trunkMaxL >= v.trunkL);
+  if (v.lockInnerDeg) assert(v.lockInnerDeg > v.lockOuterDeg && v.lockOuterDeg > 0);
+  if (v.frontOverhangBasis) {
+    const o = a.scaledOverhangs;
+    assert(!v.frontOverhangMm && !d.rearEnvelopeMm);
+    assert.equal(o.frontMm + o.rearMm + v.wheelbaseMm, v.lengthMm);
+    near(o.frontMm, (v.lengthMm * v.frontOverhangBasis[0]) / v.frontOverhangBasis[1], 2.5);
+  }
+  for (const b of a.frontBounds || []) {
+    assert(car.references.includes(b.pack));
+    assert(b.minPct > 0 && b.minPct < b.maxPct && b.maxPct < 100);
+    assert.equal(d.frontPct, null);
+    const p = db.packs[b.pack].values;
+    for (const f of p.frontCurbRangeKg)
+      for (const r of p.rearCurbRangeKg) {
+        const pct = (100 * f) / (f + r);
+        assert(pct >= b.minPct && pct <= b.maxPct);
+      }
+  }
+  for (const sample of x.tyreTests) {
+    has(x.sources, sample.source);
+    assert.equal(sample.size, v.frontTyre);
+  }
   if (!v.axleCurbKg && !v.curbFrontPct) assert.equal(d.frontPct, null);
   if (v.gears) assert.equal(v.gears.length, Number(v.transmission.split(' ').at(-1)));
   if (v.gears && (v.finalDrive || v.finalByGear)) {
@@ -167,22 +199,33 @@ for (const [id, t] of Object.entries(db.trials)) {
   assert(db.variants.some((c) => c.trials.includes(id)));
   assert(['powertrain', 'related'].includes(t.scope));
   trialMath(t);
+  if (t.values.frontPairKg) {
+    const { frontPairKg, rearPairKg, axleFrontKg, axleRearKg, testMassKg } = t.values;
+    near(frontPairKg[0] + frontPairKg[1], axleFrontKg);
+    near(rearPairKg[0] + rearPairKg[1], axleRearKg);
+    near(axleFrontKg + axleRearKg, testMassKg);
+    near(trialMath(t).testFrontPct, (100 * axleFrontKg) / testMassKg);
+  }
   if (t.values.rpm)
     for (const k of ['torqueEuro2Nm', 'torqueEuro3Nm', 'wheelForceN']) {
       assert.equal(t.values.rpm.length, t.values[k].length);
       t.values[k].forEach(positive);
     }
 }
-const tt = db.tyreTest;
-has(db.sources, tt.source);
-assert.deepEqual(Object.keys(tt.extra), Object.keys(tt.stopsM));
-for (const values of Object.values(tt.extra)) {
-  assert.deepEqual(Object.keys(values), Object.keys(tt.extraFields));
-  Object.values(values).forEach(positive);
-}
-for (const stops of Object.values(tt.stopsM)) {
-  assert.equal(tt.surfaces.length, stops.length);
-  stops.forEach((s, i) => positive(stopG(tt.speedKmh[i], 0, s)));
+for (const tt of [db.tyreTest, ...db.otherTyreTests]) {
+  has(db.sources, tt.source);
+  assert(db.variants.some((c) => resolve(db, c).values.frontTyre === tt.size));
+  assert.equal(tt.surfaces.length, tt.speedKmh.length);
+  if (tt.endKmh) assert.equal(tt.surfaces.length, tt.endKmh.length);
+  assert.deepEqual(Object.keys(tt.extra), Object.keys(tt.stopsM));
+  for (const values of Object.values(tt.extra)) {
+    assert.deepEqual(Object.keys(values), Object.keys(tt.extraFields));
+    Object.values(values).forEach(positive);
+  }
+  for (const stops of Object.values(tt.stopsM)) {
+    assert.equal(tt.surfaces.length, stops.length);
+    stops.forEach((s, i) => positive(stopG(tt.speedKmh[i], tt.endKmh?.[i] ?? 0, s)));
+  }
 }
 for (const car of db.variants) {
   try {
@@ -192,6 +235,28 @@ for (const car of db.variants) {
   }
 }
 const card = (id) => verified.get(id);
+assert.equal(card('corolla-60792').values.grossKg, 1735);
+assert.equal(card('corolla-60794').estimates.frontBounds.length, 2);
+assert.equal(card('corolla-60793').derived.rearEnvelopeMm, 1010);
+assert.equal(card('corolla-60793').values.rearOverhangMm, 1005);
+assert.equal(card('camry-77607').values.rimJ, 7);
+assert.equal(card('camry-77607').values.lockInnerDeg, 38.82);
+assert.equal(card('camry-77603').values.lockInnerDeg, 38.87);
+assert.equal(card('camry-77603').derived.frontPct, null);
+near(trialMath(db.trials.camCurb).testFrontPct, 61.65);
+near(trialMath(db.trials.samaraStop1).meanStopG, stopG(37.4, 0, 10.3));
+assert.equal(card('duster-93740').values.trunkMaxL, 1636);
+assert.equal(card('duster-93746').derived.gearPlan[5].reduction, 2.99862);
+assert.equal(card('duster-93745').values.gearboxCode, 'DP8');
+assert.equal(card('polo-167363').estimates.scaledOverhangs.frontMm, 845);
+assert.equal(card('polo-167363').estimates.gearScenarios[0].gearPlan[4].finalDrive, 3.227);
+assert.equal(card('polo-167363').values.gears, undefined);
+assert.equal(card('polo-94407').values.engine, 'CWVB');
+assert.equal(card('focus-64493').values.lengthMm, 4494);
+assert.equal(card('focus-64493').car.catalog.lengthMm, 4468);
+assert.equal(card('focus-64493').tyreTests.length, 2);
+near(card('focus-64493').derived.dragAreaM2, 0.7205, 0.0001);
+assert.equal(card('2114-77740').estimates.gearScenarios.length, 2);
 const early = card('logan-75560');
 assert.equal(early.values.lengthMm, 4346);
 assert.equal(card('logan-211379').values.lengthMm, 4359);
@@ -261,8 +326,33 @@ const ui = template
   .split('<script>')[1]
   .split('</script>')[0]
   .replace('/*__LIB__*/', () => read('physics.mjs').replace(/^export /gm, ''))
-  .replace('FLEET_CATALOG', '{}');
-new Script(ui);
+  .replace('FLEET_CATALOG', 'archive');
+// Проверяем первую отрисовку, когда каталог открыт без ссылки на конкретную машину.
+const nodes = new Map(
+  [...template.split('<script>')[0].matchAll(/\bid="([^"]+)"/g)].map(([, id]) => [
+    id,
+    { innerHTML: '', setAttribute() {} },
+  ]),
+);
+const context = {
+  archive: db,
+  document: { getElementById: (id) => nodes.get(id) },
+  location: { hash: '' },
+  window: { scrollTo() {} },
+};
+const presets = new Script(ui + '\nselections;').runInNewContext(context, { timeout: 5000 });
+const welcome = nodes.get('overview');
+assert.equal(welcome.hidden, false);
+assert(!/undefined|NaN|Infinity|Invalid Date/.test(welcome.innerHTML));
+assert.equal((welcome.innerHTML.match(/data-demo=/g) || []).length, presets.length);
+for (const [, id] of welcome.innerHTML.matchAll(/data-open="([^"]+)"/g)) assert(verified.has(id), id);
+distinct(presets.map(([family]) => family));
+for (const [family, , id, , , ids] of presets) {
+  assert.equal(db.models[family].batch, 2);
+  assert(ids.length >= 2 && ids.length <= 4);
+  distinct(ids);
+  for (const key of [id, ...ids]) assert.equal(verified.get(key)?.car.family, family, key);
+}
 const cards = [...verified.values()];
 const total = (test) => cards.filter(test).length;
 console.log(

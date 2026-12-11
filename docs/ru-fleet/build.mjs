@@ -67,6 +67,10 @@ const estimates = [
     'Рыскание Iz, кг·м²',
     'Источник',
     'Метод',
+    'Передний свес по чертежу, мм',
+    'Задний свес по чертежу, мм',
+    'Источник чертежа',
+    'Передняя доля по диапазонам осей, % и блоки источников',
   ],
 ];
 const scenarios = [['ID', 'Гипотеза', 'Блок для сверки', 'Главная пара', ...plans[0].slice(1)]];
@@ -77,7 +81,21 @@ for (const v of db.variants) {
   records.push({ id: v.id, values, source, changes, derived, estimates: estimate(values, db, v) });
   const a = records.at(-1).estimates;
   const { rollX, pitchY, yawZ } = a.inertiaKgM2;
-  estimates.push([v.id, a.cgHeightMm, rollX, pitchY, yawZ, a.source, a.caveat]);
+  estimates.push([
+    v.id,
+    a.cgHeightMm,
+    rollX,
+    pitchY,
+    yawZ,
+    a.source,
+    a.caveat,
+    a.scaledOverhangs?.frontMm,
+    a.scaledOverhangs?.rearMm,
+    db.packs[source.frontOverhangBasis]?.source,
+    a.frontBounds
+      ?.map((b) => b.bodyCode + ' ' + val(b.minPct) + '–' + val(b.maxPct) + ' (' + b.pack + ')')
+      .join(' / '),
+  ]);
   for (const sc of a.gearScenarios || [])
     for (const g of sc.gearPlan)
       scenarios.push([
@@ -90,7 +108,10 @@ for (const v of db.variants) {
         ...[g.reduction, g.kmhPer1000Rpm, g.idealAxleNm, g.idealForceN].map(val),
       ]);
   facts.push([...meta(v), ...keys.map((k) => val(values[k])), v.url]);
-  sources.push([v.id, title(v) + ' ' + v.trim, 'каталог', 'Дром, ' + v.start + ' — ' + v.end, v.url]);
+  const sourceTitle = [title(v), db.models[v.family].shape === 'multi' ? values.body : '', v.trim]
+    .filter(Boolean)
+    .join(' ');
+  sources.push([v.id, sourceTitle, 'каталог', 'Дром, ' + v.start + ' — ' + v.end, v.url]);
   for (const entry of derived.gearPlan)
     plans.push([
       v.id,
@@ -125,7 +146,6 @@ for (const [id, t] of Object.entries(db.trials)) {
       ids,
     ]);
 }
-const tyre = db.tyreTest;
 const tyres = [
   [
     'Размер',
@@ -138,23 +158,25 @@ const tyres = [
     'Источник',
   ],
 ];
-for (const [name, stops] of Object.entries(tyre.stopsM))
-  stops.forEach((s, i) =>
-    tyres.push([
-      tyre.size,
-      name,
-      tyre.surfaces[i],
-      tyre.speedKmh[i],
-      0,
-      val(s),
-      val(stopG(tyre.speedKmh[i], 0, s)),
-      tyre.source,
-    ]),
-  );
 const tyreExtra = [['Размер', 'Шина', 'Испытание', 'Единицы', 'Значение', 'Источник']];
-for (const [brand, samples] of Object.entries(tyre.extra))
-  for (const [key, value] of Object.entries(samples))
-    tyreExtra.push([tyre.size, brand, ...tyre.extraFields[key], val(value), tyre.source]);
+for (const tyre of [db.tyreTest, ...(db.otherTyreTests || [])]) {
+  for (const [name, stops] of Object.entries(tyre.stopsM))
+    stops.forEach((s, i) =>
+      tyres.push([
+        tyre.size,
+        name,
+        tyre.surfaces[i],
+        tyre.speedKmh[i],
+        tyre.endKmh?.[i] ?? 0,
+        val(s),
+        val(stopG(tyre.speedKmh[i], tyre.endKmh?.[i] ?? 0, s)),
+        tyre.source,
+      ]),
+    );
+  for (const [brand, samples] of Object.entries(tyre.extra))
+    for (const [key, value] of Object.entries(samples))
+      tyreExtra.push([tyre.size, brand, ...tyre.extraFields[key], val(value), tyre.source]);
+}
 csv('traction.csv', tyreExtra);
 csv('estimates.csv', estimates);
 csv('gear-scenarios.csv', scenarios);

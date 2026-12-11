@@ -49,6 +49,10 @@ export function trialMath(t) {
   const { frontN, rearN, cornerSpeedKmh, cornerRadiusM, brake100to0RangeM } = t.values;
   if (brake100to0RangeM) ans.mean100to0G = brake100to0RangeM.map((m) => stopG(100, 0, m));
   if (frontN && rearN) ans.testFrontPct = round((100 * frontN) / (frontN + rearN), 2);
+  const { axleFrontKg, axleRearKg, brakeStartKmh, brakeDistanceM } = t.values;
+  if (axleFrontKg && axleRearKg)
+    ans.testFrontPct = round((100 * axleFrontKg) / (axleFrontKg + axleRearKg), 3);
+  if (brakeDistanceM != null) ans.meanStopG = stopG(brakeStartKmh, 0, brakeDistanceM);
   if (cornerSpeedKmh && cornerRadiusM)
     ans.cornerG = round((cornerSpeedKmh / 3.6) ** 2 / (cornerRadiusM * gravity), 3);
   return ans;
@@ -100,7 +104,12 @@ export function derive(v) {
     gearPlan: [],
     nominalRangeKm: round((100 * v.tankL) / v.mixedL100, 0),
   };
-  if (v.frontOverhangMm != null) out.rearEnvelopeMm = out.overhangTotalMm - v.frontOverhangMm;
+  if (v.frontOverhangMm != null) {
+    out.rearEnvelopeMm = out.overhangTotalMm - v.frontOverhangMm;
+    if (v.rearOverhangMm != null && out.rearEnvelopeMm !== v.rearOverhangMm)
+      out.overhangGapMm = out.rearEnvelopeMm - v.rearOverhangMm;
+  }
+  if (v.cd && v.frontalAreaM2) out.dragAreaM2 = round(v.cd * v.frontalAreaM2, 4);
   if (v.bodyRearOverhangMm != null) out.spareProtrusionMm = out.rearEnvelopeMm - v.bodyRearOverhangMm;
   if (v.strokeMm) out.pistonSpeedMS = round((((2 * v.strokeMm) / 1000) * v.powerRpm) / 60, 2);
   const radius = (v.drive === 'Задний' ? wheelRear : wheelFront).radiusMm / 1000;
@@ -146,6 +155,17 @@ export function estimate(v, db, car) {
     caveat:
       'Высота кузова подставлена вместо измеренной высоты крыши. Статистика по разным машинам, без точности для отдельного экземпляра.',
   };
+  if (v.frontOverhangBasis && v.frontOverhangMm == null) {
+    const [nose, length] = v.frontOverhangBasis;
+    const frontMm = 5 * Math.round((v.lengthMm * nose) / length / 5);
+    out.scaledOverhangs = {
+      frontMm,
+      rearMm: v.lengthMm - v.wheelbaseMm - frontMm,
+      basis: 'frontOverhangBasis',
+      context:
+        'По доле переднего свеса на чертеже. Передний округлён до 5 мм, задний получен вычитанием. Точность схемы неизвестна.',
+    };
+  }
   if (!db || !car) return out;
   // Справочные значения остаются в сценариях и никогда не дополняют паспорт.
   const scenarios = [];
@@ -161,6 +181,17 @@ export function estimate(v, db, car) {
   for (const id of car.references) {
     const p = db.packs[id],
       ref = p.values;
+    if (ref.frontCurbRangeKg && ref.rearCurbRangeKg) {
+      const [f0, f1] = ref.frontCurbRangeKg,
+        [r0, r1] = ref.rearCurbRangeKg;
+      // В справочнике оси даны раздельно. Границы не обязаны быть достижимы одновременно.
+      (out.frontBounds ??= []).push({
+        pack: id,
+        bodyCode: ref.bodyCode,
+        minPct: Math.floor((10000 * f0) / (f0 + r1)) / 100,
+        maxPct: Math.ceil((10000 * f1) / (f1 + r0)) / 100,
+      });
+    }
     if (frontShare(v) == null && frontShare(ref) != null && !out.relatedFront) {
       out.relatedFront = { pack: id, frontPct: frontShare(ref), context: p.context };
     }
@@ -232,12 +263,17 @@ export function loadCase({
     contact: front - transfer > 0 && total - front + transfer > 0,
   };
 }
+export function tyreTestsFor(db, size) {
+  return [db.tyreTest, ...(db.otherTyreTests || [])].filter((t) => t.size === size);
+}
 export function exportCar(db, car) {
   const { values, source, changes } = resolve(db, car);
   const packs = Object.fromEntries([...car.layers, ...car.references].map((id) => [id, db.packs[id]]));
   const tests = car.trials.map((id) => ({ id, ...db.trials[id], derived: trialMath(db.trials[id]) }));
   const refs = new Set([...Object.values(packs), ...tests].map((t) => t.source));
   refs.add('allen');
+  const tyreTests = tyreTestsFor(db, values.frontTyre);
+  for (const t of tyreTests) refs.add(t.source);
   refs.add(db.models[car.family].statSource);
   for (const r of db.models[car.family].regional || []) refs.add(r.source);
   const descriptions = Object.fromEntries([...refs].map((id) => [id, db.sources[id]]));
@@ -252,6 +288,7 @@ export function exportCar(db, car) {
     changes,
     packs,
     tests,
+    tyreTests,
     derived: derive(values),
     estimates: estimate(values, db, car),
     fields: db.fields,

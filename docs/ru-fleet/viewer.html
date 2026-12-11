@@ -222,7 +222,7 @@
         margin-top: 12px;
         display: grid;
         gap: 6px;
-        max-height: calc(100vh - 321px);
+        max-height: max(160px, calc(100vh - 375px));
         overflow: auto;
         padding: 2px;
       }
@@ -939,6 +939,655 @@
           min-width: 0 !important;
         }
       }
+      /* Обзор выпуска */
+      [hidden] {
+        display: none !important;
+      }
+      #home {
+        margin-left: auto;
+      }
+      #home[aria-pressed='true'],
+      #browse[aria-pressed='true'] {
+        background: var(--soft);
+      }
+      .cover {
+        padding: 24px 0 34px;
+      }
+      .cover .headline {
+        position: relative;
+        display: grid;
+        grid-template-columns: 1fr 1.03fr;
+        align-items: center;
+        overflow: hidden;
+        border-radius: 20px;
+        color: white;
+        background: linear-gradient(100deg, #0b3236 18%, #103f40 72%, #114b47);
+      }
+      .headline:before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background-image:
+          linear-gradient(#c0e0dd13 1px, transparent 1px),
+          linear-gradient(90deg, #c0e0dd13 1px, transparent 1px);
+        background-size: 27px 27px;
+        mask-image: linear-gradient(100deg, transparent 25%, #000 85%);
+        pointer-events: none;
+      }
+      .headline .copy {
+        position: relative;
+        padding: 28px 0 30px 36px;
+      }
+      .edition {
+        color: var(--accent);
+        font-weight: 650;
+        font-size: 12px;
+        letter-spacing: 1.55px;
+        text-transform: uppercase;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .edition:before {
+        content: '';
+        width: 31px;
+        height: 2px;
+        background: currentColor;
+      }
+      .cover h1 {
+        font-weight: 700;
+        font-size: clamp(35px, 3.8vw, 60px);
+        letter-spacing: -0.043em;
+        line-height: 1.06;
+        margin: 9px 0 16px;
+        color: white;
+      }
+      .cover .headline p {
+        font-size: clamp(15px, 1.27vw, 20px);
+        color: #e2f0eb;
+        margin: 0 0 21px;
+      }
+      .cover .headline p b {
+        font-weight: 650;
+        color: white;
+      }
+      .cover .headline p em {
+        font-style: normal;
+        color: #82ada5;
+        margin: 0 6px;
+      }
+      .headline .cta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px;
+      }
+      .cta button {
+        font-size: 15px;
+        min-height: 44px;
+        padding: 10px 19px;
+      }
+      .cta button:first-child {
+        background: var(--accent);
+        color: #0a3735;
+        border-color: transparent;
+      }
+      .cta button:first-child:hover {
+        background: #d6ffac;
+      }
+      .cta button:last-child {
+        color: white;
+        background: transparent;
+        border-color: #76a29b;
+      }
+      .cta button:last-child:hover {
+        background: #ffffff19;
+      }
+      button.blueprint {
+        position: relative;
+        background: transparent;
+        padding: 0 18px 0 0;
+        border: none;
+        text-align: center;
+        align-self: stretch;
+      }
+      button.blueprint:hover {
+        background: #bff18f0b;
+      }
+      button.blueprint svg {
+        width: 100%;
+        max-height: 293px;
+        display: block;
+        margin: auto;
+      }
+      .cover .sectionHeading {
+        display: flex;
+        align-items: baseline;
+        gap: 8px 18px;
+        flex-wrap: wrap;
+        margin: 23px 0 13px;
+      }
+      .cover h2 {
+        margin: 0;
+        font-size: 24px;
+        line-height: 1.25;
+        letter-spacing: -0.65px;
+        color: var(--ink);
+        font-weight: 700;
+      }
+      .cover .sectionHeading span {
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .modelList {
+        border-radius: 14px;
+        border: 1px solid var(--line);
+        overflow: hidden;
+        background: white;
+      }
+      .modelRow {
+        display: grid;
+        grid-template-columns: 1.42fr 0.52fr 0.76fr 0.83fr 1.32fr 1.03fr;
+        align-items: center;
+        padding: 0 21px;
+        gap: 14px;
+        font-size: 15px;
+        min-height: 53px;
+      }
+      .modelRow + .modelRow {
+        border-top: 1px solid #e1e9e4;
+      }
+      .modelRow:not(.columnNames):hover {
+        background: #f7fbf4;
+      }
+      .modelRow .value {
+        color: var(--muted);
+      }
+      .modelRow .value i {
+        display: none;
+        font-style: normal;
+      }
+      .modelRow .value b {
+        color: #18554d;
+        display: inline-block;
+        font-size: 16px;
+        min-width: 28px;
+      }
+      .modelRow .value .bar {
+        height: 5px;
+        border-radius: 4px;
+        background: #dfece7;
+        width: 46%;
+        display: inline-block;
+        vertical-align: middle;
+        overflow: hidden;
+      }
+      .modelRow .bar:after {
+        content: '';
+        display: block;
+        width: var(--width);
+        height: 100%;
+        background: #419280;
+        border-radius: 4px;
+      }
+      .modelRow .flat {
+        text-align: left;
+        justify-self: start;
+        margin-left: -7px;
+      }
+      .modelRow .modelLink {
+        font-size: 16px;
+        line-height: 1.27;
+      }
+      .modelRow .modelLink span {
+        font-weight: 400;
+        color: var(--muted);
+        margin-left: 7px;
+        font-size: 13px;
+      }
+      .modelRow .versus {
+        font-size: 14px;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+      }
+      .modelRow .versus svg {
+        width: 15px;
+        height: 15px;
+        flex: none;
+      }
+      .modelRow.columnNames {
+        font-size: 12px;
+        font-weight: 600;
+        min-height: 35px;
+        background: #e6eee9;
+        color: #45635c;
+      }
+      .cover .insightGrid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 15px;
+      }
+      .insight {
+        position: relative;
+        background: white;
+        border-radius: 14px;
+        border: 1px solid var(--line);
+        padding: 16px 21px 15px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .insight small {
+        font-size: 13px;
+        color: var(--teal);
+        font-weight: 650;
+      }
+      .insight b {
+        display: block;
+        font-weight: 650;
+        letter-spacing: -0.6px;
+        font-size: 25px;
+        line-height: 1.2;
+        margin: 5px 0 7px;
+      }
+      .insight p {
+        font-size: 14px;
+        color: #425c5a;
+        margin: 0 0 14px;
+        line-height: 1.38;
+      }
+      .insight .row {
+        width: 100%;
+        margin-top: auto;
+        gap: 5px;
+      }
+      .insight .flat {
+        padding: 0;
+        font-size: 13px;
+      }
+      .insight a {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .cover footer {
+        margin-top: 19px;
+        color: var(--muted);
+        font-size: 13px;
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .cover footer a {
+        margin-left: 8px;
+      }
+      .printStats {
+        display: none;
+      }
+      @media screen and (max-width: 1180px) {
+        .headline .copy {
+          padding: 24px 0 26px 26px;
+        }
+        .headline .cta button {
+          font-size: 14px;
+          padding: 9px 14px;
+        }
+        .modelRow {
+          grid-template-columns: 1.46fr 0.5fr 0.73fr 0.85fr 1.17fr 1.11fr;
+          gap: 10px;
+          font-size: 14px;
+          padding: 0 13px;
+        }
+        .modelRow .modelLink {
+          font-size: 15px;
+        }
+        .modelRow .modelLink span {
+          margin-left: 5px;
+        }
+        .modelRow .versus {
+          font-size: 13px;
+        }
+        .insight {
+          padding: 14px;
+        }
+        .insight b {
+          font-size: 22px;
+        }
+      }
+      @media screen and (max-width: 970px) {
+        .modelRow {
+          grid-template-columns: 1.6fr 0.56fr 0.82fr 0.89fr 1.2fr;
+        }
+        .modelRow .feature {
+          display: none;
+        }
+        .modelRow .modelLink span {
+          display: block;
+          margin: 2px 0 0;
+        }
+        .cover .headline {
+          grid-template-columns: 1.2fr 1fr;
+        }
+        .cover .headline p {
+          line-height: 1.4;
+        }
+        .cover .headline p em {
+          margin: 0 2px;
+        }
+        .cover .sectionHeading {
+          margin-top: 18px;
+        }
+        .insight .row {
+          flex-direction: column;
+          align-items: flex-start;
+        }
+      }
+      @media screen and (max-width: 760px) {
+        .cover .headline {
+          display: flex;
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .headline .copy {
+          padding: 22px 18px 4px;
+        }
+        .headline:before {
+          mask-image: linear-gradient(to bottom, transparent, #000);
+        }
+        .headline .cta {
+          gap: 8px;
+        }
+        .headline .cta button {
+          padding: 8px 12px;
+          min-height: 39px;
+        }
+        .cover h1 {
+          margin: 9px 0;
+        }
+        .cover .headline p {
+          margin-bottom: 13px;
+          font-size: 14px;
+        }
+        .cover {
+          padding-top: 12px;
+        }
+        button.blueprint {
+          padding: 0;
+        }
+        button.blueprint svg {
+          max-height: 198px;
+        }
+        .cover .insightGrid {
+          grid-template-columns: 1fr;
+          gap: 10px;
+        }
+        .insight .row {
+          flex-direction: row;
+          align-items: center;
+        }
+        .cover h2 {
+          font-size: 21px;
+        }
+        .cover .sectionHeading {
+          gap: 3px 12px;
+        }
+        .modelRow.columnNames {
+          display: none;
+        }
+        .modelRow {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) max-content;
+          gap: 2px 5px;
+          padding: 10px 13px 10px 16px;
+        }
+        .modelRow .modelLink {
+          grid-area: 1/1;
+          font-size: 16px;
+        }
+        .modelRow .modelLink span {
+          display: inline;
+        }
+        .modelRow .value i {
+          display: inline;
+        }
+        .modelRow .quantity {
+          grid-area: 1/2;
+          font-size: 13px;
+          justify-self: end;
+        }
+        .modelRow .quantity b {
+          min-width: 0;
+          font-weight: 600;
+          font-size: 14px;
+        }
+        .modelRow .value .bar {
+          display: none;
+        }
+        .modelRow .power {
+          grid-area: 2/1;
+          font-size: 13px;
+        }
+        .modelRow .sizeInfo {
+          grid-area: 3/1;
+          font-size: 12px;
+        }
+        .modelRow .versus {
+          grid-column: 2;
+          grid-row: 2/4;
+          justify-self: end;
+          margin: 0 -6px 0 0;
+        }
+        .cover footer a {
+          margin-left: 0;
+          margin-right: 8px;
+        }
+        .brand {
+          font-size: 16px;
+        }
+        header .shell {
+          gap: 6px;
+          min-height: 0;
+          padding: 9px 14px;
+        }
+      }
+      @media screen and (max-width: 600px) {
+        header .shell .tools {
+          display: flex;
+          width: 100%;
+          justify-content: space-between;
+        }
+        header .shell .tools button {
+          padding: 6px 12px;
+        }
+        header .shell .tools #home {
+          margin: 0;
+        }
+        header .shell .tools #compare {
+          margin-left: auto;
+        }
+        .edition {
+          font-size: 10px;
+        }
+        .cover .headline p {
+          font-size: 13px;
+        }
+        .modelRow .modelLink span {
+          display: block;
+          margin-left: 0;
+        }
+        .cover .headline .cta button {
+          padding: 7px 10px;
+          font-size: 13px;
+        }
+        .cover h1 {
+          font-size: clamp(28px, 8.2vw, 37px);
+        }
+        .modelRow .versus {
+          max-width: 148px;
+        }
+        .modelRow .versus svg {
+          width: 12px;
+        }
+      }
+      @media screen and (max-width: 379px) {
+        .headline .copy {
+          padding: 17px 12px 3px;
+        }
+        .modelRow {
+          padding: 8px 9px;
+        }
+        .modelRow .versus {
+          max-width: 124px;
+          font-size: 12px;
+        }
+        .modelRow .modelLink {
+          font-size: 14px;
+        }
+        .modelRow .sizeInfo {
+          font-size: 11px;
+        }
+        .headline .cta {
+          gap: 4px;
+        }
+        .cover .headline .cta button {
+          padding: 6px 8px;
+          font-size: 12px;
+        }
+      }
+      .cover .paperBrand,
+      .cover .years {
+        display: none;
+      }
+      @media screen and (max-width: 970px) {
+        .cover .years {
+          display: inline;
+          font-style: normal;
+        }
+      }
+      @media print {
+        body:has(.cover:not([hidden])) {
+          background: #fff;
+          print-color-adjust: exact;
+          -webkit-print-color-adjust: exact;
+        }
+        body:has(.cover:not([hidden])) .shell {
+          max-width: none;
+          padding: 0;
+        }
+        .cover {
+          padding: 0;
+        }
+        .cover .headline {
+          border-radius: 11px;
+        }
+        .headline .copy {
+          padding: 19px 0 19px 25px;
+        }
+        .headline .edition {
+          font-size: 10px;
+        }
+        .paperBrand {
+          display: inline !important;
+          color: #fff;
+          padding-right: 10px;
+          border-right: 1px solid #6f9c95;
+        }
+        .cover h1 {
+          font-size: 38px;
+          margin: 6px 0 11px;
+        }
+        .cover .headline p {
+          font-size: 16px;
+          margin: 0 0 12px;
+        }
+        .cover .headline p em {
+          margin: 0 4px;
+        }
+        .cover .headline .cta {
+          display: none;
+        }
+        .cover .printStats {
+          display: block;
+          color: #b1d6cd;
+          font-size: 13px;
+        }
+        .cover .blueprint {
+          display: block !important;
+        }
+        .cover .blueprint svg {
+          max-height: 185px;
+        }
+        .cover .sectionHeading {
+          margin: 14px 0 8px;
+        }
+        .cover h2 {
+          font-size: 20px;
+        }
+        .cover .sectionHeading span {
+          font-size: 13px;
+        }
+        .modelRow {
+          padding: 0 16px;
+          min-height: 38px;
+          font-size: 13px;
+          gap: 8px;
+          grid-template-columns: 1.55fr 0.56fr 0.83fr 0.85fr 1.35fr 1fr;
+        }
+        .modelRow .value b {
+          font-size: 14px;
+        }
+        .modelRow.columnNames {
+          min-height: 28px;
+        }
+        .modelRow .modelLink,
+        .modelRow .versus {
+          display: flex !important;
+          align-items: baseline;
+          color: #172d32;
+          font-weight: 600;
+          font-size: 14px;
+          margin: 0;
+          padding: 0;
+          background: transparent;
+        }
+        .modelRow .versus {
+          font-size: 13px;
+          font-weight: 400;
+        }
+        .modelRow .versus svg {
+          display: none;
+        }
+        .modelRow .modelLink span {
+          font-size: 12px;
+        }
+        .cover .insightGrid {
+          gap: 11px;
+        }
+        .insight {
+          border-radius: 10px;
+          padding: 12px 15px;
+        }
+        .insight small,
+        .insight p {
+          font-size: 13px;
+        }
+        .insight b {
+          font-size: 22px;
+          margin: 4px 0;
+        }
+        .insight p {
+          margin-bottom: 5px;
+        }
+        .insight .row {
+          justify-content: flex-end;
+        }
+        .cover footer {
+          font-size: 12px;
+          margin-top: 10px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -952,19 +1601,25 @@
           ><strong>Лайфбон</strong><i></i>Автопарк РФ
         </div>
         <div class="tools">
+          <button id="home" class="flat">Обзор</button>
+          <button id="browse" class="flat">Каталог</button>
           <button id="allDownload" class="flat">Скачать базу ↓</button
           ><button id="compare" class="primary">Сравнить <span id="compareNum">0</span></button>
         </div>
       </div>
     </header>
     <div class="shell">
-      <div class="workspace" id="workspace">
+      <main class="cover" id="overview" hidden></main>
+      <div class="workspace" id="workspace" hidden>
         <aside>
           <div>
             <div class="row">
               <div class="eyebrow" id="catalogCount"></div>
               <button class="flat small" id="reset">Сбросить</button>
             </div>
+            <label class="inline small" style="margin-top: 8px; color: var(--teal)"
+              ><input id="newBatch" type="checkbox" />Только вторая партия <strong id="newCount"></strong
+            ></label>
             <input
               class="search"
               type="search"
@@ -986,6 +1641,9 @@
             <select id="coverage" aria-label="Полнота данных" style="width: 100%; margin-bottom: 8px">
               <option value="">Любая полнота данных</option>
               <option value="axle">Есть развесовка по модели</option>
+              <option value="weigh">Взвешивание по колёсам в опыте</option>
+              <option value="rubber">Есть тест этого размера шин</option>
+              <option value="angles">Есть углы выворота</option>
               <option value="test">Есть связанное испытание</option>
               <option value="similar">Испытан такой же агрегат</option>
               <option value="gear">Есть ряд и главная пара</option>
@@ -1002,7 +1660,7 @@
         </aside>
         <main id="detail"></main>
       </div>
-      <div id="comparison" hidden></div>
+      <main id="comparison" hidden></main>
     </div>
     <script>
       'use strict';
@@ -1032,7 +1690,13 @@
       const unit = (x, u = '') => fmt(x) + (u && x != null ? ' ' + esc(u) : '');
       const dt = (x) => x.slice(5) + '.' + x.slice(0, 4);
       const period = (v) => dt(v.start) + ' — ' + dt(v.end);
-      const heading = (v) => v.trim + ' · ' + v.catalog.powerHp + ' л.с. · ' + period(v);
+      const heading = (v) =>
+        (db.models[v.family].shape === 'multi' ? v.catalog.body + ' · ' : '') +
+        v.trim +
+        ' · ' +
+        v.catalog.powerHp +
+        ' л.с. · ' +
+        period(v);
       const url = (u, t, cls = '') =>
         `<a href="${esc(u)}" target="_blank" rel="noreferrer noopener" class="${cls}">${esc(t)} ↗</a>`;
       const tag = (s, w = false) => `<span class="status${w ? ' warn' : ''}">${esc(s)}</span>`;
@@ -1058,6 +1722,8 @@
             car.trim,
             car.id,
             v.engine,
+            car.catalog.engine,
+            ...tyreTestsFor(db, v.frontTyre).flatMap((t) => Object.keys(t.stopsM)),
             v.bodyCode,
             v.powerHp + ' лс',
             v.gearboxCode,
@@ -1113,6 +1779,7 @@
         rows.map(({ car, v }) => [car.family, v.engine, v.powerHp, v.transmission, v.drive].join(':')),
       );
       $('catalogCount').textContent = Object.keys(db.models).length + ' моделей · ' + rows.length + ' версий';
+      $('newCount').textContent = '· ' + rows.filter((r) => r.model.batch === 2).length;
       $('gear').innerHTML += [...new Set(rows.map((r) => r.v.transmission))]
         .sort()
         .map((g) => `<option>${esc(g)}</option>`)
@@ -1125,14 +1792,18 @@
         const eligible = ({ car, v, d, changes }) =>
           ({
             axle: d.frontPct != null,
+            weigh: car.trials.some((id) => db.trials[id].values.frontPairKg),
+            rubber: tyreTestsFor(db, v.frontTyre).length > 0,
+            angles: v.lockInnerDeg != null,
             test: car.trials.length > 0,
             similar: car.trials.some((id) => db.trials[id].scope === 'powertrain'),
             gear: d.gearPlan.length > 0,
             dim: v.frontOverhangMm != null,
-            conflict: changes.length > 0,
+            conflict: changes.length > 0 || !!d.overhangGapMm,
           })[scope] ?? true;
         matches = rows.filter(eligible).filter(
-          ({ v, search, car }) =>
+          ({ v, search, car, model }) =>
+            (!$('newBatch').checked || model.batch === 2) &&
             (!drive || v.drive === drive) &&
             (!gear || v.transmission === gear) &&
             q.every((k) => {
@@ -1156,11 +1827,16 @@
           .join('');
         renderDetail();
       }
-      const reset = () => {
+      const clearFilters = () => {
+        $('newBatch').checked = false;
         for (const id of ['query', 'drive', 'gear', 'coverage']) $(id).value = '';
+      };
+      const reset = () => {
+        clearFilters();
         filter();
       };
       $('reset').onclick = reset;
+      $('newBatch').onchange = filter;
       $('query').oninput = filter;
       $('drive').onchange = filter;
       $('gear').onchange = filter;
@@ -1195,9 +1871,10 @@
           L = 536,
           H = v.heightMm * s,
           W = v.widthMm * s;
+        const scaled = estimate(v).scaledOverhangs;
         const x = 82,
           mid = 350,
-          front = x + (v.frontOverhangMm ?? d.overhangTotalMm / 2) * s,
+          front = x + (v.frontOverhangMm ?? scaled?.frontMm ?? d.overhangTotalMm / 2) * s,
           rear = front + v.wheelbaseMm * s;
         const radius = d.wheelFront.radiusMm * s,
           ground = 239,
@@ -1231,7 +1908,9 @@
         }
         let svg = '';
         if (view === 'side') {
-          const short = model.shape === 'short',
+          const hatch = v.body === 'Хэтчбек',
+            wagon = v.body === 'Универсал',
+            short = model.shape === 'short',
             suv = short || model.shape === 'suv',
             classic = model.shape === 'classic',
             spare = v.lengthWithoutSpareMm != null;
@@ -1246,8 +1925,8 @@
             a = H * (classic ? 0.55 : 0.5) + roof;
           const s1 = suv ? 0.255 : 0.29,
             s2 = classic ? 0.39 : suv ? 0.355 : 0.435,
-            s3 = suv ? 0.83 : classic ? 0.674 : 0.654,
-            s4 = suv ? 0.932 : 0.819;
+            s3 = wagon ? 0.856 : hatch ? 0.775 : suv ? 0.83 : classic ? 0.674 : 0.654,
+            s4 = wagon ? 0.954 : hatch ? 0.936 : suv ? 0.932 : 0.819;
           const c1 = end * s1,
             c2 = end * s2,
             c3 = end * s3,
@@ -1275,6 +1954,9 @@
           svg += dim(front, rear, 265, 'База ' + num(v.wheelbaseMm), mint);
           if (v.frontOverhangMm != null)
             svg += dim(x, front, 265, num(v.frontOverhangMm)) + dim(rear, x + L, 265, num(d.rearEnvelopeMm));
+          else if (scaled)
+            svg +=
+              dim(x, front, 265, '≈' + num(scaled.frontMm)) + dim(rear, x + L, 265, '≈' + num(scaled.rearMm));
           svg +=
             dim(x, x + L, topY, 'Длина ' + num(v.lengthMm) + ' мм') + vert(roof, ground, 52, num(v.heightMm));
           svg +=
@@ -1315,13 +1997,13 @@
         const picked = picks.includes(id);
         const kpi = (title, n, u) => `<div><small>${title}</small><b>${num(n)} <em>${u}</em></b></div>`;
         $('detail').innerHTML =
-          `<div class="row top"><div><div class="eyebrow">${esc(m.generation)}</div><h1>${esc(m.name)}</h1><p class="lead">${esc(v.engine)} · ${esc(v.transmission)} · ${v.drive.toLowerCase()} привод</p></div>
+          `<div class="row top"><div><div class="eyebrow">${esc(m.generation)}${m.shape === 'multi' ? ' · ' + esc(v.body) : ''}</div><h1>${esc(m.name)}</h1><p class="lead">${esc(v.engine)} · ${esc(v.transmission)} · ${v.drive.toLowerCase()} привод</p></div>
  <div class="actions"><button id="export" class="flat small">Карточка JSON ↓</button></div></div>
  <div class="picker"><label><span class="tag">Комплектация · ${fam.length}</span><select id="version" aria-label="Комплектация">${fam.map((r) => `<option value="${r.id}" ${r.id === id ? 'selected' : ''}>${esc(heading(r.car))}</option>`).join('')}</select></label>
  <button id="pick" class="${picked ? 'added' : ''}" ${!picked && picks.length >= 4 ? 'disabled' : ''}>${picked ? '✓ Убрать из сравнения' : picks.length >= 4 ? 'Выбрано 4 из 4' : '＋ К сравнению'}</button></div>
- <div class="hero"><div class="diagram"><div class="eyebrow"><span>${view === 'side' ? 'Габариты' : 'План осей'} · мм</span><button id="flip">${view === 'side' ? 'Вид сверху' : 'Вид сбоку'} ↻</button></div>${drawing(current)}<div class="figureNote">${v.frontOverhangMm == null ? 'Свесы не подтверждены. Оси условно центрированы.' : 'Габариты в масштабе. Контур и форма днища условны.'}${v.bodyRearOverhangMm ? ' С учётом запаски.' : ''}</div></div>
+ <div class="hero"><div class="diagram"><div class="eyebrow"><span>${view === 'side' ? 'Габариты' : 'План осей'} · мм</span><button id="flip">${view === 'side' ? 'Вид сверху' : 'Вид сбоку'} ↻</button></div>${drawing(current)}<div class="figureNote">${d.overhangGapMm ? 'По длине задний свес ' + num(d.rearEnvelopeMm) + ' мм. В таблице ' + num(v.rearOverhangMm) + ' мм. Расхождение ' + num(d.overhangGapMm) + ' мм.' : v.frontOverhangBasis ? '≈ Свесы оценены по чертежу. Точность неизвестна.' : v.frontOverhangMm == null ? 'Свесы не подтверждены. Оси условно центрированы.' : 'Габариты в масштабе. Контур и форма днища условны.'}${v.bodyRearOverhangMm ? ' С учётом запаски.' : ''}</div></div>
  <div class="numbers">${kpi('Мощность', v.powerHp, 'л.с.') + kpi('Момент', v.torqueNm, 'Н·м') + kpi('Масса по каталогу', v.massKg, 'кг') + kpi('Клиренс по каталогу', v.clearanceMm, 'мм')}</div></div>
- <p class="context"><b>${esc(m.stat)}.</b> ${esc(m.role)} ${url(db.sources[m.statSource].url, 'АВТОСТАТ', 'link')} ${(m.regional || []).map((q) => url(db.sources[q.source].url, q.place + ' · ' + num(q.count) + ' ' + q.metric + ' · ' + q.period, 'link')).join(' ')}</p>
+ <p class="context"><b>${esc(m.stat)}.</b> ${esc(m.role)} ${url(db.sources[m.statSource].url, m.statSource === 'msk' ? 'Авто Mail' : 'АВТОСТАТ', 'link')} ${(m.regional || []).map((q) => url(db.sources[q.source].url, q.place + ' · ' + num(q.count) + ' ' + q.metric + ' · ' + q.period, 'link')).join(' ')}</p>
  <nav class="tabs">${['Паспорт', 'Испытания', 'Расчёты', 'Источники'].map((t) => `<button data-tab="${t}" class="${tab === t ? 'chosen' : ''}">${t}</button>`).join('')}</nav><div id="body"></div>
  <footer>Лайфбон · Архив РФ на ${db.asOf.split('-').reverse().join('.')} · ${keyCombinations.size} сочетаний двигателя, мощности, КПП и привода. Для моделирования в игре. <button class="flat small" id="bottomDownload">База JSON ↓</button></footer>`;
         $('version').onchange = (e) => choose(e.target.value);
@@ -1399,7 +2081,7 @@
             ...(r.model.regional || []).map((x) => x.source),
             ...car.trials.map((t) => db.trials[t].source),
             'allen',
-            'tyres',
+            ...tyreTestsFor(db, r.v.frontTyre).map((t) => t.source),
           ]),
         ];
         return `<div class="card"><h2>Паспорт и уточнения</h2><p class="intro">${esc(r.model.name)} · ${esc(heading(car))} · ${r.id}</p>
@@ -1437,6 +2119,7 @@
           calc = trialMath(t);
         const labels = {
           testFrontPct: 'Передняя ось в опыте',
+          meanStopG: 'Среднее по тормозному пути',
           cornerG: 'Ускорение на дуге',
           mean100to0G: 'Среднее 100–0',
           mean80to0G: 'Среднее 80–0',
@@ -1458,32 +2141,46 @@
  <p class="note">${url(s.url, s.title)} · ${esc(s.kind)}</p></div>`;
       }
       function experiments(r) {
-        const t = db.tyreTest;
+        const related = tyreTestsFor(db, r.v.frontTyre);
+        const other = [db.tyreTest, ...db.otherTyreTests].filter((t) => t.size !== r.v.frontTyre);
+        const rubber = (
+          t,
+        ) => `<div class="card space"><div class="row"><h3>${esc(t.size)}</h3>${tag('Тест шин', true)}</div>
+        <p class="intro">${url(db.sources[t.source].url, db.sources[t.source].title)}</p>
+        <p class="note">${esc(db.sources[t.source].detail)}</p>
+        ${table(
+          ['Покрытие', 'км/ч', ...Object.keys(t.stopsM)],
+          t.surfaces.map((s, i) => {
+            const end = t.endKmh?.[i] ?? 0;
+            return [
+              s,
+              t.speedKmh[i] + '–' + end,
+              ...Object.values(t.stopsM).map(
+                (stops) =>
+                  unit(stops[i], 'м') +
+                  '<br><small>' +
+                  unit(stopG(t.speedKmh[i], end, stops[i]), 'g') +
+                  '</small>',
+              ),
+            ];
+          }),
+        )}
+        <p class="note">Путь и расчётное среднее замедление на указанном отрезке скоростей. Корректно сравнивать шины в пределах одной строки.</p>
+        <h3>${t.source === 'tyres' ? 'Тяга и аквапланирование' : 'Другие измерения'}</h3>
+        ${table(
+          ['Измерение', ...Object.keys(t.stopsM)],
+          Object.entries(t.extraFields).map(([k, [name, u]]) => [
+            esc(name + ', ' + u),
+            ...Object.keys(t.stopsM).map((b) => fmt(t.extra[b][k])),
+          ]),
+        )}
+        </div>`;
         const links = r.car.trials.map((id) => trialCard(db.trials[id])).join('');
         return `<p class="intro">Одно испытание может относиться к нескольким комплектациям. Оно сохраняет условия исходного заезда. Результат в g характеризует замедление всей машины.</p>
  ${links || '<div class="notice">Для этой модификации подходящий дорожный тест пока не найден. Данные разгона в паспорте взяты из спецификации.</div>'}
- <div class="card space"><div class="row"><h2>Сцепление на разных покрытиях</h2>${tag('Отдельный тест шин', true)}</div>
- <p class="intro">${esc(t.size)} · ${esc(t.context)} Размер на выбранной машине — ${esc(r.v.frontTyre)}.</p>
- ${table(
-   ['Покрытие', 'км/ч', ...Object.keys(t.stopsM)],
-   t.surfaces.map((s, i) => [
-     s,
-     t.speedKmh[i] + '–0',
-     ...Object.values(t.stopsM).map(
-       (a) => unit(a[i], 'м') + '<br><small>' + unit(stopG(t.speedKmh[i], 0, a[i]), 'g') + '</small>',
-     ),
-   ]),
- )}
- <p class="note">В ячейке — измеренный путь и расчётное среднее замедление. Сравнивайте шины в пределах одной строки. ${url(db.sources.tyres.url, db.sources.tyres.title)}</p>
- <h3>Тяга и аквапланирование</h3>
- ${table(
-   ['Измерение', ...Object.keys(t.stopsM)],
-   Object.entries(t.extraFields).map(([k, [name, u]]) => [
-     esc(name + ', ' + u),
-     ...Object.keys(t.stopsM).map((b) => fmt(t.extra[b][k])),
-   ]),
- )}
- <p class="note">Значения относятся к условиям опыта ADAC. Для пересчёта тяги в коэффициент трения потребовалась бы нормальная нагрузка на ведущие колёса.</p></div>
+ <h2 class="space">Испытания шин · ${esc(r.v.frontTyre)}</h2>
+ ${related.length ? '<p class="intro">Подбор по размеру. У испытательной машины могут отличаться масса, подвеска, давление и электроника. Наличие шины в тесте не означает её заводскую установку.</p>' + related.map(rubber).join('') : '<p class="notice">Для этого размера в архиве пока нет испытаний шин.</p>'}
+ <details class="card space"><summary>Другие размеры шин · ${other.length} испытаний</summary>${other.map(rubber).join('')}</details>
  <details class="card"><summary>Как интерпретировать зацеп</summary><p>Среднее замедление в долях g равно (v₀² − v₁²) / (2 · s · g), где скорость в м/с, путь в метрах. На результат влияют ABS, шины, загрузка, тормоза и воздух. Получается ориентир для проверки отклика всей машины. Сам пик трения шины остаётся неизвестным.</p><p>Для виража оценка равна v² / (R · g). Переставка с переменным радиусом не даёт такого коэффициента. По этим данным нельзя восстановить точную кривую сцепления от проскальзывания.</p></details>
  <details class="card"><summary>Все испытания в архиве · ${Object.keys(db.trials).length}</summary>${Object.values(db.trials).map(trialCard).join('')}</details>`;
       }
@@ -1493,7 +2190,8 @@
           a = estimate(v, db, r.car);
         const fuel = box(
           'Мощность и запас хода',
-          kv('Удельная мощность', unit(d.kwPerTonne, 'кВт/т')) +
+          (d.dragAreaM2 ? kv('Cx × площадь проекции', unit(d.dragAreaM2, 'м²')) : '') +
+            kv('Удельная мощность', unit(d.kwPerTonne, 'кВт/т')) +
             kv('Удельный момент', unit(d.nmPerTonne, 'Н·м/т')) +
             kv('Момент при пике мощности', unit(d.powerTorqueNm, 'Н·м')) +
             kv('Мощность при пике момента', unit(d.kwAtPeakTorque, 'кВт')) +
@@ -1547,6 +2245,28 @@
           })
           .join('');
         const rot = a.inertiaKgM2;
+        const weighed = r.car.trials.map((id) => [id, db.trials[id]]).filter(([, t]) => t.values.frontPairKg);
+        const bounds = a.frontBounds?.length
+          ? `<div class="notice"><h3>Границы доли на передней оси</h3>
+          ${a.frontBounds.map((b) => kv(esc(b.bodyCode), num(b.minPct) + '–' + unit(b.maxPct, '%'))).join('')}
+          <p>Получены из диапазонов нагрузки при разном оснащении. Нижняя граница использует лёгкий перед и тяжёлый зад, верхняя наоборот. Одновременность крайних значений неизвестна. Российская версия может отличаться. ${url(db.sources[db.packs[a.frontBounds[0].pack].source].url, 'Сверить таблицу')}</p></div>`
+          : '';
+        const presets = weighed.length
+          ? `<div class="notice"><b>Повторить взвешивание другой версии</b>
+          <p>Выбор переносит общую массу и долю передней оси из испытания, сбрасывает груз и ускорение. Высота центра масс остаётся оценочной.</p>
+          <div class="tools">${weighed.map(([id, t]) => `<button class="small flat" data-weighed="${id}">${esc(t.title)} · ${unit(t.values.testMassKg, 'кг')}</button>`).join('')}</div></div>`
+          : '';
+        const dimensional = a.scaledOverhangs
+          ? box(
+              'Оценка свесов',
+              kv('Передний / задний', unit([a.scaledOverhangs.frontMm, a.scaledOverhangs.rearMm], 'мм')) +
+                '<p class="note">' +
+                esc(a.scaledOverhangs.context) +
+                ' ' +
+                url(db.sources[db.packs[r.source.frontOverhangBasis].source].url, 'Открыть чертёж') +
+                '</p>',
+            )
+          : '';
         const inertial = `<div class="card"><div class="row"><h3>Моменты инерции</h3>${tag('Статистическая оценка', true)}</div>
  ${kv('Крен · продольная ось X', unit(rot.rollX, 'кг·м²'))}
  ${kv('Тангаж · поперечная ось Y', unit(rot.pitchY, 'кг·м²'))}
@@ -1563,19 +2283,20 @@
           ['acc', 'Ускорение, g', -0.6],
         ];
         return `<p class="intro">Здесь собраны геометрические расчёты и отдельный эксперимент с нагрузкой. Значения из паспорта остаются неизменными.</p>
- <div class="grid">${wheel}${fuel}</div>
+ <div class="grid">${wheel}${fuel}</div>${dimensional}
  <div class="card space"><h3>Передачи и тяга</h3>${gear}${limits}${variations}</div>${inertial}
- <div class="card"><h2>Развесовка и перенос нагрузки</h2>${tag(d.frontPct ? 'Есть данные по модели' : 'Нужна передняя доля', !d.frontPct)}
+ <div class="card"><h2>Развесовка и перенос нагрузки</h2>${tag(d.frontPct ? 'Есть данные по модели' : 'Развесовка этой версии неизвестна', !d.frontPct)}
  <p class="note">${d.frontPct ? 'Исходное распределение относится к модели в снаряжённом состоянии.' : 'Для этой версии не найдено надёжное взвешивание. Можно задать долю вручную или попробовать сценарий по статистике.'} Оценка высоты центра масс — 0,39 высоты кузова по ${url(db.sources.allen.url, 'Allen и др.')}. Это приближение по выборке NHTSA.</p>
- <div class="inputs">${params.map(([k, t, n]) => `<label>${t}<input id="load-${k}" type="number" step="any" value="${n}" placeholder="Введите"></label>`).join('')}</div>
+ ${bounds}<div class="inputs">${params.map(([k, t, n]) => `<label>${t}<input id="load-${k}" type="number" step="any" value="${n}" placeholder="Введите"></label>`).join('')}</div>
  <div class="row"><button id="fallback">Сценарий 56 / 44</button><button class="flat" id="load-reset">Сбросить</button></div>
  <p class="note">56% — медиана общей выборки Allen. Положение груза отсчитывается назад от передней оси. Знак минус у ускорения означает торможение.</p>
  ${a.relatedFront ? `<div class="notice"><button id="near" class="small" data-share="${a.relatedFront.frontPct}">Попробовать ${num(round(a.relatedFront.frontPct, 2))}% от другой версии</button><p class="note">${esc(a.relatedFront.context)} ${url(db.sources[db.packs[a.relatedFront.pack].source].url, 'Сверить источник')}</p></div>` : ''}
- <div class="result" id="load-result" aria-live="polite"></div>
+ ${presets}<div class="result" id="load-result" aria-live="polite"></div>
  <details class="space"><summary>Формулы и границы расчёта</summary><p class="note">Для базы L, массы M и доли f спереди продольная координата центра от передней оси равна L · (1 − f). При добавлении груза обе координаты усредняются с весами по массе. Продольный перенос в ньютонах равен M · a · h / L. Сила на передней оси при разгоне уменьшается на эту величину. Ровная дорога, без аэродинамики и колебаний подвески.</p><p class="note">Масса из каталога может уже учитывать водителя. Разница до полной массы ${unit(d.massMarginKg, 'кг')} относится к выбранной отправной точке. Для расчёта укажите реальное состояние машины.</p></details></div>`;
       }
       function loadInputs() {
-        const { v, d } = current;
+        const { v } = current;
+        let activeTrial;
         function calculate() {
           const [massKg, frontPct, cgHeightMm, extraKg, extraXMm, extraHeightMm, accelG] = [
             'm',
@@ -1603,7 +2324,7 @@
               wheelbaseMm: v.wheelbaseMm,
             });
             target.innerHTML =
-              tag('Сценарий · оценка', true) +
+              tag(activeTrial ? 'Сценарий по замеру · ' + activeTrial.title : 'Сценарий · оценка', true) +
               (a.totalKg > v.grossKg ? '<p class="notice">Задана масса выше паспортной полной.</p>' : '') +
               `<div class="bar"><div style="width:${Math.max(0, Math.min(100, a.staticFrontPct))}%"></div></div>
    <div class="row"><b>Перед ${unit(a.staticFrontPct, '%')}</b><b>Зад ${unit(round(100 - a.staticFrontPct, 2), '%')}</b></div>` +
@@ -1618,13 +2339,29 @@
             target.textContent = e.message;
           }
         }
-        for (const i of document.querySelectorAll('.inputs input')) i.oninput = calculate;
+        for (const i of document.querySelectorAll('.inputs input'))
+          i.oninput = () => {
+            if (i.id === 'load-m' || i.id === 'load-p') activeTrial = undefined;
+            calculate();
+          };
+        for (const button of document.querySelectorAll('[data-weighed]'))
+          button.onclick = () => {
+            const t = db.trials[button.dataset.weighed];
+            activeTrial = t;
+            $('load-m').value = t.values.testMassKg;
+            $('load-p').value = trialMath(t).testFrontPct;
+            $('load-load').value = 0;
+            $('load-acc').value = 0;
+            calculate();
+          };
         if ($('near'))
           $('near').onclick = () => {
+            activeTrial = undefined;
             $('load-p').value = $('near').dataset.share;
             calculate();
           };
         $('fallback').onclick = () => {
+          activeTrial = undefined;
           $('load-p').value = 56;
           calculate();
         };
@@ -1640,16 +2377,238 @@
         }[tab](current);
         if (tab === 'Расчёты') loadInputs();
       }
-      function compare() {
-        const list = picks.map(byId);
-        $('workspace').style.display = comparing ? 'none' : '';
-        $('comparison').hidden = !comparing;
-        if (!comparing) {
-          filter();
-          return;
+      function dusterProfile({ v }) {
+        // Проекция Duster HS. Масштаб задан по длине, оси колёс привязаны к свесам.
+        const s = 480 / v.lengthMm,
+          front = 75 + v.frontOverhangMm * s,
+          rear = front + v.wheelbaseMm * s;
+        function wheel(x) {
+          return `<g transform="translate(${x} 193)">
+            <circle r="38" fill="#10272d" stroke="#adcbc7" stroke-width="1.7"/>
+            <circle r="35.6" fill="none" stroke="#547577" stroke-width="2.4" stroke-dasharray="2.5 2"/>
+            <circle r="28" fill="none" stroke="#386265"/>
+            <circle r="22.6" fill="#18383e" stroke="#deefe9" stroke-width="2.5"/>
+            ${Array.from({ length: 5 }, (_, i) => `<g transform="rotate(${i * 72})"><path d="M-5 -4L-6 -20L-2 -21L0 -12L2 -21L6 -20L5 -4Z" fill="#a7c7c1"/><circle cy="-7" r="1.3" fill="#113438"/></g>`).join('')}
+            <circle r="5.6" fill="#d2e7dc" stroke="#759995" stroke-width="2"/>
+          </g>`;
         }
-        const first = `<div class="compare"><div class="row"><div><div class="eyebrow">Лайфбон / автопарк</div><h1>Сравнение версий</h1></div><button id="back">← В каталог</button></div>`;
-        const head = `<div class="row compareHead"><p class="muted">Выбрано ${list.length} из 4. Буквы у значений паспорта открывают источники.</p><div class="tools"><label class="inline"><input type="checkbox" id="diff" ${onlyDiff ? 'checked' : ''}>Только различия</label><button class="flat" id="clear">Очистить</button></div></div>`;
+        return `<svg role="img" aria-label="Схема Renault Duster, длина ${v.lengthMm} мм, база ${v.wheelbaseMm} мм" viewBox="0 0 630 294" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="panel" x1="0" x2="0" y1="0" y2="1">
+              <stop stop-color="#88c6b6"/><stop offset=".46" stop-color="#579d92"/><stop offset=".51" stop-color="#488d83"/><stop offset=".83" stop-color="#265d5f"/><stop offset="1" stop-color="#346561"/>
+            </linearGradient>
+            <linearGradient id="glass" x1="0" y1="0" x2="1" y2=".6">
+              <stop stop-color="#326065"/><stop offset="1" stop-color="#0e3036"/>
+            </linearGradient>
+          </defs>
+          <g fill="none" stroke="#99c9be" stroke-width="1">
+            <path d="M75 26H555M75 21V31M555 21V31M53 231H578M${front} 252H${rear}M${front} 247v10M${rear} 247v10"/>
+            <path d="M75 31V231M555 31V231M${front} 231V247M${rear} 231V247" stroke-dasharray="3 5"/>
+          </g>
+          <g fill="#e1f4ec" font-family="Segoe UI, Arial" text-anchor="middle" font-size="15" font-weight="600">
+            <text x="315" y="19">Длина ${num(v.lengthMm)} мм</text>
+            <text x="315" y="246" fill="#c6f497">База ${num(v.wheelbaseMm)} мм</text>
+            <text x="315" y="280" font-size="15" letter-spacing=".9">RENAULT DUSTER   ·   2.0 AT   ·   4×4</text>
+          </g>
+          <g stroke-linejoin="round" stroke-linecap="round">
+            <path d="M101 165H534L499 199L138 203Z" fill="#0c282f"/>
+            <path d="M242 58L275 44L296 42H467Q483 42 503 54L490 56L466 47H298L263 58Z" stroke="#c7e9dd" stroke-width="1.4" fill="#396568"/>
+            <path d="M267 54L283 45H310L318 53 M452 52L454 45H471L491 54" fill="#24494a" stroke="#92b9af"/>
+            <path d="M75 178L75 153L80 146L82 128Q83 118 101 114Q131 106 180 104L226 72Q248 57 270 54Q301 48 432 50L488 52Q503 53 512 58L530 58L528 64L519 66L540 111L548 135L548 148L555 154V179L536 190L508 198L507 181Q504 150 465 149Q426 149 420 184L418 207H212L210 183Q205 148 166 149Q129 149 123 180L121 200L91 193L79 187Z" fill="url(#panel)" stroke="#d0ebe1" stroke-width="2"/>
+            <path d="M84 124L130 113L195 107L241 73Q255 62 289 58Q358 54 486 58L504 61L524 105L207 117L189 110" fill="none" stroke="#bee1d9" stroke-width="1.2"/>
+            <path d="M207 109L248 75Q258 64 288 62L341 61L337 108Z M353 61L431 61L440 103L350 107Z M444 61L487 62Q495 63 500 69L515 99L454 102Z" stroke="#c5e1d7" stroke-width="1.3" fill="url(#glass)"/>
+            <path d="M287 63L258 108H272L300 63ZM380 63L355 105H363L390 63ZM477 65L455 100H462L484 65Z" fill="#c6f9ee" opacity=".12"/>
+            <path d="M182 103L226 72L253 59L195 103Z M258 90H263L257 103L225 107Z" fill="#193e43"/>
+            <path d="M216 109L223 103L223 94Q224 90 233 90L243 93L244 100L238 103L225 103L218 111Z" fill="#b0d1c6" stroke="#214a4b" stroke-width="2"/>
+            <path d="M223 115L212 132L219 187H342L345 110 M350 110L348 187H409L441 140L444 113 M452 111L469 133L512 134" stroke="#194d50" fill="none" stroke-width="1.4"/>
+            <path d="M213 134L441 125L426 148L367 155L223 165Z" fill="#85b5a8" opacity=".25"/>
+            <path d="M130 131L504 114 M225 179L405 174" stroke="#a8d1c5" fill="none" stroke-width="1.6"/>
+            <path d="M311 125H327M414 121H430" stroke="#173c40" stroke-width="6"/>
+            <path d="M311 124H327M414 120H430" stroke="#cfdfd2" stroke-width="3"/>
+            <rect x="484" y="119" width="17" height="13" rx="3" stroke="#1b585a" fill="none"/>
+            <path d="M83 125L132 119L126 132L105 143L81 143Z" fill="#e7f5cb" stroke="#285658" stroke-width="2"/>
+            <path d="M92 127L102 141M105 126L117 137" stroke="#789d87" stroke-width="2"/>
+            <path d="M529 99L540 111L548 135L547 145L530 144L523 121Z" fill="#eb9567" stroke="#fdd9b7" stroke-width="1.2"/>
+            <path d="M526 121L543 121L545 130H529Z" fill="#ffe4c8"/>
+            <path d="M76 157L116 152L120 197L87 190L76 182Z M514 154L554 155V178L532 190L506 197Z" fill="#234549" stroke="#aac4bc" stroke-width="1.2"/>
+            <path d="M77 179L112 185L115 196L90 190L77 184Z M514 187L546 178L528 190L512 194Z" fill="#a3bfb7"/>
+            <circle cx="92" cy="168" r="6.5" stroke="#8baa9f" stroke-width="3" fill="#eeffce"/>
+            <path d="M523 165L552 162" stroke="#fa9a73" stroke-width="4"/>
+            <path d="M115 198Q116 143 154 141Q209 133 216 181L219 193H412L415 178Q420 138 464 139Q507 138 514 177L516 196L506 199Q505 151 465 151Q422 152 420 206H211Q210 149 166 151Q126 151 123 201Z" stroke="#98bcb2" stroke-width="1.6" fill="#1e4146"/>
+            <path d="M221 200H411" stroke="#87afa1" stroke-width="3.3"/>
+            ${wheel(front)}${wheel(rear)}
+          </g>
+        </svg>`;
+      }
+      // В каждой строке задаём одну машину для быстрого просмотра и версии для сравнения.
+      const selections = [
+        ['polo', 'V', 'polo-167363', 'Седан, включая GT', 'МКПП и DSG', ['polo-167362', 'polo-167363']],
+        [
+          'focus',
+          'II',
+          'focus-64494',
+          'Три кузова на одной базе',
+          'Три кузова',
+          ['focus-64464', 'focus-64480', 'focus-64494'],
+        ],
+        ['duster', 'I', 'duster-93745', 'Бензин и дизель', '4×2 и 4×4', ['duster-93740', 'duster-93741']],
+        [
+          '2114',
+          'Самара-2',
+          '2114-77740',
+          'Хэтчбек, 8 и 16 клапанов',
+          'Четыре мотора',
+          ['2114-77740', '2114-77744', '2114-77746', '2114-77747'],
+        ],
+        [
+          'camry',
+          'XV55',
+          'camry-77606',
+          'Углы выворота колёс',
+          '2.0, 2.5 и 3.5',
+          ['camry-77603', 'camry-77606', 'camry-77607'],
+        ],
+        [
+          'corolla',
+          'E150',
+          'corolla-60794',
+          'Нагрузки на оси',
+          'МКПП и АКПП',
+          ['corolla-60793', 'corolla-60794'],
+        ],
+      ];
+      let demo = null;
+      const iconCompare =
+        '<svg aria-hidden="true" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6H18L14 2M18 14H2L6 18"/></svg>';
+      function renderCover() {
+        const sourceCount = new Set([...Object.values(db.sources), ...db.variants].map((x) => x.url)).size;
+        const showcase = rows.filter((r) => r.model.batch === 2);
+        const peak = Math.max(
+          ...selections.map(([id]) => showcase.filter((r) => r.car.family === id).length),
+        );
+        const tests = (key) => db.trials[key].values;
+        const delta = (k) => tests('camLoad')[k] - tests('camCurb')[k];
+        const count = Object.keys(db.models).length;
+        const date = new Intl.DateTimeFormat('ru-RU', {
+          year: 'numeric',
+          month: 'long',
+          day: 'numeric',
+          timeZone: 'UTC',
+        }).format(new Date(db.asOf));
+        const bar = (n) =>
+          `<span aria-hidden="true" class="bar" style="--width:${(100 * n) / peak}%"></span>`;
+        const line = ([family, series, id, note, label], index) => {
+          const cars = showcase.filter((r) => r.car.family === family);
+          const model = byId(id).model;
+          const years =
+            Math.min(...cars.map((r) => +r.car.start.slice(0, 4))) +
+            '–' +
+            Math.max(...cars.map((r) => +r.car.end.slice(0, 4)));
+          const span = (key) => {
+            const values = cars.map((r) => r.v[key]);
+            const low = Math.min(...values),
+              high = Math.max(...values);
+            return low === high ? num(low) : num(low) + '–' + num(high);
+          };
+          return `<div class="modelRow">
+      <button class="flat modelLink" data-open="${id}" title="Открыть карточку · ${esc(heading(byId(id).car))}">${esc(model.name)}<span>${esc(series)}<i class="years"> · ${years}</i></span></button>
+      <span class="value quantity"><b>${cars.length}</b><i> ${cars.length % 10 === 2 ? 'версии' : 'версий'}</i>${bar(cars.length)}</span>
+      <span class="value power">${span('powerHp')}<i> л.с.</i></span>
+      <span class="value sizeInfo">${span('lengthMm')}<i> мм</i></span>
+      <span class="feature">${esc(note)}</span>
+      <button class="flat versus" data-demo="${index}" aria-label="Сравнить · ${esc(model.name)} · ${esc(label)}">${iconCompare}${esc(label)}</button>
+    </div>`;
+        };
+        const study = (name, number, body, id, tabTitle, action, key, title) => `<article class="insight">
+    <small>${name}</small><b>${number}</b><p>${body}</p>
+    <div class="row"><button class="flat" data-open="${id}" data-section="${tabTitle}">${action} →</button>${url(db.sources[key].url, title)}</div>
+  </article>`;
+        $('overview').innerHTML = `
+    <div class="headline">
+      <div class="copy">
+        <div class="edition"><span class="paperBrand">Лайфбон</span>Выпуск 02 · ${esc(date)}</div>
+        <h1>Автопарк России</h1>
+        <p><b>${count}</b> моделей<em>·</em><b>${rows.length}</b> комплектаций<em>·</em><b>${sourceCount}</b> источник</p>
+        <div class="cta"><button id="openNew">Новые машины →</button><button id="openAll">Весь каталог</button></div>
+        <div class="printStats">${keyCombinations.size} сочетаний агрегатов &nbsp; / &nbsp; ${Object.keys(db.trials).length} испытаний &nbsp; / &nbsp; ${Object.keys(db.fields).length} полей</div>
+      </div>
+      <button class="blueprint" data-open="duster-93745" aria-label="Открыть Renault Duster 2.0 AT 4×4">${dusterProfile(byId('duster-93745'))}</button>
+    </div>
+    <div class="sectionHeading"><h2>Шесть новых моделей</h2><span>${showcase.length} новые комплектации · ${rows.length - showcase.length} в первом выпуске</span></div>
+    <div class="modelList">
+      <div class="modelRow columnNames"><span>Модель</span><span>Версии</span><span>Мощность, л.с.</span><span>Длина, мм</span><span class="feature">Особенности</span><span>Сравнить</span></div>
+      ${selections.map(line).join('')}
+    </div>
+    <div class="sectionHeading"><h2>Что показали испытания</h2><span>Замеры относятся к конкретным машинам и условиям заезда</span></div>
+    <div class="insightGrid">
+      ${study('Разгон · Volkswagen Polo GT', num(tests('gtManual').zero100S) + ' и ' + num(tests('gtDsg').zero100S) + ' с', 'Разгон до 100 км/ч на механике и с DSG. В паспортах обеих версий указано ' + num(byId('polo-167363').v.zero100S) + ' с.', 'polo-167363', 'Испытания', 'К замерам', 'poloGt', 'Авторевю')}
+      ${study('Торможение · Renault Duster 2.0 AT', num(tests('dustAt').brake100to0M) + ' м', 'Тормозной путь со 100 км/ч на шинах 215/65 R16. Выбег с 50 км/ч до остановки составил ' + num(tests('dustAt').coast50to0M) + ' м.', 'duster-93745', 'Испытания', 'К заезду', 'dusT', 'Авторевю')}
+      ${study('Нагрузки на оси · Toyota Camry, США', '+' + num(delta('axleRearKg')) + ' кг сзади', 'При загрузке ' + num(tests('camLoad').ballastKg) + ' кг в багажник передняя ось разгрузилась на ' + num(-delta('axleFrontKg')) + ' кг. В отчёте есть масса на каждом колесе.', 'camry-77606', 'Расчёты', 'В калькулятор', 'camNht', 'NHTSA')}
+    </div>
+    <footer><span>Для игровой физики. Свесы Polo оценены по чертежу, высота центра масс — по статистике.</span><span>Выбор моделей ${url(db.sources.rf.url, 'Парк РФ')} ${url(db.sources.msk.url, 'Москва')} ${url(db.sources.rfSUV.url, 'Кроссоверы')}</span></footer>`;
+      }
+      function displayPage(page) {
+        $('overview').hidden = page !== 'overview';
+        $('workspace').hidden = page !== 'workspace';
+        $('comparison').hidden = page !== 'comparison';
+        $('home').setAttribute('aria-pressed', String(page === 'overview'));
+        $('browse').setAttribute('aria-pressed', String(page === 'workspace'));
+        comparing = page === 'comparison';
+        window.scrollTo(0, 0);
+      }
+      function showOverview() {
+        demo = null;
+        displayPage('overview');
+        try {
+          history.replaceState(null, '', '#overview');
+        } catch {}
+      }
+      function showCatalog(id, section = 'Паспорт', fresh = false) {
+        demo = null;
+        displayPage('workspace');
+        if (id) {
+          current = byId(id);
+          view = 'side';
+          tab = section;
+          clearFilters();
+          $('newBatch').checked = fresh;
+        }
+        filter();
+        if (id && section !== 'Паспорт')
+          document.querySelector('#detail .tabs')?.scrollIntoView({ block: 'start' });
+      }
+      $('overview').onclick = (e) => {
+        const button = e.target.closest('button');
+        if (!button) return;
+        const { open, section } = button.dataset;
+        if (button.id === 'openAll') showCatalog('logan-75560');
+        if (button.id === 'openNew') showCatalog(selections[0][2], 'Паспорт', true);
+        if (open) {
+          showCatalog(open, section);
+          if (open === 'camry-77606' && section === 'Расчёты') {
+            document.querySelector('[data-weighed="camLoad"]').click();
+            $('load-result').scrollIntoView({ block: 'center' });
+          }
+        }
+        if (button.dataset.demo != null) {
+          const [family, , , , label, ids] = selections[+button.dataset.demo];
+          demo = { ids, label: db.models[family].name + ' · ' + label, onlyDiff: true };
+          displayPage('comparison');
+          compare();
+        }
+      };
+      $('home').onclick = showOverview;
+      $('browse').onclick = () => showCatalog();
+
+      function compare() {
+        const list = (demo?.ids ?? picks).map(byId);
+        const diff = demo?.onlyDiff ?? onlyDiff;
+        const first = `<div class="compare"><div class="row"><div><div class="eyebrow">Лайфбон / автопарк</div><h1>${demo ? esc(demo.label) : 'Сравнение версий'}</h1></div><button id="back">← ${demo ? 'К обзору' : 'В каталог'}</button></div>`;
+        const caption = demo
+          ? 'Готовое сравнение. Ваш список сохранён. Нажмите на модель, чтобы открыть паспорт.'
+          : 'Выбрано ' + list.length + ' из 4. Буквы у значений паспорта открывают источники.';
+        const head = `<div class="row compareHead"><p class="muted">${caption}</p><div class="tools"><label class="inline"><input type="checkbox" id="diff" ${diff ? 'checked' : ''}>Только различия</label>${demo ? '' : '<button id="clear" class="flat">Очистить</button>'}</div></div>`;
+
         let body = '',
           n = 0;
         for (const g of groups) {
@@ -1657,7 +2616,7 @@
           for (const [k, [group, label, u]] of Object.entries(db.fields)) {
             if (g !== group || !list.some((r) => k in r.v)) continue;
             const difference = new Set(list.map((r) => JSON.stringify(r.v[k]))).size > 1;
-            if (onlyDiff && !difference) continue;
+            if (diff && !difference) continue;
             section += `<tr class="${difference ? 'diff' : ''}"><td>${esc(label)}${u ? ', ' + esc(u) : ''}</td>${list.map((r) => `<td>${k in r.v ? fmt(r.v[k]) + partLink(r, k) : '—'}</td>`).join('')}</tr>`;
             n++;
           }
@@ -1666,6 +2625,7 @@
         }
         const calcRows = [
           ['Номинальный диаметр, мм', (r) => r.d.wheelFront.diameterMm],
+          ['Cx × площадь проекции, м²', (r) => r.d.dragAreaM2],
           ['Передняя доля, %', (r) => r.d.frontPct],
           ['Удельная мощность, кВт/т', (r) => r.d.kwPerTonne],
           ['Сумма свесов, мм', (r) => r.d.overhangTotalMm],
@@ -1676,14 +2636,14 @@
           ['Рыскание Iz, оценка, кг·м²', (r) => estimate(r.v).inertiaKgM2.yawZ],
         ];
         const extra = calcRows
-          .filter(([, f]) => !onlyDiff || new Set(list.map(f)).size > 1)
+          .filter(([, f]) => !diff || new Set(list.map(f)).size > 1)
           .map(
             ([label, f]) => `<tr><td>${label}</td>${list.map((r) => `<td>${fmt(f(r))}</td>`).join('')}</tr>`,
           )
           .join('');
         if (extra)
           body += `<tr class="section"><td>Расчёты</td><td colspan="${list.length}"></td></tr>` + extra;
-        const grid = `<div class="scroller"><table style="min-width:${175 + list.length * 205}px"><thead><tr><th>${n} полей<br><small>— Нет данных</small></th>${list.map((r) => `<th><button class="plain" data-read="${r.id}">${esc(r.model.name)}</button><br>${esc(r.car.trim)} · ${r.v.powerHp} л.с.<br><small>${period(r.car)}</small><br><button data-rm="${r.id}" class="flat small">Убрать ×</button></th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
+        const grid = `<div class="scroller"><table style="min-width:${175 + list.length * 205}px"><thead><tr><th>${n} полей<br><small>— Нет данных</small></th>${list.map((r) => `<th><button class="plain" data-read="${r.id}">${esc(r.model.name + (r.model.shape === 'multi' ? ' · ' + r.v.body : ''))}</button><br>${esc(r.car.trim)} · ${r.v.powerHp} л.с.<br><small>${period(r.car)}</small>${demo ? '' : `<br><button data-rm="${r.id}" class="flat small">Убрать ×</button>`}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>`;
         $('comparison').innerHTML =
           first +
           head +
@@ -1692,20 +2652,19 @@
             : '') +
           (list.length ? grid : '') +
           '</div>';
-        $('back').onclick = () => {
-          comparing = false;
-          compare();
-        };
+        $('back').onclick = () => (demo ? showOverview() : showCatalog());
         $('diff').onchange = (e) => {
-          onlyDiff = e.target.checked;
+          if (demo) demo.onlyDiff = e.target.checked;
+          else onlyDiff = e.target.checked;
           compare();
         };
-        $('clear').onclick = () => {
-          picks = [];
-          onlyDiff = false;
-          update();
-          compare();
-        };
+        if (!demo)
+          $('clear').onclick = () => {
+            picks = [];
+            onlyDiff = false;
+            update();
+            compare();
+          };
         for (const b of document.querySelectorAll('[data-rm]'))
           b.onclick = () => {
             picks = picks.filter((id) => b.dataset.rm !== id);
@@ -1715,20 +2674,19 @@
           };
         for (const b of document.querySelectorAll('[data-read]'))
           b.onclick = () => {
-            current = byId(b.dataset.read);
-            tab = 'Паспорт';
-            comparing = false;
-            reset();
-            compare();
+            showCatalog(b.dataset.read);
           };
       }
       $('compare').onclick = () => {
-        comparing = !comparing;
+        if (comparing && !demo) return showCatalog();
+        demo = null;
+        displayPage('comparison');
         compare();
-        window.scrollTo(0, 0);
       };
       update();
-      filter();
+      renderCover();
+      if (byId(location.hash.slice(1))) showCatalog();
+      else showOverview();
     </script>
   </body>
 </html>
