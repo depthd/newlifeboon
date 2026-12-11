@@ -134,7 +134,7 @@ export function blockCurbs(
   const curbs: Curb[] = [],
     ramps: Ramp[] = [];
   const poly = inset(block.poly, block.widths);
-  const links = [...routes.filter((l) => l.kind === 'drive'), ...crossings, ...shoreline];
+  const links = [...routes.filter((l) => l.kind === 'drive' || l.walkRole === 'arrival'), ...crossings, ...shoreline];
   for (let i = 0; i < poly.length; i++) {
     const a = poly[i],
       b = poly[(i + 1) % poly.length],

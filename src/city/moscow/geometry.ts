@@ -32,6 +32,8 @@ export interface Building {
   poly: P[];
   floors: number;
   doors: P[];
+  /** From a reachable vehicle stop to a residential door, in walking order. */
+  arrivals?: { doorIndex: number; stop: P; street: boolean; walk: P[] }[];
   historicPart?: 'street-house' | 'court-wing' | 'service';
   partyNeighbour?: string;
   /** Optional independent street lease in a historic courtyard house. */

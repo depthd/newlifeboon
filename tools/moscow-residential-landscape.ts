@@ -59,7 +59,7 @@ for (const seed of process.argv.includes('--quick') ? fixed.slice(0, 1) : [...fi
       assert(owner.entrances[bed.door].linkIndex !== null);
       if (bed.rail) {
         value.rails++;
-        assert.equal(block.fabric, 'micro');
+        assert.ok(block.fabric === 'micro' || block.fabric === 'center');
         assert(inside(bed.rail.a, bed.poly) && inside(bed.rail.b, bed.poly));
       }
       for (const l of links) {

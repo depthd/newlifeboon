@@ -26,7 +26,7 @@ export interface Link {
   kind: 'sidewalk' | 'drive' | 'foot' | 'crossing';
   widthM?: number;
   finish?: 'asphalt';
-  walkRole?: 'front-walk' | 'kerb-cut' | 'desire' | 'promenade';
+  walkRole?: 'front-walk' | 'kerb-cut' | 'desire' | 'promenade' | 'arrival';
   surveyRole?: 'mapped' | 'street-join' | 'entrance';
   /** Yard end shared by the two legs of a surveyed driveway entrance. */
   surveyDriveEnd?: P;
@@ -40,7 +40,7 @@ interface Barrier {
   bottom: number;
 }
 
-function barrier(poly: P[]): Barrier {
+export function barrier(poly: P[]): Barrier {
   return {
     poly,
     left: Math.min(...poly.map((p) => p.x)),
@@ -49,7 +49,7 @@ function barrier(poly: P[]): Barrier {
     bottom: Math.max(...poly.map((p) => p.z)),
   };
 }
-function open(a: P, b: P, walls: Barrier[], clearance: number): boolean {
+export function open(a: P, b: P, walls: Barrier[], clearance: number): boolean {
   const x0 = Math.min(a.x, b.x) - clearance,
     x1 = Math.max(a.x, b.x) + clearance;
   const z0 = Math.min(a.z, b.z) - clearance,
@@ -62,7 +62,7 @@ function open(a: P, b: P, walls: Barrier[], clearance: number): boolean {
   }
   return true;
 }
-function join(p: P, link: Link, links: Link[]) {
+export function join(p: P, link: Link, links: Link[]) {
   if (dist(link.a, p) < 1e-5 || dist(link.b, p) < 1e-5) return;
   links.push({ ...link, a: p });
   link.b = p;
@@ -128,7 +128,7 @@ function roundDriveways(links: Link[], walls: Barrier[], interior: P[], keep: Re
       if (links[i].kind === 'drive' && dist(links[i].a, links[i].b) < 0.03) links.splice(i, 1);
   }
 }
-function facadeNormal(door: P, poly: P[]): P {
+export function facadeNormal(door: P, poly: P[]): P {
   let nearest = Infinity,
     normal = { x: 0, z: 0 };
   const winding = Math.sign(
@@ -150,7 +150,7 @@ function facadeNormal(door: P, poly: P[]): P {
   return normal;
 }
 /** Use a visibility graph only for a hidden entrance. Clearance keeps paths off corners. */
-function detour(start: P, end: P, walls: Barrier[], boundary: P[], clearance: number): P[] {
+export function detour(start: P, end: P, walls: Barrier[], boundary: P[], clearance: number): P[] {
   const nodes = [start, end];
   for (const w of walls) {
     const poly = w.poly;
@@ -284,7 +284,7 @@ function serveHousingRows(
       x: d.x + row.normal.x * v + tangent.x * t,
       z: d.z + row.normal.z * v + tangent.z * t,
     });
-    for (const offset of [8.4, 10.6, 13]) {
+    for (const offset of [6.5, 8.4, 10.6, 13]) {
       const strips: P[][] = [];
       let span: P[] = [];
       for (const d of row.doors) {

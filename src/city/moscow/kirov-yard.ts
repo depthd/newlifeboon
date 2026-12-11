@@ -102,7 +102,7 @@ export function kirovYard(block: Block, seed: number, fiveStorey = false) {
   const accessDraw = layoutRandom();
   const accessType = accessDraw < 1 / 3 ? 'turnaround' : accessDraw < 2 / 3 ? 'corner' : 'loop';
   const loop = accessType === 'loop', corner = accessType === 'corner', terminal = accessType === 'turnaround';
-  const crossing = 60, turn = 119, terminus = turn + 10;
+  const crossing = 60, turn = 119, terminus = Math.max(turn + 10, doorXs[doorXs.length-1] + 1.4);
   const westWing = fiveStorey && !corner;
   if (westWing) houses.push({
     id:'kirov-end-wing',kind:'house',floors:5,poly:box(8.7,73.4,19.5,99.8),
@@ -186,7 +186,7 @@ export function kirovYard(block: Block, seed: number, fiveStorey = false) {
     });
   }
   if (terminal) {
-    // T-shaped head. The last stairwells face a foot-only continuation to the second street-side walk.
+    // Keep the turning head beyond the last stair, with a footway to the next street.
     path([at(terminus,lane), at(terminus,headZ)], 'drive');
     path([at(terminus-headHalf,headZ),at(terminus,headZ),at(terminus+headHalf,headZ)], 'drive');
     path([at(turn,74),at(terminus+10,74),at(farGate,walk)], 'foot');
@@ -217,6 +217,12 @@ export function kirovYard(block: Block, seed: number, fiveStorey = false) {
   path([at(42, 107), at(42, 101)], 'foot');
   path([at(89, 107), at(89, 101)], 'foot');
   path([at(turn,94.15),at(140,94.15),at(140,96)], 'foot',1.8,'asphalt');
+  // The paths behind the recreation plots also serve the rear stairwells.
+  // Feed them from the side streets, keeping traffic out of the play area.
+  const east=block.poly[1].x-origin.x;
+  path([at(0,102.2),at(23.6,102.2),at(34,101.7),at(42,101.7),at(89,101.7),at(92,101.7)],'drive',3.4);
+  if(westWing) path([at(23.6,102.2),at(23.6,93.2),at(23.6,81.4)],'drive',3.4);
+  path([at(east,94.05),at(140,94.05),at(137.6,94.05)],'drive',3.2);
   const banks: PlantedBank[] = [];
   const soilMargins: P[][] = [];
   const islands: P[][] = [],
@@ -354,9 +360,9 @@ export function kirovYard(block: Block, seed: number, fiveStorey = false) {
   }
   if (fiveStorey) {
     // At the older slabs the service lane and the path at the doors have
-    // different edges. Pedestrian openings remain opposite the two crossings.
+    // different edges. Interrupt the planting at stairwells and crossings.
     const end=terminal ? terminus-3.1 : high;
-    const gaps=[low-1.6,...[crossing,turn].filter(x=>x>low+2 && x<end-2),end+1.6];
+    const gaps=[low-1.6,...[crossing,turn,...doorXs].filter(x=>x>low+2 && x<end-2),end+1.6].sort((a,b)=>a-b);
     for(let i=1;i<gaps.length;i++) {
       const a=gaps[i-1]+1.6,b=gaps[i]-1.6;
       if(b-a<2.8) continue;
@@ -404,9 +410,9 @@ export function kirovYard(block: Block, seed: number, fiveStorey = false) {
   garden(118, 106, 125, 124);
   garden(63, 76, 76, 77.7,false,fiveStorey ? 1 : 0);
   garden(80, 76, 91, 77.7,false,fiveStorey ? 1 : 0);
-  garden(9, 102.5, 37, 105.6);
-  garden(45, 102.4, 85, 105.6);
-  garden(92, 102.4, 115, 105.6);
+  garden(9, 104.1, 37, 105.8);
+  garden(45, 103.55, 85, 105.8);
+  garden(94.2, 103.55, 115, 105.8);
   // The paths divide the recreation court into banks, a waiting bay and gate
   // throats. Keep roots on the land side of each clear foot route.
   const gateWalk = (restWest+restEast)/2;
@@ -467,8 +473,8 @@ export function kirovYard(block: Block, seed: number, fiveStorey = false) {
   }
   const pavement: PavedPlot[] = [];
   // Each walk panel is split at both shoulders of its actual dropped kerb.
-  const dropCentres = [gate, crossing, turn, farGate];
-  const dropHalf = [2.6, 1.05, 1.05, 2.6];
+  const dropCentres = [gate, crossing, turn, farGate,...doorXs];
+  const dropHalf = [2.6, 1.05, 1.05, 2.6,...doorXs.map(()=>1.05)];
   const walkRise = (u: number) =>
     0.052 +
     0.132 * Math.min(1, ...dropCentres.map((x, i) => Math.max(0, (Math.abs(x - u) - dropHalf[i]) / 1.4)));

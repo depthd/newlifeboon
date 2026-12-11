@@ -62,7 +62,7 @@ export function districtFacades(plan: District, courtHouses: ReadonlySet<string>
       streetBlock: plan.blocks[b.blockId], addressPlaque: plan.addresses.buildings[b.id]?.plaque } satisfies FacadeBuilding;
     return b.sections?.length ? b.sections.map((s, i) => ({
       ...base, id: b.id + '-' + i, parentId: b.id, poly: s.poly,
-      doors: [s.entry, ...(s.frontage.door ? [s.frontage.door] : [])],
+      doors: [s.entry, ...(s.frontage.door ? [s.frontage.door] : []), ...(s.streetEntry ? [s.streetEntry] : [])],
       floors: s.floors, heightM: s.height, eavesM: s.height - 0.55, storefront: s.storefront, finish: s.material,
     })) : [base];
   });

@@ -34,6 +34,8 @@ export interface EstateSection {
   height: number;
   material: string;
   entry: P;
+  /** Second residential door to the same stairwell, outside the protected court. */
+  streetEntry?: P;
   frontage: Segment & { use: FrontUse; door?: P };
 }
 export interface EstateBuilding extends Building {
@@ -58,6 +60,7 @@ export interface EstateFabric {
   passages: EstatePassage[];
   /** Open land separating courts in large blocks. */
   promenades: P[][];
+  protectedParcels: P[][];
 }
 
 const profiles = {
@@ -271,11 +274,11 @@ function house(
   };
 }
 
-function courtyard(lot: P[], depth: number, passages: EstatePassage[], rng: Random): Yard[] {
+function courtyard(lot: P[], depth: number, passages: EstatePassage[], rng: Random, protectedCourt: boolean): Yard[] {
   let core = inset(lot, depth + 7);
   if (area(core) < 520) {
     // A compact court keeps pedestrian aprons along the façades and clear landings at both gates.
-    core = inset(lot, depth + 3.6);
+    core = inset(lot, depth + (protectedCourt ? 3.6 : 6.3));
   }
   for (const p of passages) {
     const axis = frame(p.a, p.b);
@@ -326,7 +329,7 @@ export function estateFabric(
   housingClass: HousingClass,
   reserveArrival = false,
 ): EstateFabric {
-  const out: EstateFabric = { buildings: [], yards: [], passages: [], promenades: [] };
+  const out: EstateFabric = { buildings: [], yards: [], passages: [], promenades: [], protectedParcels: [] };
   if (
     !convex(block.poly) ||
     block.widths.length !== block.poly.length ||
@@ -425,14 +428,23 @@ export function estateFabric(
             random,
           );
           if (!fits(building.poly, cell, blocked, 1)) continue;
+          if (reserveArrival) {
+            // Append doors after the original indices used by apartments and leases.
+            for (const section of building.sections) {
+              const { a, b, door } = section.frontage;
+              section.streetEntry = mix(a, b, door ? 0.73 : 0.5);
+              building.doors.push(section.streetEntry);
+            }
+          }
           blocked.push(building.poly);
           out.buildings.push(building);
         }
       }
     }
     if (out.buildings.length > first) {
+      if (reserveArrival) out.protectedParcels.push(cell);
       out.passages.push(...passages);
-      out.yards.push(...courtyard(cell, depth, passages, random));
+      out.yards.push(...courtyard(cell, depth, passages, random, reserveArrival));
     }
   }
   return out;

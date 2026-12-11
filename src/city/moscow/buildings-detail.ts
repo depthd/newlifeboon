@@ -19,6 +19,8 @@ type Mode = 'center' | 'micro';
 type Era = 'pre1917' | '1917-1955' | '1956-1970' | '1971-1991' | 'post1991';
 export interface Entrance {
   doorIndex: number;
+  /** The other exterior door of a through lobby uses the original apartment directory. */
+  primaryDoorIndex?: number;
   at: P;
   edgeIndex: number;
   outward: P;

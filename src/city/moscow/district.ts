@@ -1,5 +1,6 @@
 import { visitorParking } from './visitor-parking.ts';
-import type { ParkingCourt } from './courtyard.ts';
+import { planDoorArrivals } from './door-arrivals.ts';
+import { trunkDiameter, type ParkingCourt } from './courtyard.ts';
 import { courtPlanting } from './court-planting.ts';
 import { planCourtFloor, plantCourtFloor } from './court-floor.ts';
 import { addCourtGrounds, completeCourtWalks } from './court-walks.ts';
@@ -27,6 +28,7 @@ import {
   dist,
   mix,
   project,
+  rect,
   streetProfile,
   type Street,
   type P,
@@ -133,44 +135,51 @@ function districtLayout(mode: Mode, seed: number, landscape: Landform = 'auto', 
       зерно(seed ^ Math.imul(districtX + 1, 0x863b) ^ Math.imul(districtZ + 1, 0xa051))() < 0.74
     );
   });
-  const parcels = blocks.map((block) => {
+  type CityBlock=(typeof blocks)[number];
+  function makeParcel(block:CityBlock, attempt=0) {
     const mapped = surveyed.get(block.id);
     if (mapped) return { buildings: mapped.buildings, yards: mapped.yards };
     if (pilot && block.id === 4) return {buildings:pilot.buildings,yards:pilot.yards};
-    const random = зерно(seed ^ Math.imul(block.id + 1, 0x45d9f3b));
+    const random = зерно(seed ^ Math.imul(block.id + 1, 0x45d9f3b) ^ Math.imul(attempt,0x12641ab));
     if (block.use === 'park') return { buildings: [] as Building[], yards: [] as Yard[] };
     if (olderBlocks.has(block.id)) {
       const parcel = fiveStoreyFabric(block,random,seed);
       if (parcel.buildings.length) return parcel;
     }
     if (block.fabric === 'estate' && block.use !== 'education') {
-      const estate = estateFabric(block, random, block.housingClass, protectedAccess[block.id] && !kirov);
+      const estate = estateFabric(block, random, block.housingClass, protectedAccess[block.id]);
       if (estate.buildings.length) return estate;
     }
     return block.fabric === 'center'
       ? centerFabric(block, random, { x: site.ageCenterX, z: site.ageCenterZ },
-          at => historicRetailChance(at, block.poly, plannedStops))
+          at => historicRetailChance(at, block.poly, plannedStops), gateAllowed)
       : microFabric(
           block,
           random,
           block.use === 'education' ? 'campus' : block.use === 'employment' ? 'market' : 'residential',
         );
-  });
-  for (const block of blocks)
+  }
+  const parcels = blocks.map(block=>makeParcel(block));
+  function prepareGarden(block:CityBlock) {
     if (block.fabric === 'center' && block.use !== 'park' && !surveyed.has(block.id) && !kirov)
       sharedGardenEnds(parcels[block.id].yards, parcels[block.id].buildings);
+  }
+  blocks.forEach(prepareGarden);
   // Cluster access policies by neighbourhood. A protected estate must use the
   // gaps reserved by its footprint designer instead of a generic gate-to-gate drive.
-  const protectedPassages = parcels.map((parcel, i) => {
+  function estatePassages(i:number) {
+    const parcel=parcels[i];
     if (protectedAccess[i] && 'passages' in parcel && Array.isArray(parcel.passages))
       return (parcel as ReturnType<typeof estateFabric>).passages;
-  });
-  const residentialCourts = blocks.map((block, i) => {
+  }
+  const protectedPassages=blocks.map((_,i)=>estatePassages(i));
+  function fitCourt(block:CityBlock,i:number) {
     if (surveyed.has(i) || kirov || mode !== 'city' || block.fabric !== 'micro' || block.use !== 'residential') return null;
     const parcel = parcels[i];
     return fitResidentialCourt(block, parcel.buildings, parcel.yards, seed, gateAllowed);
-  });
-  const access = blocks.map((block, i) => {
+  }
+  const residentialCourts=blocks.map(fitCourt);
+  function initialAccess(block:CityBlock,i:number) {
     const mapped = surveyed.get(i);
     if (mapped) return mapped.links;
     if (pilot && i === 4) return pilot.links;
@@ -189,10 +198,61 @@ function districtLayout(mode: Mode, seed: number, landscape: Landform = 'auto', 
       }
     }
     return blockAccess(block, parcel.buildings, parcel.yards, block.fabric !== 'center', allowed, protectedPassages[i]);
-  });
+  }
+  const access=blocks.map(initialAccess);
   const visitorLots = new Map<number, ParkingCourt[]>();
+  const measuredTrees = new Map([...surveyed].map(([i,s])=>[i,surveyedTrees(s.meta)]));
+  const measuredFurniture = new Map([...surveyed].map(([i,s])=>
+    [i,municipalFurniture(s.meta,access[i],parcels[i].buildings,parcels[i].yards)]));
+  function serveParcel(i:number,block:CityBlock) {
+    const parcel=parcels[i];
+    if (protectedPassages[i]) {
+      const lots=visitorParking(block, parcel.buildings, parcel.yards, access[i], gateAllowed, plannedStops);
+      visitorLots.set(i,lots);
+      const estate=parcel as ReturnType<typeof estateFabric>;
+      planDoorArrivals(block,parcel.buildings,parcel.yards,access[i],gateAllowed,estate.protectedParcels,
+        lots.flatMap(l=>l.spaces.map(s=>s.poly)));
+    } else {
+      const bays=residentialCourts[i]?.bays ?? (pilot && i===4 ? pilot.lots : []);
+      const fixed=bays.flatMap(l=>l.spaces.map(s=>s.poly));
+      for (const seat of residentialCourts[i]?.frontage.seats ?? []) fixed.push(...seat.footprints);
+      for (const item of measuredFurniture.get(i) ?? [])
+        if (item.kind !== 'jumper') fixed.push(rect(item.at,item.angle,item.length,item.width));
+      const authored=pilot && i===4 ? pilot : undefined;
+      if(authored) {
+        fixed.push(...authored.seats.flatMap(s=>s.footprints),...authored.planters.map(p=>rect(p,0,1.22,1.04)));
+        fixed.push(...authored.rails.map(s=>[s.a,s.b]));
+        for(const bed of authored.banks) {
+          const w=bed.alongZ ? bed.width : bed.length, d=bed.alongZ ? bed.length : bed.width;
+          fixed.push(rect({x:bed.corner.x+w/2,z:bed.corner.z+d/2},0,w,d));
+        }
+      }
+      const stems=(measuredTrees.get(i) ?? authored?.trees ?? []).map(t=>rect(t.at,0,trunkDiameter(t),trunkDiameter(t)));
+      const driveways='driveways' in parcel ? (parcel as ReturnType<typeof centerFabric>).driveways : [];
+      planDoorArrivals(block,parcel.buildings,parcel.yards,access[i],gateAllowed,[],fixed,stems,driveways);
+    }
+  }
   for (const [i, block] of blocks.entries()) {
-    if (block.use === 'park' || surveyed.has(i) || (pilot && i === 4)) continue;
+    if (block.use === 'park') continue;
+    for (let attempt=0;;attempt++) {
+      try {
+        if (attempt) {
+          // Replan only this procedural parcel with the same fabric and access
+          // policy. Other addresses, recorded geometry and seed streams are stable.
+          parcels[i]=makeParcel(block,attempt);
+          prepareGarden(block);
+          protectedPassages[i]=estatePassages(i);
+          residentialCourts[i]=fitCourt(block,i);
+          access[i]=initialAccess(block,i);
+          visitorLots.delete(i);
+        }
+        serveParcel(i,block);
+        break;
+      } catch(error) {
+        if(!(error instanceof UnreachableDoor) || surveyed.has(i) || (pilot && i===4) || attempt>=7) throw error;
+      }
+    }
+    if (surveyed.has(i) || (pilot && i === 4)) continue;
     const profile = courtProfile(block.fabric, block.use);
     completeCourtWalks(
       block,
@@ -212,11 +272,11 @@ function districtLayout(mode: Mode, seed: number, landscape: Landform = 'auto', 
       seed + i,
       residentialCourts[i]?.meta.play,
     );
-    if (protectedPassages[i])
-      visitorLots.set(
-        i,
-        visitorParking(block, parcels[i].buildings, parcels[i].yards, access[i], gateAllowed, plannedStops),
-      );
+    for (const lot of visitorLots.get(i) ?? []) {
+        const anchor=lot.connection.at;
+        const index=access[i].findIndex(l=>l.kind==='drive' && dist(anchor,project(anchor,l.a,l.b))<0.002);
+        if(index>=0) lot.connection.driveIndex=index;
+    }
   }
   const crossings = addCrossings(blocks, streets, access, limits);
   const parks = blocks.flatMap((b, i) => {
@@ -276,11 +336,11 @@ function districtLayout(mode: Mode, seed: number, landscape: Landform = 'auto', 
   }
   const surveyFurniture: SurveyFurniture[] = [];
   for (const [i, mapped] of surveyed) {
-    const items = municipalFurniture(mapped.meta, access[i], parcels[i].buildings, parcels[i].yards);
+    const items = measuredFurniture.get(i)!;
     const equipped = new Set(items.filter(v => isSurveyEquipment(v.kind)).map(v=>v.yardIndex));
     courts[i].equipment = courts[i].equipment.filter(e => !equipped.has(e.yardIndex));
     surveyFurniture.push(...items);
-    courts[i].trees = surveyedTrees(mapped.meta); courts[i].shrubs = [];
+    courts[i].trees = measuredTrees.get(i)!; courts[i].shrubs = [];
     courts[i].parking = surveyParking(mapped.meta, access[i], parcels[i].buildings, courts[i].trees, items, fabric[i].fences);
   }
   for (const [i, court] of residentialCourts.entries()) {
@@ -414,7 +474,9 @@ function districtLayout(mode: Mode, seed: number, landscape: Landform = 'auto', 
     surveyFurniture: surveyFurniture.map(f => ({ ...f, yardIndex: f.yardIndex === null ? null : f.yardIndex + offsets[f.blockId].yard })),
     sourcePlacements: [...surveyed.values()].map(s => s.meta),
     restBays,
-    protectedCourts: protectedPassages.flatMap((passages, blockId) => passages ? [{ blockId, passages }] : []),
+    protectedCourts: protectedPassages.flatMap((passages, blockId) => passages ? [{
+      blockId, passages, parcels:(parcels[blockId] as ReturnType<typeof estateFabric>).protectedParcels,
+    }] : []),
     residentialCourts: residentialCourts.flatMap(court => court ? [court.meta] : []),
     version: 2,
     ...roads,
@@ -481,6 +543,7 @@ function districtLayout(mode: Mode, seed: number, landscape: Landform = 'auto', 
       f.buildings.map((b) => {
         const actual = parcels[i].buildings.find((original) => original.id === b.id)!;
         const modern = 'sections' in actual ? (actual as EstateBuilding) : undefined;
+        const paired = new Map(modern?.sections.filter(s=>s.streetEntry).map(s=>[s.streetEntry!, b.doors.indexOf(s.entry)]));
         const point = center(b.poly),
           type = blocks[i].fabric;
         return {
@@ -500,6 +563,7 @@ function districtLayout(mode: Mode, seed: number, landscape: Landform = 'auto', 
           heightM: modern?.height ?? b.heightM,
           entrances: b.entrances.map((e) => ({
             ...e,
+            primaryDoorIndex: paired.get(e.at),
             linkIndex: e.linkIndex === null ? null : offsets[i].link + e.linkIndex,
           })),
         };

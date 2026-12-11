@@ -30,6 +30,7 @@ for (const seed of [44, 70, 152, 1, 7, 21, 2026]) {
     const variant = Math.floor(random() * 2);
     const heading = tree.crownHeading;
     if (heading === undefined) { random(); continue; }
+    if (tree.blockId !== 4) continue; // Only the pilot trees line this particular carriageway.
     const kind = species[tree.species], key = kind + variant;
     if (!skeletons.has(key)) skeletons.set(key, вырастить(kind, variant + 3, { кПроезду: true }));
     const scale = tree.heightM / ВИДЫ[kind].высота;

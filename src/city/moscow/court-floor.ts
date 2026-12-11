@@ -126,7 +126,7 @@ export function planCourtFloor(plan: DistrictLayout, blockId: number) {
   const parkingPolys = parking.flatMap((l) => [l.aisle, l.connection.poly, ...l.spaces.map((s) => s.poly)]);
   const selected = plan.residentialCourts.find((c) => c.blockId === blockId);
   if (selected?.turningHead) parkingPolys.push(selected.turningHead);
-  const fixed = union(joinedStrips(drives, courtDriveWidth), polygon(parkingPolys));
+  const fixed = union(joinedStrips(drives, courtDriveWidth, 0, true), polygon(parkingPolys));
   const flags = union(
     polygon(front.pavements.map((p) => p.poly)),
     plotRegions(plan.pavedPlots[blockId], 'sidewalk'),

@@ -37,7 +37,7 @@ function sectionGeometry(b: House, residential: Entrance[], residentialIndex: nu
 // Cache only the small directory of the visited house. The geometry planner has
 // two floor layouts: street level with shops, and the repeated upper storey.
 function houseDirectory(b: House, venues: readonly CommercialRoom[]) {
-  const residential = b.entrances.filter(e => e.kind === 'stairwell');
+  const residential = b.entrances.filter(e => e.kind === 'stairwell' && e.primaryDoorIndex === undefined);
   const shops = venues.filter(s => s.buildingId === b.id);
   function resolve(index: number, first: number) {
     const target = sectionGeometry(b, residential, index, shops);
@@ -73,12 +73,14 @@ export function interiorTarget(b: House, entranceIndex: number, citySeed: number
     directory = houseDirectory(b, venues);
     directories.set(b, directory);
   }
-  return { ...directory.targetFor(door), seed: localSeed(b.id + '/' + entranceIndex, citySeed) };
+  const primary = b.entrances[door.primaryDoorIndex ?? entranceIndex];
+  return { ...directory.targetFor(primary), seed: localSeed(b.id + '/' + primary.doorIndex, citySeed) };
 }
 
 /** Materialize the whole directory only for an explicit JSON download. */
 export function exportApartmentNumbers(plan: District) {
-  return plan.buildings.flatMap(b => b.entrances.flatMap((_, index) => {
+  return plan.buildings.flatMap(b => b.entrances.flatMap((door, index) => {
+    if (door.primaryDoorIndex !== undefined) return [];
     const target = interiorTarget(b, index, plan.seed, plan.venues);
     if (!target) return [];
     const { apartmentNumbers: range, sectionIndex, floors } = target.building;

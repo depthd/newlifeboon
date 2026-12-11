@@ -46,6 +46,24 @@ function evergreen(pine: boolean, variant: number) {
       const top = point(a, r * 0.69, h0 + (pine ? 0.055 : 0.023)),
         tip = point(a, r, h0 - (pine ? 0.015 : 0.09));
       if (pine) tri(root, point(a - 0.07, r * 0.62, h0 - 0.063), mid, 1);
+      else {
+        // A spruce whorl starts at the bole. A dark underside and overlapping
+        // lateral sprays give each bough depth when seen from the driver's seat.
+        const collar = point(a, 0, h0);
+        const left = point(a - 0.48, r * 0.59, h0 - 0.052);
+        const right = point(a + 0.48, r * 0.59, h0 - 0.052);
+        const outerLeft = point(a - 0.31, r * 0.86, h0 - 0.08);
+        const outerRight = point(a + 0.29, r * 0.90, h0 - 0.085);
+        tri(collar, left, mid, 2);
+        tri(collar, mid, right, 3);
+        tri(left, top, mid, 3);
+        tri(mid, top, right, 2);
+        tri(left, outerLeft, top, 3);
+        tri(outerLeft, tip, top, 4);
+        tri(top, tip, outerRight, 3);
+        tri(top, outerRight, right, 3);
+        tri(right, tip, left, 2);
+      }
       for (let b = 0; b < 3; b++) {
         const angle = a + (b - 1) * (pine ? 0.2 : 0.15);
         const x = point(angle - 0.12, r * 0.7, h0 - 0.036),
@@ -124,8 +142,12 @@ export function municipalUnderstory(trees: CourtyardTree[], placements: SourcePl
         rotation,
         new THREE.Vector3(s.length, t.heightM, s.width),
       );
-      m.elements[4] += s.dx / 0.75;
-      m.elements[6] += s.dz / 0.75;
+      // The inventory offset locates the centre of the crown polygon. It
+      // does not measure a leaning trunk. Spruce keeps an upright leader.
+      if (s.model === 'сосна') {
+        m.elements[4] += s.dx / 0.75;
+        m.elements[6] += s.dz / 0.75;
+      }
       instance(key, root, m);
     }
     const soft = (p: P) => {

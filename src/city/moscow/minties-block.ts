@@ -503,10 +503,12 @@ function surveyBlock(block: Block, t: SourcePlacement, gateAllowed: (p: P) => bo
       incidences.set(k, entry);
     }
   const ends = [...incidences.values()].filter((e) => e.n === 1).map((e) => e.p);
+  const stems = surveyedTrees(t);
   // Complete only short missing door landings. Surveyed entrances win. If a
   // house has no mapped entrances, first use the ends of its mapped footways,
   // then choose the facade served by the closest access line.
   for (const h of houses) {
+    const inferred = h.doors.length === 0;
     const otherWalls = walls.filter((w) => w.poly !== h.poly),
       w = wind(h.poly);
     function wall(p: P) {
@@ -548,10 +550,24 @@ function surveyBlock(block: Block, t: SourcePlacement, gateAllowed: (p: P) => bo
     }
     for (let i = 0; i < h.doors.length; i++) {
       const e = wall(h.doors[i]);
-      const door = e.q;
+      const n = facing(e.a, e.b, w);
+      let door = e.q;
+      if (inferred && h.kind === 'house') {
+        // A missing door is an estimate on this wall. Its landing must fit
+        // between the measured stems before either end of the path is fixed.
+        const length = dist(e.a,e.b), station = dist(e.a,door);
+        for (const shift of [0,-0.75,0.75,-1.5,1.5,-2.5,2.5]) {
+          if (station+shift < 0.85 || station+shift > length-0.85) continue;
+          const at = mix(e.a,e.b,(station+shift)/length), toe = beside(at,n,1.35);
+          if (clear(at,toe,otherWalls) && stems.every(tree=>
+            dist(tree.at,project(tree.at,at,toe)) >= trunkDiameter(tree)/2 + 0.52)) {
+            door = at;
+            break;
+          }
+        }
+      }
       h.doors[i] = door;
-      const n = facing(e.a, e.b, w),
-        out = beside(door, n, 1.2);
+      const out = beside(door, n, 1.2);
       if (!clear(door, out, otherWalls)) continue;
       const near = nearestLink(out, links, (l) => l.kind === 'foot' || l.kind === 'drive' || l.kind === 'sidewalk',
         48, (q) => clear(out, q, walls));
@@ -564,7 +580,6 @@ function surveyBlock(block: Block, t: SourcePlacement, gateAllowed: (p: P) => bo
   }
   // Both parts of a door trip have to clear the stems. A mapped footway can
   // lead to the same door from another drop-off when a tree occupies its line.
-  const stems = surveyedTrees(t);
   const clearOfStems = (l: Link, clearance: number, stemFactor: number) =>
     !stems.some((tree) => {
       const margin = clearance + trunkDiameter(tree) * stemFactor;

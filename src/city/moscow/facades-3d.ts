@@ -1577,7 +1577,8 @@ function entrance(
     }
     const doorIndex = door.info?.doorIndex;
     if (doorIndex !== undefined) {
-      const number = b.entrances?.filter(entry => entry.kind === 'stairwell' && entry.doorIndex <= doorIndex).length;
+      const mainDoor = door.info?.primaryDoorIndex ?? doorIndex;
+      const number = b.entrances?.filter(entry => entry.kind === 'stairwell' && entry.primaryDoorIndex === undefined && entry.doorIndex <= mainDoor).length;
       if (number) {
         const digits = String(number), width = lobby ? 0.22 : 0.16;
         const cheek = family === 'porch' && right - r > digits.length * width + 0.23;

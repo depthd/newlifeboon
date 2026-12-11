@@ -4,11 +4,11 @@ import * as THREE from 'three';
 import { polygon, subtract } from '../../surface/clip.ts';
 import type { Material } from '../../surface/index.ts';
 import type { District } from './district.ts';
-import { inside, dist, fits, mix, project, rect, segmentDistance, type P } from './geometry.ts';
+import { cross, inside, dist, fits, mix, project, rect, segmentDistance, sidewalkWidth, type P } from './geometry.ts';
 import { carriagewayGrades } from './carriageway-grade.ts';
 import { elevation, groundFacets, TERRAIN_STEP } from './terrain.ts';
 import { Instances, Surfaces } from './scene-geometry.ts';
-import { sportsFenceMesh } from './sports-fences.ts';
+import { fencePanels, sportsFenceMesh } from './sports-fences.ts';
 import { drawSign, priorityPlate } from './sign-face.ts';
 import { humpFaces, humpHeight, humpLength } from './traffic-calming.ts';
 import { parkingPavementRise } from './courtyard.ts';
@@ -17,7 +17,8 @@ import { courtDriveWidth, driveCorners, type Curb } from './street-surface.ts';
 import { oldPlaySurface } from './yard-renewal.ts';
 import { plantedGround } from './planted-ground.ts';
 import { footWidth, sidewalkJoins } from './sidewalk-joins.ts';
-import { frontGardenGround, residentialCourtGround } from './residential-court-ground.ts';
+import { frontGardenGround, joinedStrips, residentialCourtGround } from './residential-court-ground.ts';
+import { courtTriangles } from './court-triangles.ts';
 import { surveyedGround, mintiesPorch } from './survey-ground.ts';
 import { sourcePoint, surveyPavingAt } from './survey-paving.ts';
 
@@ -60,7 +61,8 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
   const managed = new Set(plan.courtFloors.map(f=>f.blockId));
   const mapped = new Map(plan.sourcePlacements.map(s => [s.blockId, s]));
   const openings = plan.blocks.map(b => drivewayAprons(
-    managed.has(b.id) || residential.has(b.id) || mapped.has(b.id) ? plan.ramps.filter(r => r.blockId === b.id) : [],
+    managed.has(b.id) || residential.has(b.id) || mapped.has(b.id) || (plan.kirov && b.id===4)
+      ? plan.ramps.filter(r => r.blockId === b.id) : [],
     mapped.has(b.id),
   ));
   const surface = (offset: number) => (p: P) => base(p) + offset;
@@ -277,8 +279,8 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
     const length = dist(l.a, l.b);
     if (length < 0.01) return;
     const bearing = landing?.bearing ?? Math.atan2(l.b.z - l.a.z, l.b.x - l.a.x);
-    meetSidewalk(landing?.poly ?? l, l.blockId, near.length ? 0.051 : 0.105, '#b2aa95', bearing);
     if (!near.length) {
+      meetSidewalk(landing?.poly ?? l, l.blockId, 0.105, '#b2aa95', bearing);
       if (landing) gradedPolygon(landing.poly, 0.105, '#b2aa95', material, landing.bearing);
       else gradedStrip(l.a, l.b, width, 0.105, '#b2aa95', material);
       return;
@@ -289,24 +291,15 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
       // drive flush and returns to the ordinary footpath level outside the throat.
       return 0.051 + 0.054 * Math.min(1, Math.max(0, (d - 3.2) / 1.5));
     };
-    if (landing) {
-      gradedPolygon(landing.poly, p => height(project(p, l.a, l.b)), '#b2aa95', material, landing.bearing);
-      return;
-    }
-    const steps = Math.ceil(length / 0.6);
-    let from = l.a, previous = l.a, h0 = height(from);
-    for (let i = 1; i <= steps; i++) {
-      const to = mix(l.a, l.b, i / steps), h1 = height(to);
-      if (h1 !== h0 || i === steps) {
-        if (dist(from, previous) > 0.001) gradedStrip(from, previous, width, h0, '#b2aa95', material);
-        const run = dist(previous, to);
-        gradedStrip(previous, to, width, p => h0 + (h1 - h0) * dist(previous, project(p, previous, to)) / run,
-          '#b2aa95', material);
-        from = to;
-      }
-      previous = to;
-      h0 = h1;
-    }
+    // A pedestrian shares the asphalt between the drop-off and the kerb.
+    // End the raised paving at the carriageway, even where an old walk and
+    // the new entrance approach follow the same centreline.
+    const footprint=landing?.poly ?? rect(mix(l.a,l.b,0.5),bearing,length,width);
+    const verge=subtract(polygon([footprint]),joinedStrips(near,courtDriveWidth,0,true));
+    courtTriangles(verge,tri=>{
+      meetSidewalk(tri,l.blockId,0.051,'#b2aa95',bearing);
+      gradedPolygon(tri,height,'#b2aa95',material,bearing);
+    });
   }
   const landings = entranceLandings(plan);
   for (const [i, l] of plan.links.entries()) {
@@ -342,7 +335,7 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
       }
       continue;
     }
-    if (l.kind === 'drive') gradedStrip(l.a, l.b, courtDriveWidth, 0.048, '#81817a', 'asphalt');
+    if (l.kind === 'drive') gradedStrip(l.a, l.b, l.widthM ?? courtDriveWidth, 0.048, '#81817a', 'asphalt');
     if (l.kind === 'foot') footpath(l, drives.get(l.blockId) ?? [], landings.get(i));
   }
   for (const corner of driveCorners(plan.links.filter(l => !managed.has(l.blockId) && !residential.has(l.blockId) && !mapped.has(l.blockId)))) for (const cell of groundFacets(corner))
@@ -377,7 +370,7 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
     const slope = (depth: number) => r.riseM * Math.min(1, depth / r.runM);
     // A flush granite threshold along the road, followed by paving in the
     // direction of the footway. A raised vehicle crossover also needs a way down.
-    if (drive && (managed.has(r.blockId) || residential.has(r.blockId) || mapped.has(r.blockId))) {
+    if (drive && (managed.has(r.blockId) || residential.has(r.blockId) || mapped.has(r.blockId) || (plan.kirov && r.blockId===4))) {
       const back = r.sidewalkWidthM + (r.riseM ? drivewayBackRun : 0);
       const breaks = [0, r.runM, r.sidewalkWidthM, back, apronDepth(r, mapped.has(r.blockId))];
       for (let i = 1; i < breaks.length; i++)
@@ -405,6 +398,27 @@ export function urbanGround(plan: District, surfaces: Surfaces) {
     const rise = p.kind === 'landing' ? 0.035 : 0.022;
     gradedPolygon(p.poly, rise, '#ada89a', 'sidewalk', p.bearing);
     meetSidewalk(p.poly, blockId, rise, '#ada89a', p.bearing);
+  }
+  // Street paving and court polygons use different clipping precision. Overlap
+  // their rear edges at a door approach, including a sub-centimetre hairline.
+  for (const house of plan.buildings) for (const arrival of house.arrivals ?? []) {
+    if (!arrival.street) continue;
+    const block=plan.blocks[house.blockId];
+    for (const [j,u] of block.poly.entries()) {
+      const v=block.poly[(j+1)%block.poly.length], w=block.widths[j];
+      if(Math.abs(dist(arrival.stop,project(arrival.stop,u,v))-(w-1.6))>0.04) continue;
+      const len=dist(u,v), rear=w+sidewalkWidth(w);
+      for (let i=1;i<arrival.walk.length;i++) {
+        const a=arrival.walk[i-1],b=arrival.walk[i];
+        const da=cross(u,v,a)/len-rear, db=cross(u,v,b)/len-rear;
+        if(da*db>0 || Math.abs(db-da)<0.001) continue;
+        const t=-da/(db-da), pad=0.16/Math.abs(db-da);
+        const from=mix(a,b,Math.max(0,t-pad)), to=mix(a,b,Math.min(1,t+pad));
+        const rise=(p:P)=>surfaces.sample(p.x,p.z,base(p)).height-base(p);
+        const h=Math.max(0.046,Math.min(rise(from),rise(to))-0.001);
+        gradedStrip(from,to,1.45,h,'#a49d8a','sidewalk');
+      }
+    }
   }
   for (const l of plan.medians)
     gradedStrip(l.a, l.b, l.widthM, 0.046 + l.heightM, '#a2a38d', 'curb', l.streetId);
@@ -510,6 +524,8 @@ export function streetLamps(plan: District, props: Instances) {
 export function urbanScene(plan: District, surfaces: Surfaces, props: Instances) {
   urbanGround(plan, surfaces);
   const base = (p: P) => elevation(plan.site, p.x, p.z);
+  const finishedGround = surfaces.compileSampler();
+  const support = (p: P) => finishedGround(p.x, p.z, base(p)).height;
   for (const frontage of plan.frontages) {
     for (const bed of frontage.gardens) {
       if (!bed.rail) continue;
@@ -518,35 +534,39 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
       const yaw = -Math.atan2(b.z-a.z, b.x-a.x);
       for (let j = 0; j <= bays; j++) {
         const post = mix(a,b,j/bays);
-        props.add('box', {...post, y: base(post) + (residential ? 0.323 : 0.245)}, {x: 0.05, y: residential ? 0.65 : 0.49, z: 0.05}, residential ? '#466858' : '#49564e', yaw);
+        props.add('box', {...post, y: support(post) + (residential ? 0.323 : 0.245)}, {x: 0.05, y: residential ? 0.65 : 0.49, z: 0.05}, residential ? '#466858' : '#49564e', yaw);
         if (j === bays) break;
         const mid = mix(a,b,(j+0.5)/bays);
-        const slope = (base(mix(a,b,(j+1)/bays)) - base(post)) / (length/bays);
+        const rise = support(mix(a,b,(j+1)/bays)) - support(post);
+        const midHeight = support(post) + rise / 2;
         for (const h of (residential ? [0.14,0.61] : [0.19,0.42])) {
-          const rail = props.add('box', {...mid, y: base(mid)+h}, {x: length/bays, y: 0.036, z: 0.035}, residential ? '#496c58' : '#53665a', yaw);
-          rail.elements[1] = length / bays * slope;
+          const rail = props.add('box', {...mid, y: midHeight+h}, {x: length/bays, y: 0.036, z: 0.035}, residential ? '#496c58' : '#53665a', yaw);
+          rail.elements[1] = rise;
         }
         if (residential) {
           const offset = (j%2 ? 0.64 : 0.36);
           const point=mix(a,b,(j+offset)/bays);
-          props.add('box',{...point,y:base(point)+0.375},{x:0.026,y:0.47,z:0.026},'#496c58',yaw);
+          props.add('box',{...point,y:support(post)+rise*offset+0.375},{x:0.026,y:0.47,z:0.026},'#496c58',yaw);
           const centre=mix(a,b,(j+0.5)/bays);
-          const bar=props.add('box',{...centre,y:base(centre)+0.366},{x:length/bays,y:0.027,z:0.027},'#53725f',yaw);
-          bar.elements[1]=length/bays*slope;
+          const bar=props.add('box',{...centre,y:midHeight+0.366},{x:length/bays,y:0.027,z:0.027},'#53725f',yaw);
+          bar.elements[1]=rise;
         }
       }
     }
   }
-  for (const f of plan.fences) {
-    const d = dist(f.a, f.b),
-      count = Math.ceil(d / 2.5),
-      yaw = -Math.atan2(f.b.z - f.a.z, f.b.x - f.a.x);
-    for (let j = 0; j < count; j++) {
-      const a = mix(f.a, f.b, j / count),
-        b = mix(f.a, f.b, (j + 1) / count),
-        m = mix(a, b, 0.5),
-        h = base(m);
-      props.add('box', { ...a, y: base(a) + f.heightM / 2 }, { x: 0.09, y: f.heightM, z: 0.09 }, '#5d675d');
+  const posts = new Set<string>();
+  const sections=new Map(plan.fences.map(f=>[f,fencePanels(f,support)]));
+  for (const [f,panels] of sections) {
+    const yaw = -Math.atan2(f.b.z - f.a.z, f.b.x - f.a.x);
+    for (const {a,b,ay:low,by,postA,postB} of panels) {
+      const m = mix(a, b, 0.5), rise = by - low, h = low + rise / 2;
+      for (const p of [postA && a,postB && b]) {
+        if (!p) continue;
+        const key = Math.round(p.x * 100) + '/' + Math.round(p.z * 100) + '/' + f.heightM;
+        if (posts.has(key)) continue;
+        posts.add(key);
+        props.add('box', { ...p, y: support(p) + f.heightM / 2 }, { x: 0.09, y: f.heightM, z: 0.09 }, '#5d675d');
+      }
       for (const ratio of [0.2, 0.82])
         props.add(
           'box',
@@ -554,13 +574,13 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
           { x: dist(a, b), y: 0.045, z: 0.04 },
           '#687168',
           yaw,
-        );
+        ).elements[1] = rise;
       if (f.kind !== 'mesh')
         for (const q of [0.25, 0.5, 0.75]) {
           const p = mix(a, b, q);
           props.add(
             'box',
-            { ...p, y: base(p) + f.heightM * 0.45 },
+            { ...p, y: low + q * rise + f.heightM * 0.45 },
             { x: 0.032, y: f.heightM * 0.85, z: 0.032 },
             '#6b766b',
           );
@@ -662,7 +682,7 @@ export function urbanScene(plan: District, surfaces: Surfaces, props: Instances)
     }
     atlas.face(tile, s.at, s.facing, base(s.pole) + s.bottomHeight - 0.32, 0.68);
   }
-  group.add(...atlas.build(), sportsFenceMesh(plan.fences, base));
+  group.add(...atlas.build(), sportsFenceMesh(plan.fences,support,sections));
   return group;
 }
 

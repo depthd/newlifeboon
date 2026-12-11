@@ -13,6 +13,7 @@ import {
   type Block,
   type Random,
 } from './geometry.ts';
+import { barrier, facadeNormal, open } from './access.ts';
 
 type Side = {
   a: P;
@@ -42,7 +43,7 @@ function doorway(poly: P[], towards: P): P {
 
 // Measure along both incident streets. The sine converts a wall offset in metres
 // into an offset along the other street, keeping wing and gateway widths physical.
-function cornerCourt(block: Block, i: number, boundary: P[], passages: P[][], rnd: Random) {
+function cornerCourt(block: Block, i: number, boundary: P[], passages: P[][], rnd: Random, allowed: (p:P)=>boolean) {
   const corner = block.poly[i];
   const prev = (i + block.poly.length - 1) % block.poly.length;
   const next = (i + 1) % block.poly.length;
@@ -78,6 +79,8 @@ function cornerCourt(block: Block, i: number, boundary: P[], passages: P[][], rn
     // A convex reservation covers the court as well as both wings. Other houses
     // and gardens cannot cut across the entrance even with convex-only collision tests.
     const gateAxis = end + gate / 2;
+    const driveway = {axis:point(gateAxis,-b),landing:point(gateAxis,wing+2.6/sine)};
+    if (!allowed(driveway.axis)) continue;
     const approach = [point(end, -b), point(end + gate, -b), point(end + gate, wing), point(end, wing)];
     const frontDoor = point(end * 0.46, 0);
     const courtDoor = point(gateAxis, d - wing);
@@ -125,7 +128,7 @@ function cornerCourt(block: Block, i: number, boundary: P[], passages: P[][], rn
     const y = wing + (d - 2 * wing) * 0.25;
     const x2 = end - (end - wing) * 0.24;
     const y2 = d - wing - (d - 2 * wing) * 0.25;
-    return { footprints, parcel, approach, garden: [point(x, y), point(x2, y), point(x2, y2), point(x, y2)] };
+    return { footprints, parcel, approach, driveway, garden: [point(x, y), point(x2, y), point(x2, y2), point(x, y2)] };
   }
 }
 
@@ -134,17 +137,19 @@ export function centerFabric(
   rnd: Random,
   historicCore: P,
   shopChance: (at: P) => number,
-): { buildings: Building[]; yards: Yard[] } {
+  allowed: (p:P)=>boolean = ()=>true,
+) {
   const buildings: Building[] = [];
   const yards: Yard[] = [];
+  const driveways:{axis:P;landing:P}[]=[];
   const { poly, widths } = block;
-  if (poly.length < 3 || area(poly) < 150) return { buildings, yards };
+  if (poly.length < 3 || area(poly) < 150) return { buildings, yards, driveways };
 
   const boundary = inset(
     poly,
     widths.map((w) => w + sidewalkWidth(w)),
   );
-  if (boundary.length < 3 || area(boundary) < 100) return { buildings, yards };
+  if (boundary.length < 3 || area(boundary) < 100) return { buildings, yards, driveways };
 
   const range = (lo: number, hi: number) => lo + (hi - lo) * rnd();
   const hub = center(boundary);
@@ -160,7 +165,7 @@ export function centerFabric(
     const opening = range(5, 8);
     sides.push({ a, b, length, angle, road: widths[i], gate, opening });
   }
-  if (!sides.length) return { buildings, yards };
+  if (!sides.length) return { buildings, yards, driveways };
 
   // One route crosses the property from the longest frontage to a facing
   // street. Other entrances lead past the street houses into their own courts.
@@ -213,7 +218,7 @@ export function centerFabric(
     const first = Math.min(poly.length - 1, Math.floor(rnd() * poly.length));
     // A second pass tries a different wing depth at tight corners.
     for (let n = 0; n < 2 * poly.length; n++) {
-      const court = cornerCourt(block, (first + n) % poly.length, boundary, obstacles, rnd);
+      const court = cornerCourt(block, (first + n) % poly.length, boundary, obstacles, rnd, allowed);
       if (!court) continue;
       const floors = Math.max(3, typicalFloors + 1);
       for (const house of court.footprints) {
@@ -228,6 +233,7 @@ export function centerFabric(
       }
       yards.push({ kind: 'garden', poly: court.garden });
       obstacles.push(court.parcel, court.approach);
+      driveways.push(court.driveway);
       break;
     }
   }
@@ -295,8 +301,8 @@ export function centerFabric(
     }
     // A long inhabited wing faces the court. On short plots the cross wing alone
     // encloses its far end. Its door always faces the open side of the property.
-    const wingStart = frontDepth + 2.8,
-      wingEnd = depth - rearDepth - 2.8;
+    const wingStart = frontDepth + 5.2,
+      wingEnd = depth - rearDepth - 5.2;
     if (wingEnd - wingStart >= 11) {
       build(
         wingLeft,
@@ -526,5 +532,21 @@ export function centerFabric(
   while (yards.length < wanted) {
     if (!addGarden(48, false)) break;
   }
-  return { buildings, yards };
+  // The stair of a procedural rear wing opens onto its usable court. Decide
+  // its facade after neighbouring wings are in place, before laying paths.
+  const walls = buildings.map(b => barrier(b.poly));
+  for (const house of buildings) {
+    if (house.kind !== 'house' || house.doors.length !== 1 || house.historicPart === 'street-house') continue;
+    const preferred = house.doors[0];
+    const candidates = house.poly.map((p,i) => mix(p,house.poly[(i+1)%house.poly.length],0.5))
+      .sort((a,b) => dist(preferred,a)-dist(preferred,b));
+    const neighbours = walls.filter(w=>w.poly !== house.poly);
+    const door = [preferred,...candidates].find(p=>{
+      const n = facadeNormal(p,house.poly);
+      const stop = {x:p.x + n.x*3.4,z:p.z + n.z*3.4};
+      return open(p,stop,neighbours,1.85);
+    });
+    if (door) house.doors[0] = door;
+  }
+  return { buildings, yards, driveways };
 }
